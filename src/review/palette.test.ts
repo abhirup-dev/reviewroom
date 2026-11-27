@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { catalogue, parseQuery, rank, symbolTargets, textTargets, type Reveal, type Sources } from './palette';
+import { catalogue, hitSpans, parseQuery, rank, symbolTargets, textTargets, type Reveal, type Sources } from './palette';
 import type { CodeSymbol, Thread } from '../kernel/state/model.shared';
 
 const opened: string[] = [];
@@ -82,7 +82,9 @@ test('threads: one row each, the best-matching message, origin and author; missi
   expect(rank(rows, '').map((r) => r.label)).toEqual(['Why retry here?', 'Nit: rename parser']);
   const hit = rank(rows, 'queue drops');
   expect(hit.map((r) => [r.label, r.detail, r.origin?.kind])).toEqual([['Because the queue drops.', 'Agent · General', 'agent']]);
-  expect(rank(rows, 'done')[0].detail).toBe('GitHub · General · resolved');
+  expect(rank(rows, 'done')[0]).toMatchObject({ detail: 'GitHub · General', resolved: true });
+  expect(rank(rows, 'resolved').map((r) => r.group)).toEqual(['gh_1']);
+  expect(rank(rows, 'retry')[0].origin).toEqual({ kind: 'you' });
   expect(rank(rows, 'rename')[0].origin).toEqual({ kind: 'github', login: 'octo', avatar: 'https://a/octo' });
   // prose needs the words, not scattered letters
   expect(rank(rows, 'rtry')).toEqual([]);
@@ -129,4 +131,11 @@ test('code text rows say where the line is', () => {
     ['func Parse() {', 'a.go:3 · definition'],
     ['Parse()', 'b.go:7 · outside diff'],
   ]);
+});
+
+test('hits: fuzzy letters in names, whole words in prose and code lines', () => {
+  expect(hitSpans('file', 'parse.go', 'prs')).toEqual([[0, 1], [2, 4]]);
+  expect(hitSpans('thread', 'Why retry here? Retry.', 'retry why')).toEqual([[0, 3], [4, 9]]);
+  expect(hitSpans('text', 'func Parse() {', 'nope')).toEqual([]);
+  expect(hitSpans('file', 'parse.go', ' ')).toEqual([]);
 });

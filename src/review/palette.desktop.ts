@@ -10,7 +10,7 @@ import type { SymbolTier } from '../kernel/state/model.shared';
 import type { ReviewApp } from '../app';
 import { defaultSide } from './files.shared';
 import { listKeys, reportSections } from './overlays';
-import { byHeading, catalogue, KIND_ICON, parseQuery, PREFIXES, rank, symbolTargets, textTargets, type Mode, type Reveal, type Target } from './palette';
+import { byHeading, catalogue, hitSpans, KIND_ICON, parseQuery, PREFIXES, rank, symbolTargets, textTargets, type Mode, type Reveal, type Target } from './palette';
 
 const KIND_NAME: Record<Target['kind'], string> = { command: 'Command', file: 'File', document: 'Document', section: 'Section', thread: 'Thread', slide: 'Walkthrough slide', symbol: 'Symbol', text: 'Code', link: 'Link' };
 // A symbol's kind (as sem names it) as a letter, coloured by family; the kind is also in the row's name. A kind not
@@ -30,13 +30,17 @@ const TIER: Partial<Record<SymbolTier, [label: string, title: string]>> = {
 const MODE_LABEL: Record<Mode, string> = { all: 'All', symbols: 'Symbols', threads: 'Threads', commands: 'Commands', text: 'Code text' };
 const PREFIX_OF = Object.fromEntries(PREFIXES.map(([p, m]) => [m, p])) as Record<Mode, string | undefined>;
 const isRemote = (m: Mode) => m === 'symbols' || m === 'text';
+const HIT = 'rr-palette-hit';
 
 /** The row's leading mark: who wrote it, what file type, which symbol kind. */
 function rowMark(it: Target): HTMLElement {
   const o = it.origin;
   if (o?.kind === 'github')
     return h('span', { class: 'rr-palette__kind', title: o.login ?? 'GitHub' }, o.avatar ? h('img', { class: 'rr-palette__avatar', src: avatarUrl(o.avatar, 36), alt: '', loading: 'lazy' }) : icon('github', 14));
-  if (o?.kind === 'agent') return h('span', { class: 'rr-palette__kind', title: 'With the agent' }, h('img', { class: 'rr-palette__avatar rr-palette__avatar--agent', src: CLAWD, alt: '' }));
+  if (o?.kind === 'agent') return h('span', { class: 'rr-palette__kind', title: 'The agent' }, h('img', { class: 'rr-palette__avatar rr-palette__avatar--agent', src: CLAWD, alt: '' }));
+  if (o?.kind === 'you') return h('span', { class: 'rr-palette__kind rr-palette__kind--you', title: 'You' }, 'Y');
+  // a command's heading says what it is: an empty slot keeps its label in line with the others
+  if (it.kind === 'command') return h('span', { class: 'rr-palette__kind rr-palette__kind--blank' });
   if (o?.kind === 'review') return h('span', { class: 'rr-palette__kind rr-palette__kind--mark', title: 'Review document' }, 'rr');
   if (it.kind === 'symbol') {
     const [g, fam] = GLYPH.get(it.symbolKind ?? '') ?? ['•', 'value'];
@@ -69,6 +73,7 @@ export function mountDesktopPalette(app: ReviewApp) {
     const p = pick;
     pick = null;
     ctl?.abort();
+    CSS.highlights?.delete(HIT);
     box.close();
     p?.(result);
   };
@@ -148,25 +153,42 @@ export function mountDesktopPalette(app: ReviewApp) {
 
   const row = (it: Target, n: number) => {
     const tier = it.tier && TIER[it.tier];
-    // a command's heading says what it is: no mark, no group beside it
+    // a command's heading names its group: no detail beside it
     const command = it.kind === 'command';
     return h(
       'div',
       {
         id: 'rr-palette-opt-' + n,
-        class: 'rr-palette__item' + (n === sel ? ' is-sel' : ''),
+        class: 'rr-palette__item' + (n === sel ? ' is-sel' : '') + (it.resolved ? ' is-resolved' : ''),
         role: 'option',
         'aria-selected': String(n === sel),
-        'aria-label': [KIND_NAME[it.kind] + (it.symbolKind ? ` (${it.symbolKind})` : ''), it.label, it.detail, tier?.[0]].filter(Boolean).join(', '),
+        'aria-label': [KIND_NAME[it.kind] + (it.symbolKind ? ` (${it.symbolKind})` : ''), it.label, it.detail, tier?.[0], it.resolved && 'resolved'].filter(Boolean).join(', '),
         onmousemove: () => n !== sel && select(n),
         onclick: () => choose(n),
       },
-      command ? null : rowMark(it),
+      rowMark(it),
       h('span', { class: 'rr-palette__label' }, it.label),
       tier ? h('span', { class: 'rr-palette__tag', title: tier[1] }, tier[0]) : null,
       it.detail && !command ? h('span', { class: 'rr-palette__detail', title: it.detail }, it.detail) : null,
       it.keys?.length ? h('kbd', null, keyLabel(it.keys[0])) : null,
     );
+  };
+
+  /** The query's matches in each label, marked with the CSS Highlight API (the label's text stays plain). */
+  const markHits = (text: string) => {
+    if (!CSS.highlights) return;
+    const ranges: Range[] = [];
+    list.querySelectorAll('.rr-palette__item').forEach((el, i) => {
+      const node = el.querySelector('.rr-palette__label')?.firstChild;
+      if (!(node instanceof Text) || !items[i]) return;
+      for (const [s, e] of hitSpans(items[i].kind, node.data, text)) {
+        const r = new Range();
+        r.setStart(node, Math.min(s, node.length));
+        r.setEnd(node, Math.min(e, node.length));
+        ranges.push(r);
+      }
+    });
+    CSS.highlights.set(HIT, new Highlight(...ranges));
   };
 
   const paint = () => {
@@ -182,6 +204,7 @@ export function mountDesktopPalette(app: ReviewApp) {
     sel = Math.min(sel, Math.max(0, items.length - 1));
     let n = 0;
     list.replaceChildren(...groups.flatMap(([label, g]) => [...(label ? [h('div', { class: 'rr-group-label rr-palette__group' }, label)] : []), ...g.map((it) => row(it, n++))]));
+    markHits(text);
     input.setAttribute('aria-activedescendant', items.length ? 'rr-palette-opt-' + sel : '');
     const typing = mode === 'text' && text.length < 2;
     const msg = waiting ? (typing ? 'Type to search the code…' : mode === 'symbols' ? 'Finding symbols… the first search indexes the repository' : 'Searching…') : note;

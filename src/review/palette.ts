@@ -17,8 +17,8 @@ export function parseQuery(q: string): { mode: Mode; text: string } {
   return mode ? { mode, text: q.slice(1).trim() } : { mode: 'all', text: q.trim() };
 }
 
-/** Who a row comes from: a GitHub user (avatar), the agent (Clawd), or reviewroom itself (the review document). */
-export type Origin = { kind: 'github'; login?: string; avatar?: string } | { kind: 'agent' } | { kind: 'review' };
+/** Who a row comes from: a GitHub user (avatar), the agent (Clawd), you, or reviewroom itself (the review document). */
+export type Origin = { kind: 'github'; login?: string; avatar?: string } | { kind: 'agent' } | { kind: 'you' } | { kind: 'review' };
 
 export interface Target {
   kind: 'command' | 'file' | 'document' | 'section' | 'thread' | 'slide' | 'symbol' | 'text' | 'link';
@@ -38,6 +38,8 @@ export interface Target {
   symbolKind?: string;
   /** Why a symbol ranks where it does. */
   tier?: SymbolTier;
+  /** A resolved thread: shown muted. */
+  resolved?: boolean;
   run(): void;
 }
 export type Ranked = Target & { score: number };
@@ -57,6 +59,23 @@ export function byHeading<T extends { kind: Kind; detail?: string }>(rows: T[]):
 }
 
 const words = (q: string) => q.toLowerCase().split(/\s+/).filter(Boolean);
+
+/** Where the query shows in a row's label, as [start, end) spans: prose and code lines by its words, the rest by
+ *  fuzzy letters (as rank matches them). */
+export function hitSpans(kind: Kind, label: string, text: string): [number, number][] {
+  if (!text.trim()) return [];
+  const lower = label.toLowerCase();
+  const at = kind === 'thread' || kind === 'slide' || kind === 'text'
+    ? words(text).flatMap((w) => (lower.includes(w) ? Array.from(w, (_, k) => lower.indexOf(w) + k) : []))
+    : [...(single(text, label)?.indexes ?? [])];
+  const spans: [number, number][] = [];
+  for (const i of [...new Set(at)].sort((a, b) => a - b)) {
+    const last = spans.at(-1);
+    if (last?.[1] === i) last[1]++;
+    else spans.push([i, i + 1]);
+  }
+  return spans;
+}
 
 /** Best first; ties keep catalogue order. Empty text keeps everything in order. */
 export function rank(targets: Target[], text: string, limit = 60): Ranked[] {
@@ -126,12 +145,13 @@ function contentTargets(src: Sources): Target[] {
 const threadTargets = (src: Sources): Target[] =>
   src.threads.flatMap((t) => {
     const ref = formatRef({ type: 'thread', id: t.id });
-    const where = src.anchorLabel(t.anchor) + (t.status === 'resolved' ? ' · resolved' : '');
+    const where = src.anchorLabel(t.anchor), resolved = t.status === 'resolved';
     return t.messages.map((m): Target => {
       const who = m.author === 'github' ? (m.gh?.login ?? 'GitHub') : m.author === 'agent' ? 'Agent' : 'You';
-      const origin: Origin = t.gh ? { kind: 'github', login: m.gh?.login, avatar: m.gh?.avatar } : { kind: 'agent' };
+      const origin: Origin = m.author === 'github' || m.gh ? { kind: 'github', login: m.gh?.login, avatar: m.gh?.avatar } : { kind: m.author === 'agent' ? 'agent' : 'you' };
       const text = src.plain(m.body);
-      return { kind: 'thread', label: excerpt(text || '(empty)', 90), detail: `${who} · ${where}`, hay: `${text} ${who} ${where}`, ref, group: t.id, origin, run: () => src.open(ref) };
+      const hay = `${text} ${who} ${where}` + (resolved ? ' resolved' : '');
+      return { kind: 'thread', label: excerpt(text || '(empty)', 90), detail: `${who} · ${where}`, hay, ref, group: t.id, origin, resolved, run: () => src.open(ref) };
     });
   });
 
