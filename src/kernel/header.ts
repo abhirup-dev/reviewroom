@@ -70,7 +70,7 @@ export function buildHeader(app: ReviewApp, features: HeaderContributions): HTML
         { class: 'rr-header__actions' },
         ...features.status(),
         ...shellStatus(),
-        h('button', { class: 'rr-search-btn', onclick: () => app.openPalette(''), title: 'Jump to a file, section, thread or command. Type # for symbols, / to search code', 'data-keys': 'mod+k' }, icon('search', 14), h('span', null, 'Jump to…'), h('kbd', null, `${modLabel}K`)),
+        h('button', { class: 'rr-search-btn', onclick: () => app.openPalette(''), title: 'Jump to a file, section, thread, slide or command. Type @ for symbols, # for threads, / to search code', 'data-keys': 'mod+p' }, icon('search', 14), h('span', null, 'Jump to…'), h('kbd', null, `${modLabel}P`)),
         ...features.beforeLayout(),
         layoutBtn,
         // install stays in the palette (Install app) and on the hub

@@ -482,6 +482,9 @@ Pick and Alt share one targeting state; headers and tools reflect it. Composing,
 ### Floating layers
 Menus, the palette and dialogs: `surface-overlay`, hairline border, 4px radius, a shadow from the vocabulary above,
 entering with a short fade (0.12 to 0.14s ease-out).
+The desktop palette's rows lead with a 20px mark that says who or what they are: a GitHub avatar, Clawd for the
+agent, the `rr` mark for the review, a file's extension, a symbol kind's letter in `--rr-sym-*`. Its modes are
+hairline chips under the field; a symbol close to the change carries a small hairline tag (changed, in review, nearby).
 Action popups use the shared menu surface: hover fills sit over an opaque background, and clear labels need no repeated tooltip.
 
 ## Phone
