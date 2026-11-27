@@ -1,4 +1,4 @@
-// Command palette (⌘K; a presentation's variant, such as a phone's full-screen search), click-away selection release,
+// The shared palette (a presentation's variant: the phone's full-screen search), click-away selection release,
 // link hover previews.
 import { single } from 'fuzzysort';
 import { h, icon, debounce, placeNear, backdropCloses, onLongPress } from '../kernel/dom';
@@ -35,9 +35,9 @@ export interface PaletteHost {
   refresh: () => void;
 }
 
-/** A presentation's palette (rr-486.12). Without one it is the desktop's ⌘K: the best matches, grouped by kind. A
- *  variant browses: outside pick and the typed modes (> # /) the palette also searches symbols as you type, and the
- *  variant lays out the results. */
+/** A presentation's palette (rr-486.12). Without one the best matches, grouped by kind (the desktop has its own,
+ *  palette.desktop.ts). A variant browses: outside pick and the typed modes (> # /) the palette also searches symbols
+ *  as you type, and the variant lays out the results. */
 export interface PaletteVariant {
   /** Above the list: the input inside the variant's own field, then anything between them. */
   top: HTMLElement[];
@@ -65,7 +65,29 @@ const byHeading = (all: Item[]): PaletteGroup[] => {
   return [...groups];
 };
 
+/** A palette's list keys on its input: ↓ ↑ (and ⌃N ⌃P) move the selection, ↵ runs it. Returns the move, for the
+ *  palette's own chord pressed again while it is open (Ctrl+P is also "up" off a Mac, and the registry takes it first). */
+export function listKeys(input: HTMLInputElement, list: { sel(): number; count(): number; select(i: number): void; enter(): void }) {
+  const move = (by: 1 | -1) => list.select(Math.max(0, Math.min(list.count() - 1, list.sel() + by)));
+  input.addEventListener('keydown', (e) => {
+    const by = e.key === 'ArrowDown' || (e.ctrlKey && e.key === 'n') ? 1 : e.key === 'ArrowUp' || (e.ctrlKey && e.key === 'p') ? -1 : 0;
+    if (by) move(by);
+    else if (e.key === 'Enter') list.enter();
+    else return;
+    e.preventDefault();
+  });
+  return move;
+}
+
+/** The report's sections (and figures) by id, titled. */
+export const reportSections = (app: ReviewApp) =>
+  app.doc
+    ? [...app.doc.querySelectorAll('section[id], h2[id], h3[id], [data-rr-section][id], figure[id]')].map((s) => ({ id: s.id, title: app.docTitle(s.id) ?? s.id }))
+    : [];
+
 // ================================================================ palette
+/** The shared palette: a presentation's variant (the phone's search) around it. The desktop has its own,
+ *  palette.desktop.ts. */
 export function mountPalette(app: ReviewApp, variantFor?: (app: ReviewApp, host: PaletteHost) => PaletteVariant) {
   const input = h('input', { class: 'rr-palette__input', placeholder: '', 'aria-label': 'Command palette', autocomplete: 'off', spellcheck: 'false' });
   const list = h('div', { class: 'rr-palette__list', role: 'listbox' });
@@ -88,10 +110,7 @@ export function mountPalette(app: ReviewApp, variantFor?: (app: ReviewApp, host:
     p?.(result);
   };
 
-  const sections = () =>
-    app.doc
-      ? [...app.doc.querySelectorAll('section[id], h2[id], h3[id], [data-rr-section][id], figure[id]')].map((s) => ({ id: s.id, title: app.docTitle(s.id) ?? s.id }))
-      : [];
+  const sections = () => reportSections(app);
 
   const local = (q: string): Item[] => {
     const out: Item[] = [];
@@ -203,22 +222,10 @@ export function mountPalette(app: ReviewApp, variantFor?: (app: ReviewApp, host:
     else if (browsing()) searchRemote('#' + input.value); // browsing finds symbols as you type
     paint();
   });
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowDown' || (e.ctrlKey && e.key === 'n')) {
-      sel = Math.min(items.length - 1, sel + 1);
-      paint();
-      e.preventDefault();
-    } else if (e.key === 'ArrowUp' || (e.ctrlKey && e.key === 'p')) {
-      sel = Math.max(0, sel - 1);
-      paint();
-      e.preventDefault();
-    } else if (e.key === 'Enter') {
-      choose(sel);
-      e.preventDefault();
-    }
-  });
+  const move = listKeys(input, { sel: () => sel, count: () => items.length, select: (i) => { sel = i; paint(); }, enter: () => choose(sel) });
 
   const open = (initial = '') => {
+    if (box.open && !initial) return move(-1); // the palette's chord again: keep the query
     remote = [];
     input.value = initial;
     input.placeholder = pick ? 'Link to a section, file, thread… (# symbols, / text)' : (variant?.placeholder ?? 'Jump to a file, section, thread or command…');
@@ -232,6 +239,7 @@ export function mountPalette(app: ReviewApp, variantFor?: (app: ReviewApp, host:
     });
   };
   app.openPalette = open;
+  app.palettePrefixes = { commands: '>', symbols: '#', text: '/' };
   app.pickRef = () =>
     new Promise<string | null>((resolve) => {
       pick = resolve;

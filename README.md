@@ -6,7 +6,7 @@ docking panels, contents, a file tree, symbol search, anchored comment threads, 
 **review rounds** with the agent.
 
 ```
-┌ header: PR · round · ⌘K · pick · layout · theme · Send feedback ──────────────────────────┐
+┌ header: PR · round · ⌘P · pick · layout · theme · Send feedback ──────────────────────────┐
 │ Contents  │ Review (agent's HTML)                       ┊ │ Code (@pierre/diffs)           │
 │ Pinned    │   prose, Mermaid diagrams, widgets,       ┊ │   all files, split/unified,    │
 │───────────│   live <rr-code> snippets, rr: links        ┊ │   ws, +/− focus, wrap,         │
@@ -106,7 +106,7 @@ last commit on the PR that passed; while checks run it refreshes every 30 second
 
 | | |
 |---|---|
-| `⌘K` / `Ctrl K` | Go to anything (files, sections, threads, commands; `#` symbols, `/` search code) |
+| `⌘P` / `Ctrl P` (or `⌘K`) | Go to anything (files, sections, threads, slides, commands; `@` symbols, `#` threads, `>` commands, `/` search code) |
 | `g n` `g c` `g f` `g t` `g o` | Focus report / code / files / threads / contents |
 | `n` `p` or `]` `[` | Next / previous section (report) |
 | `j` `k`, `J` `K` / `] f` `[ f` | Next / previous change, file (code) |

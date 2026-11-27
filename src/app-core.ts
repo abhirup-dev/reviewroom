@@ -161,6 +161,9 @@ export class ReviewApp {
   activeFile = '';
   /** Set when the palette overlay mounts. */
   openPalette!: (initial?: string) => void;
+  /** Set when the palette overlay mounts: what to type first for each of its modes (the desktop's `#` is threads and
+   *  `@` symbols; the phone's `#` is symbols and it has no thread mode). */
+  palettePrefixes!: { commands: string; symbols: string; text: string; threads?: string };
   pickRef!: () => Promise<string | null>;
   readonly services: ReviewServices;
   private cleanups: (() => void)[] = [];
@@ -335,9 +338,7 @@ export class ReviewApp {
       const inDiff = this.files.some((f) => f.path === pick.path);
       this.bus.emit('reveal-code', { path: pick.path, side: 'head', start: pick.line, end: pick.line, view: inDiff ? 'diff' : 'file' });
     } else {
-      const word = symbolQuery(name).word;
-      this.commands.run('palette.symbols:' + word);
-      this.openPalette?.('#' + word);
+      this.openPalette?.((this.palettePrefixes?.symbols ?? '') + symbolQuery(name).word);
     }
     return hits;
   }

@@ -1,8 +1,8 @@
-import type { ChangedFile, Commit, DiffRange, ReviewMeta, SearchHit } from '../kernel/state/model.shared';
+import type { ChangedFile, Commit, DiffRange, ReviewMeta, SearchHit, SymbolSearch } from '../kernel/state/model.shared';
 import type { CodeProvider } from '../kernel/providers/contracts';
 
 interface CodeServiceDeps {
-  provider: () => Pick<CodeProvider, 'read' | 'search'>;
+  provider: () => Pick<CodeProvider, 'read' | 'search' | 'symbols'>;
   range: () => DiffRange;
   meta: () => Pick<ReviewMeta, 'base' | 'head'>;
   commits: () => readonly Pick<Commit, 'sha' | 'short' | 'subject'>[];
@@ -67,7 +67,14 @@ export function createCodeService(deps: CodeServiceDeps) {
     return hits.sort((a, b) => (a.kind === 'definition' ? -1 : 0) - (b.kind === 'definition' ? -1 : 0)).slice(0, 80);
   }
 
-  return { revFor, revOf, read, ranges, search };
+  /** Declarations across the repository at the range's head, ranked by the review (CodeProvider.symbols). An empty
+   *  query lists what the review touches. Null: the provider keeps no symbol index (a static or GitHub review). */
+  async function symbols(q: string, opts: { limit?: number; signal?: AbortSignal } = {}): Promise<SymbolSearch | null> {
+    const provider = deps.provider();
+    return provider.symbols ? provider.symbols(q, { range: deps.range(), ...opts }) : null;
+  }
+
+  return { revFor, revOf, read, ranges, search, symbols };
 }
 
 export type CodeService = ReturnType<typeof createCodeService>;
