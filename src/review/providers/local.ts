@@ -24,9 +24,9 @@ export class LocalProvider implements CodeProvider {
     const r = await fetch(`${this.api}/patch?base=${encodeURIComponent(range.base)}&head=${encodeURIComponent(range.head)}${ws ? '&ws=1' : ''}`);
     return r.ok ? r.text() : null;
   }
-  search(q: string, o: { rev: Rev; symbol?: boolean; limit?: number }) {
+  search(q: string, o: { rev: Rev; symbol?: boolean; limit?: number; signal?: AbortSignal }) {
     const p = new URLSearchParams({ q, rev: o.rev, symbol: o.symbol ? '1' : '', limit: String(o.limit ?? 50) });
-    return fetch(`${this.api}/search?${p}`).then(json);
+    return fetch(`${this.api}/search?${p}`, { signal: o.signal }).then(json);
   }
   symbols(q: string, o: { range: DiffRange; limit?: number; signal?: AbortSignal }) {
     const p = new URLSearchParams({ q, base: o.range.base, head: o.range.head, limit: String(o.limit ?? 100) });

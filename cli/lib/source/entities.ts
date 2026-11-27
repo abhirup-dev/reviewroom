@@ -30,10 +30,10 @@ export type EntityGraph = { entities: Map<string, CodeEntity>; callers: Map<stri
 export const semBinary = () =>
   path.join(path.dirname(Bun.resolveSync('@ataraxy-labs/sem/package.json', PKG)), 'vendor', process.platform === 'win32' ? 'sem.exe' : 'sem');
 
-// sem also emits prose and data (Markdown headings, YAML/JSON/TOML keys) and test cases named by their titles.
-// The palette lists declarations only.
+// sem also emits prose and data (Markdown headings, YAML/JSON/TOML keys), object-literal keys, re-exports and test
+// cases named by their titles. The palette lists declarations only.
 const DATA = /\.(md|markdown|mdx|json|jsonc|json5|ya?ml|toml|xml|svg|html?|txt|csv|ini|cfg|lock)$/i;
-const NOT_CODE = new Set(['heading', 'section', 'preamble', 'chunk', 'element', 'test', 'test_suite', 'test_hook']);
+const NOT_CODE = new Set(['heading', 'section', 'preamble', 'chunk', 'element', 'property', 'export', 'test', 'test_suite', 'test_hook']);
 const isCode = (e: z.infer<typeof Entity>) => !NOT_CODE.has(e.entityType) && !DATA.test(e.filePath);
 
 /** Parse `sem graph --json` output into the code-only graph. Exported for tests. */
@@ -41,7 +41,7 @@ export function parseGraph(json: string): EntityGraph {
   const g = Graph.parse(JSON.parse(json));
   const entities = new Map<string, CodeEntity>();
   for (const e of g.entities) if (isCode(e))
-    entities.set(e.id, { id: e.id, name: e.name, kind: e.entityType, path: e.filePath, line: Math.max(1, e.startLine), endLine: Math.max(1, e.startLine, e.endLine), ...(e.parentId && { parent: e.parentId }) });
+    entities.set(e.id, { id: e.id, name: e.name, kind: e.entityType, path: e.filePath.replaceAll('\\', '/'), line: Math.max(1, e.startLine), endLine: Math.max(1, e.startLine, e.endLine), ...(e.parentId && { parent: e.parentId }) });
   const callers = new Map<string, string[]>(), callees = new Map<string, string[]>();
   const add = (m: Map<string, string[]>, k: string, v: string) => (m.get(k) ?? m.set(k, []).get(k)!).push(v);
   for (const e of g.edges) {
@@ -57,26 +57,30 @@ async function runSem(root: string, scratch: string) {
   const env = {
     PATH: process.env.PATH ?? '', HOME: scratch, XDG_CONFIG_HOME: path.join(scratch, 'config'), XDG_CACHE_HOME: path.join(scratch, 'cache'),
     XDG_DATA_HOME: path.join(scratch, 'data'), SEM_CACHE_DIR: path.join(scratch, 'sem'), DO_NOT_TRACK: '1',
+    // Windows needs its system root to start a process; its profile and temp directories go to scratch too
+    ...(process.platform === 'win32' && { SystemRoot: process.env.SystemRoot ?? '', USERPROFILE: scratch, APPDATA: scratch, LOCALAPPDATA: scratch, TEMP: scratch, TMP: scratch }),
   };
   const { stdout } = await execute(semBinary(), ['graph', '--json'], { cwd: root, env, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024, timeout: 120_000 });
   return stdout;
 }
 
-const MAX = 4, WORKTREE_TTL = 10_000;
-const graphs = new Map<string, { at: number; graph: Promise<EntityGraph> }>();
+const MAX = 4, TTL = 30_000;
+type Entry = { graph: Promise<EntityGraph>; settled?: number; failed?: boolean };
+const graphs = new Map<string, Entry>();
+/** A run in flight is shared; a commit's graph is kept; a failure, or a working tree's graph, for TTL. */
+const fresh = (e: Entry, revision: string) => e.settled === undefined || (!e.failed && revision !== WORKTREE) || Date.now() - e.settled < TTL;
 
-/** The entity graph of `revision` (a commit, or the working tree). Cached per repository and revision; the working tree
- *  for a few seconds. Concurrent callers share one run. */
+/** The entity graph of `revision` (a commit, or the working tree), cached per repository and revision. */
 export function entityGraph(repo: string, revision: string): Promise<EntityGraph> {
   const key = repo + '\0' + revision, hit = graphs.get(key);
-  if (hit && (revision !== WORKTREE || Date.now() - hit.at < WORKTREE_TTL)) {
-    graphs.delete(key);
+  graphs.delete(key);
+  if (hit && fresh(hit, revision)) {
     graphs.set(key, hit); // most recently used last
     return hit.graph;
   }
-  const graph = withSnapshot(repo, revision, async (s) => parseGraph(await runSem(s.root, path.dirname(s.root))));
-  graphs.set(key, { at: Date.now(), graph });
-  graph.catch(() => graphs.get(key)?.graph === graph && graphs.delete(key));
+  const entry: Entry = { graph: withSnapshot(repo, revision, async (s) => parseGraph(await runSem(s.root, path.dirname(s.root)))) };
+  entry.graph.then(() => { entry.settled = Date.now(); }, () => { entry.settled = Date.now(); entry.failed = true; });
+  graphs.set(key, entry);
   while (graphs.size > MAX) graphs.delete(graphs.keys().next().value!);
-  return graph;
+  return entry.graph;
 }

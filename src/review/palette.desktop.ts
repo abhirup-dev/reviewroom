@@ -1,6 +1,6 @@
 // The desktop's palette (⌘P, ⌘K): go to anything in the review, or narrow it by a prefix (@ symbols, # threads,
 // > commands, / code text). Rows come from palette.ts; the phone keeps the shared palette (overlays.ts) and its variant.
-import { h, icon, icons, debounce, backdropCloses, avatarUrl, plural } from '../kernel/dom';
+import { h, icon, debounce, backdropCloses, avatarUrl, plural } from '../kernel/dom';
 import { CLAWD } from '../kernel/clawd';
 import { keyLabel } from '../kernel/commands';
 import { ensurePanel } from '../kernel/dock';
@@ -8,19 +8,18 @@ import { plainExcerpt } from '../kernel/markdown';
 import { parseRef } from '../kernel/refs/refs.shared';
 import type { SymbolTier } from '../kernel/state/model.shared';
 import type { ReviewApp } from '../app';
+import { defaultSide } from './files.shared';
 import { listKeys, reportSections } from './overlays';
-import { catalogue, parseQuery, PREFIXES, rank, symbolTargets, textTargets, type Mode, type Ranked, type Reveal } from './palette';
+import { byHeading, catalogue, KIND_ICON, parseQuery, PREFIXES, rank, symbolTargets, textTargets, type Mode, type Reveal, type Target } from './palette';
 
-type Kind = Ranked['kind'];
-const KIND_NAME: Record<Kind, string> = { command: 'Command', file: 'File', document: 'Document', section: 'Section', thread: 'Thread', slide: 'Walkthrough slide', symbol: 'Symbol', text: 'Code', link: 'Link' };
-const KIND_ICON: Record<Kind, keyof typeof icons> = { command: 'chevron', file: 'files', document: 'doc', section: 'section', thread: 'thread', slide: 'play', symbol: 'symbol', text: 'search', link: 'link' };
-const HEADING: Record<Kind, string> = { command: 'Commands', file: 'Files', document: 'Review', section: 'Sections', thread: 'Threads', slide: 'Walkthrough', symbol: 'Symbols', text: 'Code', link: 'Link' };
-// A symbol's kind (as sem names it) as a letter, coloured by family; the kind is also in the row's name
+const KIND_NAME: Record<Target['kind'], string> = { command: 'Command', file: 'File', document: 'Document', section: 'Section', thread: 'Thread', slide: 'Walkthrough slide', symbol: 'Symbol', text: 'Code', link: 'Link' };
+// A symbol's kind (as sem names it) as a letter, coloured by family; the kind is also in the row's name. A kind not
+// here gets a neutral dot: a first letter misleads (`s` for static reads as setter).
 type Family = 'fn' | 'type' | 'value';
 const GLYPH = new Map<string, [string, Family]>([
   ['function', ['ƒ', 'fn']], ['method', ['m', 'fn']], ['getter', ['g', 'fn']], ['setter', ['s', 'fn']], ['constructor', ['c', 'fn']],
-  ['class', ['C', 'type']], ['interface', ['I', 'type']], ['type', ['T', 'type']], ['struct', ['S', 'type']], ['enum', ['E', 'type']], ['trait', ['T', 'type']], ['module', ['M', 'type']], ['namespace', ['N', 'type']],
-  ['constant', ['K', 'value']], ['variable', ['v', 'value']], ['field', ['f', 'value']], ['property', ['p', 'value']], ['array', ['a', 'value']], ['object', ['o', 'value']],
+  ['class', ['C', 'type']], ['interface', ['I', 'type']], ['type', ['T', 'type']], ['struct', ['S', 'type']], ['enum', ['E', 'type']], ['trait', ['T', 'type']], ['impl', ['i', 'type']], ['module', ['M', 'type']], ['namespace', ['N', 'type']],
+  ['constant', ['K', 'value']], ['static', ['K', 'value']], ['variable', ['v', 'value']], ['field', ['f', 'value']],
 ]);
 /** Why a symbol ranks high, as a tag; the rest of the repository has none. */
 const TIER: Partial<Record<SymbolTier, [label: string, title: string]>> = {
@@ -33,29 +32,19 @@ const PREFIX_OF = Object.fromEntries(PREFIXES.map(([p, m]) => [m, p])) as Record
 const isRemote = (m: Mode) => m === 'symbols' || m === 'text';
 
 /** The row's leading mark: who wrote it, what file type, which symbol kind. */
-function rowMark(it: Ranked): HTMLElement {
+function rowMark(it: Target): HTMLElement {
   const o = it.origin;
   if (o?.kind === 'github')
     return h('span', { class: 'rr-palette__kind', title: o.login ?? 'GitHub' }, o.avatar ? h('img', { class: 'rr-palette__avatar', src: avatarUrl(o.avatar, 36), alt: '', loading: 'lazy' }) : icon('github', 14));
   if (o?.kind === 'agent') return h('span', { class: 'rr-palette__kind', title: 'With the agent' }, h('img', { class: 'rr-palette__avatar rr-palette__avatar--agent', src: CLAWD, alt: '' }));
   if (o?.kind === 'review') return h('span', { class: 'rr-palette__kind rr-palette__kind--mark', title: 'Review document' }, 'rr');
   if (it.kind === 'symbol') {
-    const [g, fam] = GLYPH.get(it.symbolKind ?? '') ?? [it.symbolKind?.[0] ?? '•', 'value'];
+    const [g, fam] = GLYPH.get(it.symbolKind ?? '') ?? ['•', 'value'];
     return h('span', { class: `rr-palette__kind rr-palette__kind--sym rr-palette__kind--${fam}`, title: it.symbolKind }, g);
   }
   if (it.kind === 'file' && it.lang) return h('span', { class: 'rr-palette__kind rr-palette__kind--lang', title: '.' + it.lang }, it.lang.slice(0, 4));
   return h('span', { class: `rr-palette__kind rr-palette__kind--${it.kind}` }, icon(KIND_ICON[it.kind], 12));
 }
-
-/** Rows under headings (a command's group, else its kind), groups in the order their best row ranks. */
-const byHeading = (rows: Ranked[]): [string, Ranked[]][] => {
-  const groups = new Map<string, Ranked[]>();
-  for (const it of rows) {
-    const g = (it.kind === 'command' && it.detail) || HEADING[it.kind];
-    groups.set(g, [...(groups.get(g) ?? []), it]);
-  }
-  return [...groups];
-};
 
 export function mountDesktopPalette(app: ReviewApp) {
   const input = h('input', { class: 'rr-palette__input', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'rr-palette-list', 'aria-label': 'Go to anything', autocomplete: 'off', spellcheck: 'false' });
@@ -66,11 +55,11 @@ export function mountDesktopPalette(app: ReviewApp) {
   // Esc and the backdrop close it too, without a pick
   const box = h('dialog', { class: 'rr-palette', 'aria-label': 'Go to anything', onmousedown: backdropCloses, onclose: () => close() }, input, modes, notice, list, hint);
   document.body.append(box);
-  let items: Ranked[] = [];
+  let items: Target[] = [];
   let sel = 0;
   let pick: ((ref: string | null) => void) | null = null;
   // server results (symbols, code text) for the query `remoteFor`; a newer query aborts the older request
-  let remote: Ranked[] = [];
+  let remote: Target[] = [];
   let remoteFor = '';
   let note = '';
   let ctl: AbortController | undefined;
@@ -89,7 +78,7 @@ export function mountDesktopPalette(app: ReviewApp) {
     reveal: (path, line, view) => app.bus.emit('reveal-code', { path, side: 'head', start: line, end: line, view }),
   };
 
-  const local = (q: string): Ranked[] => {
+  const local = (q: string): Target[] => {
     const { mode, text } = parseQuery(q);
     const desc = app.github?.description;
     const found = rank(
@@ -106,6 +95,7 @@ export function mountDesktopPalette(app: ReviewApp) {
           description: desc ? { login: desc.login, avatar: desc.avatar } : null,
           plain: (md) => plainExcerpt(md, 4000),
           open: (ref) => void app.open(ref),
+          openFile: (f) => app.bus.emit('reveal-code', { path: f.path, side: defaultSide(f) }),
           showReport: () => ensurePanel(app, 'narrative'),
         },
         mode,
@@ -118,9 +108,13 @@ export function mountDesktopPalette(app: ReviewApp) {
   };
 
   /** Symbols for `text` (empty: what the review touches), and a line saying what the list is or why it's empty. */
-  const findSymbols = async (text: string, signal: AbortSignal): Promise<[Ranked[], string]> => {
-    const res = await app.services.code.symbols(text, { limit: 100, signal });
-    if (!res) return [[], 'Symbols need the local reviewroom server: this review has no symbol index.'];
+  const findSymbols = async (text: string, signal: AbortSignal): Promise<[Target[], string]> => {
+    const res = await app.services.code.symbols(text, { limit: 60, signal });
+    // no symbol index (a static or GitHub review): the code search's definitions-first hits, as before ⌘P
+    if (!res) {
+      const rows = text ? textTargets((await app.services.code.search(text, true, signal)).slice(0, 40), at) : [];
+      return [rows, rows.length ? '' : text ? 'No matches.' : 'This review has no symbol index: type a name to search the code.'];
+    }
     if (res.error) return [[], 'Could not index the repository’s symbols: ' + res.error];
     const total = Object.values(res.tiers).reduce((a, b) => a + b, 0);
     const rows = symbolTargets(res.symbols, at);
@@ -130,14 +124,15 @@ export function mountDesktopPalette(app: ReviewApp) {
   };
 
   const searchRemote = debounce(async (q: string, id: number) => {
+    if (id !== reqId || !box.open) return; // the query changed, or the palette closed, while this waited
     const { mode, text } = parseQuery(q);
     const key = app.range.key;
     const c = (ctl = new AbortController());
-    let rows: Ranked[] = [];
+    let rows: Target[] = [];
     let msg = '';
     try {
       if (mode === 'symbols') [rows, msg] = await findSymbols(text, c.signal);
-      else if (text.length >= 2) rows = textTargets((await app.services.code.search(text)).slice(0, 40), at);
+      else if (text.length >= 2) rows = textTargets((await app.services.code.search(text, false, c.signal)).slice(0, 40), at);
       else msg = 'Type to search the code…';
     } catch (e) {
       if (c.signal.aborted) return;
@@ -151,7 +146,7 @@ export function mountDesktopPalette(app: ReviewApp) {
     paint();
   }, 160);
 
-  const row = (it: Ranked, n: number) => {
+  const row = (it: Target, n: number) => {
     const tier = it.tier && TIER[it.tier];
     // a command's heading says what it is: no mark, no group beside it
     const command = it.kind === 'command';
@@ -163,7 +158,7 @@ export function mountDesktopPalette(app: ReviewApp) {
         role: 'option',
         'aria-selected': String(n === sel),
         'aria-label': [KIND_NAME[it.kind] + (it.symbolKind ? ` (${it.symbolKind})` : ''), it.label, it.detail, tier?.[0]].filter(Boolean).join(', '),
-        onmousemove: () => n !== sel && ((sel = n), paint()),
+        onmousemove: () => n !== sel && select(n),
         onclick: () => choose(n),
       },
       command ? null : rowMark(it),
@@ -179,9 +174,10 @@ export function mountDesktopPalette(app: ReviewApp) {
     const { mode, text } = parseQuery(q);
     const remoteMode = isRemote(mode);
     const waiting = remoteMode && remoteFor !== q;
-    const found = (remoteMode ? remote : local(q)).filter((i) => !pick || i.ref).slice(0, 60);
+    // the server's rows belong to the query they answer: none (not stale ones) while a newer one is pending
+    const found = (remoteMode ? (waiting ? [] : remote) : local(q)).filter((i) => !pick || i.ref).slice(0, 60);
     // everything, and commands, under headings; one kind (and the server's order) without
-    const groups: [string, Ranked[]][] = mode === 'all' || mode === 'commands' ? byHeading(found) : [['', found]];
+    const groups: [string, Target[]][] = mode === 'all' || mode === 'commands' ? byHeading(found) : [['', found]];
     items = groups.flatMap(([, g]) => g);
     sel = Math.min(sel, Math.max(0, items.length - 1));
     let n = 0;
@@ -231,7 +227,18 @@ export function mountDesktopPalette(app: ReviewApp) {
 
   input.addEventListener('input', update);
 
-  const move = listKeys(input, { count: () => items.length, enter: () => choose(sel), sel: () => sel, select: (i) => { sel = i; paint(); } });
+  /** Moves the selection without repainting (painting recomputes the rows). */
+  const select = (i: number) => {
+    sel = i;
+    list.querySelectorAll('.rr-palette__item').forEach((el) => {
+      const on = el.id === 'rr-palette-opt-' + i;
+      el.classList.toggle('is-sel', on);
+      el.setAttribute('aria-selected', String(on));
+    });
+    input.setAttribute('aria-activedescendant', items.length ? 'rr-palette-opt-' + i : '');
+    list.querySelector('.is-sel')?.scrollIntoView({ block: 'nearest' });
+  };
+  const move = listKeys(input, { count: () => items.length, enter: () => choose(sel), sel: () => sel, select });
 
   const open = (initial = '') => {
     if (box.open && !initial) return move(-1); // ⌘P again, or Ctrl+P ("up") off a Mac: keep the query

@@ -1,11 +1,12 @@
 // What the desktop's palette (⌘P) can jump to: typed targets gathered from the review, its prefix modes and ranking.
-// No DOM: the overlay (palette.view.ts) renders these rows and runs them.
+// No DOM: the overlay (palette.desktop.ts) renders these rows and runs them; the phone's palette shares the headings.
 import { single } from 'fuzzysort';
 import { formatRef, PR_DESCRIPTION } from '../kernel/refs/refs.shared';
 import type { ChangedFile, CodeSymbol, SearchHit, SymbolTier, Thread } from '../kernel/state/model.shared';
 import type { Anchor } from '../kernel/state/schema.shared';
 import type { Command } from '../kernel/commands';
 import type { Walkthrough } from '../slides/model.shared';
+import type { icons } from '../kernel/dom';
 
 export type Mode = 'all' | 'symbols' | 'threads' | 'commands' | 'text';
 /** Typed first, a prefix narrows the palette to one mode. `#` was symbols before ⌘P; it is threads now. */
@@ -41,6 +42,20 @@ export interface Target {
 }
 export type Ranked = Target & { score: number };
 
+type Kind = Target['kind'];
+export const KIND_ICON: Record<Kind, keyof typeof icons> = { command: 'chevron', file: 'files', document: 'doc', section: 'section', thread: 'thread', slide: 'play', symbol: 'symbol', text: 'search', link: 'link' };
+export const HEADING: Record<Kind, string> = { command: 'Commands', file: 'Files', document: 'Review', section: 'Sections', thread: 'Threads', slide: 'Walkthrough', symbol: 'Symbols', text: 'Code', link: 'Link' };
+
+/** Rows under headings (a command's group, else its kind), groups in the order their best row ranks. */
+export function byHeading<T extends { kind: Kind; detail?: string }>(rows: T[]): [string, T[]][] {
+  const groups = new Map<string, T[]>();
+  for (const it of rows) {
+    const g = (it.kind === 'command' && it.detail) || HEADING[it.kind];
+    groups.set(g, [...(groups.get(g) ?? []), it]);
+  }
+  return [...groups];
+}
+
 const words = (q: string) => q.toLowerCase().split(/\s+/).filter(Boolean);
 
 /** Best first; ties keep catalogue order. Empty text keeps everything in order. */
@@ -72,11 +87,17 @@ export interface Sources {
   /** Markdown (a message) as one line of plain text. */
   plain(markdown: string): string;
   open(ref: string): void;
+  /** A changed file, opened by path (not by rr: link: a path may hold an `@`). */
+  openFile(file: Pick<ChangedFile, 'path' | 'status'>): void;
   showReport(): void;
 }
 
 const excerpt = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
-const ext = (path: string) => (path.includes('.') ? path.split('.').pop()!.toLowerCase() : '');
+/** The basename's extension; none for a dotfile (`.gitignore`). */
+const ext = (path: string) => {
+  const base = path.slice(path.lastIndexOf('/') + 1);
+  return base.lastIndexOf('.') > 0 ? base.slice(base.lastIndexOf('.') + 1).toLowerCase() : '';
+};
 /** A slide's HTML as plain text. */
 const htmlText = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 
@@ -91,7 +112,8 @@ function contentTargets(src: Sources): Target[] {
   for (const f of src.files) {
     const ref = formatRef({ type: 'code', path: f.path, rev: f.status === 'deleted' ? 'base' : 'head' });
     const dir = f.path.includes('/') ? f.path.slice(0, f.path.lastIndexOf('/')) : '';
-    out.push({ kind: 'file', label: f.path.split('/').pop()!, detail: dir + (f.status === 'added' || f.status === 'deleted' ? ` · ${f.status}` : ''), hay: f.path, ref, lang: ext(f.path), run: go(ref) });
+    const status = f.status === 'added' || f.status === 'deleted' ? f.status : '';
+    out.push({ kind: 'file', label: f.path.split('/').pop()!, detail: [dir, status].filter(Boolean).join(' · '), hay: f.path, ref, lang: ext(f.path), run: () => src.openFile(f) });
   }
   for (const s of src.sections) {
     const ref = formatRef({ type: 'doc', id: s.id });
@@ -143,8 +165,8 @@ const codeRef = (at: Reveal, path: string, start: number, end?: number) => forma
 const revealAt = (at: Reveal, path: string, line: number) => () => at.reveal(path, line, at.inDiff(path) ? 'diff' : 'file');
 
 /** Rows for a symbol search, in the server's order (closest to the review first, then by match). */
-export function symbolTargets(symbols: readonly CodeSymbol[], at: Reveal): Ranked[] {
-  return symbols.map((s, i) => ({
+export function symbolTargets(symbols: readonly CodeSymbol[], at: Reveal): Target[] {
+  return symbols.map((s) => ({
     kind: 'symbol',
     label: s.name,
     detail: [s.container, `${s.path}:${s.line}`].filter(Boolean).join(' · '),
@@ -153,20 +175,18 @@ export function symbolTargets(symbols: readonly CodeSymbol[], at: Reveal): Ranke
     lang: ext(s.path),
     symbolKind: s.kind,
     tier: s.tier,
-    score: 1000 - i,
     run: revealAt(at, s.path, s.line),
   }));
 }
 
 /** Rows for a code text search, in the server's order. */
-export function textTargets(hits: readonly SearchHit[], at: Reveal): Ranked[] {
-  return hits.map((hit, i) => ({
+export function textTargets(hits: readonly SearchHit[], at: Reveal): Target[] {
+  return hits.map((hit) => ({
     kind: 'text',
     label: hit.text.slice(0, 120),
     detail: `${hit.path}:${hit.line}${hit.kind === 'definition' ? ' · definition' : ''}${at.inDiff(hit.path) ? '' : ' · outside diff'}`,
     hay: hit.text,
     ref: codeRef(at, hit.path, hit.line),
-    score: 100 - i,
     run: revealAt(at, hit.path, hit.line),
   }));
 }

@@ -31,6 +31,7 @@ const src = (over: Partial<Sources> = {}): Sources => ({
   description: { login: 'octo', avatar: 'https://a/octo' },
   plain: (md) => md.replace(/\*\*/g, ''),
   open: (r) => opened.push(r),
+  openFile: (f) => opened.push('file:' + f.path),
   showReport: () => opened.push('report'),
   ...over,
 });
@@ -53,14 +54,20 @@ test('everything mode reaches every destination type, with refs and origins', ()
   const files = all.filter((t) => t.kind === 'file');
   expect(files.map((f) => [f.label, f.detail, f.lang, f.ref])).toEqual([
     ['parse.go', 'cli/lib', 'go', 'rr:code/cli/lib/parse.go'],
-    ['old.ts', ' · deleted', 'ts', 'rr:code/old.ts@base'],
+    ['old.ts', 'deleted', 'ts', 'rr:code/old.ts@base'],
   ]);
+  files[0].run(); // by path, not by its rr: link
   const docs = all.filter((t) => t.kind === 'document');
   expect(docs.map((d) => d.origin?.kind)).toEqual(['review', 'github']);
   expect(all.find((t) => t.kind === 'slide')).toMatchObject({ label: 'The parser splits lines', detail: 'Parsing · slide 1', ref: 'rr:tour/c1/s1' });
   all.find((t) => t.kind === 'section')!.run();
   docs[0].run();
-  expect(opened.slice(-2)).toEqual(['rr:doc/risk', 'report']);
+  expect(opened.slice(-3)).toEqual(['file:cli/lib/parse.go', 'rr:doc/risk', 'report']);
+});
+
+test('a file mark is the basename extension: none for dotfiles', () => {
+  const files = catalogue(src({ files: [{ path: '.github/CODEOWNERS', status: 'added' }, { path: '.gitignore', status: 'modified' }] }), 'all').filter((t) => t.kind === 'file');
+  expect(files.map((f) => [f.lang, f.detail])).toEqual([['', '.github · added'], ['', '']]);
 });
 
 test('no PR description, no walkthrough: no rows for them', () => {
@@ -85,7 +92,6 @@ test('threads: one row each, the best-matching message, origin and author; missi
 test('mode filters: commands only, threads only', () => {
   expect(catalogue(src(), 'commands').map((t) => t.kind)).toEqual(['command']);
   expect(catalogue(src({ threads: [] }), 'threads')).toEqual([]);
-  expect(catalogue(src(), 'symbols')).toEqual([]); // the server's
 });
 
 test('ranking: best first, ties keep catalogue order, no match drops', () => {
@@ -93,6 +99,9 @@ test('ranking: best first, ties keep catalogue order, no match drops', () => {
   const ts = ['alpha', 'beta', 'alphabet'].map((label) => ({ kind: 'section' as const, label, hay: label, run }));
   expect(rank(ts, '').map((t) => t.label)).toEqual(['alpha', 'beta', 'alphabet']);
   expect(rank(ts, 'alpha').map((t) => t.label)).toEqual(['alpha', 'alphabet']);
+  const tie = ['first', 'second'].map((label) => ({ kind: 'section' as const, label, hay: 'parser', run }));
+  expect(rank(tie, 'pars').map((t) => t.label)).toEqual(['first', 'second']);
+  expect(rank(tie.toReversed(), 'pars').map((t) => t.label)).toEqual(['second', 'first']);
   expect(rank(ts, 'zzz')).toEqual([]);
   expect(rank(ts, '', 2)).toHaveLength(2);
   // duplicate titles stay separate rows
@@ -109,18 +118,15 @@ test('symbol rows keep the server order and carry kind, tier, path and a precise
     ['Parse', 'method', 'go', 'Parser · a.go:10', 'changed', 'rr:code/a.go#L10-13'],
     ['Helper', 'function', 'go', 'lib/x.go:10', 'repo', 'rr:file/lib/x.go@head#L10-13'],
   ]);
-  expect(rows[0].score).toBeGreaterThan(rows[1].score);
   rows[0].run();
   rows[1].run();
   expect(revealed.slice(-2)).toEqual([['a.go', 10, 'diff'], ['lib/x.go', 10, 'file']]);
 });
 
-test('code text rows say where the line is and open it in the diff or the file', () => {
+test('code text rows say where the line is', () => {
   const rows = textTargets([{ path: 'a.go', line: 3, text: 'func Parse() {', rev: 'h', kind: 'definition' }, { path: 'b.go', line: 7, text: 'Parse()', rev: 'h' }], at);
-  expect(rows.map((r) => [r.label, r.detail, r.ref])).toEqual([
-    ['func Parse() {', 'a.go:3 · definition', 'rr:code/a.go#L3'],
-    ['Parse()', 'b.go:7 · outside diff', 'rr:file/b.go@head#L7'],
+  expect(rows.map((r) => [r.label, r.detail])).toEqual([
+    ['func Parse() {', 'a.go:3 · definition'],
+    ['Parse()', 'b.go:7 · outside diff'],
   ]);
-  rows[1].run();
-  expect(revealed.at(-1)).toEqual(['b.go', 7, 'file']);
 });

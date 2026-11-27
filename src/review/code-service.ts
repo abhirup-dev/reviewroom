@@ -41,13 +41,14 @@ export function createCodeService(deps: CodeServiceDeps) {
     return [all, ...deps.commits().map((c) => ({ base: c.sha + '^', head: c.sha, label: `${c.short} · ${c.subject}`, key: c.sha }))];
   }
 
-  async function search(q: string, symbol = false): Promise<SearchHit[]> {
+  async function search(q: string, symbol = false, signal?: AbortSignal): Promise<SearchHit[]> {
     const rev = deps.range().head;
     const provider = deps.provider();
     if (provider.search) {
       try {
-        return await provider.search(q, { rev, symbol, limit: 60 });
+        return await provider.search(q, { rev, symbol, limit: 60, signal });
       } catch (e) {
+        if (signal?.aborted) throw e;
         console.warn('provider search failed, falling back to changed files', e);
       }
     }

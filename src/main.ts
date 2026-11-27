@@ -218,7 +218,7 @@ export async function boot(root: HTMLElement | null = document.querySelector('rr
   mountToasts(app);
   mountTooltips(app);
   if (ui.mountPalette) ui.mountPalette(app);
-  else mountPalette(app, ui.palette);
+  else if (ui.palette) mountPalette(app, ui.palette);
   mountSelectionRelease(app);
   ui.selection?.(app);
   mountHoverCards(app);

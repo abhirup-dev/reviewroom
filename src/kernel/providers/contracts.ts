@@ -14,7 +14,7 @@ export interface CodeProvider {
   /** The range's unified diff (git format), so files render from their hunks and are read only when expanded. Null: read them. */
   patch?(range: DiffRange, ignoreWhitespace: boolean): Promise<string | null>;
   /** Text search at a revision. symbol=true biases to definitions. Optional: the shell falls back to searching loaded files. */
-  search?(query: string, opts: { rev: Rev; symbol?: boolean; limit?: number }): Promise<SearchHit[]>;
+  search?(query: string, opts: { rev: Rev; symbol?: boolean; limit?: number; signal?: AbortSignal }): Promise<SearchHit[]>;
   /** Declarations across the repository at the range's head, ranked: changed, then documented by the review, then within
    *  two calls of those, then the rest. Optional: without it the palette has no symbol mode. */
   symbols?(query: string, opts: { range: DiffRange; limit?: number; signal?: AbortSignal }): Promise<SymbolSearch>;

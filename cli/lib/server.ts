@@ -164,6 +164,7 @@ function symbolRoute(app: Hono, repo: string, prov: Provider, dir: string) {
   const reviewFile = path.join(dir, REPORT_FILE);
   const symbols = reviewSymbols({
     repo, patch: (b, h) => prov.patch(b, h, false),
+    added: (b, h) => prov.files(b, h).filter((f) => f.status === 'added').map((f) => f.path),
     resolve: (rev) => (rev === WORKTREE ? rev : git(['rev-parse', checkRev(rev)], repo).trim()),
     refs: () => {
       const w = readWalkthrough(dir), html = fs.existsSync(reviewFile) ? fs.readFileSync(reviewFile, 'utf8') : '';

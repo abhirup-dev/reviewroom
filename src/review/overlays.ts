@@ -10,6 +10,7 @@ import { renderPreview } from './previews';
 import { defaultSide } from './files.shared';
 import { formatRef, parseRef } from '../kernel/refs/refs.shared';
 import { menuItem, popMenu } from '../kernel/menus';
+import { byHeading, KIND_ICON } from './palette';
 
 export interface PaletteItem {
   kind: 'command' | 'file' | 'section' | 'thread' | 'symbol' | 'text' | 'link';
@@ -35,9 +36,9 @@ export interface PaletteHost {
   refresh: () => void;
 }
 
-/** A presentation's palette (rr-486.12). Without one the best matches, grouped by kind (the desktop has its own,
- *  palette.desktop.ts). A variant browses: outside pick and the typed modes (> # /) the palette also searches symbols
- *  as you type, and the variant lays out the results. */
+/** A presentation's palette (rr-486.12): the phone's search (the desktop has its own, palette.desktop.ts). A variant
+ *  browses: outside pick and the typed modes (> # /) the palette also searches symbols as you type, and the variant
+ *  lays out the results. */
 export interface PaletteVariant {
   /** Above the list: the input inside the variant's own field, then anything between them. */
   top: HTMLElement[];
@@ -51,19 +52,6 @@ export interface PaletteVariant {
   opened(): void;
   closed(): void;
 }
-
-const KIND_ICON: Record<Item['kind'], IconName> = { command: 'chevron', file: 'files', section: 'section', thread: 'thread', symbol: 'symbol', text: 'search', link: 'link' };
-const KIND_GROUP: Record<Item['kind'], string> = { command: 'Commands', file: 'Files', section: 'Sections', thread: 'Threads', symbol: 'Symbols', text: 'Code', link: 'Link' };
-/** The desktop's list: the best matches under headings (a command's group, else its kind), groups in the order their
- *  best match ranks. */
-const byHeading = (all: Item[]): PaletteGroup[] => {
-  const groups = new Map<string, Item[]>();
-  for (const it of all.slice(0, 60)) {
-    const g = (it.kind === 'command' && it.detail) || KIND_GROUP[it.kind];
-    groups.set(g, [...(groups.get(g) ?? []), it]);
-  }
-  return [...groups];
-};
 
 /** A palette's list keys on its input: ↓ ↑ (and ⌃N ⌃P) move the selection, ↵ runs it. Returns the move, for the
  *  palette's own chord pressed again while it is open (Ctrl+P is also "up" off a Mac, and the registry takes it first). */
@@ -88,7 +76,7 @@ export const reportSections = (app: ReviewApp) =>
 // ================================================================ palette
 /** The shared palette: a presentation's variant (the phone's search) around it. The desktop has its own,
  *  palette.desktop.ts. */
-export function mountPalette(app: ReviewApp, variantFor?: (app: ReviewApp, host: PaletteHost) => PaletteVariant) {
+export function mountPalette(app: ReviewApp, variantFor: (app: ReviewApp, host: PaletteHost) => PaletteVariant) {
   const input = h('input', { class: 'rr-palette__input', placeholder: '', 'aria-label': 'Command palette', autocomplete: 'off', spellcheck: 'false' });
   const list = h('div', { class: 'rr-palette__list', role: 'listbox' });
   const hint = h('div', { class: 'rr-palette__hint' });
@@ -97,15 +85,15 @@ export function mountPalette(app: ReviewApp, variantFor?: (app: ReviewApp, host:
   let pick: ((ref: string | null) => void) | null = null;
   let remote: Item[] = [];
   let reqId = 0;
-  const variant = variantFor?.(app, { input, close: () => close(), refresh: () => { sel = 0; paint(); input.focus(); } });
+  const variant = variantFor(app, { input, close: () => close(), refresh: () => { sel = 0; paint(); input.focus(); } });
   // Esc and the backdrop close it too, without a pick (a variant may add its own way out: the phone's Back)
-  const box = h('dialog', { class: 'rr-palette', 'aria-label': 'Command palette', onmousedown: backdropCloses, onclose: () => close() }, ...(variant?.top ?? [input]), list, hint);
+  const box = h('dialog', { class: 'rr-palette', 'aria-label': 'Command palette', onmousedown: backdropCloses, onclose: () => close() }, ...variant.top, list, hint);
   document.body.append(box);
 
   const close = (result: string | null = null) => {
     const p = pick;
     pick = null;
-    variant?.closed();
+    variant.closed();
     box.close();
     p?.(result);
   };
@@ -170,14 +158,13 @@ export function mountPalette(app: ReviewApp, variantFor?: (app: ReviewApp, host:
   }, 160);
 
   /** Browsing a variant's results: outside pick and the typed modes (> # /). */
-  const browsing = () => !!variant && !pick && !/^[>#/]/.test(input.value);
+  const browsing = () => !pick && !/^[>#/]/.test(input.value);
   let groups: PaletteGroup[] = [];
-  const plainCommand = (it: Item) => !variant && it.kind === 'command';
 
   const paint = () => {
     const q = input.value;
     const all = [...(/^[#/]/.test(q) || browsing() ? remote : []), ...local(q)].filter((i) => !pick || i.ref).sort((a, b) => b.score - a.score);
-    groups = variant?.paint(all, q, browsing()) ?? byHeading(all);
+    groups = variant.paint(all, q, browsing()) ?? byHeading(all.slice(0, 60));
     items = groups.flatMap(([, g]) => g);
     sel = Math.min(sel, Math.max(0, items.length - 1));
     let i = 0;
@@ -189,10 +176,9 @@ export function mountPalette(app: ReviewApp, variantFor?: (app: ReviewApp, host:
           return h(
             'div',
             { class: 'rr-palette__item' + (n === sel ? ' is-sel' : ''), role: 'option', 'aria-selected': String(n === sel), onmousemove: () => n !== sel && ((sel = n), paint()), onclick: () => choose(n) },
-            // on the desktop a command's heading says what it is: no kind tile, no group beside it
-            plainCommand(it) ? null : h('span', { class: `rr-palette__kind rr-palette__kind--${it.kind}` }, icon(groupIcon ?? KIND_ICON[it.kind], variant?.iconSize ?? 12)),
+            h('span', { class: `rr-palette__kind rr-palette__kind--${it.kind}` }, icon(groupIcon ?? KIND_ICON[it.kind], variant.iconSize)),
             h('span', { class: 'rr-palette__label' }, it.label),
-            it.detail && !plainCommand(it) ? h('span', { class: 'rr-palette__detail' }, it.detail) : null,
+            it.detail ? h('span', { class: 'rr-palette__detail' }, it.detail) : null,
             it.keys?.length ? h('kbd', null, keyLabel(it.keys[0])) : null,
           );
         }),
@@ -212,7 +198,7 @@ export function mountPalette(app: ReviewApp, variantFor?: (app: ReviewApp, host:
     if (!it) return;
     if (pick) return close(it.ref ?? null);
     close();
-    variant?.ran(it);
+    variant.ran(it);
     it.run();
   };
 
@@ -228,9 +214,9 @@ export function mountPalette(app: ReviewApp, variantFor?: (app: ReviewApp, host:
     if (box.open && !initial) return move(-1); // the palette's chord again: keep the query
     remote = [];
     input.value = initial;
-    input.placeholder = pick ? 'Link to a section, file, thread… (# symbols, / text)' : (variant?.placeholder ?? 'Jump to a file, section, thread or command…');
+    input.placeholder = pick ? 'Link to a section, file, thread… (# symbols, / text)' : variant.placeholder;
     if (!box.open) box.showModal();
-    variant?.opened();
+    variant.opened();
     paint();
     if (/^[#/]/.test(initial)) searchRemote(initial);
     requestAnimationFrame(() => {
@@ -245,7 +231,7 @@ export function mountPalette(app: ReviewApp, variantFor?: (app: ReviewApp, host:
       pick = resolve;
       open();
     });
-  app.onDispose(() => { pick?.(null); variant?.closed(); box.remove(); });
+  app.onDispose(() => { pick?.(null); variant.closed(); box.remove(); });
   return { open };
 }
 

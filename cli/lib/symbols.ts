@@ -12,34 +12,57 @@ const ORDER: SymbolTier[] = ['changed', 'documented', 'nearby', 'repo'];
 // Closeness to the review nudges the fuzzy score; a much better name match still wins.
 const BONUS: Record<SymbolTier, number> = { changed: 0.15, documented: 0.1, nearby: 0.05, repo: 0 };
 
-/** Head-side line spans each file's hunks touch, from a unified diff (git format). A pure deletion marks the line
- *  it follows. Deleted files have no head side. */
+/** A path as git prints it in a diff header: C-quoted when it holds `"`, `\` or control characters, and followed by
+ *  a tab when it holds a space. */
+function headerPath(raw: string) {
+  const p = raw.replace(/\t$/, '');
+  if (!p.startsWith('"')) return p;
+  const esc: Record<string, number> = { n: 10, t: 9, r: 13, '"': 34, '\\': 92 }, bytes: number[] = [];
+  for (let i = 1; i < p.length - 1; i++) {
+    const oct = p[i] === '\\' && /^[0-7]{3}/.exec(p.slice(i + 1));
+    if (oct) { bytes.push(parseInt(oct[0], 8)); i += 3; }
+    else if (p[i] === '\\') { i++; bytes.push(esc[p[i]] ?? p.charCodeAt(i)); }
+    else bytes.push(...Buffer.from(p[i]));
+  }
+  return Buffer.from(bytes).toString('utf8');
+}
+
+/** Head-side lines each file's hunks add, or delete at, from a unified diff (git format); context lines don't count.
+ *  A deletion marks the head line now in its place. Deleted files have no head side. */
 export function changedSpans(patch: string): Spans {
   const out: Spans = new Map();
-  let file: string | null = null;
-  for (const line of patch.split('\n')) {
-    if (line.startsWith('+++ ')) {
-      const p = line.slice(4).replace(/^"(.*)"$/, '$1');
+  let file: string | null = null, line = 0, oldLeft = 0, newLeft = 0;
+  const mark = (n: number) => {
+    if (!file) return;
+    const spans = out.get(file) ?? out.set(file, []).get(file)!, last = spans.at(-1);
+    if (last && n <= last[1] + 1) last[1] = Math.max(last[1], n);
+    else spans.push([n, n]);
+  };
+  for (const raw of patch.split('\n')) {
+    if (oldLeft > 0 || newLeft > 0) { // a hunk body: `+++` or `@@` here is content
+      if (raw[0] === '+') { mark(line++); newLeft--; }
+      else if (raw[0] === '-') { mark(Math.max(1, line)); oldLeft--; }
+      else if (raw[0] !== '\\') { line++; oldLeft--; newLeft--; }
+      continue;
+    }
+    if (raw.startsWith('+++ ')) {
+      const p = headerPath(raw.slice(4));
       file = p === '/dev/null' ? null : p.replace(/^b\//, '');
       continue;
     }
-    const m = file && /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(line);
-    if (!m || !file) continue;
-    const start = +m[1], n = m[2] === undefined ? 1 : +m[2];
-    (out.get(file) ?? out.set(file, []).get(file)!).push([Math.max(1, start), Math.max(1, start + Math.max(n, 1) - 1)]);
+    const m = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(raw);
+    if (m) { oldLeft = m[1] === undefined ? 1 : +m[1]; line = +m[2]; newLeft = m[3] === undefined ? 1 : +m[3]; }
   }
   return out;
 }
 
 const overlaps = (e: CodeEntity, [s, t]: [number, number]) => e.line <= t && e.endLine >= s;
 
-/** The entities a line range points at: those inside it, else the innermost one containing its first line. */
+/** The entities a line range points at: those inside it, else the innermost one it overlaps. */
 function inRange(byPath: Map<string, CodeEntity[]>, path: string, start: number, end: number): CodeEntity[] {
   const here = byPath.get(path) ?? [];
   const inside = here.filter((e) => e.line >= start && e.endLine <= end);
-  if (inside.length) return inside;
-  const around = here.filter((e) => e.line <= start && e.endLine >= start).sort((a, b) => a.endLine - a.line - (b.endLine - b.line));
-  return around.slice(0, 1);
+  return inside.length ? inside : here.filter((e) => overlaps(e, [start, end])).sort((a, b) => a.endLine - a.line - (b.endLine - b.line)).slice(0, 1);
 }
 
 /** The entities an `rr:sym` name declares, narrowed by its path or owner like the link checker narrows hits. */
@@ -50,8 +73,8 @@ function named(graph: EntityGraph, byName: Map<string, CodeEntity[]>, name: stri
     (!owner || (e.parent && graph.entities.get(e.parent)?.name === owner) || e.path.split('/').includes(owner)));
 }
 
-/** Each entity's tier. `refs`: the review's rr: links; links to the base side point at code that is gone at head. */
-export function tierSymbols(graph: EntityGraph, changed: Spans, refs: readonly string[], baseRevs: ReadonlySet<string>): Map<string, SymbolTier> {
+/** Each entity's tier. `refs`: the review's rr: links; a line range counts only when it is at the indexed head. */
+export function tierSymbols(graph: EntityGraph, changed: Spans, refs: readonly string[], atHead: (rev: string) => boolean): Map<string, SymbolTier> {
   const byPath = new Map<string, CodeEntity[]>(), byName = new Map<string, CodeEntity[]>();
   for (const e of graph.entities.values()) {
     (byPath.get(e.path) ?? byPath.set(e.path, []).get(e.path)!).push(e);
@@ -63,7 +86,7 @@ export function tierSymbols(graph: EntityGraph, changed: Spans, refs: readonly s
   for (const ref of refs) {
     const r = parseRef(ref);
     if (r?.type === 'sym') mark(named(graph, byName, r.name), 'documented');
-    else if ((r?.type === 'code' || r?.type === 'file') && r.start && !baseRevs.has(r.rev)) mark(inRange(byPath, r.path, r.start, r.end ?? r.start), 'documented');
+    else if ((r?.type === 'code' || r?.type === 'file') && r.start && atHead(r.rev)) mark(inRange(byPath, r.path, r.start, r.end ?? r.start), 'documented');
   }
   let frontier = [...tiers.keys()];
   for (let hop = 0; hop < HOPS && frontier.length; hop++) {
@@ -103,17 +126,28 @@ export function symbolIndex(graph: EntityGraph, tiers: ReadonlyMap<string, Symbo
   };
 }
 
-type Source = { repo: string; patch: (base: string, head: string) => string; resolve: (rev: string) => string; refs: () => readonly string[] };
+type Source = {
+  repo: string; resolve: (rev: string) => string; refs: () => readonly string[];
+  patch: (base: string, head: string) => string;
+  /** Files the range adds, untracked ones included (a working tree's diff leaves those out). */
+  added: (base: string, head: string) => string[];
+};
 
-/** The review's symbol search: resolves the range, builds (or reuses) the head's index and tiers, then queries. */
+/** The review's symbol search: resolves the range (a bad revision throws), builds or reuses the head's index and
+ *  tiers, then queries. An index that can't be built is reported in `error`. */
 export function reviewSymbols(src: Source, graphOf: (repo: string, rev: string) => Promise<EntityGraph>) {
   let last: { key: string; graph: EntityGraph; search: ReturnType<typeof symbolIndex> } | null = null;
   return async (query: string, base: string, head: string, limit?: number): Promise<SymbolSearch> => {
+    const b = src.resolve(base), h = src.resolve(head);
     try {
-      const b = src.resolve(base), h = src.resolve(head);
       const graph = await graphOf(src.repo, h), refs = src.refs();
       const key = `${b}\0${h}\0${refs.join('\n')}`;
-      if (last?.key !== key || last.graph !== graph) last = { key, graph, search: symbolIndex(graph, tierSymbols(graph, changedSpans(src.patch(b, h)), refs, new Set(['base', base, b]))) };
+      if (last?.key !== key || last.graph !== graph) {
+        const changed = changedSpans(src.patch(b, h));
+        for (const p of src.added(b, h)) changed.set(p, [[1, Number.MAX_SAFE_INTEGER]]);
+        const atHead = (rev: string) => rev === 'head' || rev === head || rev === h || (rev.length >= 7 && h.startsWith(rev));
+        last = { key, graph, search: symbolIndex(graph, tierSymbols(graph, changed, refs, atHead)) };
+      }
       return last.search(query, limit);
     } catch (e) {
       return { symbols: [], tiers: { changed: 0, documented: 0, nearby: 0, repo: 0 }, error: e instanceof Error ? e.message : String(e) };

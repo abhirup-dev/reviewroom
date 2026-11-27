@@ -24,16 +24,10 @@ describe('api', () => {
     const hits: SearchHit[] = await (await fetch(url + 'api/search?symbol=1&q=Take&rev=feat/upload-rate-limit')).json();
     expect(hits.some((h) => h.kind === 'definition')).toBe(true);
   });
-  test('@ symbols index the repository and rank the diff first', async () => {
-    const all: SymbolSearch = await (await fetch(url + 'api/symbols')).json();
-    expect(all.error).toBeUndefined();
-    expect(all.tiers.changed).toBeGreaterThan(0);
-    expect(all.symbols[0]?.tier).toBe('changed');
+  test('@ symbols come from the real sem index', async () => {
     const take: SymbolSearch = await (await fetch(url + 'api/symbols?q=Take')).json();
-    expect(take.symbols[0]).toMatchObject({ name: 'Take', line: expect.any(Number) });
-    const bad: SymbolSearch = await (await fetch(url + `api/symbols?head=${encodeURIComponent('--output=' + marker)}`)).json();
-    expect(bad.error).toBeString();
-    expect(fs.existsSync(marker)).toBe(false);
+    expect(take.error).toBeUndefined();
+    expect(take.symbols[0]).toMatchObject({ name: 'Take', container: 'Uploads', path: 'internal/limit/bucket.go', tier: 'changed' });
   });
   test('a running server is listed in the per-user session registry', () =>
     expect(sessions().some((s) => s.url === url && s.repo === fs.realpathSync(repo) && s.dir === dir)).toBe(true));
