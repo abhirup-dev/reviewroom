@@ -121,7 +121,10 @@ last commit on the PR that passed; while checks run it refreshes every 30 second
 ## Code sources
 
 1. **Local clone** (default, via the CLI server): `git diff`, `git show`, `git grep` — no rate limits,
-   symbol search across the whole repo, works offline, uncommitted changes too.
+   symbol search across the whole repo, works offline, uncommitted changes too. `@` symbols come from
+   [`sem`](https://github.com/Ataraxy-Labs/sem) (Tree-sitter, any language it parses): it indexes the head once per
+   revision in a throwaway snapshot and exits, and ranks what the diff changed first, then what the report and
+   walkthrough link, then code within two calls of either.
 2. **GitHub** fallback (`<rr-app repo="owner/name">` + base/head in `#rr-meta`): 2 API calls per
    review; file contents come from raw.githubusercontent.com. Token: `localStorage['reviewroom:github-token']`.
 3. **Static fixture** (`<script type="application/json" id="rr-fixture">`): self-contained demos.
