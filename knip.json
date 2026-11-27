@@ -19,7 +19,8 @@
     "testing/**/*.ts"
   ],
   "ignoreDependencies": [
-    "@fontsource-variable/.+"
+    "@fontsource-variable/.+",
+    "@ataraxy-labs/sem"
   ],
   "ignoreExportsUsedInFile": true,
   "ignoreBinaries": [

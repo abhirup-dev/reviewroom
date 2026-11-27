@@ -28,6 +28,10 @@ export class LocalProvider implements CodeProvider {
     const p = new URLSearchParams({ q, rev: o.rev, symbol: o.symbol ? '1' : '', limit: String(o.limit ?? 50) });
     return fetch(`${this.api}/search?${p}`).then(json);
   }
+  symbols(q: string, o: { range: DiffRange; limit?: number; signal?: AbortSignal }) {
+    const p = new URLSearchParams({ q, base: o.range.base, head: o.range.head, limit: String(o.limit ?? 100) });
+    return fetch(`${this.api}/symbols?${p}`, { signal: o.signal }).then(json);
+  }
   tree(rev: Rev) {
     return fetch(`${this.api}/tree?rev=${encodeURIComponent(rev)}`).then(json);
   }

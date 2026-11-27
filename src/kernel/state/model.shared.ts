@@ -61,6 +61,31 @@ export interface SearchHit {
   kind?: 'definition' | 'reference' | 'text';
 }
 
+/** Why a symbol ranks where it does: the diff changed it, the agent's report or walkthrough links it, it is within two
+ *  calls of either, or it is elsewhere in the repository. */
+export type SymbolTier = 'changed' | 'documented' | 'nearby' | 'repo';
+
+/** A declaration at the head of the review's range (from a syntax index: no type checking). Lines are 1-based, inclusive. */
+export interface CodeSymbol {
+  name: string;
+  /** As the indexer names it: function, method, class, type, interface, variable, ... */
+  kind: string;
+  path: string;
+  line: number;
+  endLine: number;
+  /** The enclosing declaration's name (a method's class). */
+  container?: string;
+  tier: SymbolTier;
+}
+
+/** Symbol search results, best first. `error`: the index could not be built (the rows are then empty). */
+export interface SymbolSearch {
+  symbols: CodeSymbol[];
+  /** How many symbols each tier holds, before the query filters them. */
+  tiers: Record<SymbolTier, number>;
+  error?: string;
+}
+
 // ---------------------------------------------------------------- anchors
 
 /** A stored message, or (author 'github') a comment on the PR on GitHub; those are never stored in state.json. */

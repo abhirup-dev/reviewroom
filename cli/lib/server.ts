@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { feedbackMarkdown } from '../../src/threads/feedback.shared.ts';
-import { isFullSha, makeProvider, remoteHost, type Provider } from './git.ts';
+import { checkRev, git, isFullSha, makeProvider, remoteHost, WORKTREE, type Provider } from './git.ts';
 import { readConfig, reviewArgs, type ReviewConfig } from './config.ts';
 import { readState, readWalkthrough, statePath, validWalkthrough, walkthroughPath, writeState } from './state.ts';
 import { defaultLayoutFile, hubLog, layoutsDir } from './paths.ts';
@@ -17,7 +17,9 @@ import { builtinLayouts, Layout, LayoutId } from '../../src/kernel/layouts/layou
 import { applyOp, awaitingAgent, currentRound, OpError, ReviewroomError } from '../../src/kernel/state/ops.shared.ts';
 import { formatReviewRepository, parseReviewId, pullUrl } from './review-id.ts';
 import { makeGitHub } from './github.ts';
-import { checkLinks, problems, report } from './links.ts';
+import { checkLinks, extractLinks, problems, report, uncomment } from './links.ts';
+import { reviewSymbols } from './symbols.ts';
+import { entityGraph } from './source/entities.ts';
 import { exportWalkthrough } from './walkthrough-export.ts';
 import { tourText } from './slides-file.ts';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
@@ -156,6 +158,24 @@ async function downloadWalkthrough(c: Context, repo: string, dir: string) {
   return c.html(html, 200, { 'content-disposition': `attachment; filename="${filename}"` });
 }
 
+/** `GET /api/symbols`: the head's declarations, ranked by the diff and by what the report and walkthrough link
+ *  (cli/lib/symbols.ts). */
+function symbolRoute(app: Hono, repo: string, prov: Provider, dir: string) {
+  const reviewFile = path.join(dir, REPORT_FILE);
+  const symbols = reviewSymbols({
+    repo, patch: (b, h) => prov.patch(b, h, false),
+    resolve: (rev) => (rev === WORKTREE ? rev : git(['rev-parse', checkRev(rev)], repo).trim()),
+    refs: () => {
+      const w = readWalkthrough(dir), html = fs.existsSync(reviewFile) ? fs.readFileSync(reviewFile, 'utf8') : '';
+      return extractLinks(uncomment(html) + '\n' + (w?.ok ? tourText(w.value) : ''));
+    },
+  }, entityGraph);
+  app.get('/api/symbols', async (c) => {
+    const q = c.req.query();
+    return c.json(await symbols(q.q ?? '', q.base || prov.base, q.head || prov.head, Math.min(Math.max(+q.limit || 100, 1), 500)));
+  });
+}
+
 /** `readOnly`: a server that only shows the review (`slide-lint`): no writes, no GitHub calls; it holds no lock. */
 type ServerOpts = { repo: string; dir: string; cfg: ReviewConfig; onClient?: () => void; readOnly?: boolean };
 export function startServer({ repo, dir, cfg, onClient, readOnly }: ServerOpts) {
@@ -290,6 +310,7 @@ export function startServer({ repo, dir, cfg, onClient, readOnly }: ServerOpts) 
     const q = c.req.query();
     return json(c, prov.search(q.q, q.rev || prov.head, !!q.symbol, +q.limit || 60));
   });
+  symbolRoute(app, repo, prov, dir);
   app.get('/api/tree', (c) => json(c, prov.tree(c.req.query('rev') || prov.head)));
   // A headless audit reads incomplete artifacts on purpose; generation must not cover its player.
   app.get('/api/progress', (c) => json(c, readOnly ? { walkthrough: { state: 'idle' }, report: { state: 'idle' } } : progress()));

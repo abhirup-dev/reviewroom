@@ -51,6 +51,7 @@
     "@ai-sdk/harness": "1.0.184",
     "@ai-sdk/harness-acp": "1.0.124",
     "@ast-grep/cli": "0.51.1",
+    "@ataraxy-labs/sem": "0.30.1",
     "ai": "7.0.173",
     "ai-sdk-sandbox-local": "0.1.2"
   },
@@ -107,6 +108,7 @@
   },
   "packageManager": "bun@1.4.2",
   "trustedDependencies": [
-    "@ast-grep/cli"
+    "@ast-grep/cli",
+    "@ataraxy-labs/sem"
   ]
 }
