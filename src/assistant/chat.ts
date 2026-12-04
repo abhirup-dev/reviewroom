@@ -163,14 +163,14 @@ export function createAssistantChat() {
       };
     })(),
     /** Send a prompt with attached context when idle, or stage quote + draft in the composer when busy or offline. */
-    sendPrompt: async (read: Promise<AskContext>, prompt: string): Promise<'sent' | 'staged'> => {
+    sendPrompt: async (read: Promise<AskContext>, prompt: string, promptLabel?: string): Promise<'sent' | 'staged'> => {
       const [quote] = await Promise.all([read, sync()]);
       if (!state.connected || state.activeStreamId || chat.status === 'submitted' || chat.status === 'streaming') {
         set({ quote, draft: prompt });
         return 'staged';
       }
       set({ quote: undefined, draft: undefined });
-      const sent = chat.sendMessage({ text: prompt, metadata: { custom: { quote } } });
+      const sent = chat.sendMessage({ text: prompt, metadata: { custom: { quote, ...(promptLabel ? { prompt: promptLabel } : {}) } } });
       set({}); // notify listeners once the optimistic user message is queued
       void sent.catch(() => {});
       return 'sent';

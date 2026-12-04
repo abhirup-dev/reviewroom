@@ -79,6 +79,7 @@ export interface AppEvents extends Record<string, unknown> {
     anchor: Extract<Anchor, { kind: 'code' | 'doc' | 'tour' }>;
     quote?: string;
     draft?: string;
+    prompt?: string;
     send?: boolean;
     onResult?: (outcome: 'sent' | 'staged') => void;
   };

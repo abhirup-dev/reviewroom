@@ -65,7 +65,7 @@ export function registerAssistant(app: ReviewApp) {
       return { element, dispose: () => { offGen(); unmount(); } };
     },
   }));
-  app.onDispose(app.bus.on('ask-assistant', ({ anchor, quote, draft, send, onResult }) => {
+  app.onDispose(app.bus.on('ask-assistant', ({ anchor, quote, draft, prompt, send, onResult }) => {
     // fixed now: navigating afterwards doesn't change what was attached
     const ref = askRef(anchor, app.range);
     const rev = anchor.kind === 'code' ? app.range[anchor.rev] : '';
@@ -78,7 +78,7 @@ export function registerAssistant(app: ReviewApp) {
     })();
     if (send && draft) {
       void service()
-        .then((c) => c.sendPrompt(read, draft))
+        .then((c) => c.sendPrompt(read, draft, prompt))
         .then((outcome) => {
           if (outcome === 'sent') open(app);
           if (onResult) onResult(outcome);

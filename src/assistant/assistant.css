@@ -100,12 +100,11 @@
 .rr-assistant__more:hover {
   color: var(--rr-ink);
 }
-/* the generate prompt: one folded line, edge to edge on the well */
+/* system-generated prompts (Generate, Clarify): full width on the well, folded behind one summary line */
 .rr-assistant__msg.is-prompt {
   padding: var(--rr-assistant-bubble-pad);
   border-radius: var(--rr-radius);
   background: var(--rr-surface-well);
-  white-space: pre-wrap;
 }
 .rr-assistant__prompt > summary {
   color: var(--rr-ink-2);
@@ -228,7 +227,8 @@
   overflow: hidden;
   white-space: nowrap;
 }
-.rr-assistant__msg.is-user .rr-assistant__about {
+.rr-assistant__msg.is-user .rr-assistant__about,
+.rr-assistant__msg.is-prompt .rr-assistant__about {
   display: block;
   margin-bottom: var(--rr-space-4);
 }

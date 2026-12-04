@@ -72,15 +72,27 @@ function Capped({ children }: { children: ReactNode }) {
   );
 }
 
-/** What you sent, on the right, as in a chat. The generate prompt (api/generate) is long and reads as instructions:
- *  one folded line across the transcript instead, opened on request. */
+const PREREQ_LEAD = /^\*\*Prerequisite \(add to (report|walkthrough)\):\*\*\s+(.+)$/;
+
+/** Summary line for system-generated instruction prompts (Generate, Clarify actions); null for typed user messages. */
+function promptSummary(custom: Record<string, unknown> | undefined, parts: readonly { type: string; text?: string }[]): string | null {
+  if (custom?.generate) return 'Generate review artifacts';
+  if (typeof custom?.prompt === 'string' && custom.prompt.trim()) return custom.prompt.trim();
+  const first = parts.find((p) => p.type === 'text' && p.text)?.text?.trimStart().split(/\r?\n/, 1)[0]?.trim() ?? '';
+  const m = PREREQ_LEAD.exec(first);
+  return m ? `${m[1] === 'report' ? 'Explain in report' : 'Add to walkthrough'}: ${m[2].trim()}` : null;
+}
+
+/** What you sent, on the right, as in a chat. System-generated prompts (Generate, Clarify actions) are long and read as
+ *  instructions: one full-width folded row across the transcript instead, opened on request. */
 const UserMessage = () => {
-  const generate = useAuiState((s) => !!s.message.metadata.custom?.generate);
-  return generate ? (
+  const prompt = useAuiState((s) => promptSummary(s.message.metadata.custom, s.message.parts));
+  return prompt ? (
     <MessagePrimitive.Root className="rr-assistant__msg is-prompt">
+      <MessagePrimitive.Quote>{(quote) => <About quote={quote} />}</MessagePrimitive.Quote>
       <details className="rr-assistant__prompt">
-        <summary title="Show the prompt the assistant was given">Generate review artifacts</summary>
-        <MessagePrimitive.Parts />
+        <summary title="Show the prompt the assistant was given">{prompt}</summary>
+        <MessagePrimitive.Parts components={{ Text }} />
       </details>
     </MessagePrimitive.Root>
   ) : (

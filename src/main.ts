@@ -254,6 +254,7 @@ export async function boot(root: HTMLElement | null = document.querySelector('rr
           anchor,
           quote: question,
           draft: formatPrereqPrompt(question, action),
+          prompt: `${action === 'report' ? 'Explain in report' : 'Add to walkthrough'}: ${question.trim()}`,
           send: true,
           onResult: (outcome) => {
             if (outcome === 'sent') pause();
