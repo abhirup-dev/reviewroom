@@ -7,10 +7,10 @@ import { h, icon } from '../kernel/dom';
 import { menuItem, popMenu } from '../kernel/menus';
 import { parseRef } from '../kernel/refs/refs.shared';
 import type { Walkthrough } from './model.shared';
-import type { PrereqAction, PrereqMatch } from './prerequisites.shared';
+import { PREREQ_ACTIONS, type PrereqAction, type PrereqMatch } from './prerequisites.shared';
 import { LONG_WORDS, wordsOf } from './fit';
 
-export type ReturnTarget = {
+type ReturnTarget = {
   chapter: string;
   step: string;
   chapterIndex: number;
@@ -18,7 +18,7 @@ export type ReturnTarget = {
   chapterTitle: string;
 };
 
-export type SlideContextDeps = {
+type SlideContextDeps = {
   /** Human label for an rr:doc/<id> target. */
   docLabel: (id: string) => string;
   /** False in standalone HTML export, where there is no report to open. */
@@ -37,6 +37,8 @@ export type SlideContextDeps = {
   };
   /** False where the sections always show open (the phone): no toggles, no folding. Default true. */
   collapsible?: () => boolean;
+  /** Narration scroll container (used to check visibility and scroll to open sections). */
+  scroller?: () => HTMLElement | null;
   /** True when the narration overflows its column: a slide that would folds its sections. */
   overflows?: () => boolean;
   /** Runs once the slide has laid out (the overflow check). */
@@ -47,12 +49,12 @@ const PREREQ_TIP_LIVE = 'What this slide assumes you know. Ask has the agent exp
 const PREREQ_TIP_READONLY = 'What this slide assumes you know.';
 
 /** Short slide destination badge, e.g. `Ch 1 · s3`. */
-export function slideDest(chapterIndex: number, stepId: string, stepIndex: number): string {
+function slideDest(chapterIndex: number, stepId: string, stepIndex: number): string {
   const stepLabel = stepId.length <= 10 ? stepId : `s${stepIndex + 1}`;
   return `Ch ${chapterIndex + 1} · ${stepLabel}`;
 }
 
-export type ContextSection = 'prerequisites' | 'covered';
+type ContextSection = 'prerequisites' | 'covered';
 // shown in this order: where the slide's ideas go on first, then what it assumes
 const SECTIONS: ContextSection[] = ['covered', 'prerequisites'];
 const LABELS: Record<ContextSection, string> = { prerequisites: 'Clarify', covered: 'Also in the walkthrough' };
@@ -189,12 +191,6 @@ const renderSection = (section: ContextSection, body: HTMLElement, tip: string) 
     body,
   );
 
-/** The nearest ancestor that scrolls (the narration). */
-function scrollerOf(el: HTMLElement): HTMLElement | null {
-  for (let p = el.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY)) return p;
-  return null;
-}
-
 /** True when `el` sits wholly below the top of `top` and above the top of `bottom`. */
 function whollyBetween(el: Element, top: Element | null, bottom: Element): boolean {
   const r = el.getBoundingClientRect();
@@ -203,15 +199,16 @@ function whollyBetween(el: Element, top: Element | null, bottom: Element): boole
 
 type AskItem = { action: PrereqAction; label: string; icon: 'doc' | 'slide'; tips: [idle: string, staged: string, sent: string] };
 const ASK_ITEMS: AskItem[] = (['report', 'walkthrough'] as const).map((action) => {
-  const [label, icon, where] = action === 'report' ? (['Explain in the report', 'doc', 'the report'] as const) : (['Add to the walkthrough', 'slide', 'the walkthrough'] as const);
-  const what = action === 'report' ? 'explain this prerequisite in the report' : 'weave this prerequisite into the walkthrough';
-  return { action, label, icon, tips: [`Ask the agent to ${what}`, `Staged for ${where} in Claude panel - click to undo`, `Sent to the assistant for ${where} - click to open Claude panel`] };
+  const { menu: label, icon: ic, where, what } = PREREQ_ACTIONS[action];
+  return { action, label, icon: ic, tips: [`Ask the agent to ${what}`, `Staged for ${where} in Claude panel - click to undo`, `Sent to the assistant for ${where} - click to open Claude panel`] };
 });
+
+type MenuHooks = { open: (close: () => void) => void; close: (close: () => void) => void };
 
 /** A prerequisite: an elbow (it follows from the slide), the question in quotes and, with the assistant there, one Ask
  *  button at the right whose popover menu says what each action does. The button holds its column whether shown or not:
  *  a hover only fades it in, so nothing moves under the pointer. */
-function renderPrereq(question: string, interactive: boolean, match: PrereqMatch | null, trigger: (a: PrereqAction) => void, onMenuState: (open: boolean) => void) {
+function renderPrereq(question: string, interactive: boolean, match: PrereqMatch | null, trigger: (a: PrereqAction) => void, menu: MenuHooks) {
   const active = match?.action ?? null;
   const rowClass = 'rr-tour__prereq' + (active ? ' is-active' : '') + (interactive ? '' : ' is-readonly');
   const mark = h('span', { class: 'rr-tour__prereq-mark' }, icon('elbow', 14));
@@ -242,8 +239,8 @@ function renderPrereq(question: string, interactive: boolean, match: PrereqMatch
           return;
         }
         wrap.classList.add('is-open');
-        onMenuState(true);
-        closeMenu = popMenu(
+        let closeThis: (() => void) | null = null;
+        closeMenu = closeThis = popMenu(
           ask,
           (close) => ASK_ITEMS.map((it) => menuItem(it.label, () => { close(); trigger(it.action); }, { icon: it.icon, checked: active === it.action, title: tipFor(it) })),
           {
@@ -251,10 +248,11 @@ function renderPrereq(question: string, interactive: boolean, match: PrereqMatch
             onClose: () => {
               closeMenu = null;
               wrap.classList.remove('is-open');
-              onMenuState(false);
+              if (closeThis) menu.close(closeThis);
             },
           },
         );
+        menu.open(closeThis);
       },
     },
     icon('sparkle', 12),
@@ -271,8 +269,14 @@ export function createSlideContext(deps: SlideContextDeps) {
   const sectionOpen: Record<ContextSection, boolean> = { prerequisites: true, covered: true };
   const touched: Record<ContextSection, boolean> = { prerequisites: false, covered: false };
   let preview: ContextSection | null = null;
-  // active top-layer Ask menu count: holds the hover preview card open while its popover is interacted with
+  // active top-layer Ask menu: holds the hover preview card open while interacted with, and closes on repaint/hide/dispose
   let openMenus = 0;
+  let activeMenu: (() => void) | null = null;
+  const closeMenus = () => {
+    const close = activeMenu;
+    activeMenu = null;
+    close?.();
+  };
   // the slide is long, or its sections don't fit: only then do they fold, with toggles to bring them back
   let crowded = false;
   const collapsible = () => deps.collapsible?.() ?? true;
@@ -304,7 +308,7 @@ export function createSlideContext(deps: SlideContextDeps) {
     preview = s;
     repaint();
   };
-  const scroller = () => scrollerOf(contextEl);
+  const scroller = () => deps.scroller?.() ?? contextEl.parentElement;
   // an open section sits wholly in the narration's scroller, above the sticky actions row
   const inView = (s: ContextSection) => {
     const el = contextEl.querySelector(`.rr-tour__ctx-section[data-section="${s}"]`);
@@ -331,9 +335,16 @@ export function createSlideContext(deps: SlideContextDeps) {
     previewing: () => preview,
     preview: showPreview,
   });
-  const onMenuState = (open: boolean) => {
-    openMenus = Math.max(0, openMenus + (open ? 1 : -1));
-    if (!open && openMenus === 0 && preview && !toggles.matches(':hover')) scheduleClose();
+  const menuHooks: MenuHooks = {
+    open: (close) => {
+      activeMenu = close;
+      openMenus++;
+    },
+    close: (close) => {
+      if (activeMenu === close) activeMenu = null;
+      openMenus = Math.max(0, openMenus - 1);
+      if (openMenus === 0 && preview && !toggles.matches(':hover')) scheduleClose();
+    },
   };
 
   const renderCovered = (doc: Walkthrough, label: string, ref: string) => {
@@ -354,6 +365,7 @@ export function createSlideContext(deps: SlideContextDeps) {
   };
 
   const repaint = () => {
+    closeMenus();
     if (!currentSlide) return;
     const { doc, chapter, step } = currentSlide;
     const ch = doc.chapters[chapter];
@@ -361,13 +373,14 @@ export function createSlideContext(deps: SlideContextDeps) {
     const prereqs = st?.prerequisites ?? [];
     const covered = st?.covered ?? [];
     const interactive = !!deps.prerequisites?.available();
+    const matches = prereqs.map((q) => (interactive ? (deps.prerequisites?.state(ch.id, st.id, q) ?? null) : null));
     const present = SECTIONS.filter((s) => (s === 'prerequisites' ? prereqs : covered).length > 0);
     const folds = collapsible() && crowded;
     const body = (s: ContextSection) =>
       s === 'prerequisites'
         ? renderSection(
             s,
-            h('ul', { class: 'rr-tour__prereqs' }, ...prereqs.map((q) => renderPrereq(q, interactive, interactive ? (deps.prerequisites?.state(ch.id, st.id, q) ?? null) : null, (a) => { preview = null; deps.prerequisites?.trigger(ch.id, st.id, q, a); }, onMenuState))),
+            h('ul', { class: 'rr-tour__prereqs' }, ...prereqs.map((q, i) => renderPrereq(q, interactive, matches[i], (a) => { preview = null; deps.prerequisites?.trigger(ch.id, st.id, q, a); }, menuHooks))),
             interactive ? PREREQ_TIP_LIVE : PREREQ_TIP_READONLY,
           )
         : renderSection(s, h('ul', { class: 'rr-tour__covered' }, ...covered.map((c) => renderCovered(doc, c.label, c.ref))), COVERED_TIP);
@@ -382,7 +395,7 @@ export function createSlideContext(deps: SlideContextDeps) {
     card.replaceChildren(...(preview ? [body(preview), h('div', { class: 'rr-tour__ctx-hint' }, hint)] : []));
 
     toggles.hidden = !folds || !present.length;
-    const queued = interactive && prereqs.some((q) => deps.prerequisites?.state(ch.id, st.id, q)?.action);
+    const queued = interactive && matches.some((m) => !!m?.action);
     for (const s of SECTIONS) {
       const btn = toggleBtns[s];
       const n = s === 'prerequisites' ? prereqs.length : covered.length;
@@ -406,12 +419,32 @@ export function createSlideContext(deps: SlideContextDeps) {
     return true;
   };
 
-  /** Re-check overflow synchronously after layout settles (used by both afterLayout and slide-lint audit). */
+  /** Re-check overflow synchronously after layout settles (used by afterLayout, resize/mermaid, and slide-lint audit). */
   const syncOverflow = () => {
-    if (!currentSlide || !collapsible() || contextEl.hidden || !deps.overflows?.()) return;
+    if (!currentSlide || crowded || !collapsible() || contextEl.hidden || !deps.overflows?.()) return;
     crowded = true;
     for (const s of SECTIONS) if (!touched[s]) sectionOpen[s] = false;
     repaint();
+  };
+
+  /** Close an active hover preview card (and cancel any pending hover timer). True if a preview was open. */
+  const dismissPreview = () => {
+    cancelHover();
+    if (!preview) return false;
+    preview = null;
+    repaint();
+    return true;
+  };
+
+  /** Dismiss transient UI (open Ask menus, hover preview and timers) when hiding or disposing the player. */
+  const close = () => {
+    cancelHover();
+    closeMenus();
+    if (preview) {
+      preview = null;
+      card.hidden = true;
+      card.replaceChildren();
+    }
   };
 
   const paint = (doc: Walkthrough, chapter: number, step: number) => {
@@ -434,7 +467,7 @@ export function createSlideContext(deps: SlideContextDeps) {
     currentSlide = { doc, chapter, step };
     if (ch && st) syncPosition(ch.id, st.id);
     repaint();
-    if (fresh && collapsible() && !contextEl.hidden && deps.overflows) {
+    if (!crowded && collapsible() && !contextEl.hidden && deps.overflows) {
       const check = () => { if (lastKey === key) syncOverflow(); };
       if (deps.afterLayout) deps.afterLayout(check);
       else check();
@@ -449,8 +482,10 @@ export function createSlideContext(deps: SlideContextDeps) {
     repaint,
     syncOverflow,
     reachedEnd,
+    dismissPreview,
+    close,
     pushReturn,
     clearReturn,
-    dispose: cancelHover,
+    dispose: close,
   };
 }

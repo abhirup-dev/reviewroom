@@ -10,9 +10,19 @@ import { TURN_HEADER, type AskContext } from './context.shared';
 /** GET api/assistant: the saved conversation and the turn it ends in (`activeStreamId`, the AI SDK's resumable stream
  *  id; `origin`: what started it). */
 export type Conversation = { model: string; status: 'idle' | 'working' | 'interrupted' | 'failed'; messages: UIMessage[]; activeStreamId: string | null; origin: 'question' | 'generation' | null };
+/** A prompt currently staged in the composer (kept after the composer takes `quote`/`draft`, until sent, edited, or undone). */
+export type StagedPrompt = { quote: AskContext; text: string };
 /** `error`: why the conversation could not load, or why a question was refused. `quote`, `draft`: for the composer to
- *  take (the context asked about; a refused question's text). */
-export type AssistantState = Omit<Conversation, 'messages'> & { connected: boolean; error?: string; quote?: AskContext; draft?: string };
+ *  take (the context asked about; a refused or staged question's text). `staged`: the live staged prompt. `cleared`:
+ *  bumped by `clearDraft()` so a mounted composer clears its own input and quote. */
+export type AssistantState = Omit<Conversation, 'messages'> & {
+  connected: boolean;
+  error?: string;
+  quote?: AskContext;
+  draft?: string;
+  staged?: StagedPrompt;
+  cleared?: number;
+};
 
 const text = (m: UIMessage) => m.parts.map((p) => (p.type === 'text' ? p.text : '')).join('');
 
@@ -63,6 +73,7 @@ export function createAssistantChat() {
         attached = mine;
         const release = () => void (attached === mine && (attached = undefined));
         try {
+          if (init?.method === 'POST' && state.staged) set({ staged: undefined });
           const response = await fetch(input, init);
           mine.turn = response.headers.get(TURN_HEADER);
           if (!response.body || !mine.turn) {
@@ -145,10 +156,12 @@ export function createAssistantChat() {
       if (live !== state.connected) set({ connected: live });
       if (back) void sync();
     },
-    /** The composer took the quote or the draft. */
+    /** The composer took the quote or the draft (keeps `staged` intact while the draft sits in the composer). */
     take: (key: 'quote' | 'draft') => set({ [key]: undefined }),
-    /** Clear any staged quote and draft (e.g. toggling off a staged prompt while busy). */
-    clearDraft: () => set({ quote: undefined, draft: undefined }),
+    /** The user edited, dismissed, or sent the staged prompt directly in the mounted composer. */
+    clearStaged: () => { if (state.staged) set({ staged: undefined }); },
+    /** Clear any staged quote and draft, including in a mounted composer (e.g. toggling off a staged prompt while busy). */
+    clearDraft: () => set({ quote: undefined, draft: undefined, staged: undefined, cleared: (state.cleared ?? 0) + 1 }),
     /** Asks about a context once it is read; a newer ask wins over a slower read. Throws only for the latest. */
     ask: (() => {
       let latest = 0;
@@ -156,7 +169,7 @@ export function createAssistantChat() {
         const n = ++latest;
         try {
           const quote = await read;
-          if (n === latest) set({ quote });
+          if (n === latest) set({ quote, staged: undefined });
         } catch (e) {
           if (n === latest) throw e;
         }
@@ -166,10 +179,10 @@ export function createAssistantChat() {
     sendPrompt: async (read: Promise<AskContext>, prompt: string, promptLabel?: string): Promise<'sent' | 'staged'> => {
       const [quote] = await Promise.all([read, sync()]);
       if (!state.connected || state.activeStreamId || chat.status === 'submitted' || chat.status === 'streaming') {
-        set({ quote, draft: prompt });
+        set({ quote, draft: prompt, staged: { quote, text: prompt } });
         return 'staged';
       }
-      set({ quote: undefined, draft: undefined });
+      set({ quote: undefined, draft: undefined, staged: undefined, ...(state.staged ? { cleared: (state.cleared ?? 0) + 1 } : {}) });
       const sent = chat.sendMessage({ text: prompt, metadata: { custom: { quote, ...(promptLabel ? { prompt: promptLabel } : {}) } } });
       set({}); // notify listeners once the optimistic user message is queued
       void sent.catch(() => {});

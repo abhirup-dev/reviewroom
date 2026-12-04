@@ -1,34 +1,50 @@
-// Slide prerequisite actions: format and match the prompts dispatched by the
-// Ask menu ("Explain in the report" and "Add to the walkthrough").
-// No DOM or Node imports, so both the browser and tests can import it directly.
+// Slide prerequisite actions: single source of truth for action metadata, prompt formatting,
+// summary lines, and matching staged/sent assistant state. No DOM or Node imports.
 import { formatRef } from '../kernel/refs/refs.shared';
-import { REPORT_FILE, WALKTHROUGH_FILE } from '../kernel/state/files.shared';
 
 export type PrereqAction = 'report' | 'walkthrough';
 export type PrereqStatus = 'staged' | 'sent';
 export type PrereqMatch = { action: PrereqAction; status: PrereqStatus };
 
-const PREFIX: Record<PrereqAction, string> = {
-  report: 'Prerequisite (add to report):',
-  walkthrough: 'Prerequisite (add to walkthrough):',
+export const PREREQ_ACTIONS: Record<
+  PrereqAction,
+  { prefix: string; menu: string; summary: string; where: string; what: string; icon: 'doc' | 'slide' }
+> = {
+  report: {
+    prefix: 'Prerequisite (add to report):',
+    menu: 'Explain in the report',
+    summary: 'Explain in report',
+    where: 'the report',
+    what: 'explain this prerequisite in the report',
+    icon: 'doc',
+  },
+  walkthrough: {
+    prefix: 'Prerequisite (add to walkthrough):',
+    menu: 'Add to the walkthrough',
+    summary: 'Add to walkthrough',
+    where: 'the walkthrough',
+    what: 'weave this prerequisite into the walkthrough',
+    icon: 'slide',
+  },
 };
 
-const INSTRUCTION: Record<PrereqAction, string> = {
-  report: `I don't know this prerequisite - please explain it and add it to the report (\`${REPORT_FILE}\`), leaving \`${WALKTHROUGH_FILE}\` untouched.`,
-  walkthrough: `I don't know this prerequisite - please weave it into the walkthrough (\`${WALKTHROUGH_FILE}\`) however fits best (a new slide, a new chapter, or folded into an existing chapter). On the asking slide, remove this question from \`prerequisites\` (omit the field if empty) and add a \`covered\` link (max 3) to where you explained it; on a new clarification slide, optionally add a deeper structural prerequisite if one genuinely opens a follow-up deep dive.`,
-};
+/** Short summary line for a prerequisite action in the assistant transcript. */
+export function prereqSummary(action: PrereqAction, question: string): string {
+  return `${PREREQ_ACTIONS[action].summary}: ${question.trim()}`;
+}
 
-/** The prompt body sent to the agent for a slide prerequisite action. */
+/** The prompt body sent to the agent for a slide prerequisite action (points at the canonical skill flow). */
 export function formatPrereqPrompt(question: string, action: PrereqAction): string {
   const q = question.trim();
-  return `**${PREFIX[action]}** ${q}\n\n${INSTRUCTION[action]}`;
+  const { prefix, menu } = PREREQ_ACTIONS[action];
+  return `**${prefix}** ${q}\n\nFollow "Resolving slide prerequisites (Clarify)" in the reviewroom skill's \`references/review-rounds.md\` for **${menu}**.`;
 }
 
 /** Parse a prerequisite action and question from a message body; null for ordinary prompts. */
 export function parsePrereqPrompt(body: string): { action: PrereqAction; question: string } | null {
   const firstLine = body.trimStart().split(/\r?\n/, 1)[0]?.trim() ?? '';
   for (const action of ['report', 'walkthrough'] as const) {
-    const lead = `**${PREFIX[action]}** `;
+    const lead = `**${PREREQ_ACTIONS[action].prefix}** `;
     if (firstLine.startsWith(lead)) {
       const question = firstLine.slice(lead.length).trim();
       if (question) return { action, question };
@@ -37,10 +53,15 @@ export function parsePrereqPrompt(body: string): { action: PrereqAction; questio
   return null;
 }
 
+/** Summary line for a prerequisite prompt body, or null for ordinary user messages. */
+export function summarizePrereqPrompt(body: string): string | null {
+  const parsed = parsePrereqPrompt(body);
+  return parsed ? prereqSummary(parsed.action, parsed.question) : null;
+}
+
 export type AssistantPromptState = {
   messages: readonly { role: string; text: string; ref?: string }[];
-  draft?: string;
-  quoteRef?: string;
+  staged?: { ref: string; text: string };
 };
 
 /** Find whether `(chapter, step, question)` is currently staged in the assistant composer or already sent. */
@@ -53,8 +74,8 @@ export function findAssistantPrereq(
   if (!state) return null;
   const targetRef = formatRef({ type: 'tour', chapter, step });
   const targetQ = question.trim();
-  if (state.quoteRef === targetRef && state.draft) {
-    const staged = parsePrereqPrompt(state.draft);
+  if (state.staged?.ref === targetRef) {
+    const staged = parsePrereqPrompt(state.staged.text);
     if (staged?.question === targetQ) return { action: staged.action, status: 'staged' };
   }
   for (let i = state.messages.length - 1; i >= 0; i--) {

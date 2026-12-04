@@ -79,6 +79,8 @@ section (under **Your questions** for someone else's PR) that embeds the slide
 links that section, and the discussion continues there. Edit the slide itself only if it was wrong or misleading; keep its ids (threads are anchored to them) and loop
 again using [Validation and audit](validation-and-audit.md) until clean.
 
+## Resolving slide prerequisites (Clarify)
+
 Two slide prerequisite actions from the **Ask** menu (sent via the built-in assistant with the slide's `rr:tour/<chapter>/<step>` anchor attached) ask for different targets:
 
 - **Explain in the report** (`Prerequisite (add to report): …`): the reviewer does not know this prerequisite.

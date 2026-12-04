@@ -57,13 +57,13 @@ test.skipIf(!browser)('the export plays from disk with bundled code and no netwo
         if (btn && btn.getAttribute('aria-expanded') !== 'true') btn.click();
       })()`);
     };
+    const readOnlyPrereqs = () => page.evaluate(`({
+      prereqs: document.querySelectorAll('.rr-tour__prereq.is-readonly').length,
+      controls: document.querySelectorAll('.rr-tour__prereq-ask, .rr-tour__prereq-actions, .rr-tour__prereq button').length,
+    })`);
     // Prerequisites render read-only in standalone export: no Ask menu / follow-up controls.
     await openSection('prerequisites');
-    expect(await page.evaluate(`({
-      prereqs: document.querySelectorAll('.rr-tour__prereq.is-readonly').length,
-      buttons: document.querySelectorAll('.rr-tour__prereq-ask, .rr-tour__prereq-actions').length,
-      prereqButtons: document.querySelectorAll('.rr-tour__prereq button').length,
-    })`)).toEqual({ prereqs: 2, buttons: 0, prereqButtons: 0 });
+    expect(await readOnlyPrereqs()).toEqual({ prereqs: 2, controls: 0 });
 
     await click('.rr-tour__step a[href="rr:tour/bucket/s2"]');
     expect(await hash()).toBe('#bucket/s2');
@@ -73,7 +73,7 @@ test.skipIf(!browser)('the export plays from disk with bundled code and no netwo
     // Covered slide links jump with ← Return; prerequisites remain strictly read-only.
     await openSection('covered');
     await openSection('prerequisites');
-    expect(await page.evaluate(`document.querySelectorAll('.rr-tour__prereq-ask, .rr-tour__prereq-actions').length`)).toBe(0);
+    expect(await readOnlyPrereqs()).toEqual({ prereqs: 1, controls: 0 });
     await click('.rr-tour__covered-row:first-child .rr-tour__covered-btn');
     expect(await hash()).toBe('#bucket/s1');
     expect(await page.evaluate(`document.querySelector('.rr-tour__return-btn')?.textContent?.trim()`)).toBe('Return to Ch 3 · s1');
@@ -86,9 +86,10 @@ test.skipIf(!browser)('the export plays from disk with bundled code and no netwo
     await openSection('prerequisites');
     expect(await page.evaluate(`({
       staticTag: document.querySelector('.rr-tour__covered-btn.is-static')?.tagName,
-      staticText: document.querySelector('.rr-tour__covered-btn.is-static')?.textContent?.trim(),
-      prereqButtons: document.querySelectorAll('.rr-tour__prereq-ask, .rr-tour__prereq-actions').length,
-    })`)).toEqual({ staticTag: 'SPAN', staticText: 'Retry finding in reportReport', prereqButtons: 0 });
+      staticLabel: document.querySelector('.rr-tour__covered-btn.is-static .rr-tour__covered-label')?.textContent?.trim(),
+      staticDest: document.querySelector('.rr-tour__covered-btn.is-static .rr-tour__covered-dest')?.textContent?.trim(),
+    })`)).toEqual({ staticTag: 'SPAN', staticLabel: 'Retry finding in report', staticDest: 'Report' });
+    expect(await readOnlyPrereqs()).toMatchObject({ controls: 0 });
     await click('.rr-export-tick[data-chapter="risks"][data-step="s2"]');
     await next();
     expect(await hash()).toBe('#end');

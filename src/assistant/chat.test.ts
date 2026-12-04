@@ -115,12 +115,19 @@ test('sendPrompt dispatches when idle and stages quote + draft when a turn is al
   await until(() => !!posted);
   expect(posted!.messages.at(-1)?.metadata).toEqual({ custom: { quote } });
 
-  // While a turn is running, sendPrompt stages into composer without posting a second turn.
+  // While a turn is running, sendPrompt stages into composer without posting a second turn; staged state survives
+  // the composer taking quote/draft and clears (bumping `cleared`) on clearDraft or clearStaged.
   const asked = serve({ 'api/assistant': [() => history([q], 's1')], [STREAM]: [stalls] });
   const busyChat = createAssistantChat();
   expect(await busyChat.sendPrompt(Promise.resolve(quote), 'staged prompt')).toBe('staged');
   expect(asked).not.toContain('POST api/assistant');
-  expect(busyChat.getState()).toMatchObject({ quote, draft: 'staged prompt' });
+  expect(busyChat.getState()).toMatchObject({ quote, draft: 'staged prompt', staged: { quote, text: 'staged prompt' } });
+  busyChat.take('quote');
+  busyChat.take('draft');
+  expect(busyChat.getState()).toMatchObject({ quote: undefined, draft: undefined, staged: { quote, text: 'staged prompt' } });
   busyChat.clearDraft();
-  expect(busyChat.getState()).toMatchObject({ quote: undefined, draft: undefined });
+  expect(busyChat.getState()).toMatchObject({ quote: undefined, draft: undefined, staged: undefined, cleared: 1 });
+  expect(await busyChat.sendPrompt(Promise.resolve(quote), 'staged again')).toBe('staged');
+  busyChat.clearStaged();
+  expect(busyChat.getState().staged).toBeUndefined();
 });

@@ -43,6 +43,8 @@ export type PlayerForm = {
   codeLayout?(): Pick<CodePanelOptions, 'padBottom' | 'cover'>;
   /** show a link's code its own way (a phone: one chunk at a time, nav.machine.ts); else the pane shows just it */
   focus?(ref: string): void;
+  /** False where the sections always show open in the flow (the phone: no actions row for toggles). Default true. */
+  foldsContext?: boolean;
   /** Put the presentation's file selection back at the start. */
   resetCode?(): void;
 };
@@ -100,7 +102,7 @@ type ThreadControls = {
 export type PrereqControls = {
   available: () => boolean;
   state: (chapter: string, step: string, question: string) => PrereqMatch | null;
-  trigger: (anchor: SlideAnchor, question: string, action: PrereqAction, helpers: { pause: () => void }) => void;
+  trigger: (chapter: string, step: string, question: string, action: PrereqAction, helpers: { pause: () => void }) => void;
   subscribe?: (repaint: () => void) => () => void;
 };
 type Position = { chapter?: string; step?: string };
@@ -365,15 +367,15 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
       opts.openLink(ref);
     },
     returnTo: (dest) => actor.send({ type: 'open', chapter: dest.chapter, step: dest.step }),
-    // the phone shows the sections open in the flow (it has no actions row for the toggles)
-    collapsible: () => root.dataset.form !== 'phone',
+    collapsible: () => form.foldsContext !== false,
+    scroller: () => left,
     overflows: () => left.scrollHeight > left.clientHeight + 1,
     afterLayout: (run) => requestAnimationFrame(run),
     prerequisites: prereqs
       ? {
-          available: () => prereqs.available(),
-          state: (chapter, step, question) => prereqs.state(chapter, step, question),
-          trigger: (chapter, step, question, action) => prereqs.trigger({ kind: 'tour', chapter, step }, question, action, { pause: () => dismiss('pause') }),
+          available: prereqs.available,
+          state: prereqs.state,
+          trigger: (chapter, step, question, action) => prereqs.trigger(chapter, step, question, action, { pause: () => dismiss('pause') }),
         }
       : undefined,
   });
@@ -437,7 +439,12 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
   // slides' text rendered ahead (below: prose)
   const stash = h('div', { class: 'rr-tour__stash rr-prose', 'aria-hidden': 'true', inert: true });
   const root = h('div', { class: 'rr-tour', 'data-mode': 'closed' }, h('div', { class: 'rr-tour__scrim', onclick: () => dismiss('pause') }), player, pill, stash);
-  root.addEventListener('rr-mermaid:ready', paintFocus);
+  root.addEventListener('rr-mermaid:ready', () => { paintFocus(); slideContext.syncOverflow(); });
+  if (typeof ResizeObserver !== 'undefined') {
+    const leftResize = new ResizeObserver(() => { if (playing()) slideContext.syncOverflow(); });
+    leftResize.observe(left);
+    app.onDispose(() => leftResize.disconnect());
+  }
   app.root.append(root);
   // the chapter button's list and the step buttons' faces differ: a phone's sheet and icons, the desktop's menu and labels.
   // The phone player goes by the device, either way up, under either shell: composition hands it in
@@ -578,7 +585,10 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     const was = root.dataset.mode;
     root.dataset.mode = mode; // first: the player can't take focus while hidden
     pill.inert = mode !== 'paused'; // transparent, not hidden: keep it out of the tab order
-    if ((mode === 'playing') !== (was === 'playing')) modal(mode === 'playing');
+    if ((mode === 'playing') !== (was === 'playing')) {
+      if (mode !== 'playing') slideContext.close();
+      modal(mode === 'playing');
+    }
     if (!s.matches('open')) {
       slideContext.clearReturn();
       last = { chapter: -1, step: -1, doc: null };
@@ -671,6 +681,11 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     'keydown',
     (e) => {
       if ((!playing() && !form.move) || typing(e.target) || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open], [popover=auto]:popover-open')) return;
+      if (e.key === 'Escape' && playing() && slideContext.dismissPreview()) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
       const keys = { ArrowRight: 'next', ArrowLeft: 'prev', Escape: 'pause' } as const;
       const type = keys[e.key as keyof typeof keys];
       if (type && (type !== 'pause' || form.dismissible !== false)) {

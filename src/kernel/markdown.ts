@@ -8,13 +8,17 @@ import { Marked } from 'marked';
 import DOMPurify from 'dompurify';
 import { markedEmoji } from 'marked-emoji';
 import { githubEmoji } from './emoji' with { type: 'macro' };
-import { looksLikeRef, parseRef, trimLink } from './refs/refs.shared';
+import { looksLikeRef, parseRef, REF_TYPES, trimLink } from './refs/refs.shared';
 
 const md = new Marked(markedEmoji({ emojis: githubEmoji(), renderer: (t) => t.emoji })); // :tada: as on GitHub
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-const INLINE_REF = /^(rr:(?:code|file|sym|doc|tour|thread|round)\/[^\s"'<>`)\]]+)/;
+const REF_TYPE_ALT = REF_TYPES.join('|');
+const INLINE_REF = new RegExp(`^(rr:(?:${REF_TYPE_ALT})/[^\\s"'<>\`)\\]]+)`);
+const INLINE_REF_START = new RegExp(`\\brr:(?:${REF_TYPE_ALT})/`);
+const INLINE_TRAILING = /[.,;:!?\u2026]+$/;
 const validInlineRef = (raw: string) => !/[<>\s]/.test(raw) && !raw.endsWith('/') && !!parseRef(raw);
+let linkDepth = 0;
 
 md.use({
   extensions: [
@@ -31,14 +35,14 @@ md.use({
     {
       name: 'rrRef',
       level: 'inline',
-      start: (src) => src.match(/\brr:(?:code|file|sym|doc|tour|thread|round)\//)?.index,
+      start: (src) => src.match(INLINE_REF_START)?.index,
       tokenizer(src) {
         const m = INLINE_REF.exec(src);
         if (!m) return;
-        const ref = trimLink(m[1]);
+        const ref = trimLink(m[1]).replace(INLINE_TRAILING, '');
         if (validInlineRef(ref)) return { type: 'rrRef', raw: ref, ref };
       },
-      renderer: (t) => `<rr-ref ref="${esc(t.ref)}"></rr-ref>`,
+      renderer: (t) => (linkDepth > 0 ? esc(t.raw) : `<rr-ref ref="${esc(t.ref)}"></rr-ref>`),
     },
   ],
   // anything that isn't an rr: link falls through (false) to marked's own renderer
@@ -47,11 +51,20 @@ md.use({
       return token.lang?.trim().split(/\s+/)[0].toLowerCase() === 'mermaid' && `<rr-mermaid>${esc(token.text)}</rr-mermaid>\n`;
     },
     codespan(token) {
+      if (linkDepth > 0) return false;
       const raw = token.text.trim();
       return validInlineRef(raw) && `<rr-ref ref="${esc(raw)}"></rr-ref>`;
     },
     link(token) {
-      return looksLikeRef(token.href) && `<rr-ref ref="${esc(token.href)}">${this.parser.parseInline(token.tokens)}</rr-ref>`;
+      linkDepth++;
+      try {
+        const label = this.parser.parseInline(token.tokens);
+        if (looksLikeRef(token.href)) return `<rr-ref ref="${esc(token.href)}">${label}</rr-ref>`;
+        const title = token.title ? ` title="${esc(token.title)}"` : '';
+        return `<a href="${esc(token.href)}"${title}>${label}</a>`;
+      } finally {
+        linkDepth--;
+      }
     },
     image(token) {
       return looksLikeRef(token.href) && `<rr-embed ref="${esc(token.href)}" caption="${esc(token.text)}"></rr-embed>`;

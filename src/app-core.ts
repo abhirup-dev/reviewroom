@@ -87,8 +87,7 @@ export interface AppEvents extends Record<string, unknown> {
   'assistant-state': {
     messages: readonly { role: string; text: string; ref?: string }[];
     activeStreamId: string | null;
-    draft?: string;
-    quoteRef?: string;
+    staged?: { ref: string; text: string };
   };
   selection: Selection;
   /** the report came again in place (takeReport, src/review/walkthrough.ts): what reads it reads it again */

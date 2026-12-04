@@ -19,12 +19,12 @@ const snapshotOf = (c: AssistantChat) => {
     text: m.parts.map((p) => (p.type === 'text' ? p.text : '')).join(''),
     ref: AskMetadata.safeParse(m.metadata).data?.custom?.quote?.ref,
   }));
-  return { messages, activeStreamId: s.activeStreamId, draft: s.draft, quoteRef: s.quote?.ref };
+  return { messages, activeStreamId: s.activeStreamId, staged: s.staged ? { ref: s.staged.quote.ref, text: s.staged.text } : undefined };
 };
 
 /** Registers the panel and its commands; returns how generation's loading screen shows the same conversation
  *  (read-only), so composition hands it over. */
-export function registerAssistant(app: ReviewApp) {
+export function registerAssistant(app: ReviewApp, opts: { promptSummary?: (text: string) => string | null } = {}) {
   // the page's one conversation and store (./chat.ts), made when first needed: nothing loads React before
   let chat: Promise<AssistantChat> | undefined;
   const service = () => (chat ??= import('./chat').then((m) => {
@@ -42,7 +42,7 @@ export function registerAssistant(app: ReviewApp) {
   const view = (host: HTMLElement, readOnly: boolean, extra?: HTMLElement) => {
     let unmount: (() => void) | undefined, gone = false;
     void Promise.all([import('./thread'), service()])
-      .then(([m, c]) => { if (!gone) unmount = m.mount(host, c, { readOnly, extra }); })
+      .then(([m, c]) => { if (!gone) unmount = m.mount(host, c, { readOnly, extra, promptSummary: opts.promptSummary }); })
       .catch((e: unknown) => console.error(`reviewroom: the assistant: ${errorText(e)}`)); // the chunks did not load
     return () => { gone = true; unmount?.(); };
   };
@@ -81,8 +81,7 @@ export function registerAssistant(app: ReviewApp) {
         .then((c) => c.sendPrompt(read, draft, prompt))
         .then((outcome) => {
           if (outcome === 'sent') open(app);
-          if (onResult) onResult(outcome);
-          else if (outcome === 'staged') app.toast('Assistant is busy - prompt staged in Claude panel', 'info', { label: 'Open Claude', run: () => open(app) });
+          onResult?.(outcome);
         })
         .catch(() => app.toast('Could not send that request to the assistant. Try again.', 'error'));
       return;

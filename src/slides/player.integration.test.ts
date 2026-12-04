@@ -74,6 +74,23 @@ const contextWalkthrough = {
   ],
 };
 
+async function mountPlayer(
+  html = '<section id="retry-caveats"><h2>Retry caveats</h2></section>',
+  walkthrough: unknown = contextWalkthrough,
+  opts: Parameters<(typeof import('./player'))['mountWalkthrough']>[1] = {},
+) {
+  const f = fixture = await mountReview(html);
+  const t = scope();
+  t.global('location', f.window.location);
+  t.global('history', f.window.history);
+  f.app.onDispose(() => t[Symbol.dispose]());
+  f.app.backend.walkthrough = async () => walkthrough;
+  const { mountWalkthrough } = await import('./player');
+  const tour = mountWalkthrough(f.app, opts);
+  await new Promise((r) => setTimeout(r, 0));
+  return { f, tour };
+}
+
 test('built-in assistant player: prerequisites dispatch/stage/switch/undo via assistant seam and covered links jump with ← Return', async () => {
   const f = fixture = await mountReview('<section id="retry-caveats"><h2>Retry caveats</h2></section>');
   using t = scope();
@@ -81,64 +98,43 @@ test('built-in assistant player: prerequisites dispatch/stage/switch/undo via as
   t.global('history', f.window.history);
   f.app.backend.walkthrough = async () => contextWalkthrough;
   const opened: string[] = [];
-  const assistantCalls: { ref: string; draft?: string; send?: boolean }[] = [];
+  const toasts: string[] = [];
+  const assistantCalls: { ref: string; draft?: string; prompt?: string; send?: boolean }[] = [];
   let assistantOpenCount = 0;
-  let assistantState: { messages: { role: string; text: string; ref?: string }[]; activeStreamId: string | null; draft?: string; quoteRef?: string } = {
+  let assistantState: { messages: { role: string; text: string; ref?: string }[]; activeStreamId: string | null; staged?: { ref: string; text: string } } = {
     messages: [],
     activeStreamId: 'busy-turn',
   };
   const { mountWalkthrough } = await import('./player');
-  const { findAssistantPrereq, formatPrereqPrompt } = await import('./prerequisites.shared');
+  const { assistantPrereqControls } = await import('./prerequisites');
 
   // Register assistant commands + listeners as panel.ts does when the built-in assistant is active.
+  f.app.onDispose(f.app.bus.on('toast', (m) => toasts.push(m.text)));
   f.app.onDispose(f.app.commands.register(
     { id: 'assistant.open', title: 'Ask the assistant', group: 'Panels', run: () => { assistantOpenCount++; } },
     { id: 'assistant.ask', title: 'Ask the assistant about the selection', group: 'Panels', run: () => {} },
   ));
   f.app.onDispose(f.app.bus.on('assistant-clear-draft', () => {
-    assistantState = { ...assistantState, draft: undefined, quoteRef: undefined };
+    assistantState = { ...assistantState, staged: undefined };
     f.app.bus.emit('assistant-state', assistantState);
   }));
-  f.app.onDispose(f.app.bus.on('ask-assistant', ({ anchor, draft, send, onResult }) => {
+  f.app.onDispose(f.app.bus.on('ask-assistant', ({ anchor, draft, prompt, send, onResult }) => {
     const ref = anchor.kind === 'tour' ? `rr:tour/${anchor.chapter}/${anchor.step}` : '';
-    assistantCalls.push({ ref, draft, send });
+    assistantCalls.push({ ref, draft, prompt, send });
     if (assistantState.activeStreamId) {
-      assistantState = { ...assistantState, draft, quoteRef: ref };
+      assistantState = { ...assistantState, staged: draft ? { ref, text: draft } : undefined };
       f.app.bus.emit('assistant-state', assistantState);
       onResult?.('staged');
       return;
     }
-    assistantState = { ...assistantState, draft: undefined, quoteRef: undefined, messages: [...assistantState.messages, { role: 'user', text: draft ?? '', ref }] };
+    assistantState = { ...assistantState, staged: undefined, messages: [...assistantState.messages, { role: 'user', text: draft ?? '', ref }] };
     f.app.bus.emit('assistant-state', assistantState);
     onResult?.('sent');
   }));
 
   const tour = mountWalkthrough(f.app, {
     openLink: (ref) => opened.push(ref),
-    prerequisites: {
-      available: () => !!f.app.commands.get('assistant.ask'),
-      state: (chapter, step, q) => findAssistantPrereq(assistantState, chapter, step, q),
-      trigger: (anchor, q, action, { pause }) => {
-        const match = findAssistantPrereq(assistantState, anchor.chapter, anchor.step, q);
-        if (match?.action === action) {
-          if (match.status === 'staged') {
-            f.app.bus.emit('assistant-clear-draft', undefined);
-            return;
-          }
-          pause();
-          f.app.commands.run('assistant.open');
-          return;
-        }
-        f.app.bus.emit('ask-assistant', {
-          anchor,
-          quote: q,
-          draft: formatPrereqPrompt(q, action),
-          send: true,
-          onResult: (outcome) => { if (outcome === 'sent') pause(); },
-        });
-      },
-      subscribe: (repaint) => f.app.bus.on('assistant-state', repaint),
-    },
+    prerequisites: assistantPrereqControls(f.app),
   });
   await new Promise((r) => setTimeout(r, 0));
 
@@ -161,6 +157,11 @@ test('built-in assistant player: prerequisites dispatch/stage/switch/undo via as
   ask().click();
   expect(ask().getAttribute('aria-expanded')).toBe('true');
   expect(menuItems().map((b) => b.textContent)).toEqual(['Explain in the report', 'Add to the walkthrough']);
+  // Switching slides closes the open Ask menu so it cannot dispatch a stale slide's question.
+  tour.actor.send({ type: 'open', chapter: 'ch1', step: 's1' });
+  expect(menuItems()).toHaveLength(0);
+  tour.actor.send({ type: 'open', chapter: 'ch2', step: 's1' });
+  ask().click();
   // Opening another popMenu (e.g. chapter picker) dismisses the Ask popover cleanly without throwing.
   document.querySelector<HTMLButtonElement>('.rr-tour__chapter')!.click();
   expect(ask().getAttribute('aria-expanded')).toBe('false');
@@ -174,24 +175,25 @@ test('built-in assistant player: prerequisites dispatch/stage/switch/undo via as
     menuItems().find((b) => b.textContent === label)!.click();
   };
 
-  // While assistant is busy, "Explain in the report" stages without pausing or creating threads.
+  // While assistant is busy, "Explain in the report" stages without pausing or creating threads, and toasts.
   pick('Explain in the report');
   expect(f.app.state.threads).toHaveLength(0);
   expect(document.querySelector<HTMLElement>('.rr-tour')?.dataset.mode).toBe('playing');
   expect(menuItems()).toHaveLength(0);
   expect(ask().dataset.active).toBe('report');
   expect(ctxEl.querySelector('.rr-tour__prereq')?.classList.contains('is-active')).toBe(true);
-  expect(assistantCalls.at(-1)).toMatchObject({ ref: 'rr:tour/ch2/s1', send: true });
+  expect(assistantCalls.at(-1)).toMatchObject({ ref: 'rr:tour/ch2/s1', prompt: 'Explain in report: How does auth attach the account plan?', send: true });
   expect(assistantCalls.at(-1)?.draft).toContain('Prerequisite (add to report):');
+  expect(toasts.at(-1)).toContain('staged in Claude panel');
 
   // Switching to "Add to the walkthrough" while busy replaces the staged draft cleanly.
   pick('Add to the walkthrough');
   expect(ask().dataset.active).toBe('walkthrough');
-  expect(assistantState.draft).toContain('Prerequisite (add to walkthrough):');
+  expect(assistantState.staged?.text).toContain('Prerequisite (add to walkthrough):');
 
   // Clicking the active staged action again clears/undoes it cleanly.
   pick('Add to the walkthrough');
-  expect(assistantState.draft).toBeUndefined();
+  expect(assistantState.staged).toBeUndefined();
   expect(ctxEl.querySelector('.rr-tour__prereq')?.classList.contains('is-active')).toBe(false);
 
   // When assistant is idle, picking "Explain in the report" dispatches, pauses the walkthrough, and marks it sent.
@@ -225,15 +227,8 @@ test('built-in assistant player: prerequisites dispatch/stage/switch/undo via as
   expect(document.querySelector<HTMLElement>('.rr-tour')?.dataset.mode).toBe('paused');
 });
 
-test('the sections fold only on a long slide: it starts folded with toggles, opens at the end of the prose, and the toggles and fold arrow close them', async () => {
-  const f = fixture = await mountReview('<section id="retry-caveats"><h2>Retry caveats</h2></section>');
-  using t = scope();
-  t.global('location', f.window.location);
-  t.global('history', f.window.history);
-  f.app.backend.walkthrough = async () => contextWalkthrough;
-  const { mountWalkthrough } = await import('./player');
-  const tour = mountWalkthrough(f.app);
-  await new Promise((r) => setTimeout(r, 0));
+test('the sections fold only on a long slide: it starts folded with toggles, opens at the end of the prose, and the toggles, Escape and fold arrow control them', async () => {
+  const { f, tour } = await mountPlayer();
   tour.actor.send({ type: 'open', chapter: 'ch2', step: 's1' });
   const ctxEl = document.querySelector<HTMLElement>('.rr-tour__context')!;
   const sections = () => (ctxEl.hidden ? [] : [...ctxEl.querySelectorAll<HTMLElement>('.rr-tour__ctx-section')].map((s) => s.dataset.section));
@@ -244,12 +239,20 @@ test('the sections fold only on a long slide: it starts folded with toggles, ope
   expect(document.querySelector<HTMLElement>('.rr-tour__ctx-toggles')!.hidden).toBe(true);
   expect(ctxEl.querySelector('.rr-tour__ctx-fold')).toBeNull();
 
+  // dynamic overflow (e.g. a diagram finishing render after initial layout) folds the sections cleanly
+  const left = document.querySelector<HTMLElement>('.rr-tour__left')!;
+  Object.defineProperty(left, 'clientHeight', { configurable: true, value: 400 });
+  Object.defineProperty(left, 'scrollHeight', { configurable: true, value: 520 });
+  document.querySelector('.rr-tour')!.dispatchEvent(new f.window.Event('rr-mermaid:ready'));
+  expect(sections()).toEqual([]);
+  expect(document.querySelector<HTMLElement>('.rr-tour__ctx-toggles')!.hidden).toBe(false);
+  Object.defineProperty(left, 'scrollHeight', { configurable: true, value: 400 });
+
   // a long slide (over 150 words) starts folded, with toggles (and counts); reaching the end of the prose opens what
   // the reader left alone
   tour.actor.send({ type: 'open', chapter: 'ch2', step: 's2' });
   expect(sections()).toEqual([]);
   expect([toggle('covered'), toggle('prerequisites')].map((b) => [b.hidden, b.textContent])).toEqual([[false, 'Also in the walkthrough1'], [false, 'Clarify1']]);
-  const left = document.querySelector<HTMLElement>('.rr-tour__left')!;
   left.dispatchEvent(new f.window.Event('scroll'));
   expect(sections()).toEqual(['covered', 'prerequisites']);
 
@@ -271,8 +274,7 @@ test('the sections fold only on a long slide: it starts folded with toggles, ope
   left.dispatchEvent(new f.window.Event('scroll'));
   expect(sections()).toEqual(['prerequisites']);
 
-  // a hover previews a list in the card when it isn't on screen: closed, or open but scrolled away (a click then
-  // scrolls to it and leaves it open)
+  // a hover previews a list in the card when it isn't on screen; Escape dismisses the preview before pausing the player
   const card = document.querySelector<HTMLElement>('.rr-tour__ctx-card')!;
   const hover = async (s: string) => {
     const e = new f.window.Event('pointerover', { bubbles: true });
@@ -283,6 +285,12 @@ test('the sections fold only on a long slide: it starts folded with toggles, ope
   await hover('covered');
   expect(card.hidden).toBe(false);
   expect(card.querySelector('.rr-tour__ctx-section')?.getAttribute('data-section')).toBe('covered');
+  window.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  expect(card.hidden).toBe(true);
+  expect(document.querySelector<HTMLElement>('.rr-tour')?.dataset.mode).toBe('playing');
+
+  await hover('covered');
+  expect(card.hidden).toBe(false);
   toggle('covered').click();
   expect(card.hidden).toBe(true);
   expect(sections()).toEqual(['covered', 'prerequisites']);
@@ -297,23 +305,10 @@ test('the sections fold only on a long slide: it starts folded with toggles, ope
 });
 
 test('without built-in assistant (external agent) and in standalone export: prerequisites are read-only while covered links work', async () => {
-  const f = fixture = await mountReview('<section id="retry-caveats"><h2>Retry caveats</h2></section>');
-  using t = scope();
-  t.global('location', f.window.location);
-  t.global('history', f.window.history);
-  f.app.backend.walkthrough = async () => contextWalkthrough;
-  const { mountWalkthrough } = await import('./player');
-
-  // External-agent mode: prerequisites handler exists, but available() is false (no assistant.ask command).
-  const tour = mountWalkthrough(f.app, {
-    hasReport: false,
-    prerequisites: {
-      available: () => !!f.app.commands.get('assistant.ask'),
-      state: () => null,
-      trigger: () => {},
-    },
-  });
-  await new Promise((r) => setTimeout(r, 0));
+  const { assistantPrereqControls } = await import('./prerequisites');
+  const { f, tour } = await mountPlayer(undefined, contextWalkthrough, { hasReport: false });
+  // External-agent mode: assistantPrereqControls is inactive without assistant.ask registered.
+  expect(assistantPrereqControls(f.app).available()).toBe(false);
   tour.actor.send({ type: 'open', chapter: 'ch2', step: 's1' });
 
   const ctxEl = document.querySelector<HTMLElement>('.rr-tour__context')!;

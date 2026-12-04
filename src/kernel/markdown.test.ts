@@ -27,7 +27,20 @@ test('rr: links and images become chips and embeds', () => {
 test('backticked and bare inline rr: refs become chips while placeholders stay code', () => {
   expect(renderMarkdown('Added `rr:tour/convergence/merge`.')).toBe('<p>Added <rr-ref ref="rr:tour/convergence/merge"></rr-ref>.</p>\n');
   expect(renderMarkdown('On rr:tour/convergence/s1, see rr:code/a.go#L1-5.')).toBe('<p>On <rr-ref ref="rr:tour/convergence/s1"></rr-ref>, see <rr-ref ref="rr:code/a.go#L1-5"></rr-ref>.</p>\n');
+  expect(renderMarkdown('Did you check rr:tour/convergence/s1? See rr:doc/overview! Also rr:doc/notes…')).toBe(
+    '<p>Did you check <rr-ref ref="rr:tour/convergence/s1"></rr-ref>? See <rr-ref ref="rr:doc/overview"></rr-ref>! Also <rr-ref ref="rr:doc/notes"></rr-ref>…</p>\n',
+  );
   expect(renderMarkdown('Format: `rr:tour/<chapter>/<step>` or `rr:doc/`.')).toBe('<p>Format: <code>rr:tour/&lt;chapter&gt;/&lt;step&gt;</code> or <code>rr:doc/</code>.</p>\n');
+});
+
+test('inline rr: refs inside explicit Markdown link labels never nest <rr-ref>', () => {
+  expect(renderMarkdown('[`rr:doc/topic`](https://example.com)')).toBe(
+    '<p><a href="https://example.com" target="_blank" rel="noopener"><code>rr:doc/topic</code></a></p>\n',
+  );
+  expect(renderMarkdown('[see rr:doc/topic](https://example.com)')).toBe(
+    '<p><a href="https://example.com" target="_blank" rel="noopener">see rr:doc/topic</a></p>\n',
+  );
+  expect(renderMarkdown('[`rr:doc/x`](rr:doc/y)')).toBe('<p><rr-ref ref="rr:doc/y"><code>rr:doc/x</code></rr-ref></p>\n');
 });
 
 test('only rr-ref and rr-embed survive sanitising; javascript: links go', () => {

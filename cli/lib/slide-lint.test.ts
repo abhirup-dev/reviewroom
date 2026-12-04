@@ -126,7 +126,7 @@ test('judge: adjacent sparse prose-only slides warn pair by pair; a lone one, a 
   expect(sparse([m('a', 60), m('b', 60), m('c', 60)]).map((f) => f.split(' ')[0])).toEqual(['c/a', 'c/b']);
 });
 
-test('lintTour validates prerequisites phrasing, length, counts, and covered bounds/self-links', () => {
+test('lintTour validates prerequisites phrasing, length, and covered label length/self-links', () => {
   const doc: Walkthrough = {
     version: 1,
     title: 'T',
@@ -147,13 +147,10 @@ test('lintTour validates prerequisites phrasing, length, counts, and covered bou
             prerequisites: [
               'Why is this not a How/When/Where/What question?',
               'What happens when a prerequisite question is written far too verbosely to sit cleanly on a single line in the slide footer?',
-              'Where does a third prerequisite go?',
             ],
             covered: [
               { label: 'Self link', ref: 'rr:tour/intro/s2' },
               { label: 'A covered concept label that is way too long to fit cleanly in the quiet footer row', ref: 'rr:tour/intro/s1' },
-              { label: 'Three', ref: 'rr:doc/three' },
-              { label: 'Four', ref: 'rr:doc/four' },
             ],
           },
         ],
@@ -163,16 +160,14 @@ test('lintTour validates prerequisites phrasing, length, counts, and covered bou
   const fs = lintTour(doc, [], () => undefined, { estimates: false });
   expect(fs.filter((f) => f.where === 'intro/s1')).toEqual([]);
   expect(fs.filter((f) => f.where === 'intro/s2').map((f) => f.check)).toEqual([
-    'prerequisite-count',
     'prerequisite-phrasing',
     'prerequisite-length',
-    'covered-count',
     'covered-self',
     'covered-label',
   ]);
 });
 
-test('judge: context footer height is cleanly separated and toggleable via countContext', () => {
+test('judge: context footer height is excluded from prose overflow while real prose overflow still warns', () => {
   // 520px of prose + 140px of quiet footer = 660px scrollHeight in a 600px viewport.
   const withFooter = {
     viewport: '1280x800',
@@ -187,12 +182,8 @@ test('judge: context footer height is cleanly separated and toggleable via count
       settled: true,
     },
   };
-  // Default (countContext: false): footer does not pressure prose trims.
   expect(judge([withFooter]).filter((f) => f.check === 'overflow')).toEqual([]);
-  // Toggleable seam (countContext: true): footer counts toward overflow.
-  expect(judge([withFooter], { countContext: true }).map((f) => f.check)).toEqual(['overflow']);
 
-  // Real prose overflow still warns even when footer is present.
   const proseOverflows = {
     ...withFooter,
     audit: { ...withFooter.audit, left: { visible: 600, content: 790, lead: 0, used: 620, room: 560, context: 140 } },

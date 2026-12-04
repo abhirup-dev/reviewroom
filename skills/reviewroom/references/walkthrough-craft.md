@@ -49,8 +49,9 @@ as subject, verbs that move data or control (reads, writes, calls, guards, drops
 `step.text` HTML — use each step's first-class context fields instead:
 
 - `prerequisites`: at most 2 concise single-line questions starting with **How**, **When**,
-  **Where**, or **What** (ending with `?`). Rendered under **Clarify** with an **Ask** menu
-  (**Explain in the report** and **Add to the walkthrough**) when the built-in assistant is active.
+  **Where**, or **What** (ending with `?`, keep under 95 chars). Rendered under **Clarify** with an
+  **Ask** menu (**Explain in the report** and **Add to the walkthrough**) when the built-in
+  assistant is active.
   - **When to include:** Actively check each chapter for slides that rely on **structural, off-diff
     codebase context** — architecture and request/data flow, API or interface contracts, wire/storage
     schemas and config ownership, module layering, or external dependencies/downstream readers.
@@ -68,9 +69,9 @@ as subject, verbs that move data or control (reads, writes, calls, guards, drops
     `"What goes wrong when defer f.Close() ignores an error?"`,
     `"What retry timeout or cache TTL does the worker use?"`
 - `covered`: at most 3 `{ "label": "…", "ref": "rr:tour/<chapter>/<step>" | "rr:doc/<id>" }`
-  links pointing to concepts this slide builds on that were already explained earlier in the
-  walkthrough or in the report. Use it on later chapters (especially convergence and **Risks**)
-  when a slide depends on an earlier slide's contract or mechanism. Rendered under
+  links (keep labels under 60 chars) pointing to concepts this slide builds on that are explained
+  elsewhere in the walkthrough or in the report. Use it on later chapters (especially convergence
+  and **Risks**) when a slide depends on another slide's contract or mechanism. Rendered under
   **Also in the walkthrough** as clickable jump links with a `← Return` crumb.
 
 **Dependency files never get a slide.** `go.mod`, `go.sum`, `package.json`, lockfiles, `requirements.txt`,

@@ -84,7 +84,7 @@
                   }
                 },
                 "covered": {
-                  "description": "At most 3 concepts already explained earlier in the walkthrough (rr:tour/<chapter>/<step>) or in the report (rr:doc/<id>)",
+                  "description": "At most 3 concepts explained elsewhere in the walkthrough (rr:tour/<chapter>/<step>) or in the report (rr:doc/<id>)",
                   "maxItems": 3,
                   "type": "array",
                   "items": {

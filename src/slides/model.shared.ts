@@ -64,7 +64,7 @@ export const Step = z.object({
     .array(CoveredItem)
     .max(MAX_COVERED, `at most ${MAX_COVERED} covered items per slide`)
     .optional()
-    .describe('At most 3 concepts already explained earlier in the walkthrough (rr:tour/<chapter>/<step>) or in the report (rr:doc/<id>)'),
+    .describe('At most 3 concepts explained elsewhere in the walkthrough (rr:tour/<chapter>/<step>) or in the report (rr:doc/<id>)'),
 });
 
 /** A step's pane links as a list (`ref` may be one link or several). */
