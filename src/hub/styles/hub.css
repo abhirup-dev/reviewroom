@@ -702,7 +702,7 @@
 .rr-hb-body.has-drawer :is(.c-author, .c-size, .c-checks) {
   display: none;
 }
-/* the drawer needs the room: below a wide screen the rail gives way to it, as in the mockup */
+/* the drawer needs the room: below a wide screen the rail gives way to it */
 @media (max-width: 1599px) {
   .rr-hb-body.has-drawer .rr-hb-rail {
     display: none;

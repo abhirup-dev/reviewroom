@@ -1,4 +1,4 @@
-// The Open PRs tab (docs/design/pr-tracker-mockups.html, view 1): open PRs in tracked repos only. Bucket tiles; the rail
+// The Open PRs tab: open PRs in tracked repos only. Bucket tiles; the rail
 // (group by, my teams, a picker over the tracked repos, state filters); the bar (filters shown as chips, Open on GitHub,
 // Refresh); the PRs of the chosen bucket in one table grouped by repo (or team, author), each saying what tracks it (you,
 // a team, returned to you, yours, or only its repo) and bridging to reviewroom:

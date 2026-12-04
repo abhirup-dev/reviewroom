@@ -1,4 +1,4 @@
-// Browse & track (mockup view 3): search the repos you can read in one of your orgs, most recently pushed first, and
+// Browse & track: search the repos you can read in one of your orgs, most recently pushed first, and
 // track one with a switch. Each tracked repo carries its rule (`show`): all its open PRs, only those asking you or your
 // teams, or only yours, so noisy repos stay quiet. Tracked repos come first, then the search's results.
 import { html, nothing } from 'lit-html';

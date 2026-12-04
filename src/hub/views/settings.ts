@@ -1,4 +1,4 @@
-// Identity & teams (mockup view 4): who the tracker is on GitHub (gh's user, no login of our own), what keeps it from
+// Identity & teams: who the tracker is on GitHub (gh's user, no login of our own), what keeps it from
 // seeing everything (no read:org, orgs behind SAML single sign-on) with the command that fixes each, and which of your
 // teams count as "mine". Beside it, tracker.json as it stands: the file the agent may edit too. On first run (no
 // tracker.json yet) the Open PRs tab sends the reviewer here, and Save writes the file.

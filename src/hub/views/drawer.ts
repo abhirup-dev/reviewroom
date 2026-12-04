@@ -1,4 +1,4 @@
-// The PR drawer (mockup view 2): the side panel for one inbox row, enough to decide whether to review it (who asked,
+// The PR drawer: the side panel for one inbox row, enough to decide whether to review it (who asked,
 // what tracks it, the branch, checks and approvals, its description), then the Review job's progress (stage and drafts so far)
 // and the hand-off to the review. Escape closes it and focus goes back to the row's title.
 import { html, nothing } from 'lit-html';
