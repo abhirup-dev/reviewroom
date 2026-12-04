@@ -46,29 +46,32 @@ as subject, verbs that move data or control (reads, writes, calls, guards, drops
 "refactors", "improves". Introduce a file by its role, then its name, once.
 
 **Prerequisites and covered concepts.** Never stuff "Prerequisite:" or "Covered:" callouts into
-`step.text` HTML — use the step's first-class optional fields instead:
+`step.text` HTML — use each step's first-class context fields instead:
 
-- `prerequisites`: optional, at most 2 concise single-line questions starting with **How**, **When**,
+- `prerequisites`: at most 2 concise single-line questions starting with **How**, **When**,
   **Where**, or **What** (ending with `?`). Rendered under **Clarify** with an **Ask** menu
   (**Explain in the report** and **Add to the walkthrough**) when the built-in assistant is active.
-  - **Bar:** Name only **structural, off-diff codebase context** — architecture and request/data flow,
-    API or interface contracts, schemas and config ownership, module layering, or external dependencies.
-    Ask: *would an engineer who knows the language but is new to this codebase need this to see how
-    this slide fits into the system?*
+  - **When to include:** Actively check each chapter for slides that rely on **structural, off-diff
+    codebase context** — architecture and request/data flow, API or interface contracts, wire/storage
+    schemas and config ownership, module layering, or external dependencies/downstream readers.
+    Ask: *would an engineer who knows the language but is new to this codebase need this explained to
+    see how this slide fits into the system?* Most slides need 0, but a non-trivial walkthrough
+    typically has a handful of slides with genuine off-diff assumptions — surface them here instead
+    of leaving the reader guessing or burning a slide on untouched files.
   - **Exclude:** Language or standard-library mechanics, textbook concepts, micro-implementation
     details (timeouts, TTLs, buffer sizes, lock choices), edge cases (put real risks in **Risks** /
     the report), or anything already visible in the diff on screen.
-  - **Default to empty:** Most slides stand on their own and should omit `prerequisites`.
-  - **Good:** `"How does authentication middleware attach account identity to requests?"`,
-    `"What contract does the Store interface expect from upload handlers?"`,
-    `"Where are plan quotas loaded and wired into the HTTP server at startup?"`
+  - **Good:** `"How does authentication middleware attach caller identity to requests?"`,
+    `"What contract does the storage interface expect from request handlers?"`,
+    `"How do downstream consumers decode the event envelope schema?"`
   - **Bad:** `"What happens to a bytes.Reader across retries if not reset?"`,
     `"What goes wrong when defer f.Close() ignores an error?"`,
-    `"What TTL does the cache use?"`
+    `"What retry timeout or cache TTL does the worker use?"`
 - `covered`: at most 3 `{ "label": "…", "ref": "rr:tour/<chapter>/<step>" | "rr:doc/<id>" }`
   links pointing to concepts this slide builds on that were already explained earlier in the
-  walkthrough or in the report. Rendered under **Also in the walkthrough** as clickable jump links
-  with a `← Return` crumb.
+  walkthrough or in the report. Use it on later chapters (especially convergence and **Risks**)
+  when a slide depends on an earlier slide's contract or mechanism. Rendered under
+  **Also in the walkthrough** as clickable jump links with a `← Return` crumb.
 
 **Dependency files never get a slide.** `go.mod`, `go.sum`, `package.json`, lockfiles, `requirements.txt`,
 `pyproject.toml`, `Cargo.toml`, `pom.xml` and their kin are not part of the story: don't point a `ref` at

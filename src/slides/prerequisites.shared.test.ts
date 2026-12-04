@@ -6,7 +6,10 @@ test('formatPrereqPrompt and parsePrereqPrompt round-trip both targets and ignor
   const reportBody = formatPrereqPrompt(q, 'report');
   const tourBody = formatPrereqPrompt(q, 'walkthrough');
   expect(reportBody).toContain('report.html');
+  expect(reportBody).toContain('untouched');
   expect(tourBody).toContain('walkthrough.json');
+  expect(tourBody).toContain('`covered`');
+  expect(tourBody).toContain('`prerequisites`');
   expect(parsePrereqPrompt(reportBody)).toEqual({ action: 'report', question: q });
   expect(parsePrereqPrompt(tourBody)).toEqual({ action: 'walkthrough', question: q });
   expect(parsePrereqPrompt('Regular question about this slide.')).toBeNull();

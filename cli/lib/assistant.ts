@@ -118,7 +118,7 @@ function instructions(repo: string, dir: string, cfg: ReviewConfig, promptFile: 
   return `${prompt}\n\nReview instance:\n${JSON.stringify({
     repository: repo, directory: dir, base: cfg.base, head: cfg.head,
     title: cfg.title, reviewId: cfg.id, round: readState(dir).round,
-  }, null, 2)}\n\nUse the native reviewroom:reviewroom skill before working on this review. Its files are loaded by the session's Review Room plugin.`;
+  }, null, 2)}\n\nUse the native reviewroom:reviewroom skill before working on this review. Its files are loaded by the session's Review Room plugin at ${path.join(PKG, 'skills/reviewroom')}: read its reference files from there, never from a global install.`;
 }
 
 type Settings = ReturnType<typeof readAssistantSettings>;

@@ -14,8 +14,8 @@ const PREFIX: Record<PrereqAction, string> = {
 };
 
 const INSTRUCTION: Record<PrereqAction, string> = {
-  report: `I don't know this prerequisite - please explain it and add it to the report (\`${REPORT_FILE}\`).`,
-  walkthrough: `I don't know this prerequisite - please weave it into the walkthrough (\`${WALKTHROUGH_FILE}\`) however fits best (a new slide, a new chapter, or folded into an existing chapter).`,
+  report: `I don't know this prerequisite - please explain it and add it to the report (\`${REPORT_FILE}\`), leaving \`${WALKTHROUGH_FILE}\` untouched.`,
+  walkthrough: `I don't know this prerequisite - please weave it into the walkthrough (\`${WALKTHROUGH_FILE}\`) however fits best (a new slide, a new chapter, or folded into an existing chapter). On the asking slide, remove this question from \`prerequisites\` (omit the field if empty) and add a \`covered\` link (max 3) to where you explained it; on a new clarification slide, optionally add a deeper structural prerequisite if one genuinely opens a follow-up deep dive.`,
 };
 
 /** The prompt body sent to the agent for a slide prerequisite action. */

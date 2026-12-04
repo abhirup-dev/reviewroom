@@ -83,10 +83,17 @@ Two slide prerequisite actions from the **Ask** menu (sent via the built-in assi
 
 - **Explain in the report** (`Prerequisite (add to report): …`): the reviewer does not know this prerequisite.
   Explain it grounded in the codebase, add a section to `report.html` (marked with `data-round` when
-  in a round-based flow, under **Your questions** for someone else's PR), run `reviewroom check`,
-  and link that section (`rr:doc/<id>`) in your answer.
+  in a round-based flow, under **Your questions** for someone else's PR), leave `walkthrough.json`
+  untouched, run `reviewroom check`, and link that section (`rr:doc/<id>`) in your answer.
 - **Add to the walkthrough** (`Prerequisite (add to walkthrough): …`): weave the prerequisite into
   `walkthrough.json` using your own judgment — add a slide, add a chapter, or fold it into an
-  existing chapter (and update `covered` / `prerequisites` on the slide that asked, if helpful).
+  existing chapter. In the same edit:
+  - On the slide that asked, remove the answered question from `prerequisites` (omit `prerequisites`
+    if empty so **Clarify** clears cleanly) and add a `covered` entry pointing to the clarification
+    (`rr:tour/<chapter>/<step>`, respecting the max-3 `covered` cap by replacing the least relevant
+    item or skipping if full).
+  - On a newly added clarification slide, optionally add 1 deeper structural `prerequisite` if the
+    explanation opens a deeper off-diff concept worth a follow-up deep dive (same structural bar as
+    `walkthrough-craft.md`; omit if not needed).
   Keep existing chapter and step ids stable, run `reviewroom slide-lint` until it passes, and link
   the new or updated slide(s) (`rr:tour/<chapter>/<step>`) in your answer.
