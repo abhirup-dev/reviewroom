@@ -32,6 +32,8 @@ type Played = { ok: true; started: boolean; generate: GenerateResult | null } | 
 export interface TrackerDeps {
   /** gh's user's API for a host (cli/lib/github.ts githubClient). */
   api(host: string): Promise<GitHubApi>;
+  /** Drop that client (cli/lib/github.ts forgetGithubClient): the token was refused, or Refresh asked. */
+  forgetApi?(host: string): void;
   /** The hub's sessions, polled when stale (Hub.fresh()): reviews on this machine, running or stopped. */
   sessions(): Promise<SessionInfo[]>;
   /** The hub's Add a PR and Play (cli/hub/reviews.ts). */
@@ -52,6 +54,8 @@ export class Tracker {
   /** The fetch running now, and the tracker.json version it fetches for. */
   private syncing: { version: number | null; done: Promise<void> } | null = null;
   private lastForced = 0;
+  /** Ask gh for its token again before the next request (a 401, or Refresh). */
+  private renew = false;
   private identity: { at: number; value: Identity } | null = null;
   private fetchError: string | null = null;
   private readonly jobs = new Map<string, ReviewJob>();
@@ -67,8 +71,21 @@ export class Tracker {
     return readConfig(this.deps.files?.config);
   }
 
-  private async gh() {
-    return this.deps.api(this.config().config.host);
+  /** gh's user's API; a 401 (the token was revoked or rotated) renews the client and who you are for the next request. */
+  private async gh(host = this.config().config.host): Promise<GitHubApi> {
+    if (this.renew) {
+      this.renew = false;
+      this.deps.forgetApi?.(host);
+    }
+    const api = await this.deps.api(host);
+    const check = (e: unknown): never => {
+      if ((e as { status?: number }).status === 401) {
+        this.renew = true;
+        this.identity = null;
+      }
+      throw e;
+    };
+    return { graphql: <T>(query: string, variables?: Record<string, unknown>) => api.graphql<T>(query, variables).catch(check), request: (route, params) => api.request(route, params).catch(check) };
   }
 
   /** What the page shows; starts a background fetch when the last one is stale (or `force`, at most every FORCE_MIN_MS). */
@@ -77,7 +94,9 @@ export class Tracker {
     const forced = force && this.now() - this.lastForced > FORCE_MIN_MS;
     if (forced) {
       this.lastForced = this.now();
-      this.identity = null; // Refresh re-checks who you are too: a token just refreshed (read:org, SSO) shows at once
+      // Refresh re-checks the token and who you are: one just refreshed or rotated (read:org, SSO) shows at once
+      this.identity = null;
+      this.renew = true;
     }
     if ((stale || forced) && !this.syncing) void this.sync();
     return this.view();
@@ -105,8 +124,8 @@ export class Tracker {
   /** One fetch for this read of tracker.json; false (and nothing kept) when the file changed while it ran. */
   private async fetch({ config, version }: ConfigRead): Promise<boolean> {
     try {
-      const gh = await this.deps.api(config.host);
-      if (!this.identity || this.now() - this.identity.at > IDENTITY_MS) this.identity = { at: this.now(), value: await readIdentity(gh, config.host) };
+      const gh = await this.gh(config.host);
+      if (!this.identity || this.identity.value.error || this.now() - this.identity.at > IDENTITY_MS) this.identity = { at: this.now(), value: await readIdentity(gh, config.host) };
       const fetched = await fetchAll(gh, searches(), config.repos.map((r) => r.repo));
       if (this.config().version !== version) return false;
       this.fetched = fetched;

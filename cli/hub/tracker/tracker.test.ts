@@ -21,9 +21,11 @@ function setup({ track = true, generate = { ok: true, started: true }, gate }: {
   // the inbox lists only tracked repos' PRs
   if (track) fs.writeFileSync(path.join(dir, 'tracker.json'), JSON.stringify({ repos: [{ repo: 'acme/api', show: 'mine' }] }));
   let now = 1_000_000;
-  const calls = { graphql: 0, addPr: [] as string[], play: [] as string[], stop: [] as string[], detail: [] as string[], repoDocs: [] as unknown[] };
+  const auth = { ok: true };
+  const calls = { forget: 0, graphql: 0, addPr: [] as string[], play: [] as string[], stop: [] as string[], detail: [] as string[], repoDocs: [] as unknown[] };
   const gh: GitHubApi = {
     graphql: async (_query, vars) => {
+      if (!auth.ok) throw Object.assign(new Error('Bad credentials'), { status: 401 });
       if (vars && 'o0' in vars) {
         calls.repoDocs.push(vars.n0);
         await gate;
@@ -41,6 +43,7 @@ function setup({ track = true, generate = { ok: true, started: true }, gate }: {
   const sessions: Partial<SessionInfo>[] = [];
   const tracker = new Tracker({
     api: async () => gh,
+    forgetApi: () => void calls.forget++,
     sessions: async () => sessions as SessionInfo[],
     addPr: async (url) => {
       calls.addPr.push(url);
@@ -65,7 +68,7 @@ function setup({ track = true, generate = { ok: true, started: true }, gate }: {
   const settle = async () => {
     while ((await get()).syncing) await Bun.sleep(1);
   };
-  return { tracker, req, get, settle, calls, sessions, advance: (ms: number) => (now += ms), dir };
+  return { tracker, req, get, settle, auth, calls, sessions, advance: (ms: number) => (now += ms), dir };
 }
 
 test('fetches only when looked at and stale; Refresh forces at most every 10 s', async () => {
@@ -195,4 +198,22 @@ test('an unreadable tracker.json is reported, and the fetch still ends', async (
   const snap = await t.get();
   expect(snap.configError).toContain('could not be read');
   expect(snap.syncing).toBe(false);
+});
+
+test('a refused token (401) and Refresh drop the GitHub client, so gh is asked for its token again', async () => {
+  const t = setup();
+  t.auth.ok = false;
+  await t.tracker.sync();
+  expect((await t.get()).errors[0].message).toContain('401');
+  expect(t.calls.forget).toBe(0); // dropped before the next request, not after this one
+  t.auth.ok = true;
+  t.advance(REFRESH_MS + 1);
+  await t.get();
+  await t.settle();
+  expect(t.calls.forget).toBe(1);
+  expect((await t.get()).errors).toEqual([]);
+  t.advance(FORCE_MIN_MS + 1);
+  await t.req('/api/tracker?refresh=1');
+  await t.settle();
+  expect(t.calls.forget).toBe(2);
 });

@@ -58,6 +58,8 @@ function client(cwd: string, host: string) {
 
 /** gh's user's Octokit for callers outside a review (the hub's tracker): `gh auth token` runs in the home directory. */
 export const githubClient = (host: string) => client(os.homedir(), host);
+/** Drop the client for `host` (its token was revoked or rotated): the next request asks gh again. */
+export const forgetGithubClient = (host: string) => void clients.delete(host);
 
 /** GraphQL as gh's user; `paginate` follows the one connection with `pageInfo` (variable `$cursor`). Rejects with GitHub's own error text. */
 export async function gql<T extends object>(cwd: string, host: string, query: string, variables: Record<string, unknown> = {}, { paginate = false } = {}): Promise<T> {
@@ -67,7 +69,7 @@ export async function gql<T extends object>(cwd: string, host: string, query: st
     return await (paginate ? c.graphql.paginate<T>(query, vars) : c.graphql<T>(query, vars));
   } catch (err) {
     const e = err as Error & { status?: number; errors?: { message: string }[] }; // Octokit's RequestError / GraphqlResponseError
-    if (e.status === 401) clients.delete(host); // token revoked or rotated: ask gh again next time
+    if (e.status === 401) forgetGithubClient(host); // token revoked or rotated: ask gh again next time
     throw new ReviewroomError(e.errors?.length ? e.errors.map((x) => x.message).join('; ') : e.message, 502, { cause: err });
   }
 }

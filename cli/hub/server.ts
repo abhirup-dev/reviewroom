@@ -18,7 +18,7 @@ import { guarded } from '../lib/server.ts';
 import { PWA_HEAD, serveClient } from '../lib/pwa.ts';
 import { serveProxy } from './proxy.ts';
 import { addPr, play, remove, stopGeneration } from './reviews.ts';
-import { githubClient } from '../lib/github.ts';
+import { forgetGithubClient, githubClient } from '../lib/github.ts';
 import { trackerRoutes } from './tracker/routes.ts';
 import { Tracker, type TrackerDeps } from './tracker/tracker.ts';
 
@@ -38,6 +38,7 @@ ${PWA_HEAD}<link rel="stylesheet" href="/_rr/hub.css">
 /** The tracker as the hub runs it: gh's user, the hub's sessions (polled when stale), its Add a PR and Play. */
 export const hubTrackerDeps = (hub: Hub): TrackerDeps => ({
   api: githubClient,
+  forgetApi: forgetGithubClient,
   sessions: async () => {
     await hub.fresh();
     return hub.snapshot().sessions;
