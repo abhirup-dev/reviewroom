@@ -2,7 +2,7 @@
 // review state of a PR, and banners. ui-sdk elements are bound by attribute (live), never by property: a property set
 // before the lazy chunk (ui.ts) defines the element would shadow its accessor.
 import { html, nothing, type TemplateResult } from 'lit-html';
-import { avatarUrl, icon, plural, relTime } from '../../kernel/dom';
+import { avatarUrl, copyText, icon, plural, relTime } from '../../kernel/dom';
 import { WAITING } from '../reviews.model';
 import type { Sort } from '../store';
 import { jobRunning, type PrReview, type ReviewJob, type TrackedPr, type Tracking } from '../tracker.shared';
@@ -85,17 +85,20 @@ export const toggle = (label: TemplateResult | string, on: boolean, set: (on: bo
     >${label}</label
   >`;
 
+/** A click handler that copies `text` and says so on the button: in its label, or its title when it shows an icon. */
+export const copyOnClick = (text: string) => (e: Event) => {
+  const b = e.currentTarget as HTMLButtonElement;
+  void copyText(text).then(() => {
+    if (b.textContent?.trim()) b.textContent = 'Copied';
+    else b.title = 'Copied';
+  });
+};
+
 /** A command to run, with a button that copies it. */
 export const command = (cmd: string) =>
   html`<span class="rr-hb-cmd"
     ><code>${cmd}</code
-    ><button class="rr-icon-btn" type="button" title="Copy the command" aria-label="Copy the command"
-      @click=${(e: Event) => {
-        const b = e.currentTarget as HTMLButtonElement;
-        void navigator.clipboard.writeText(cmd).then(() => (b.title = 'Copied'), () => (b.title = 'Copy failed: select the text'));
-      }}
-      >${icon('copy', 14)}</button
-    ></span
+    ><button class="rr-icon-btn" type="button" title="Copy the command" aria-label="Copy the command" @click=${copyOnClick(cmd)}>${icon('copy', 14)}</button></span
   >`;
 
 export const banner = (text: unknown, tone: 'risk' | 'warn' | 'info' = 'info', role: 'alert' | 'status' = tone === 'risk' ? 'alert' : 'status') =>

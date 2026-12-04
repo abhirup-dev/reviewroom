@@ -47,13 +47,10 @@ export interface ReviewsView {
   facet: Partial<Record<ReviewsFacet, string>>;
   selected: string[];
   collapsed: string[];
-  dialog: ReviewsDialog;
   /** An Add PR request is on its way. */
   adding: boolean;
 }
 
-/** A confirmation open on Active reviews: Close sessions, Remove a review with work in it, or Use my own agent. */
-export type ReviewsDialog = { kind: 'close'; ids: string[] } | { kind: 'remove' | 'agent'; id: string } | null;
 export type Notice = { text: string; risk?: boolean; link?: string };
 
 export const initialState = (route: Route): State => ({
@@ -61,7 +58,7 @@ export const initialState = (route: Route): State => ({
   sessions: null,
   tracker: null,
   error: null,
-  reviews: { allTools: false, query: '', sort: { column: 'activity', dir: 'desc' }, group: 'repo', tile: 'all', facet: {}, selected: [], collapsed: [], dialog: null, adding: false },
+  reviews: { allTools: false, query: '', sort: { column: 'activity', dir: 'desc' }, group: 'repo', tile: 'all', facet: {}, selected: [], collapsed: [], adding: false },
   warnings: [],
   notice: null,
   inbox: { bucket: 'mine-to-review', query: '', sort: { column: 'updated', dir: 'desc' }, group: 'repo', ready: true, drafts: false, failing: false, team: null, repos: [], collapsed: [], allRepos: false },

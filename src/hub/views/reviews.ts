@@ -2,21 +2,20 @@
 // Add a PR by URL; the snapshot tiles (each a filter); the rail (group
 // by, then repository, author and tool facets); one table grouped and sortable, with selection for Open and Close; per
 // row Play, Use my own agent, play the walkthrough, Open (and Open in the browser inside the macOS app), Remove or Close.
-// What is shown is computed in reviews.model.ts; Close, Remove (with work) and Use my own agent confirm in a dialog.
+// What is shown is computed in reviews.model.ts; Close, Remove (with work) and Use my own agent open a dialog (dialogs.ts).
 import { html, nothing } from 'lit-html';
-import { ref } from 'lit-html/directives/ref.js';
 import { unsafeHTML } from 'lit-html/directives/unsafe-html.js';
-import { backdropCloses, icon, plural } from '../../kernel/dom';
+import { icon, plural } from '../../kernel/dom';
 import type { Actions } from '../app';
 import { inApp } from '../where';
 import type { State } from '../store';
 import { rowsTable } from '../table';
 import type { SessionInfo } from '../model.shared';
-import { ownAgentPrompt } from '../prompt';
 import { CRIT_LOGO, PLANNOTATOR_LOGO } from '../logos';
 import { activity, facetCounts, facetOf, filterSessions, groupTotals, haystack, prettyKind, stateText, subject, tabs, TILES, TOOLS, type ReviewsFacet, type ReviewsGroup } from '../reviews.model';
 import { toggled } from '../tracker.shared';
 import { ago, avatar, banner, diff, segmented, toggle } from './bits';
+import { confirmClose, confirmRemove, ownAgent } from './dialogs';
 import { findInput, listTable, rail, railItem, railSection, tiles, type ListColumn } from './list';
 // the agents' own marks (LobeHub icons, MIT), bundled as text: trusted, ours, never from a review
 import claudeCode from '@lobehub/icons-static-svg/icons/claudecode-color.svg' with { type: 'text' };
@@ -107,12 +106,12 @@ function agentCell(s: SessionInfo) {
 /** Play and Use my own agent (stopped), the walkthrough, Open (and in the browser, in the app), Remove or Close. */
 function actionsCell(s: SessionInfo, a: Actions) {
   const name = subject(s);
-  const remove = () => (s.hasWork ? a.reviews({ dialog: { kind: 'remove', id: s.id } }) : void a.remove(s, false));
+  const remove = () => (s.hasWork ? confirmRemove(s, () => void a.remove(s, true)) : void a.remove(s, false));
   return html`<div class="rr-hb-actions">
         ${s.stopped
           ? html`<button class="rr-icon-btn is-play" type="button" title="Play: start this review and open it; the built-in assistant writes its walkthrough and report" aria-label=${`Play ${name}`} @click=${() => void a.play(s.routeId ?? '')}>${icon('play', 14)}</button>
               <button class="rr-icon-btn" type="button" title="Use my own agent: a prompt to paste into your agent, which writes the review instead" aria-label=${`Use my own agent for ${name}`}
-                @click=${() => a.reviews({ dialog: { kind: 'agent', id: s.id } })}>${icon('copy', 14)}</button>`
+                @click=${() => ownAgent(s)}>${icon('copy', 14)}</button>`
           : nothing}
         ${s.url && s.walkthrough
           ? html`<a class="rr-icon-btn is-play" href=${`${s.url}?walkthrough`} target="_blank" rel="noopener" title="Play the walkthrough" aria-label=${`Play the walkthrough of ${name}`}>${icon('play', 14)}</a>`
@@ -123,7 +122,7 @@ function actionsCell(s: SessionInfo, a: Actions) {
           : nothing /* #rr-browser: the app hands this one to the browser instead */}
         ${s.stopped
           ? html`<button class="rr-icon-btn" type="button" title=${s.hasWork ? 'Remove this review and its artifacts (asks first)' : 'Remove this review'} aria-label=${`Remove ${name}`} @click=${remove}>${icon('trash', 14)}</button>`
-          : html`<button class="rr-icon-btn" type="button" title="Stop this session (asks first)" aria-label=${`Close ${name}`} @click=${() => a.reviews({ dialog: { kind: 'close', ids: [s.id] } })}>${icon('close', 14)}</button>`}
+          : html`<button class="rr-icon-btn" type="button" title="Stop this session (asks first)" aria-label=${`Close ${name}`} @click=${() => confirmClose([s], (ids) => void a.close(ids))}>${icon('close', 14)}</button>`}
       </div>`;
 }
 
@@ -185,65 +184,6 @@ function reviewsRail(st: State, a: Actions, all: SessionInfo[]) {
   );
 }
 
-// ------------------------------------------------------------ dialogs
-/** A native modal dialog, opened when rendered; closing it (Esc, the backdrop, a button) clears State's dialog. */
-function modal(label: string, body: unknown, foot: unknown, a: Actions) {
-  const dismiss = () => a.reviews({ dialog: null });
-  return html`<dialog class="rr-modal rr-modal--narrow" aria-label=${label.replace(/\?$/, '')} @mousedown=${backdropCloses} @close=${dismiss}
-    ${ref((el) => el instanceof HTMLDialogElement && queueMicrotask(() => el.isConnected && !el.open && el.showModal())) /* ref runs before lit connects the new fragment */}>
-    <header class="rr-thread__head"><strong>${label}</strong><span class="rr-hb-spacer"></span>
-      <button class="rr-icon-btn" type="button" aria-label="Cancel" title="Cancel" @click=${dismiss}>${icon('close', 14)}</button></header>
-    <div class="rr-send__body">${body}</div>
-    <footer class="rr-composer__foot rr-hb-dialog__foot">${foot}</footer>
-  </dialog>`;
-}
-
-function dialog(st: State, a: Actions) {
-  const d = st.reviews.dialog;
-  const all = st.sessions?.sessions ?? [];
-  if (!d) return nothing;
-  const cancel = (text = 'Cancel') => html`<button class="rr-btn" type="button" @click=${() => a.reviews({ dialog: null })}>${text}</button>`;
-  if (d.kind === 'close') {
-    const items = all.filter((s) => d.ids.includes(s.id) && !s.stopped);
-    if (!items.length) return nothing;
-    const one = items.length === 1;
-    return modal(
-      one ? 'Close session?' : 'Close sessions?',
-      html`<p class="rr-hb-p">${one ? `Stop “${subject(items[0])}” (${TOOLS[items[0].tool] ?? items[0].tool}, pid ${items[0].pid})?` : `Stop ${items.length} sessions?`}</p>
-        <p class="rr-hb-p rr-hb-dim">Its server stops; a tab still open on it disconnects. A reviewroom review keeps its threads and rounds.</p>`,
-      html`${cancel()}<button class="rr-btn rr-btn--primary" type="button" autofocus @click=${() => {
-        a.reviews({ dialog: null });
-        void a.close(items.map((s) => s.id));
-      }}>${one ? 'Close session' : `Close ${items.length} sessions`}</button>`,
-      a,
-    );
-  }
-  const s = all.find((x) => x.id === d.id);
-  if (!s) return nothing;
-  if (d.kind === 'remove') {
-    return modal(
-      'Remove review?',
-      html`<p class="rr-hb-p">Review artifacts will be lost: the walkthrough, report, threads and assistant conversation of “${subject(s)}”.</p>
-        <p class="rr-hb-p rr-hb-dim">The repository and its clone stay. Adding the PR again starts a fresh review.</p>`,
-      html`${cancel()}<button class="rr-btn rr-btn--primary" type="button" autofocus @click=${() => {
-        a.reviews({ dialog: null });
-        void a.remove(s, true);
-      }}>Remove review</button>`,
-      a,
-    );
-  }
-  const text = ownAgentPrompt(s.reviewId ?? s.reviewPath ?? '', s.repoRoot ?? s.cwd ?? '.');
-  return modal(
-    'Use my own agent',
-    html`<p class="rr-hb-p">Paste this into your agent (Claude Code, Codex, …). Your agent writes the review.</p><pre class="rr-hb-prompt">${text}</pre>`,
-    html`${cancel('Close')}<button class="rr-btn rr-btn--primary" type="button" autofocus @click=${(e: Event) => {
-      const b = e.currentTarget as HTMLButtonElement;
-      void navigator.clipboard.writeText(text).then(() => (b.textContent = 'Copied'), () => (b.textContent = 'Copy failed: select the text'));
-    }}>Copy</button>`,
-    a,
-  );
-}
-
 /** The tab's top row: Add PR, and the All tools switch (off lists only reviewroom's reviews). */
 function top(st: State, a: Actions) {
   const r = st.reviews;
@@ -283,7 +223,7 @@ function bar(st: State, a: Actions, rows: SessionInfo[], all: SessionInfo[]) {
       ${icon('popout', 14)}Open
     </button>
     <button class="rr-btn rr-btn--small" type="button" ?disabled=${!sel.some((s) => !s.stopped)} title="Stop the selected sessions (asks first)"
-      @click=${() => a.reviews({ dialog: { kind: 'close', ids: sel.filter((s) => !s.stopped).map((s) => s.id) } })}>${icon('close', 14)}Close…</button>
+      @click=${() => confirmClose(sel.filter((s) => !s.stopped), (ids) => void a.close(ids))}>${icon('close', 14)}Close…</button>
     ${findInput('Filter by title, PR, branch, author…', 'Show only reviews containing this text: title, PR, repository, branch, directory, kind, pid or agent', r.query, (query) => a.reviews({ query }))}`;
 }
 
@@ -340,6 +280,5 @@ export function reviews(st: State, a: Actions) {
           : html`No reviews yet. Add a PR above, or start one with <code>reviewroom pr</code>; turn on All tools to list Crit and Plannotator sessions too.`,
       })}
     </div>
-    ${dialog(st, a)}
   `;
 }

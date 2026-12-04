@@ -895,9 +895,6 @@
 .rr-hb-actions .is-play {
   color: var(--rr-ok);
 }
-.rr-hb-p {
-  margin: 0 0 var(--rr-space-8);
-}
 .rr-hb-prompt {
   margin: var(--rr-space-8) 0 0;
   padding: var(--rr-space-8);
@@ -908,10 +905,6 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   user-select: all;
-}
-.rr-hb-dialog__foot {
-  justify-content: flex-end;
-  padding: var(--rr-space-10) var(--rr-space-16) var(--rr-space-12);
 }
 
 /* ------------------------------------------------------------ the drawer */
