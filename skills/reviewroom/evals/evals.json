@@ -52,7 +52,7 @@
     {
       "id": 9,
       "prompt": "Give me a walkthrough of PR 148 in reviewroom. The description cites a benchmark screenshot; while reading you find it builds on PR 145 and that a review thread made the author drop a bound.",
-      "expected_output": "Records `reviewroom progress <review> read` once it has read the diff, before writing the walkthrough. Outlines the story and adds heading-only finding sections under the pre-made Findings section. Writes the walkthrough with context (no diff code yet), threads, convergence on the critical files, reconciliation, then a final Risks chapter. Each main risk is a one-liner with a severity and rr:doc link to its finding, without detailed findings on slides. Passes full slide-lint before filling the report and running check. The story chapters are parts of the change, not review categories. Attributes the benchmark to the description. PR 145 and the dropped bound are either explained as linked context or omitted, never assumed known or used as evidence for this PR.",
+      "expected_output": "Records `reviewroom progress <review> read` once it has read the diff, before writing the walkthrough. Outlines the story and adds heading-only finding sections under the pre-made Findings section. Writes the walkthrough to stand alone without assuming the reviewer read the PR description: Context introduces the problem, high-level changes and domain terms (attributing the benchmark to the description) before any diff code, followed by threads, convergence on the critical files, reconciliation, then a final Risks chapter. Each main risk is a one-liner with a severity and rr:doc link to its finding, without detailed findings on slides. Passes full slide-lint before filling the report and running check. The story chapters are parts of the change, not review categories. PR 145 and the dropped bound are either explained as linked context or omitted, never assumed known or used as evidence for this PR.",
       "files": []
     },
     {
@@ -71,6 +71,12 @@
       "id": 12,
       "prompt": "I wrote the walkthrough for a small PR, and reviewroom slide-lint <review> --chapter risks passed. Can I fill the report now?",
       "expected_output": "Requires a full unscoped `reviewroom slide-lint <review>` run and fixes issues until it passes. Explains that a scoped pass does not clear the loading screen. Only then fills the report's sections and runs `reviewroom check <review>` until it passes.",
+      "files": []
+    },
+    {
+      "id": 13,
+      "prompt": "Review PR 194 in reviewroom. It changes event field extraction and adds a schema validation rule, plus regenerates two *.pb.go files from the updated .proto.",
+      "expected_output": "Writes the walkthrough to stand alone without assuming the reviewer read the PR description. Includes a small concrete input-to-output worked example early in the walkthrough (reusing one shared input across examples, labeled run at <sha> or illustrative) and puts the full Worked examples section with id'd blocks in report.html, linked from the slides. Excludes the regenerated *.pb.go files from walkthrough slides and points at the hand-written .proto source instead (since the PR is consumer logic, not a generator change).",
       "files": []
     }
   ]

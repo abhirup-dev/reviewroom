@@ -27,6 +27,7 @@ interactions, data flow, states, diffs, blocks, signatures, HTML), reduced to wh
 | Who sends what, and in what order? | sequence | `sequenceDiagram` |
 | Which states and transitions are allowed, and how does it recover? | state machine | `stateDiagram-v2` |
 | How does data cross a boundary, and what transforms it? | data flow | `flowchart LR` with the boundary as a `subgraph` |
+| What does this do to a real input? | worked example (before/after, casebook, call trace) | `<table>` or `<rr-code>`; `sequenceDiagram` for a call stack or event race |
 | What calls what, in which order? | call tree | `treeView-beta` (numbered labels) |
 | Where does each responsibility live? Which files move or split? | file tree | `treeView-beta` |
 | Which module or component owns the state? | component tree | `flowchart TD` with `subgraph` per owner |

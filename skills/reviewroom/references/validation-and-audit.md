@@ -33,3 +33,12 @@ or the layout matters: a diagram, a wide table, dense prose. Add `--native` when
 - `sparse`: two adjacent prose-only slides of a chapter would fit on one; consider merging them.
 - Coverage counts files linked in slide prose too; changes under 10 lines, tests, generated files, dependencies, locks and docs get informational notes.
 - Headless audits disable motion automatically; no manual animation waits are needed.
+
+## Self-review
+
+Before handing over, read the walkthrough as a first-time reviewer:
+
+- **Would this make sense to someone who opened only the walkthrough?** Check that motivation,
+  high-level changes and domain terms are introduced on their own — no phrases like "as described"
+  or "as mentioned in the PR", and no detail required from the PR description or report to follow
+  the story.
