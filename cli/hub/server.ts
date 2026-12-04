@@ -6,9 +6,7 @@
 //   POST /api/reviews               { url }: Add a PR (needs x-reviewroom-action: add-review)
 //   POST /api/reviews/:routeId/play      start a stopped review, or find the running one (play-review)
 //   POST /api/reviews/:routeId/remove    delete a stopped review's folder; a running one is refused (remove-review)
-//   GET  /next                      the new hub page (dist/hub-next.js, dist/hub-next.css): Reviews and Pull requests,
-//                                   built from scratch; it replaces / once it does everything the old page does
-//   *    /api/tracker*              the Pull requests tab's PR tracker (cli/hub/tracker/routes.ts)
+//   *    /api/tracker*              the Open PRs tab's PR tracker (cli/hub/tracker/routes.ts)
 //   ALL  /r/<hash>/*                the review whose directory has this hash, proxied to its server (ADR 0001)
 // Behind hubAccess: loopback, or the configured public origin.
 import { Hono, type Context } from 'hono';
@@ -37,8 +35,7 @@ ${PWA_HEAD}<link rel="stylesheet" href="/_rr/${entry}.css">
 </html>
 `;
 
-const PAGE = page('All reviews', 'hub');
-const NEXT_PAGE = page('Hub', 'hub-next');
+const PAGE = page('Hub', 'hub');
 
 /** The tracker as the hub runs it: gh's user, the hub's sessions, its Add a PR and Play. */
 export const hubTracker = (hub: Hub) =>
@@ -58,7 +55,6 @@ export function hubApp(hub: Hub, publicOrigin: string | null = null, tracker: Tr
   app.use(compress()); // the phone's link is the slow one; proxied reviews arrive already encoded by their own server
   app.notFound((c) => c.json({ error: 'not found' }, 404));
   app.get('/', (c) => c.html(PAGE, 200, { 'cache-control': 'no-cache' }));
-  app.get('/next', (c) => c.html(NEXT_PAGE, 200, { 'cache-control': 'no-cache' }));
   serveClient(app);
   app.get('/favicon.ico', (c) => c.body(null, 204));
   serveProxy(app, hub);

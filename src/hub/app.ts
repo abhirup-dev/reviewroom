@@ -1,4 +1,4 @@
-// The new hub page: routes (#prs, #reviews, #track, #settings), polling, and the actions views call. Views never fetch
+// The hub page: routes (#prs, #reviews, #track, #settings), polling, and the actions views call. Views never fetch
 // or keep state of their own: they render State and call Actions, which update the store (store.ts) and the server.
 //   poll    api/sessions every 2 s on Reviews; api/tracker every 5 s elsewhere (the server asks GitHub only when
 //           its copy is older than 2 min, cli/hub/tracker/tracker.ts); nothing while the tab is hidden
@@ -7,9 +7,9 @@ import { api, ApiError } from './api';
 import { createStore, initialState, ROUTES, type Notice, type Route, type State, type Store } from './store';
 import { shell } from './views/shell';
 import { inApp, remote } from './where';
-import type { SessionInfo } from '../model.shared';
+import type { SessionInfo } from './model.shared';
 import { facetOf, type ReviewsFacet, TOOLS } from './reviews.model';
-import type { ReviewMode, TrackerConfig } from '../tracker.shared';
+import type { ReviewMode, TrackerConfig } from './tracker.shared';
 
 const SESSIONS_MS = 2000;
 const TRACKER_MS = 5000;
@@ -90,7 +90,7 @@ export function startApp(root: HTMLElement) {
   const detail = (url: string) => {
     if (store.get().details[url]) return;
     // the markdown renderer (marked, DOMPurify, GitHub's emoji) loads with the first drawer, not with the page
-    Promise.all([api.prDetail(url), import('../../kernel/markdown')]).then(
+    Promise.all([api.prDetail(url), import('../kernel/markdown')]).then(
       ([d, { renderMarkdown }]) => store.update((st) => ({ details: { ...st.details, [url]: { html: renderMarkdown(d.body.trim() || '_No description._') } } })),
       (e: unknown) => store.update((st) => ({ details: { ...st.details, [url]: { error: message(e) } } })),
     );

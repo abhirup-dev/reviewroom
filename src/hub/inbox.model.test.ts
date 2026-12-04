@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { InboxRow, TrackedPr, TrackerConfig } from '../tracker.shared';
+import type { InboxRow, TrackedPr, TrackerConfig } from './tracker.shared';
 import { filterRows, githubSearch, groupRows, idleDays, jobSteps, railRepos, railTeams, tileSub, type InboxFilter } from './inbox.model';
 
 const NOW = Date.parse('2026-12-05T12:00:00Z');

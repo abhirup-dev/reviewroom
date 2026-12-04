@@ -1,5 +1,5 @@
-// The hub's PR tracker (the Pull requests tab): what the reviewer watches on GitHub, the PRs it finds in tracked repos, and
-// what tracks each (Tracking). cli/hub/tracker/ fetches and classifies; the page (src/hub/next/) shows. Files in ~/.reviewroom/:
+// The hub's PR tracker (the Open PRs tab): what the reviewer watches on GitHub, the PRs it finds in tracked repos, and
+// what tracks each (Tracking). cli/hub/tracker/ fetches and classifies; the page (src/hub/) shows. Files in ~/.reviewroom/:
 //   tracker.json        what to watch; the reviewer, the agent and the hub's settings views edit it (TrackerConfig)
 //   tracker-state.json  the PRs the reviewer hid; only the hub writes it (TrackerState)
 // Types and constants only, so the page bundles no schema library: the zod schemas that check the files and the

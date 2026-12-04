@@ -155,7 +155,7 @@ describe('server', () => {
     expect(impostor.exitCode).toBeNull();
   });
 
-  test('the new page at /next, and the tracker routes behind the same guard', async () => {
+  test('the tracker routes, behind the same guard as the rest', async () => {
     const dir = tmp();
     const hub = new Hub({ critHome: tmp(), plannotatorDataDir: tmp(), healthTimeoutMs: 20 });
     const gh: GitHubApi = {
@@ -166,10 +166,6 @@ describe('server', () => {
     const tracker = new Tracker({ api: async () => gh, sessions: () => hub.snapshot().sessions, addPr: refuse, play: refuse, stopGeneration: refuse, files: { config: path.join(dir, 'tracker.json'), state: path.join(dir, 'tracker-state.json') } });
     using server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: hubApp(hub, null, tracker).fetch });
     const base = `http://127.0.0.1:${server.port}`;
-
-    const next = await fetch(`${base}/next`);
-    expect(next.headers.get('cache-control')).toBe('no-cache');
-    expect(await next.text()).toContain('/_rr/hub-next.js');
 
     const snap = await (await fetch(`${base}/api/tracker`)).json();
     expect(snap).toMatchObject({ configVersion: null, configPath: path.join(dir, 'tracker.json'), hidden: [] });

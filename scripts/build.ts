@@ -90,7 +90,7 @@ const hubStyles = [
   ['src/kernel/styles/tokens.css', 'src/kernel/styles/tokens.phone.css'],
   shellStyles,
   overlaysStyles,
-  ['src/hub/styles/hub.css', 'src/hub/styles/hub.phone.css'],
+  ['src/hub/styles/hub.css'],
 ];
 
 const dockviewCss = () => readFileSync(at('node_modules/dockview/dist/styles/dockview.css'), 'utf8');
@@ -117,7 +117,6 @@ const sheets = (groups: string[][]) => groups.map((group) => group.map(sheet).jo
 
 /** The hub's page (src/hub/): the shared tokens and controls, without the review's panels. */
 const hubCss = () => [fontFaces((_pkg, file) => `./fonts/${file}`), sheets(hubStyles)].join('\n');
-/** The new hub page (src/hub/next/, served at /next until it replaces the old one): the same base, its own rules. */
 // lit-html's production files, not the dev-mode ones Bun's "development" export condition picks (it drops that
 // condition only when NODE_ENV=production at startup, which would change every bundle)
 const litProduction: import('bun').BunPlugin = {
@@ -126,7 +125,6 @@ const litProduction: import('bun').BunPlugin = {
     build.onResolve({ filter: /^lit-html(\/.*)?$/ }, (args) => ({ path: at(`node_modules/lit-html/${args.path.slice('lit-html/'.length) || 'lit-html.js'}`) }));
   },
 };
-const hubNextCss = () => [fontFaces((_pkg, file) => `./fonts/${file}`), sheets([...hubStyles.slice(0, -1), ['src/hub/next/styles/hub-next.css']])].join('\n');
 
 /** All client CSS. `fontSrc(pkg, file)` says where each font is served from. */
 export const clientCss = (fontSrc: FontSrc) => [fontFaces(fontSrc), dockviewCss(), sheets(styles)].join('\n');
@@ -207,16 +205,14 @@ async function build() {
     naming: { entry: 'reviewroom.[ext]', chunk: 'chunks/[name]-[hash].[ext]' },
   });
   writeFileSync(at('dist/hub.css'), hubCss());
-  const hub = await Bun.build({ entrypoints: [at('src/hub/index.ts')], format: 'esm', target: 'browser', minify: true, define: { __RR_BUILD__: JSON.stringify(BUILD_PLACEHOLDER) }, outdir: at('dist'), naming: 'hub.[ext]' });
-  writeFileSync(at('dist/hub-next.css'), hubNextCss());
-  // split: ui-sdk loads as a chunk after the first paint (src/hub/next/ui.ts); chunks are hashed, so cached for good.
-  const hubNext = await Bun.build({ entrypoints: [at('src/hub/next/main.ts')], format: 'esm', target: 'browser', minify: true, splitting: true, plugins: [litProduction], define: { __RR_BUILD__: JSON.stringify(BUILD_PLACEHOLDER) }, outdir: at('dist'), naming: { entry: 'hub-next.[ext]', chunk: 'chunks/hub-next-[name]-[hash].[ext]' } });
+  // split: ui-sdk loads as a chunk after the first paint (src/hub/ui.ts); chunks are hashed, so cached for good.
+  const hub = await Bun.build({ entrypoints: [at('src/hub/main.ts')], format: 'esm', target: 'browser', minify: true, splitting: true, plugins: [litProduction], define: { __RR_BUILD__: JSON.stringify(BUILD_PLACEHOLDER) }, outdir: at('dist'), naming: { entry: 'hub.[ext]', chunk: 'chunks/hub-[name]-[hash].[ext]' } });
   // dist/cli/ sits as deep as cli/lib/, so the CLI's `../..` package-root lookup holds in both
   // the experimental assistant's packages (cli/lib/assistant.ts) load from node_modules: the harness reads its bridge
   // files beside its own module, which bundling breaks
   const external = ['ai', '@ai-sdk/*', 'ai-sdk-sandbox-local'];
   const cli = await Bun.build({ entrypoints: [at('cli/reviewroom.ts')], target: 'bun', format: 'esm', outdir: at('dist/cli'), naming: '[name].js', external });
-  for (const r of [res, hub, hubNext, cli]) {
+  for (const r of [res, hub, cli]) {
     if (r.success) continue;
     for (const log of r.logs) console.error(log);
     throw new Error('build failed');

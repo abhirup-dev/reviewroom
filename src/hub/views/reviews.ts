@@ -1,5 +1,5 @@
 // Active reviews: every review on this machine (reviewroom's, running or stopped, and Crit and Plannotator sessions),
-// at parity with the old page (src/hub/index.ts): Add a PR by URL; the snapshot tiles (each a filter); the rail (group
+// Add a PR by URL; the snapshot tiles (each a filter); the rail (group
 // by, then repository, author and tool facets); one table grouped and sortable, with selection for Open and Close; per
 // row Play, Use my own agent, play the walkthrough, Open (and Open in the browser inside the macOS app), Remove or Close.
 // What is shown is computed in reviews.model.ts; Close, Remove (with work) and Use my own agent confirm in a dialog.
@@ -7,14 +7,14 @@ import { html, nothing } from 'lit-html';
 import { ref } from 'lit-html/directives/ref.js';
 import { repeat } from 'lit-html/directives/repeat.js';
 import { unsafeHTML } from 'lit-html/directives/unsafe-html.js';
-import { backdropCloses, icon } from '../../../kernel/dom';
+import { backdropCloses, icon } from '../../kernel/dom';
 import type { Actions } from '../app';
 import { inApp } from '../where';
 import type { State } from '../store';
 import { rowsTable } from '../table';
-import type { SessionInfo } from '../../model.shared';
-import { ownAgentPrompt } from '../../prompt';
-import { CRIT_LOGO, PLANNOTATOR_LOGO } from '../../logos';
+import type { SessionInfo } from '../model.shared';
+import { ownAgentPrompt } from '../prompt';
+import { CRIT_LOGO, PLANNOTATOR_LOGO } from '../logos';
 import { activity, facetCounts, filterSessions, groupSessions, groupTotals, haystack, prettyKind, stateText, subject, tabs, TILES, TOOLS, type ReviewsFacet, type ReviewsGroup } from '../reviews.model';
 import { ago, avatar, banner, diff, plural, segmented, sortHead, toggle } from './bits';
 // the agents' own marks (LobeHub icons, MIT), bundled as text: trusted, ours, never from a review

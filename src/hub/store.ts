@@ -1,8 +1,8 @@
 // The page's one state object and its render loop: views are pure functions of State returning lit-html templates;
 // `update` replaces state and schedules one render per frame. lit-html patches the DOM in place (keyed rows through
-// `repeat`), so focus, selection and open popups survive the 2 s polls that rebuilt the old page's table.
-import type { HubSnapshot } from '../model.shared';
-import type { RepoInfo, TrackerSnapshot } from '../tracker.shared';
+// `repeat`), so focus, selection and open popups survive the 2 s polls.
+import type { HubSnapshot } from './model.shared';
+import type { RepoInfo, TrackerSnapshot } from './tracker.shared';
 import type { InboxFilter, InboxGroup } from './inbox.model';
 import type { ReviewsFacet, ReviewsGroup } from './reviews.model';
 

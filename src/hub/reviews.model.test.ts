@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { SessionInfo } from '../model.shared';
+import type { SessionInfo } from './model.shared';
 import { facetCounts, filterSessions, groupSessions, groupTotals, stateText, subject, TILES } from './reviews.model';
 
 const session = (id: string, over: Partial<SessionInfo> = {}): SessionInfo =>

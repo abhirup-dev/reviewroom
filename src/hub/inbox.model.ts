@@ -1,7 +1,7 @@
 // What the Open PRs tab shows, as pure functions of the tracker's snapshot and the tab's own state: which rows
 // pass the rail's filters, how they group, what each tile and rail entry counts, which PRs have sat without a review,
 // and the GitHub search that lists the same PRs. views/inbox.ts renders them; inbox.model.test.ts checks them.
-import type { Bucket, InboxRow, JobStep, ReviewJob, Team, TrackerConfig } from '../tracker.shared';
+import type { Bucket, InboxRow, JobStep, ReviewJob, Team, TrackerConfig } from './tracker.shared';
 
 export type InboxGroup = 'repo' | 'team' | 'author' | 'none';
 

@@ -2,9 +2,9 @@
 // review state of a PR, and banners. ui-sdk elements are bound by attribute (live), never by property: a property set
 // before the lazy chunk (ui.ts) defines the element would shadow its accessor.
 import { html, nothing, type TemplateResult } from 'lit-html';
-import { avatarUrl, icon, relTime } from '../../../kernel/dom';
+import { avatarUrl, icon, relTime } from '../../kernel/dom';
 import type { Sort } from '../store';
-import type { PrReview, TrackedPr, Tracking } from '../../tracker.shared';
+import type { PrReview, TrackedPr, Tracking } from '../tracker.shared';
 
 /** "5 min. ago" within a week, else the day ("Oct 8"). */
 export const ago = (iso: string) => (Date.now() - Date.parse(iso) < 7 * 86400e3 ? relTime(iso) : new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }));

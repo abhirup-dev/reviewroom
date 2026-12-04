@@ -71,12 +71,6 @@ body > [hidden] {
   letter-spacing: -0.04em; /* stylelint-disable-line declaration-property-value-allowed-list -- the logo mark */
   flex: none;
 }
-.rr-header__titles {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--rr-space-4);
-}
 .rr-header__title {
   font-weight: 600;
   font-size: var(--rr-text-md);
@@ -109,28 +103,6 @@ button.rr-header__title:hover {
 .rr-who > .rr-avatar {
   width: 16px;
   height: 16px;
-}
-.rr-header__meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  overflow: hidden;
-  color: var(--rr-muted);
-  font-size: var(--rr-text-sm);
-}
-/* the header reads as one quiet line of facts, not a row of badges */
-.rr-header__meta .rr-pill {
-  height: auto;
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: inherit;
-}
-.rr-header__meta .rr-pill + .rr-pill::before {
-  content: '·';
-  margin: 0 var(--rr-space-8);
-  color: var(--rr-faint);
-  font-family: var(--rr-font);
 }
 .rr-header__actions {
   display: flex;

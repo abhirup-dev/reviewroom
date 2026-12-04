@@ -9,7 +9,7 @@ import { reviews } from './reviews';
 import { settings } from './settings';
 import { track } from './track';
 import { ago, banner, plural } from './bits';
-import { installButton } from '../../../kernel/install';
+import { installButton } from '../../kernel/install';
 
 /** Hidden unless the browser can install the page as an app (kernel/install.ts); one node, kept across renders. */
 const install = installButton(true);

@@ -5,7 +5,7 @@
 import { html, nothing } from 'lit-html';
 import type { Actions } from '../app';
 import type { State } from '../store';
-import { identityFixes, type Team, type TrackerConfig } from '../../tracker.shared';
+import { identityFixes, type Team, type TrackerConfig } from '../tracker.shared';
 import { command, plural } from './bits';
 
 const check = (tone: 'ok' | 'warn' | 'risk', body: unknown) =>

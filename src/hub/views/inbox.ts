@@ -6,12 +6,12 @@
 // What is shown is computed in inbox.model.ts; this file only renders it.
 import { html, nothing } from 'lit-html';
 import { repeat } from 'lit-html/directives/repeat.js';
-import { icon } from '../../../kernel/dom';
+import { icon } from '../../kernel/dom';
 import type { Actions } from '../app';
 import type { State } from '../store';
 import { rowsTable } from '../table';
 import { filterRows, githubSearch, groupRows, idleDays, railRepos, railTeams, tileSub, type InboxGroup } from '../inbox.model';
-import { BUCKETS, type Bucket, type InboxRow, type ReviewMode } from '../../tracker.shared';
+import { BUCKETS, type Bucket, type InboxRow, type ReviewMode } from '../tracker.shared';
 import { ago, approvalsText, avatar, banner, checksText, diff, plural, reviewState, segmented, sortHead, trackingChip } from './bits';
 import { drawer } from './drawer';
 

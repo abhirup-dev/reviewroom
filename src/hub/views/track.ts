@@ -3,10 +3,10 @@
 // teams, or only yours, so noisy repos stay quiet. Tracked repos come first, then the search's results.
 import { html, nothing } from 'lit-html';
 import { repeat } from 'lit-html/directives/repeat.js';
-import { icon } from '../../../kernel/dom';
+import { icon } from '../../kernel/dom';
 import type { Actions } from '../app';
 import type { State } from '../store';
-import type { RepoInfo, RepoShow, TrackerConfig } from '../../tracker.shared';
+import type { RepoInfo, RepoShow, TrackerConfig } from '../tracker.shared';
 import { ago, banner, plural, segmented, toggle } from './bits';
 
 const SHOWS: { value: RepoShow; label: string; title: string }[] = [

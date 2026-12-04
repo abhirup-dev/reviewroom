@@ -1,6 +1,6 @@
 // What Active reviews shows, as pure functions of the hub's sessions (GET api/sessions): each review's subject and
 // state in words, the snapshot tiles (each also a filter), the facets of the rail, and the groups. reviews.ts renders it.
-import type { GenerationState, SessionInfo } from '../model.shared';
+import type { GenerationState, SessionInfo } from './model.shared';
 
 export type ReviewsGroup = 'repo' | 'author' | 'tool' | 'none';
 export type ReviewsFacet = 'repo' | 'author' | 'tool';

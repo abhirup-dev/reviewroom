@@ -3,11 +3,11 @@
 // and the hand-off to the review. Escape closes it and focus goes back to the row's title.
 import { html, nothing } from 'lit-html';
 import { unsafeHTML } from 'lit-html/directives/unsafe-html.js';
-import { icon } from '../../../kernel/dom';
+import { icon } from '../../kernel/dom';
 import type { Actions } from '../app';
 import type { State } from '../store';
 import { jobSteps } from '../inbox.model';
-import type { InboxRow, ReviewJob } from '../../tracker.shared';
+import type { InboxRow, ReviewJob } from '../tracker.shared';
 import { ago, approvalsText, avatar, banner, checksText, plural, reviewState, trackingChip } from './bits';
 
 

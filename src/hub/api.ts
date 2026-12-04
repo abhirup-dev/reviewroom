@@ -1,7 +1,7 @@
-// The hub server's API as the new page calls it (cli/hub/server.ts, cli/hub/tracker/routes.ts). Paths are relative so
+// The hub server's API as the page calls it (cli/hub/server.ts, cli/hub/tracker/routes.ts). Paths are relative so
 // the page works wherever the hub serves it. Every write names its action (a header a cross-site form cannot send).
-import type { HubSnapshot } from '../model.shared';
-import { TRACKER_ACTIONS, type PrDetail, type RepoInfo, type ReviewJob, type ReviewMode, type TrackerConfig, type TrackerSnapshot } from '../tracker.shared';
+import type { HubSnapshot } from './model.shared';
+import { TRACKER_ACTIONS, type PrDetail, type RepoInfo, type ReviewJob, type ReviewMode, type TrackerConfig, type TrackerSnapshot } from './tracker.shared';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -32,7 +32,7 @@ export const api = {
   startReview: (url: string, mode: ReviewMode) => post<ReviewJob>('api/tracker/review', { url, mode }, TRACKER_ACTIONS.review),
   stopReview: (url: string) => post<{ ok: true }>('api/tracker/review/stop', { url }, TRACKER_ACTIONS.stop),
   prDetail: (url: string) => call<PrDetail>(`api/tracker/pr?${new URLSearchParams({ url })}`),
-  // Active reviews's (the old page's, same routes)
+  // Active reviews
   health: () => call<{ compatibility?: Record<string, unknown> }>('api/health'),
   addReview: (url: string) => post<{ ok: true; routeId: string; running: boolean }>('api/reviews', { url }, 'add-review'),
   play: (routeId: string) =>
