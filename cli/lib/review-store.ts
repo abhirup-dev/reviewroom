@@ -52,7 +52,7 @@ type JsonSpec<T> = {
   /** Keys the schema doesn't know survive a read, so an older reviewroom never drops a newer one's data. */
   keepUnknown?: boolean;
 };
-const json = <T>(name: string, schema: z.ZodType<T>, o: Omit<JsonSpec<T>, 'kind' | 'name' | 'schema'>): JsonSpec<T> => ({ kind: 'json', name, schema, ...o });
+export const json = <T>(name: string, schema: z.ZodType<T>, o: Omit<JsonSpec<T>, 'kind' | 'name' | 'schema'>): JsonSpec<T> => ({ kind: 'json', name, schema, ...o });
 
 export const REVIEW_FILES = {
   config: json('config.json', ConfigFile, { bad: 'throw' }),
@@ -115,7 +115,7 @@ function moveAside(file: string, repair: boolean, why: string): never {
   throw new ReviewroomError(`${file} ${why}; moved it to ${bad}. Fix and move it back, or delete it to start over.`);
 }
 
-function jsonFile<T>(dir: string, spec: JsonSpec<T>) {
+export function jsonFile<T>(dir: string, spec: JsonSpec<T>) {
   const file = path.join(dir, spec.name);
   const bad = (why: string, repair: boolean): null => {
     if (spec.bad === 'skip') return null;

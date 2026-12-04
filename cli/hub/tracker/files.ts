@@ -1,45 +1,27 @@
-// tracker.json in ~/.reviewroom/ (docs/review-state.md): TrackerConfig. Hand-editable, so it is never overwritten when
-// it doesn't parse (the page shows why); a write is a read-modify-write that keeps unknown keys and refuses when the
-// file changed since the caller read it (the agent and the settings view both write it).
-import fs from 'node:fs';
-import writeFileAtomic from 'write-file-atomic';
-import { issueText } from '../../../src/kernel/state/schema.shared.ts';
+// tracker.json in ~/.reviewroom/ (docs/review-state.md): TrackerConfig, read and written like a review's files
+// (review-store.ts). Hand-editable, so it is never overwritten when it doesn't parse (the page shows why); a write keeps
+// unknown keys and refuses when the file changed since the caller read it (the agent and the settings view both write it).
+import path from 'node:path';
+import { errorText } from '../../../src/kernel/errors.shared.ts';
 import type { TrackerConfig as Config } from '../../../src/hub/tracker.shared.ts';
 import { TrackerConfig, emptyConfig } from './schema.ts';
 import { trackerFile } from '../../lib/paths.ts';
+import { json, jsonFile } from '../../lib/review-store.ts';
 
-const read = (file: string) => {
-  try {
-    return fs.readFileSync(file, 'utf8');
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
-    throw e;
-  }
-};
-const mtime = (file: string) => fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? null;
-const write = (file: string, value: unknown) => writeFileAtomic.sync(file, JSON.stringify(value, null, 2) + '\n', { mode: 0o600 });
+const configFile = (file: string) => jsonFile(path.dirname(file), json(path.basename(file), TrackerConfig, { bad: 'throw', mode: 0o600 }));
 
 export type ConfigRead = { config: Config; error: string | null; /** mtime at read; pass back to writeConfig */ version: number | null; exists: boolean };
 
 /** tracker.json, or the defaults (with `error` set) when it is missing, unreadable or broken. Never throws. */
 export function readConfig(file = trackerFile()): ConfigRead {
-  const version = mtime(file);
-  let raw: string | null;
+  const f = configFile(file);
+  const version = f.modifiedAt();
   try {
-    raw = read(file);
+    const config = f.read();
+    return { config: config ?? emptyConfig(), error: null, version, exists: config !== null };
   } catch (e) {
-    return { config: emptyConfig(), error: `${file} could not be read (${(e as Error).message})`, version, exists: true };
+    return { config: emptyConfig(), error: errorText(e), version, exists: true };
   }
-  if (raw === null) return { config: emptyConfig(), error: null, version, exists: false };
-  let data: unknown;
-  try {
-    data = JSON.parse(raw);
-  } catch (e) {
-    return { config: emptyConfig(), error: `${file} is not valid JSON (${(e as Error).message})`, version, exists: true };
-  }
-  const parsed = TrackerConfig.safeParse(data);
-  if (!parsed.success) return { config: emptyConfig(), error: `${file}: ${issueText(parsed.error)}`, version, exists: true };
-  return { config: parsed.data, error: null, version, exists: true };
 }
 
 export class ConfigConflict extends Error {}
@@ -50,8 +32,8 @@ export class ConfigConflict extends Error {}
  */
 export function writeConfig(patch: Partial<Config>, version: number | null, file = trackerFile()): ConfigRead {
   const now = readConfig(file);
-  if (now.error) throw new ConfigConflict(`${now.error}; fix or delete it first`);
+  if (now.error) throw new ConfigConflict(now.error);
   if (now.version !== version) throw new ConfigConflict(`${file} changed since it was read; reload and try again`);
-  write(file, TrackerConfig.parse({ ...now.config, ...patch })); // unknown keys of the file survive (looseObject)
+  configFile(file).write(TrackerConfig.parse({ ...now.config, ...patch })); // unknown keys of the file survive (looseObject)
   return readConfig(file);
 }
