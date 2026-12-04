@@ -67,4 +67,9 @@ only the review's own URL, never through the hub (ADR 0001).
 - `config.json`: the reviewer's settings: `publicOrigin`, `defaultAgentHarness`, `defaultReviewModel`,
   `defaultReviewEffort`, `reviewAgentPromptFile`, `claudeExecutable`.
 - `repos/<owner>/<repo>/`: clones made by the hub's Add.
+- `tracker.json`: what the hub's Open PRs tab watches (`TrackerConfig`, `src/hub/tracker.shared.ts`): `host`,
+  `teams` (`org/slug`), `repos` (`{ repo, show }`). The reviewer, the agent and the hub's settings views edit it; a
+  broken file is reported, never overwritten, and a write refuses when the file changed since it was read.
+- `tracker-state.json`: the PRs the reviewer hid (`hidden`: PR urls; an older file's `seen` is dropped on the next
+  write). Only the hub writes it; a broken one reads as empty, and PRs no search returns any more are pruned.
 - `assistant/`: the assistant harness's runtime files.

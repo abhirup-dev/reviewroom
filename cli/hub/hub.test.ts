@@ -6,6 +6,9 @@ import path from 'node:path';
 import { Hub } from './hub.ts';
 import { reviewStore } from '../lib/review-store.ts';
 import { hubApp } from './server.ts';
+import { Tracker } from './tracker/tracker.ts';
+import type { GitHubApi } from './tracker/fetch.ts';
+import { TRACKER_ACTIONS } from '../../src/hub/tracker.shared.ts';
 import { agentAncestor, lsofCwd, runCapture } from './proc.ts';
 import { readCritRaw, readPlanRaw, readReviewroom, resolvePlannotatorDataDir } from './sources.ts';
 
@@ -150,6 +153,36 @@ describe('server', () => {
     expect((await close('plannotator:999999')).status).toBe(404);
     expect((await close(`plannotator:${impostor.pid}`)).status).toBe(409);
     expect(impostor.exitCode).toBeNull();
+  });
+
+  test('the new page at /next, and the tracker routes behind the same guard', async () => {
+    const dir = tmp();
+    const hub = new Hub({ critHome: tmp(), plannotatorDataDir: tmp(), healthTimeoutMs: 20 });
+    const gh: GitHubApi = {
+      graphql: async () => ({ viewer: { login: 'me' }, s_mine: { issueCount: 0, nodes: [] }, s_returned: { issueCount: 0, nodes: [] }, s_authored: { issueCount: 0, nodes: [] } }) as never,
+      request: async (route) => (route === 'GET /user' ? { data: { login: 'me' }, headers: { 'x-oauth-scopes': 'read:org' } } : { data: [], headers: {} }),
+    };
+    const refuse = async () => ({ ok: false as const, error: 'not in this test' });
+    const tracker = new Tracker({ api: async () => gh, sessions: () => hub.snapshot().sessions, addPr: refuse, play: refuse, stopGeneration: refuse, files: { config: path.join(dir, 'tracker.json'), state: path.join(dir, 'tracker-state.json') } });
+    using server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: hubApp(hub, null, tracker).fetch });
+    const base = `http://127.0.0.1:${server.port}`;
+
+    const next = await fetch(`${base}/next`);
+    expect(next.headers.get('cache-control')).toBe('no-cache');
+    expect(await next.text()).toContain('/_rr/hub-next.js');
+
+    const snap = await (await fetch(`${base}/api/tracker`)).json();
+    expect(snap).toMatchObject({ configVersion: null, configPath: path.join(dir, 'tracker.json'), hidden: [] });
+    expect((await fetch(`${base}/api/tracker`, { headers: { host: 'evil.example' } })).status).toBe(403); // DNS rebinding
+
+    const put = (headers: Record<string, string>) => fetch(`${base}/api/tracker/config`, { method: 'PUT', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify({ patch: { teams: ['acme/feed'] }, version: null }) });
+    expect((await put({})).status).toBe(403);
+    expect((await put({ 'x-reviewroom-action': TRACKER_ACTIONS.config, origin: 'http://evil.example' })).status).toBe(403);
+    expect((await put({ 'x-reviewroom-action': TRACKER_ACTIONS.config })).status).toBe(200);
+    expect(JSON.parse(fs.readFileSync(path.join(dir, 'tracker.json'), 'utf8')).teams).toEqual(['acme/feed']);
+
+    const stop = await fetch(`${base}/api/tracker/review/stop`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-reviewroom-action': TRACKER_ACTIONS.stop }, body: JSON.stringify({ url: 'https://github.com/acme/api/pull/7' }) });
+    expect(stop.status).toBe(409); // nothing generating
   });
 });
 

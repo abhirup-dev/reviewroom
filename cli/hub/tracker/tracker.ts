@@ -1,0 +1,227 @@
+// The hub's PR tracker: asks GitHub only while a page is looking. Every GET /api/tracker marks the tracker watched and
+// returns what it has at once; when that is older than REFRESH_MS (or the page's Refresh forced it), a fetch runs in the
+// background and the page's next poll sees it. No timer of its own: an unwatched hub makes no GitHub requests.
+//   identity   /user, /user/orgs, /user/teams; kept IDENTITY_MS
+//   fetch      one search document + one per REPO_BATCH tracked repos (queries.ts, fetch.ts)
+//   classify   rows, buckets, reasons; joined with the reviews on this machine (by Review ID)
+//   jobs       the Review button: addPr, then play for a walkthrough; in memory (a hub restart forgets the steps,
+//              not the review)
+import type { InboxRow, Identity, PrDetail, PrReview, ReviewJob, ReviewMode, TrackedPr, TrackerConfig, TrackerSnapshot } from '../../../src/hub/tracker.shared.ts';
+import type { SessionInfo } from '../../../src/hub/model.shared.ts';
+import { readProgress } from '../../lib/progress.ts';
+import { trackerFile } from '../../lib/paths.ts';
+import { reviewStore } from '../../lib/review-store.ts';
+import { classify } from './classify.ts';
+import { fetchAll, type Fetched, type GitHubApi } from './fetch.ts';
+import { pruneState, readConfig, readState, writeConfig, writeState, type ConfigRead } from './files.ts';
+import { readIdentity } from './identity.ts';
+import { searches } from './queries.ts';
+import { browseRepos } from './browse.ts';
+
+export const REFRESH_MS = 2 * 60_000;
+export const FORCE_MIN_MS = 10_000;
+const IDENTITY_MS = 10 * 60_000;
+const JOBS_KEPT = 20;
+
+type AddResult = { ok: true; routeId: string } | { ok: false; error: string };
+type PlayResult = { ok: true } | { ok: false; error: string };
+
+export interface TrackerDeps {
+  /** gh's user's API for a host (cli/lib/github.ts githubClient). */
+  api(host: string): Promise<GitHubApi>;
+  /** The hub's sessions: reviews on this machine, running or stopped (Hub.snapshot()). */
+  sessions(): SessionInfo[];
+  /** The hub's Add a PR and Play (cli/hub/reviews.ts). */
+  addPr(url: string): Promise<AddResult>;
+  play(routeId: string): Promise<PlayResult>;
+  /** Stop the built-in assistant's running turn in a review (its own loopback api/assistant/stop). */
+  stopGeneration(routeId: string): Promise<PlayResult>;
+  now?: () => number;
+  /** Override the files (tests). */
+  files?: { config?: string; state?: string };
+}
+
+const reviewKey = (pr: Pick<TrackedPr, 'repo' | 'number'>) => `${pr.repo}#${pr.number}`.toLowerCase();
+
+export class Tracker {
+  private fetched: Fetched | null = null;
+  private syncedAt: number | null = null;
+  private syncing: Promise<void> | null = null;
+  private lastForced = 0;
+  private identity: { at: number; value: Identity } | null = null;
+  private fetchError: string | null = null;
+  private readonly jobs = new Map<string, ReviewJob>();
+  private readonly now: () => number;
+  private readonly deps: TrackerDeps;
+
+  constructor(deps: TrackerDeps) {
+    this.deps = deps;
+    this.now = deps.now ?? (() => Date.now());
+  }
+
+  private config(): ConfigRead {
+    return readConfig(this.deps.files?.config);
+  }
+
+  /** What the page shows; starts a background fetch when the last one is stale (or `force`, at most every FORCE_MIN_MS). */
+  snapshot({ force = false } = {}): TrackerSnapshot {
+    const stale = this.syncedAt === null || this.now() - this.syncedAt > REFRESH_MS;
+    const forced = force && this.now() - this.lastForced > FORCE_MIN_MS;
+    if (forced) {
+      this.lastForced = this.now();
+      this.identity = null; // Refresh re-checks who you are too: a token just refreshed (read:org, SSO) shows at once
+    }
+    if ((stale || forced) && !this.syncing) void this.sync();
+    return this.view();
+  }
+
+  /** Fetch now and wait (tests, and the first load after a config change). */
+  async sync(): Promise<void> {
+    if (this.syncing) return this.syncing;
+    this.syncing = (async () => {
+      const { config } = this.config();
+      try {
+        const gh = await this.deps.api(config.host);
+        if (!this.identity || this.now() - this.identity.at > IDENTITY_MS) this.identity = { at: this.now(), value: await readIdentity(gh, config.host) };
+        this.fetched = await fetchAll(gh, searches(), config.repos.map((r) => r.repo));
+        this.fetchError = null;
+        if (!this.fetched.errors.length) this.prune(this.fetched);
+      } catch (e) {
+        this.fetchError = (e as Error).message;
+      } finally {
+        this.syncedAt = this.now();
+        this.syncing = null;
+      }
+    })();
+    return this.syncing;
+  }
+
+  private prune(f: Fetched) {
+    const live = new Set<string>();
+    for (const s of f.searches.values()) for (const pr of s.prs) live.add(pr.url);
+    for (const prs of f.repos.values()) for (const pr of prs) live.add(pr.url);
+    const state = readState(this.deps.files?.state);
+    const next = pruneState(state, live);
+    if (next.hidden.length !== state.hidden.length) writeState(next, this.deps.files?.state);
+  }
+
+  private view(): TrackerSnapshot {
+    const { config, error: configError } = this.config();
+    const sessions = this.deps.sessions();
+    const byReview = new Map(sessions.filter((s) => s.tool === 'reviewroom' && s.reviewId && s.routeId).map((s) => [s.reviewId!.toLowerCase(), s]));
+    const reviewOf = (pr: TrackedPr): PrReview | null => {
+      const s = byReview.get(reviewKey(pr));
+      if (!s?.routeId) return null;
+      const localHead = s.reviewPath ? safe(() => reviewStore(s.reviewPath!).github.read()?.localHead ?? null) : null;
+      return {
+        routeId: s.routeId, stopped: !!s.stopped, round: s.reviewRound, generation: s.generation ?? 'idle', waitingOn: s.waitingOn ?? null,
+        newCommits: !!localHead && !!pr.headOid && localHead !== pr.headOid,
+      };
+    };
+    const { rows, totals } = this.fetched
+      ? classify({ fetched: this.fetched, config, state: readState(this.deps.files?.state), teams: this.identity?.value.teams ?? [], reviewOf })
+      : { rows: [] as InboxRow[], totals: {} };
+    return {
+      syncedAt: this.syncedAt === null ? null : new Date(this.syncedAt).toISOString(),
+      syncing: !!this.syncing,
+      config, configError,
+      identity: this.identity?.value ?? null,
+      rows, totals,
+      errors: [...(this.fetchError ? [{ source: 'github', message: this.fetchError }] : []), ...(this.fetched?.errors ?? [])],
+      jobs: this.jobList(sessions),
+      hidden: readState(this.deps.files?.state).hidden,
+      configPath: this.deps.files?.config ?? trackerFile(),
+    };
+  }
+
+  // ------------------------------------------------------------ writes from the page
+  /** tracker.json from the settings views; `version` is the mtime the page last read (refused when it changed). */
+  async setConfig(patch: Partial<TrackerConfig>, version: number | null) {
+    const read = writeConfig(patch, version, this.deps.files?.config);
+    this.identity = patch.host ? null : this.identity;
+    await this.sync();
+    return read;
+  }
+
+  configVersion() {
+    return this.config().version;
+  }
+
+  setHidden(urls: readonly string[], hidden: boolean) {
+    const state = readState(this.deps.files?.state);
+    const set = new Set(state.hidden);
+    for (const url of urls) {
+      if (hidden) set.add(url);
+      else set.delete(url);
+    }
+    writeState({ ...state, hidden: [...set] }, this.deps.files?.state);
+  }
+
+  /** The drawer's detail of one PR: its description. */
+  async prDetail(url: string): Promise<PrDetail> {
+    const gh = await this.deps.api(this.config().config.host);
+    const data = await gh.graphql<{ resource: { body?: string } | null }>(PR_DETAIL, { pr: url }); // not `url`: Octokit reserves it
+    return { body: data.resource?.body ?? '' };
+  }
+
+  async repos(org: string, q: string) {
+    const gh = await this.deps.api(this.config().config.host);
+    return browseRepos(gh, org, q);
+  }
+
+  // ------------------------------------------------------------ the Review button
+  /** Start (or return the running) job for a PR url. */
+  startReview(url: string, mode: ReviewMode): ReviewJob {
+    const running = [...this.jobs.values()].find((j) => j.url === url && j.step !== 'ready' && j.step !== 'failed');
+    if (running) return running;
+    const job: ReviewJob = { id: crypto.randomUUID(), url, mode, step: 'fetching', routeId: null, error: null, startedAt: new Date(this.now()).toISOString(), drafts: 0, chapters: null };
+    this.jobs.set(job.id, job);
+    for (const old of [...this.jobs.keys()].slice(0, Math.max(0, this.jobs.size - JOBS_KEPT))) this.jobs.delete(old);
+    void this.runJob(job);
+    return job;
+  }
+
+  private async runJob(job: ReviewJob) {
+    const fail = (error: string) => Object.assign(job, { step: 'failed', error });
+    const added = await this.deps.addPr(job.url).catch((e: Error) => ({ ok: false as const, error: e.message }));
+    if (!added.ok) return fail(added.error);
+    job.routeId = added.routeId;
+    if (job.mode === 'setup') return void (job.step = 'ready');
+    job.step = 'starting';
+    const played = await this.deps.play(added.routeId).catch((e: Error) => ({ ok: false as const, error: e.message }));
+    if (!played.ok) return fail(played.error);
+    job.step = 'generating';
+  }
+
+  /** Stop the running job's generation (the review keeps running, its drafts kept). */
+  async stopReview(url: string): Promise<PlayResult> {
+    const job = [...this.jobs.values()].findLast((j) => j.url === url && j.step === 'generating');
+    if (!job?.routeId) return { ok: false, error: 'Nothing is being generated for this pull request.' };
+    return this.deps.stopGeneration(job.routeId);
+  }
+
+  /** Jobs as the page sees them: a generating job counts its drafts, and is ready once its review's generation is. */
+  private jobList(sessions: SessionInfo[]): ReviewJob[] {
+    for (const job of this.jobs.values()) {
+      if (job.step !== 'generating') continue;
+      const s = sessions.find((x) => x.routeId === job.routeId);
+      const w = s?.reviewPath ? safe(() => readProgress(s.reviewPath!).walkthrough) : null;
+      if (w) Object.assign(job, { drafts: w.passes?.length ?? 0, chapters: w.passes?.at(-1)?.chapters ?? w.chapters ?? null });
+      if (s?.generation === 'ready') job.step = 'ready';
+      else if (s?.generation === 'stopped') Object.assign(job, { step: 'failed', error: 'Generation stopped. Open the review to continue it.' });
+    }
+    return [...this.jobs.values()];
+  }
+}
+
+const PR_DETAIL = `query($pr: URI!) {
+  resource(url: $pr) { ... on PullRequest { body } }
+}`;
+
+function safe<T>(fn: () => T): T | null {
+  try {
+    return fn();
+  } catch {
+    return null;
+  }
+}

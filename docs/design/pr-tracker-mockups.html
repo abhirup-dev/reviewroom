@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR tracker mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --chrome:#e4e2db; --nav:#f2f1ec; --nav2:#e9e7e1; --doc:#fff; --doc2:#f6f5f1; --well:#eeede8; --bar:#ebe9e3;
+  --ink:#1b1a17; --ink2:#3d3b36; --muted:#67635b; --faint:#8d897f; --line:#dbd7cd; --line2:#c7c2b6;
+  --accent:#b4570f; --accent-soft:#fdf0e1; --ok:#1a7f37; --ok-soft:#e4f4e8; --warn:#a35c00; --warn-soft:#fff3dc;
+  --risk:#b42318; --risk-soft:#fdecea; --add:#1a7f37; --del:#c2402a; --team:#0f7a6b; --team-soft:#e1f3ef; --me:#7347c4; --me-soft:#efe9fb;
+  --sans:'Mona Sans',system-ui,sans-serif; --mono:'JetBrains Mono',ui-monospace,Menlo,monospace;
+  --r:2px; --r2:4px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --chrome:#07080a; --nav:#111317; --nav2:#181b20; --doc:#16191e; --doc2:#1d2026; --well:#0e1013; --bar:#111317;
+  --ink:#e8e6e1; --ink2:#c9c6bf; --muted:#a09c93; --faint:#7b776f; --line:#2f343b; --line2:#40464f;
+  --accent:#f0a35e; --accent-soft:#3a2614; --ok:#8fc9a3; --ok-soft:#16301f; --warn:#e8b45a; --warn-soft:#3a2a0e;
+  --risk:#f58b80; --risk-soft:#3b1714; --add:#8fc9a3; --del:#eea393; --team:#6fd1c0; --team-soft:#11302b; --me:#b9a2f0; --me-soft:#271d3d;
+}}
+:root[data-theme="dark"]{
+  --chrome:#07080a; --nav:#111317; --nav2:#181b20; --doc:#16191e; --doc2:#1d2026; --well:#0e1013; --bar:#111317;
+  --ink:#e8e6e1; --ink2:#c9c6bf; --muted:#a09c93; --faint:#7b776f; --line:#2f343b; --line2:#40464f;
+  --accent:#f0a35e; --accent-soft:#3a2614; --ok:#8fc9a3; --ok-soft:#16301f; --warn:#e8b45a; --warn-soft:#3a2a0e;
+  --risk:#f58b80; --risk-soft:#3b1714; --add:#8fc9a3; --del:#eea393; --team:#6fd1c0; --team-soft:#11302b; --me:#b9a2f0; --me-soft:#271d3d;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--chrome);color:var(--ink);font:13px/1.45 var(--sans);font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit}
+.mono{font-family:var(--mono);font-size:12px}
+.dim{color:var(--muted)} .faint{color:var(--faint)}
+
+/* mockup switcher (not part of the design) */
+.deck{position:sticky;top:0;z-index:20;display:flex;gap:4px;flex-wrap:wrap;align-items:center;padding:8px 16px;background:var(--well);border-bottom:1px solid var(--line2)}
+.deck b{font-weight:600;margin-right:8px}
+.deck button{border:1px solid var(--line2);background:var(--doc);padding:4px 10px;border-radius:var(--r);cursor:pointer}
+.deck button.on{background:var(--ink);color:var(--doc);border-color:var(--ink)}
+.deck .sp{flex:1}
+.note{max-width:1400px;margin:12px auto 0;padding:0 16px;color:var(--muted);font-size:12px}
+.note b{color:var(--ink2);font-weight:600}
+.frame{max-width:1400px;margin:10px auto 32px;border:1px solid var(--line2);background:var(--nav);overflow:hidden;border-radius:var(--r2)}
+.view{display:none}.view.on{display:block}
+
+/* hub chrome, as today */
+.hd{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--chrome);border-bottom:1px solid var(--line)}
+.mark{width:28px;height:28px;display:grid;place-items:center;background:var(--ink);color:var(--doc);font:600 12px var(--mono);border-radius:var(--r)}
+.hd h1{margin:0;font-size:15px;font-weight:600}
+.hd .meta{font-size:11px;color:var(--muted);font-weight:500}
+.tabs{display:flex;gap:2px;margin-left:16px}
+.tab{padding:5px 12px;border:1px solid transparent;border-radius:var(--r);color:var(--muted);font-weight:500;cursor:default;display:flex;gap:6px;align-items:center}
+.tab.on{background:var(--doc);color:var(--ink);border-color:var(--line2)}
+.tab .n{font-size:11px;background:var(--accent);color:var(--doc);padding:0 5px;border-radius:8px;font-weight:600}
+.find{margin-left:auto;display:flex;align-items:center;gap:6px;width:min(380px,40vw);height:28px;padding:0 8px;background:var(--doc);border:1px solid var(--line2);border-radius:var(--r);color:var(--faint);font-size:12px}
+.find kbd{margin-left:auto;font:11px var(--mono);border:1px solid var(--line);padding:0 4px;border-radius:var(--r)}
+.btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--line2);background:var(--doc);border-radius:var(--r);font-weight:500;white-space:nowrap;cursor:default}
+.btn.sm{height:24px;padding:0 8px;font-size:12px}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+:root[data-theme="dark"] .btn.pri{color:#1b1a17}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn.pri{color:#1b1a17}}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--muted)}
+.split{display:inline-flex}.split .btn:first-child{border-radius:var(--r) 0 0 var(--r)}.split .btn:last-child{border-radius:0 var(--r) var(--r) 0;border-left:1px solid rgba(0,0,0,.18);padding:0 6px}
+
+/* strip */
+.strip{display:grid;grid-template-columns:repeat(5,1fr);border-bottom:1px solid var(--line);background:var(--nav)}
+.tile{padding:10px 16px;border-right:1px solid var(--line);text-align:left;background:none;border-top:0;border-left:0;border-bottom:2px solid transparent}
+.tile.on{background:var(--doc);border-bottom-color:var(--accent)}
+.tile .l{font-weight:600;font-size:12px;display:flex;gap:6px;align-items:center}
+.tile .v{font-size:22px;font-weight:600;margin-right:6px}
+.tile .s{font-size:11px;color:var(--muted)}
+.v.me{color:var(--me)} .v.team{color:var(--team)} .v.acc{color:var(--accent)} .v.warn{color:var(--warn)}
+
+/* body: rail + main */
+.body{display:grid;grid-template-columns:240px 1fr;min-height:560px}
+.rail{background:var(--nav);border-right:1px solid var(--line);padding:14px 12px;display:flex;flex-direction:column;gap:18px}
+.fl{font-size:11px;font-weight:600;color:var(--ink2);margin-bottom:6px;display:flex;align-items:center;justify-content:space-between}
+.fl a{color:var(--accent);font-weight:500;text-decoration:none;font-size:11px}
+.fi{display:flex;align-items:center;gap:8px;padding:3px 6px;border-radius:var(--r);font-size:12px}
+.fi.on{background:var(--doc);outline:1px solid var(--line2)}
+.fi .c{margin-left:auto;color:var(--muted);font-size:11px}
+.fi .new{color:var(--accent);font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}
+.sw{width:10px;height:10px;border:1px solid var(--line2);border-radius:2px;flex:none;display:grid;place-items:center;font-size:9px}
+.sw.on{background:var(--team);border-color:var(--team);color:var(--doc)}
+.main{background:var(--doc);display:flex;flex-direction:column;min-width:0}
+.bar{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--doc)}
+.chip{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 6px;border-radius:var(--r);font-size:11px;font-weight:500;border:1px solid var(--line);background:var(--doc2);white-space:nowrap}
+.chip.me{color:var(--me);background:var(--me-soft);border-color:transparent}
+.chip.team{color:var(--team);background:var(--team-soft);border-color:transparent}
+.chip.acc{color:var(--accent);background:var(--accent-soft);border-color:transparent}
+.chip.ok{color:var(--ok);background:var(--ok-soft);border-color:transparent}
+.chip.warn{color:var(--warn);background:var(--warn-soft);border-color:transparent}
+.chip.risk{color:var(--risk);background:var(--risk-soft);border-color:transparent}
+.chip.x::after{content:"×";margin-left:2px;opacity:.6}
+.sep{flex:1}
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;font-weight:600;color:var(--muted);text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);background:var(--doc2);white-space:nowrap}
+td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap}
+tr.grp td{background:var(--nav);font-size:12px;padding:5px 10px}
+tr.grp .grepo{font-family:var(--mono);font-weight:500}
+tr.unseen td:first-child{box-shadow:inset 3px 0 var(--accent)}
+tr.sel td{background:var(--accent-soft)}
+.t{font-weight:500;color:var(--ink);overflow:hidden;text-overflow:ellipsis;max-width:380px;display:inline-block;vertical-align:middle}
+.num{color:var(--muted);font-family:var(--mono);font-size:12px;margin-right:6px}
+.diff .a{color:var(--add)} .diff .d{color:var(--del)}
+.av{width:18px;height:18px;border-radius:50%;display:inline-grid;place-items:center;font-size:9px;font-weight:600;color:#fff;vertical-align:middle;margin-right:5px}
+.ci{display:inline-flex;gap:3px;align-items:center;font-size:11px}
+.rrs{font-size:11px}
+.rrs .mk{display:inline-grid;place-items:center;width:16px;height:16px;background:var(--ink);color:var(--doc);font:600 8px var(--mono);border-radius:2px;margin-right:4px;vertical-align:middle}
+.why{font-size:11px;color:var(--muted)}
+.newpill{font-size:10px;font-weight:600;color:var(--accent);border:1px solid var(--accent);border-radius:8px;padding:0 5px;margin-left:6px}
+
+/* drawer */
+.withdrawer{display:grid;grid-template-columns:1fr 420px}
+.drawer{border-left:1px solid var(--line);background:var(--doc2);padding:16px;display:flex;flex-direction:column;gap:14px}
+.drawer h2{margin:0;font-size:17px;font-weight:600;line-height:1.3}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:6px 10px;font-size:12px}
+.kv dt{color:var(--muted)} .kv dd{margin:0}
+.box{background:var(--doc);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px}
+.box h3{margin:0 0 8px;font-size:12px;font-weight:600}
+.steps{display:flex;flex-direction:column;gap:8px}
+.step{display:flex;gap:10px;align-items:flex-start;font-size:12px}
+.step .m{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--line2);flex:none;display:grid;place-items:center;font-size:10px}
+.step.done .m{background:var(--ok);border-color:var(--ok);color:var(--doc)}
+.step.now .m{border-color:var(--accent);border-top-color:transparent;animation:spin 1s linear infinite}
+.step.now b{color:var(--accent)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.files{font-family:var(--mono);font-size:11.5px;display:flex;flex-direction:column;gap:3px}
+.files div{display:flex;gap:8px}.files span:first-child{flex:1;overflow:hidden;text-overflow:ellipsis}
+.owner{font-size:10px;color:var(--team)}
+
+/* track view */
+.repos{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;padding:12px}
+.repo{border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;background:var(--doc);display:flex;flex-direction:column;gap:6px}
+.repo.tracked{border-color:var(--accent);box-shadow:inset 3px 0 var(--accent)}
+.repo .n{font-family:var(--mono);font-weight:500;font-size:12.5px}
+.repo .d{font-size:12px;color:var(--muted)}
+.repo .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.toggle{width:30px;height:16px;border-radius:8px;background:var(--line2);position:relative;flex:none}
+.toggle::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--doc)}
+.toggle.on{background:var(--accent)}.toggle.on::after{left:16px}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:var(--r);overflow:hidden}
+.seg span{padding:3px 8px;font-size:11px;border-right:1px solid var(--line2)}
+.seg span:last-child{border:0}.seg span.on{background:var(--ink);color:var(--doc)}
+
+/* setup */
+.setup{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:20px;background:var(--doc)}
+.setup .box{padding:14px 16px}
+.check{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed var(--line);font-size:12.5px}
+.check:last-child{border:0}
+.check .ic{width:18px;height:18px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:11px;font-weight:700}
+.ic.ok{background:var(--ok-soft);color:var(--ok)} .ic.warn{background:var(--warn-soft);color:var(--warn)}
+code.cmd{display:block;margin-top:6px;padding:6px 8px;background:var(--well);border:1px solid var(--line);border-radius:var(--r);font:11.5px var(--mono)}
+.yaml{font:11.5px/1.55 var(--mono);background:var(--well);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;white-space:pre;overflow:auto;color:var(--ink2)}
+.yaml i{color:var(--faint);font-style:normal}
+
+/* phone */
+.phones{display:flex;gap:28px;justify-content:center;padding:24px;background:var(--well);flex-wrap:wrap}
+.phone{width:340px;border:10px solid #111;border-radius:34px;background:var(--nav);overflow:hidden;height:680px;display:flex;flex-direction:column}
+.ph-hd{padding:14px 14px 8px;background:var(--chrome)}
+.ph-hd h1{margin:0;font-size:18px;font-weight:600}
+.ph-seg{display:flex;gap:6px;overflow:auto;padding:8px 14px;background:var(--chrome);border-bottom:1px solid var(--line)}
+.ph-seg .chip{height:24px;font-size:12px}
+.card{margin:8px 10px 0;background:var(--doc);border:1px solid var(--line);border-radius:var(--r2);padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.card .t{max-width:100%;white-space:normal;font-size:14px}
+.card .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:11.5px;color:var(--muted)}
+.ph-nav{margin-top:auto;display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);background:var(--chrome)}
+.ph-nav span{text-align:center;padding:10px 0 14px;font-size:11px;color:var(--muted)}
+.ph-nav span.on{color:var(--accent);font-weight:600}
+
+@media (max-width:900px){
+  .body,.withdrawer,.setup{grid-template-columns:1fr}
+  .rail{display:none}
+  .strip{grid-template-columns:repeat(2,1fr)}
+  .tabs{margin-left:0}
+  .find{display:none}
+  .frame{overflow:auto}
+}
+</style>
+</head>
+<body>
+<div class="deck">
+  <b>PR tracker mockups</b>
+  <button data-v="inbox" class="on">1 · Inbox</button>
+  <button data-v="drawer">2 · PR drawer → one-click review</button>
+  <button data-v="track">3 · Browse &amp; track repos</button>
+  <button data-v="setup">4 · Identity &amp; teams</button>
+  <button data-v="phone">5 · Phone</button>
+  <span class="sp"></span>
+  <button id="theme">Toggle light/dark</button>
+</div>
+
+<!-- 1 INBOX -->
+<section class="view on" id="inbox">
+<p class="note"><b>Inbox.</b> A second tab beside today's <i>Reviews</i>. Same chrome, strip, rail, grouped table; the strip becomes "why is this here" buckets, the rail adds Teams and Tracked repos. The last column bridges to reviewroom: <i>Review</i> when none exists, the review's state when it does.</p>
+<div class="frame">
+  <header class="hd">
+    <div class="mark">rr</div>
+    <div><h1>Pull requests</h1><div class="meta">ShareChat · 3 teams · 9 tracked repos · synced 40 s ago</div></div>
+    <nav class="tabs"><span class="tab">Reviews <span class="dim">6</span></span><span class="tab on">Pull requests <span class="n">7</span></span></nav>
+    <div class="find">⌕ is:open team:feed-delivery author:… <kbd>/</kbd></div>
+    <span class="btn">↻</span>
+  </header>
+  <section class="strip">
+    <button class="tile on"><div class="l">Needs my review</div><span class="v me">4</span><span class="s">2 new since you looked</span></button>
+    <button class="tile"><div class="l">My teams</div><span class="v team">11</span><span class="s">Feed Delivery · Git features</span></button>
+    <button class="tile"><div class="l">Returned to me</div><span class="v acc">2</span><span class="s">pushed after my review</span></button>
+    <button class="tile"><div class="l">Tracked repos</div><span class="v">23</span><span class="s">6 updated today</span></button>
+    <button class="tile"><div class="l">Mine, waiting on others</div><span class="v warn">3</span><span class="s">1 open 3 days, no review</span></button>
+  </section>
+  <div class="body">
+    <aside class="rail">
+      <div><div class="fl">Group by</div><div class="seg"><span class="on">Repo</span><span>Team</span><span>Author</span><span>None</span></div></div>
+      <div>
+        <div class="fl">My teams <a href="#">manage</a></div>
+        <div class="fi on"><span class="sw on">✓</span>Feed Delivery Team<span class="c">7</span></div>
+        <div class="fi"><span class="sw on">✓</span>Git features team<span class="c">4</span></div>
+        <div class="fi"><span class="sw"></span><span class="dim">Platform guild</span><span class="c">12</span></div>
+      </div>
+      <div>
+        <div class="fl">Tracked repos <a href="#">+ track</a></div>
+        <div class="fi"><span class="dot" style="background:var(--accent)"></span><span class="mono">tardis-feature-service</span><span class="c new">3</span></div>
+        <div class="fi"><span class="dot" style="background:var(--accent)"></span><span class="mono">sc-feed-relevance-service</span><span class="c new">1</span></div>
+        <div class="fi"><span class="dot" style="background:var(--line2)"></span><span class="mono">uploads</span><span class="c">2</span></div>
+        <div class="fi"><span class="dot" style="background:var(--line2)"></span><span class="mono">tardis</span><span class="c">5</span></div>
+        <div class="fi"><span class="dot" style="background:var(--line2)"></span><span class="mono">feed-ranker</span><span class="c">4</span></div>
+        <div class="fi faint">+ 4 more</div>
+      </div>
+      <div>
+        <div class="fl">State</div>
+        <div class="fi"><span class="sw on">✓</span>Ready for review</div>
+        <div class="fi"><span class="sw"></span>Drafts</div>
+        <div class="fi"><span class="sw"></span>CI failing only</div>
+      </div>
+    </aside>
+    <main class="main">
+      <div class="bar">
+        <span class="dim">4 pull requests</span>
+        <span class="chip me x">review-requested: me (incl. teams)</span>
+        <span class="chip x">is:open</span>
+        <span class="sep"></span>
+        <span class="btn sm">Mark all seen</span>
+        <span class="btn sm">Open on GitHub</span>
+      </div>
+      <table>
+        <thead><tr><th>Pull request</th><th>Why here</th><th>Author</th><th>Size</th><th>Checks · approvals</th><th>Updated</th><th>reviewroom</th></tr></thead>
+        <tbody>
+          <tr class="grp"><td colspan="7"><span class="grepo">tardis-feature-service</span> <span class="dim">· 2 PRs · tracked</span></td></tr>
+          <tr class="unseen"><td><span class="num">#812</span><span class="t">feat: shard-aware batch reads for user tiles</span><span class="newpill">new</span></td><td><span class="chip team">@feed-delivery</span></td><td><span class="av" style="background:#0f7a6b">SP</span>saipraneeth11</td><td class="diff mono"><span class="a">+412</span> <span class="d">−88</span></td><td><span class="ci"><span style="color:var(--ok)">●</span> 14/14</span> · 0/2</td><td class="dim">12 min</td><td><div class="split"><span class="btn sm pri">▶ Review</span><span class="btn sm pri">▾</span></div></td></tr>
+          <tr><td><span class="num">#806</span><span class="t">[DS-11047] refactor(ring): replace virtual nodes</span></td><td><span class="chip me">you</span> <span class="chip team">@feed-delivery</span></td><td><span class="av" style="background:#7347c4">AK</span>akhil-k</td><td class="diff mono"><span class="a">+221</span> <span class="d">−340</span></td><td><span class="ci"><span style="color:var(--ok)">●</span> 9/9</span> · 1/2</td><td class="dim">yesterday</td><td class="rrs"><span class="mk">rr</span>R1 · ready · <b>waiting on you</b></td></tr>
+          <tr class="grp"><td colspan="7"><span class="grepo">sc-feed-relevance-service</span> <span class="dim">· 1 PR · tracked</span></td></tr>
+          <tr class="unseen"><td><span class="num">#233</span><span class="t">feat: fetch recent events from RES A/B</span><span class="newpill">updated</span></td><td><span class="chip acc">returned</span> <span class="chip team">@git-features</span></td><td><span class="av" style="background:#b4570f">RM</span>rohit-m</td><td class="diff mono"><span class="a">+96</span> <span class="d">−12</span></td><td><span class="ci"><span style="color:var(--risk)">●</span> 1 failing</span> · 0/1</td><td class="dim">2 hr</td><td class="rrs"><span class="mk">rr</span>R2 · <span style="color:var(--accent)">3 new commits</span></td></tr>
+          <tr class="grp"><td colspan="7"><span class="grepo">feed-ranker</span> <span class="dim">· 1 PR · via team, not tracked</span> <a href="#" style="color:var(--accent);font-size:11px;margin-left:6px">Track</a></td></tr>
+          <tr><td><span class="num">#1490</span><span class="t">chore: bump scylla driver to 4.18</span></td><td><span class="chip team">@feed-delivery</span> <span class="why">CODEOWNERS</span></td><td><span class="av" style="background:#555">DB</span>dependabot</td><td class="diff mono"><span class="a">+6</span> <span class="d">−6</span></td><td><span class="ci"><span style="color:var(--warn)">●</span> running</span> · 0/1</td><td class="dim">3 hr <span class="chip warn" title="open 2 days, no review">2d idle</span></td><td><div class="split"><span class="btn sm">▶ Review</span><span class="btn sm">▾</span></div></td></tr>
+        </tbody>
+      </table>
+      <div style="padding:10px 12px" class="dim">▾ menu on <b>Review</b>: <i>Review with walkthrough</i> (default) · <i>Review, no walkthrough</i> · <i>Check out only</i> · <i>Snooze 1 day</i> · <i>Hide this PR</i></div>
+    </main>
+  </div>
+</div>
+</section>
+
+<!-- 2 DRAWER -->
+<section class="view" id="drawer">
+<p class="note"><b>PR drawer.</b> Clicking a row's title opens a drawer instead of leaving the hub: enough to decide <i>whether</i> to review (who asked, why, which of my team's paths it touches). <b>Review</b> runs the existing <span class="mono">reviewroom pr &lt;url&gt;</span> pipeline; progress shows in place, then the row hands off to the review.</p>
+<div class="frame">
+  <header class="hd">
+    <div class="mark">rr</div>
+    <div><h1>Pull requests</h1><div class="meta">ShareChat · synced 12 s ago</div></div>
+    <nav class="tabs"><span class="tab">Reviews <span class="dim">7</span></span><span class="tab on">Pull requests <span class="n">6</span></span></nav>
+    <div class="find">⌕ Filter… <kbd>/</kbd></div>
+  </header>
+  <div class="withdrawer">
+    <main class="main">
+      <div class="bar"><span class="dim">Needs my review · 4</span><span class="sep"></span></div>
+      <table>
+        <thead><tr><th>Pull request</th><th>Why here</th><th>Updated</th><th>reviewroom</th></tr></thead>
+        <tbody>
+          <tr class="grp"><td colspan="4"><span class="grepo">tardis-feature-service</span></td></tr>
+          <tr class="sel"><td><span class="num">#812</span><span class="t" style="max-width:260px">feat: shard-aware batch reads for user tiles</span></td><td><span class="chip team">@feed-delivery</span></td><td class="dim">12 min</td><td class="rrs"><span class="mk">rr</span><span style="color:var(--accent)">generating…</span></td></tr>
+          <tr><td><span class="num">#806</span><span class="t" style="max-width:260px">[DS-11047] refactor(ring): replace virtual nodes</span></td><td><span class="chip me">you</span></td><td class="dim">yesterday</td><td class="rrs"><span class="mk">rr</span>R1 · waiting on you</td></tr>
+          <tr class="grp"><td colspan="4"><span class="grepo">sc-feed-relevance-service</span></td></tr>
+          <tr><td><span class="num">#233</span><span class="t" style="max-width:260px">feat: fetch recent events from RES A/B</span></td><td><span class="chip acc">returned</span></td><td class="dim">2 hr</td><td class="rrs"><span class="mk">rr</span>R2 · next round</td></tr>
+          <tr class="grp"><td colspan="4"><span class="grepo">feed-ranker</span></td></tr>
+          <tr><td><span class="num">#1490</span><span class="t" style="max-width:260px">chore: bump scylla driver to 4.18</span></td><td><span class="chip team">@feed-delivery</span></td><td class="dim">3 hr</td><td><span class="btn sm">▶ Review</span></td></tr>
+        </tbody>
+      </table>
+    </main>
+    <aside class="drawer">
+      <div class="dim mono" style="display:flex;justify-content:space-between"><span>tardis-feature-service #812</span><span>✕</span></div>
+      <h2>feat: shard-aware batch reads for user tiles</h2>
+      <dl class="kv">
+        <dt>Author</dt><dd><span class="av" style="background:#0f7a6b">SP</span>saipraneeth11 · opened 2 hr ago</dd>
+        <dt>Review asked of</dt><dd><span class="chip team">@sharechat/feed-delivery</span> <span class="chip">@ravi-s</span></dd>
+        <dt>Why you</dt><dd>You're in <b>Feed Delivery Team</b>; it owns <span class="mono">src/tiles/**</span> (CODEOWNERS)</dd>
+        <dt>Branch</dt><dd class="mono">feat/shard-batch → main</dd>
+        <dt>Checks</dt><dd><span class="chip ok">14 passed</span> <span class="chip">0 / 2 approvals</span></dd>
+      </dl>
+      <div class="box">
+        <h3>Files · 9 changed <span class="dim" style="font-weight:400">· +412 −88</span></h3>
+        <div class="files">
+          <div><span>src/tiles/BatchReader.kt</span><span class="owner">feed-delivery</span><span class="diff"><span class="a">+188</span></span></div>
+          <div><span>src/tiles/ShardRouter.kt</span><span class="owner">feed-delivery</span><span class="diff"><span class="a">+97</span> <span class="d">−40</span></span></div>
+          <div><span>src/config/scylla.yaml</span><span class="faint">platform</span><span class="diff"><span class="a">+4</span> <span class="d">−1</span></span></div>
+          <div class="faint">+ 6 more</div>
+        </div>
+      </div>
+      <div class="box">
+        <h3>Starting the review</h3>
+        <div class="steps">
+          <div class="step done"><span class="m">✓</span><div>Fetched PR and checked out <span class="mono">pr-812</span> worktree</div></div>
+          <div class="step done"><span class="m">✓</span><div>Review folder ready <span class="dim mono">~/.reviewroom/reviews/…/812</span></div></div>
+          <div class="step now"><span class="m"></span><div><b>Agent writing the walkthrough</b> · chapter 2 of ~5<br><span class="dim">Claude Code · started 1 min ago</span></div></div>
+          <div class="step"><span class="m"></span><div class="dim">Report and slides ready → opens in a tab</div></div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <span class="btn pri">Open review now</span><span class="btn">Open on GitHub</span><span class="btn ghost">Stop</span>
+      </div>
+      <p class="dim" style="margin:0;font-size:11.5px">You can open it while the walkthrough is still being written; the hub's <i>Reviews</i> tab lists it as <i>generating</i>.</p>
+    </aside>
+  </div>
+</div>
+</section>
+
+<!-- 3 TRACK -->
+<section class="view" id="track">
+<p class="note"><b>Browse &amp; track.</b> Search every repo you can see in an org (sorted by recent PR activity), track with one toggle. Each tracked repo carries a small rule: <i>all PRs</i>, <i>only my teams</i>, or <i>only mine</i>, so noisy repos stay quiet.</p>
+<div class="frame">
+  <header class="hd">
+    <div class="mark">rr</div>
+    <div><h1>Track repositories</h1><div class="meta">ShareChat · 412 repos you can read · 9 tracked</div></div>
+    <nav class="tabs"><span class="tab">Reviews</span><span class="tab on">Pull requests</span></nav>
+    <div class="find">⌕ feed <kbd>/</kbd></div>
+  </header>
+  <div class="bar" style="background:var(--doc)">
+    <div class="seg"><span class="on">ShareChat</span><span>moj-tech</span><span>personal</span></div>
+    <span class="chip team">owned by my teams</span><span class="chip">has open PRs</span><span class="chip">language: Kotlin</span>
+    <span class="sep"></span><span class="dim">Sort</span><div class="seg"><span class="on">PR activity</span><span>Name</span><span>Stars</span></div>
+  </div>
+  <div class="repos" style="background:var(--doc)">
+    <div class="repo tracked"><div class="row"><span class="n">feed-ranker</span><span class="sep"></span><span class="toggle on"></span></div><div class="d">Ranks home-feed candidates; Scylla + Tardis features.</div><div class="row"><span class="chip team">feed-delivery</span><span class="chip">8 open PRs</span><span class="chip acc">2 for my teams</span></div><div class="row"><span class="dim" style="font-size:11px">Show</span><div class="seg"><span>All</span><span class="on">My teams</span><span>Mine</span></div></div></div>
+    <div class="repo tracked"><div class="row"><span class="n">sc-feed-relevance-service</span><span class="sep"></span><span class="toggle on"></span></div><div class="d">Relevance scoring for ShareChat feed.</div><div class="row"><span class="chip team">git-features</span><span class="chip">3 open PRs</span></div><div class="row"><span class="dim" style="font-size:11px">Show</span><div class="seg"><span class="on">All</span><span>My teams</span><span>Mine</span></div></div></div>
+    <div class="repo"><div class="row"><span class="n">feed-delivery-gateway</span><span class="sep"></span><span class="toggle"></span></div><div class="d">Edge gateway for feed fetch.</div><div class="row"><span class="chip team">feed-delivery</span><span class="chip">5 open PRs</span><span class="chip acc">1 asks your team</span></div></div>
+    <div class="repo"><div class="row"><span class="n">feed-experiments</span><span class="sep"></span><span class="toggle"></span></div><div class="d">A/B configs for feed surfaces.</div><div class="row"><span class="chip">platform</span><span class="chip">14 open PRs</span></div></div>
+    <div class="repo"><div class="row"><span class="n">feed-cache-warmer</span><span class="sep"></span><span class="toggle"></span></div><div class="d">Precomputes feed pages on cold start.</div><div class="row"><span class="chip team">feed-delivery</span><span class="chip">0 open PRs</span><span class="faint" style="font-size:11px">last PR 3 weeks ago</span></div></div>
+    <div class="repo"><div class="row"><span class="n">moj-feed-service</span><span class="sep"></span><span class="toggle"></span></div><div class="d">Moj short-video feed.</div><div class="row"><span class="chip">moj-feed</span><span class="chip">6 open PRs</span></div></div>
+  </div>
+  <div style="padding:10px 16px;background:var(--doc);border-top:1px solid var(--line)" class="dim">Also: paste a repo or PR URL anywhere (as today's <i>Add PR</i>); a PR from an untracked repo offers <i>Track this repo</i>.</div>
+</div>
+</section>
+
+<!-- 4 SETUP -->
+<section class="view" id="setup">
+<p class="note"><b>Identity &amp; teams.</b> No login of our own: reuse the <span class="mono">gh</span> user reviewroom already uses. Teams come from GitHub; the user only picks which ones count as "mine". Config is a small file the agent can also edit.</p>
+<div class="frame">
+  <header class="hd">
+    <div class="mark">rr</div>
+    <div><h1>Pull requests · setup</h1><div class="meta">first run</div></div>
+  </header>
+  <div class="setup">
+    <div class="box">
+      <h3>Who you are on GitHub</h3>
+      <div class="check"><span class="ic ok">✓</span><div>Signed in through <span class="mono">gh</span> as <b>abhirup-sc</b> (github.com)</div></div>
+      <div class="check"><span class="ic ok">✓</span><div>Token can read org membership (<span class="mono">read:org</span>)</div></div>
+      <div class="check"><span class="ic warn">!</span><div><b>moj-tech</b> requires SAML SSO; its PRs and teams are hidden until you authorize the token.<code class="cmd">gh auth refresh -h github.com -s read:org</code><span class="dim" style="font-size:11.5px">then approve SSO for moj-tech at the link gh prints</span></div></div>
+      <h3 style="margin-top:14px">Teams you're in <span class="dim" style="font-weight:400">· from GitHub</span></h3>
+      <div class="fi"><span class="sw on">✓</span>ShareChat / <b>Feed Delivery Team</b><span class="c">14 members</span></div>
+      <div class="fi"><span class="sw on">✓</span>ShareChat / <b>Git features team</b><span class="c">6</span></div>
+      <div class="fi"><span class="sw"></span>ShareChat / Platform guild <span class="faint">(parent of Feed Delivery)</span><span class="c">80</span></div>
+      <div class="fi"><span class="sw"></span>ShareChat / all-engineers<span class="c">600</span></div>
+      <p class="dim" style="font-size:11.5px;margin:8px 0 0">Unticked teams still count for GitHub's own "review requested", but don't get their own bucket.</p>
+    </div>
+    <div class="box">
+      <h3>Saved as <span class="mono">~/.reviewroom/tracker.yml</span></h3>
+<div class="yaml"><i># what the Pull requests tab watches; the agent may edit it too</i>
+host: github.com
+teams:                       <i># slugs; names come from GitHub</i>
+  - sharechat/feed-delivery
+  - sharechat/git-features
+repos:
+  - repo: sharechat/feed-ranker
+    show: my-teams           <i># all | my-teams | mine</i>
+  - repo: sharechat/sc-feed-relevance-service
+    show: all
+  - repo: sharechat/tardis-feature-service
+    show: all
+buckets:                     <i># gh-dash style {label, query}; any GitHub search</i>
+  - label: Scylla changes
+    query: org:sharechat is:open label:scylla
+poll: 2m                     <i># gated by /notifications (304s are free)</i>
+review:
+  walkthrough: true          <i># the Review button's default</i>
+  agent: claude-code</div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- 5 PHONE -->
+<section class="view" id="phone">
+<p class="note"><b>Phone.</b> The hub already serves phones; the inbox becomes a card list with bucket chips. Tapping <i>Review</i> starts the pipeline on the laptop; the walkthrough plays on the phone when ready.</p>
+<div class="phones">
+  <div class="phone">
+    <div class="ph-hd"><div class="dim" style="font-size:11px">ShareChat · synced now</div><h1>Pull requests</h1></div>
+    <div class="ph-seg"><span class="chip me">Me 4</span><span class="chip team">Teams 11</span><span class="chip acc">Returned 2</span><span class="chip">Tracked 23</span></div>
+    <div class="card" style="box-shadow:inset 3px 0 var(--accent)"><div class="row"><span class="mono">tardis-feature-service #812</span><span class="newpill">new</span></div><span class="t">feat: shard-aware batch reads for user tiles</span><div class="row"><span class="chip team">@feed-delivery</span><span class="diff mono"><span class="a">+412</span> <span class="d">−88</span></span><span>12 min</span></div><div class="row"><span class="btn sm pri">▶ Review</span><span class="btn sm">Snooze</span></div></div>
+    <div class="card"><div class="row"><span class="mono">tardis-feature-service #806</span></div><span class="t">[DS-11047] refactor(ring): replace virtual nodes</span><div class="row"><span class="chip me">you</span><span>yesterday</span></div><div class="row rrs"><span class="mk">rr</span>R1 · ready · <b>waiting on you</b> <span class="btn sm" style="margin-left:auto">Play ▸</span></div></div>
+    <div class="card"><div class="row"><span class="mono">sc-feed-relevance-service #233</span><span class="newpill">updated</span></div><span class="t">feat: fetch recent events from RES A/B</span><div class="row"><span class="chip acc">returned</span><span style="color:var(--risk)">● 1 failing</span><span>2 hr</span></div></div>
+    <div class="ph-nav"><span>Reviews</span><span class="on">Pull requests</span><span>Settings</span></div>
+  </div>
+  <div class="phone">
+    <div class="ph-hd"><div class="dim" style="font-size:11px">tardis-feature-service #812</div><h1 style="font-size:16px">feat: shard-aware batch reads for user tiles</h1></div>
+    <div style="padding:12px 14px;display:flex;flex-direction:column;gap:10px;background:var(--doc);flex:1">
+      <dl class="kv"><dt>Asked of</dt><dd><span class="chip team">@feed-delivery</span></dd><dt>Why you</dt><dd>owns <span class="mono">src/tiles/**</span></dd><dt>Checks</dt><dd><span class="chip ok">14 passed</span></dd></dl>
+      <div class="box"><div class="steps">
+        <div class="step done"><span class="m">✓</span><div>Checked out on <b>MacBook</b></div></div>
+        <div class="step now"><span class="m"></span><div><b>Writing walkthrough</b> · 2 / ~5</div></div>
+        <div class="step"><span class="m"></span><div class="dim">Ready to play here</div></div>
+      </div></div>
+      <span class="btn pri" style="justify-content:center">Notify me when ready</span>
+    </div>
+    <div class="ph-nav"><span>Reviews</span><span class="on">Pull requests</span><span>Settings</span></div>
+  </div>
+</div>
+</section>
+
+<script>
+const btns=[...document.querySelectorAll('.deck button[data-v]')];
+btns.forEach(b=>b.onclick=()=>{btns.forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===b.dataset.v));});
+const [hv,ht]=location.hash.slice(1).split(',');if(hv)btns.find(b=>b.dataset.v===hv)?.click();if(ht)document.documentElement.dataset.theme=ht;
+document.getElementById('theme').onclick=()=>{const r=document.documentElement;const dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;r.dataset.theme=dark?'light':'dark';};
+</script>
+</body>
+</html>

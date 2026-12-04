@@ -1,0 +1,156 @@
+import { expect, test } from 'bun:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Hono } from 'hono';
+import type { SessionInfo } from '../../../src/hub/model.shared.ts';
+import { TRACKER_ACTIONS, type TrackerSnapshot } from '../../../src/hub/tracker.shared.ts';
+import type { GitHubApi } from './fetch.ts';
+import { trackerRoutes } from './routes.ts';
+import { FORCE_MIN_MS, REFRESH_MS, Tracker } from './tracker.ts';
+import { recordArtifact, requestGeneration } from '../../lib/progress.ts';
+import { WALKTHROUGH_FILE } from '../../../src/kernel/state/files.shared.ts';
+
+const URL1 = 'https://github.com/acme/api/pull/7';
+const node = { url: URL1, number: 7, title: 'Shard reads', updatedAt: '2026-12-04T10:00:00Z', headRefOid: 'new', repository: { nameWithOwner: 'acme/api' }, reviewRequests: { nodes: [{ requestedReviewer: { __typename: 'User', login: 'me' } }] } };
+
+function setup({ track = true } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rr-tracker-'));
+  // the inbox lists only tracked repos' PRs
+  if (track) fs.writeFileSync(path.join(dir, 'tracker.json'), JSON.stringify({ repos: [{ repo: 'acme/api', show: 'mine' }] }));
+  let now = 1_000_000;
+  const calls = { graphql: 0, addPr: [] as string[], play: [] as string[], stop: [] as string[], detail: [] as string[] };
+  const gh: GitHubApi = {
+    graphql: async (_query, vars) => {
+      if (vars && 'pr' in vars) {
+        calls.detail.push(vars.pr as string);
+        return { resource: { body: 'Shards **reads**.' } } as never;
+      }
+      if (vars && 'q_s_mine' in vars) calls.graphql++; // one per refresh (each search is its own request)
+      return { viewer: { login: 'me' }, s_mine: { issueCount: 1, nodes: [node] }, s_returned: { issueCount: 0, nodes: [] }, s_authored: { issueCount: 0, nodes: [] } } as never;
+    },
+    request: async (route) => (route === 'GET /user' ? { data: { login: 'me' }, headers: { 'x-oauth-scopes': 'read:org' } } : { data: [], headers: {} }),
+  };
+  const sessions: Partial<SessionInfo>[] = [];
+  const tracker = new Tracker({
+    api: async () => gh,
+    sessions: () => sessions as SessionInfo[],
+    addPr: async (url) => {
+      calls.addPr.push(url);
+      return { ok: true, routeId: 'abc123' };
+    },
+    play: async (id) => {
+      calls.play.push(id);
+      return { ok: true };
+    },
+    stopGeneration: async (id) => {
+      calls.stop.push(id);
+      return { ok: true };
+    },
+    now: () => now,
+    files: { config: path.join(dir, 'tracker.json'), state: path.join(dir, 'tracker-state.json') },
+  });
+  const app = new Hono();
+  trackerRoutes(app, tracker);
+  const req = (p: string, init: RequestInit = {}, act?: string) => app.request(p, { ...init, headers: { 'content-type': 'application/json', ...(act ? { 'x-reviewroom-action': act } : {}) } });
+  const get = async () => (await (await req('/api/tracker')).json()) as TrackerSnapshot & { configVersion: number | null };
+  return { tracker, req, get, calls, sessions, advance: (ms: number) => (now += ms), dir };
+}
+
+test('fetches only when looked at and stale; Refresh forces at most every 10 s', async () => {
+  const t = setup();
+  expect((await t.get()).syncing).toBe(true); // the first look starts a fetch and returns at once
+  await t.tracker.sync();
+  const snap = await t.get();
+  expect(snap.rows.map((r) => r.pr.number)).toEqual([7]);
+  expect(snap.rows[0].tracking).toEqual([{ kind: 'me' }]);
+  expect(snap.identity?.login).toBe('me');
+  expect(t.calls.graphql).toBe(1);
+  await t.get();
+  expect(t.calls.graphql).toBe(1); // fresh: no GitHub request
+  t.advance(FORCE_MIN_MS + 1);
+  await t.req('/api/tracker?refresh=1');
+  await t.tracker.sync();
+  expect(t.calls.graphql).toBe(2);
+  await t.req('/api/tracker?refresh=1');
+  expect(t.calls.graphql).toBe(2); // forced again too soon
+  t.advance(REFRESH_MS + 1);
+  await t.get();
+  await t.tracker.sync();
+  expect(t.calls.graphql).toBe(3);
+});
+
+test('writes need their action header; config refuses a stale version', async () => {
+  const t = setup({ track: false });
+  const put = (version: number | null, act?: string) => t.req('/api/tracker/config', { method: 'PUT', body: JSON.stringify({ patch: { teams: ['acme/feed'] }, version }) }, act);
+  expect((await put(null)).status).toBe(403);
+  const ok = await put(null, TRACKER_ACTIONS.config);
+  expect(ok.status).toBe(200);
+  expect((await put(null, TRACKER_ACTIONS.config)).status).toBe(409); // the file exists now
+  expect(JSON.parse(fs.readFileSync(path.join(t.dir, 'tracker.json'), 'utf8')).teams).toEqual(['acme/feed']);
+});
+
+test('hidden', async () => {
+  const t = setup();
+  await t.tracker.sync();
+  expect((await t.get()).rows).toHaveLength(1);
+  await t.req('/api/tracker/hide', { method: 'POST', body: JSON.stringify({ urls: [URL1] }) }, TRACKER_ACTIONS.hide);
+  expect((await t.get()).rows).toEqual([]);
+});
+
+test('the Review job adds, plays, and is ready when generation is; the row joins the review', async () => {
+  const t = setup();
+  await t.tracker.sync();
+  const res = await t.req('/api/tracker/review', { method: 'POST', body: JSON.stringify({ url: URL1, mode: 'walkthrough' }) }, TRACKER_ACTIONS.review);
+  expect(res.status).toBe(202);
+  await Bun.sleep(0);
+  expect(t.calls).toMatchObject({ addPr: [URL1], play: ['abc123'] });
+  expect((await t.get()).jobs[0]).toMatchObject({ step: 'generating', routeId: 'abc123' });
+  t.sessions.push({ tool: 'reviewroom', reviewId: 'acme/api#7', routeId: 'abc123', stopped: false, reviewRound: 1, generation: 'ready', waitingOn: 'reviewer' });
+  const snap = await t.get();
+  expect(snap.jobs[0].step).toBe('ready');
+  expect(snap.rows[0].review).toMatchObject({ routeId: 'abc123', round: 1, generation: 'ready', waitingOn: 'reviewer', newCommits: false });
+});
+
+test('the snapshot carries the hidden urls and where tracker.json lives', async () => {
+  const t = setup();
+  await t.tracker.sync();
+  await t.req('/api/tracker/hide', { method: 'POST', body: JSON.stringify({ urls: [URL1] }) }, TRACKER_ACTIONS.hide);
+  const snap = await t.get();
+  expect(snap.hidden).toEqual([URL1]);
+  expect(snap.configPath).toBe(path.join(t.dir, 'tracker.json'));
+  await t.req('/api/tracker/hide', { method: 'POST', body: JSON.stringify({ urls: [URL1], hidden: false }) }, TRACKER_ACTIONS.hide);
+  expect((await t.get()).hidden).toEqual([]);
+});
+
+test('the drawer detail: a PR url only, its description', async () => {
+  const t = setup();
+  expect((await t.req('/api/tracker/pr?url=https://example.com/x')).status).toBe(400);
+  const res = await t.req(`/api/tracker/pr?url=${encodeURIComponent(URL1)}`);
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({ body: 'Shards **reads**.' });
+  expect(t.calls.detail).toEqual([URL1]);
+});
+
+test('Stop: only a generating job, through its review; drafts counted from the review progress', async () => {
+  const t = setup();
+  await t.tracker.sync();
+  const stop = () => t.req('/api/tracker/review/stop', { method: 'POST', body: JSON.stringify({ url: URL1 }) }, TRACKER_ACTIONS.stop);
+  expect((await t.req('/api/tracker/review/stop', { method: 'POST', body: JSON.stringify({ url: URL1 }) })).status).toBe(403);
+  expect((await stop()).status).toBe(409); // nothing generating yet
+  await t.req('/api/tracker/review', { method: 'POST', body: JSON.stringify({ url: URL1, mode: 'walkthrough' }) }, TRACKER_ACTIONS.review);
+  await Bun.sleep(0);
+  // the review saved its walkthrough twice since the assistant was asked for it: two drafts
+  const review = fs.mkdtempSync(path.join(t.dir, 'review-'));
+  requestGeneration(review, 'assistant');
+  for (const body of ['{"a":1}', '{"a":2}']) {
+    fs.writeFileSync(path.join(review, WALKTHROUGH_FILE), body);
+    recordArtifact(review, 'walkthrough', 'written');
+  }
+  t.sessions.push({ tool: 'reviewroom', reviewId: 'acme/api#7', routeId: 'abc123', reviewPath: review, stopped: false, generation: 'generating' });
+  expect((await t.get()).jobs[0]).toMatchObject({ step: 'generating', drafts: 2 });
+  expect((await stop()).status).toBe(200);
+  expect(t.calls.stop).toEqual(['abc123']);
+  t.sessions[0].generation = 'stopped';
+  expect((await t.get()).jobs[0]).toMatchObject({ step: 'failed', error: 'Generation stopped. Open the review to continue it.' });
+});

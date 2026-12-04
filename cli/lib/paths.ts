@@ -21,3 +21,6 @@ export const assistantHome = () => path.resolve(homeDir(), 'assistant');
 export const layoutsDir = () => path.join(homeDir(), 'layouts');
 /** Which saved layout is the reviewer's default: { "layout": "<name>" }. */
 export const defaultLayoutFile = () => path.join(homeDir(), 'default-layout.json');
+/** The hub's PR tracker: what to watch (the reviewer and the agent edit it) and what the reviewer saw or hid (the hub's). */
+export const trackerFile = () => path.join(homeDir(), 'tracker.json');
+export const trackerStateFile = () => path.join(homeDir(), 'tracker-state.json');

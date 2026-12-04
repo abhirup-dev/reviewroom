@@ -5,6 +5,7 @@
 // New comments go into the viewer's pending review (GitHub's own drafts, also visible on github.com)
 // until submitted; replies and PR conversation comments post at once.
 import { execFile } from 'node:child_process';
+import os from 'node:os';
 import { promisify } from 'node:util';
 import { Octokit } from '@octokit/core';
 import { paginateGraphQL } from '@octokit/plugin-paginate-graphql';
@@ -54,6 +55,9 @@ function client(cwd: string, host: string) {
   }
   return c;
 }
+
+/** gh's user's Octokit for callers outside a review (the hub's tracker): `gh auth token` runs in the home directory. */
+export const githubClient = (host: string) => client(os.homedir(), host);
 
 /** GraphQL as gh's user; `paginate` follows the one connection with `pageInfo` (variable `$cursor`). Rejects with GitHub's own error text. */
 export async function gql<T extends object>(cwd: string, host: string, query: string, variables: Record<string, unknown> = {}, { paginate = false } = {}): Promise<T> {

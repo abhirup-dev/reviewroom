@@ -149,6 +149,23 @@ export async function generate(rec: Pick<ServerRecord, 'url'>, timeoutMs = 5000)
   }
 }
 
+/** Stop the built-in assistant's running turn in a running review: its own loopback api/assistant (the hub proxy refuses
+ *  the assistant by design), the turn named by activeStreamId. The review keeps running and keeps what it wrote. */
+export async function stopGeneration(route: string, timeoutMs = 5000): Promise<{ ok: true } | { ok: false; error: string }> {
+  const review = diskReviews().find((r) => r.routeId === route);
+  const rec = review && (await runningServer(review.dir));
+  if (!rec) return { ok: false, error: 'The review is not running.' };
+  try {
+    const signal = AbortSignal.timeout(timeoutMs);
+    const now = (await (await fetch(rec.url + 'api/assistant', { signal })).json()) as { activeStreamId?: string | null };
+    if (!now.activeStreamId) return { ok: false, error: 'The assistant is not writing anything now.' };
+    const r = await fetch(rec.url + 'api/assistant/stop', { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ streamId: now.activeStreamId }) });
+    return r.ok ? { ok: true } : { ok: false, error: `The review answered ${r.status}.` };
+  } catch (e) {
+    return { ok: false, error: `The review did not answer: ${(e as Error).message}` };
+  }
+}
+
 /** Play, the built-in path: a running review just opens. A stopped one is marked as the built-in assistant's
  *  (`assistant: true` in its config.json), started, and asked for both documents unless they are validated already.
  *  ("Use my own agent" is the client's: a prompt to paste, and nothing started here.) */

@@ -6,6 +6,9 @@
 //   POST /api/reviews               { url }: Add a PR (needs x-reviewroom-action: add-review)
 //   POST /api/reviews/:routeId/play      start a stopped review, or find the running one (play-review)
 //   POST /api/reviews/:routeId/remove    delete a stopped review's folder; a running one is refused (remove-review)
+//   GET  /next                      the new hub page (dist/hub-next.js, dist/hub-next.css): Reviews and Pull requests,
+//                                   built from scratch; it replaces / once it does everything the old page does
+//   *    /api/tracker*              the Pull requests tab's PR tracker (cli/hub/tracker/routes.ts)
 //   ALL  /r/<hash>/*                the review whose directory has this hash, proxied to its server (ADR 0001)
 // Behind hubAccess: loopback, or the configured public origin.
 import { Hono, type Context } from 'hono';
@@ -16,29 +19,46 @@ import type { Hub } from './hub.ts';
 import { guarded } from '../lib/server.ts';
 import { PWA_HEAD, serveClient } from '../lib/pwa.ts';
 import { serveProxy } from './proxy.ts';
-import { addPr, play, remove } from './reviews.ts';
+import { addPr, play, remove, stopGeneration } from './reviews.ts';
+import { githubClient } from '../lib/github.ts';
+import { trackerRoutes } from './tracker/routes.ts';
+import { Tracker } from './tracker/tracker.ts';
 
-const PAGE = `<!doctype html>
+const page = (title: string, entry: string) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>All reviews - reviewroom</title>
-${PWA_HEAD}<link rel="stylesheet" href="/_rr/hub.css">
-<script type="module" src="/_rr/hub.js"></script>
+<title>${title} - reviewroom</title>
+${PWA_HEAD}<link rel="stylesheet" href="/_rr/${entry}.css">
+<script type="module" src="/_rr/${entry}.js"></script>
 </head>
 <body></body>
 </html>
 `;
 
+const PAGE = page('All reviews', 'hub');
+const NEXT_PAGE = page('Hub', 'hub-next');
+
+/** The tracker as the hub runs it: gh's user, the hub's sessions, its Add a PR and Play. */
+export const hubTracker = (hub: Hub) =>
+  new Tracker({
+    api: githubClient,
+    sessions: () => hub.snapshot().sessions,
+    addPr: (url) => addPr(url, hub.entry).finally(() => hub.invalidate()),
+    play: (routeId) => play(routeId, hub.entry).finally(() => hub.invalidate()),
+    stopGeneration: (routeId) => stopGeneration(routeId).finally(() => hub.invalidate()),
+  });
+
 /** `publicOrigin`: the origin a front (tailscale serve, a tunnel) serves the hub at, from ~/.reviewroom/config.json. */
-export function hubApp(hub: Hub, publicOrigin: string | null = null) {
+export function hubApp(hub: Hub, publicOrigin: string | null = null, tracker: Tracker = hubTracker(hub)) {
   const started = Date.now();
   const app = new Hono();
   app.use(guarded((c) => hubAccess(c, publicOrigin)));
   app.use(compress()); // the phone's link is the slow one; proxied reviews arrive already encoded by their own server
   app.notFound((c) => c.json({ error: 'not found' }, 404));
   app.get('/', (c) => c.html(PAGE, 200, { 'cache-control': 'no-cache' }));
+  app.get('/next', (c) => c.html(NEXT_PAGE, 200, { 'cache-control': 'no-cache' }));
   serveClient(app);
   app.get('/favicon.ico', (c) => c.body(null, 204));
   serveProxy(app, hub);
@@ -86,6 +106,7 @@ export function hubApp(hub: Hub, publicOrigin: string | null = null) {
     hub.invalidate();
     return r.ok ? c.json(r) : c.json({ error: r.error }, 409);
   });
+  trackerRoutes(app, tracker);
   app.post('/api/reviews/:routeId/remove', async (c) => {
     if (!action(c, 'remove-review')) return refused(c);
     const body = (await c.req.json().catch(() => null)) as { confirmed?: unknown } | null;

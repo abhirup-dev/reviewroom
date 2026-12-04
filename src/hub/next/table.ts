@@ -1,0 +1,77 @@
+// The hub's tables (Reviews, Pull requests) through TanStack Table's headless core: it owns sorting and the text filter;
+// the page owns the state (State.*.sort and .query) and the markup (lit-html, keyed by row id). A view builds one
+// RowsTable at module load and asks it for rows on every render.
+import {
+  columnFilteringFeature,
+  constructTable,
+  createFilteredRowModel,
+  createSortedRowModel,
+  filterFn_includesString,
+  globalFilteringFeature,
+  rowSortingFeature,
+  sortFn_alphanumeric,
+  sortFn_basic,
+  tableFeatures,
+  type ColumnDef,
+  type RowData,
+} from '@tanstack/table-core';
+import { storeReactivityBindings } from '@tanstack/table-core/store-reactivity-bindings';
+import type { Sort } from './store';
+
+const features = tableFeatures({
+  coreReactivityFeature: storeReactivityBindings(),
+  rowSortingFeature,
+  sortedRowModel: createSortedRowModel(),
+  sortFns: { alphanumeric: sortFn_alphanumeric, basic: sortFn_basic },
+  columnFilteringFeature,
+  globalFilteringFeature,
+  filteredRowModel: createFilteredRowModel(),
+  filterFns: { includesString: filterFn_includesString },
+});
+type Features = typeof features;
+
+/** A sortable, filterable column: `value` is what it sorts by, `text` what the filter matches (both optional). */
+export interface Column<T> {
+  id: string;
+  value?: (row: T) => string | number | null;
+  text?: (row: T) => string;
+}
+
+export interface RowsTable<T> {
+  /** `data` filtered by `query` (case-insensitive, every column's text) and sorted by `sort`; unknown values last. */
+  rows(data: readonly T[], sort: Sort | null, query: string): T[];
+}
+
+export function rowsTable<T extends RowData>(columns: readonly Column<T>[], rowId: (row: T) => string): RowsTable<T> {
+  const defs = columns.map(
+    (c): ColumnDef<Features, T> => ({
+      id: c.id,
+      // the filter reads `text`, the sort reads `value`: one accessor serves both through the column's own functions
+      accessorFn: (row: T) => c.value?.(row) ?? undefined, // sortUndefined puts undefined (not null) last
+      enableSorting: !!c.value,
+      sortUndefined: 'last',
+      sortFn: 'auto',
+      enableGlobalFilter: !!c.text,
+      filterFn: (row, _id, q: string) => (c.text?.(row.original) ?? '').toLowerCase().includes(q.toLowerCase()),
+    }),
+  );
+  const table = constructTable<Features, T>({
+    features,
+    columns: defs,
+    data: [] as T[],
+    getRowId: (row: T) => rowId(row),
+    globalFilterFn: (row, id, q: string) => (columns.find((c) => c.id === id)?.text?.(row.original) ?? '').toLowerCase().includes(q.toLowerCase()),
+    getColumnCanGlobalFilter: (column) => !!columns.find((c) => c.id === column.id)?.text,
+    enableSortingRemoval: false,
+  });
+  return {
+    rows(data, sort, query) {
+      table.setOptions((prev) => ({
+        ...prev,
+        data,
+        state: { ...prev.state, sorting: sort ? [{ id: sort.column, desc: sort.dir === 'desc' }] : [], globalFilter: query.trim() },
+      }));
+      return table.getRowModel().rows.map((r) => r.original);
+    },
+  };
+}

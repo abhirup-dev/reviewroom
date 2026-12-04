@@ -1,0 +1,139 @@
+import { expect, test } from 'bun:test';
+import type { InboxRow, TrackedPr, TrackerConfig } from '../tracker.shared';
+import { filterRows, githubSearch, groupRows, idleDays, jobSteps, railRepos, railTeams, tileSub, type InboxFilter } from './inbox.model';
+
+const NOW = Date.parse('2026-12-05T12:00:00Z');
+const DAY = 86_400_000;
+const ago = (days: number) => new Date(NOW - days * DAY).toISOString();
+
+const pr = (n: number, over: Partial<TrackedPr> = {}): TrackedPr => ({
+  url: `https://github.com/acme/api/pull/${n}`,
+  repo: 'acme/api',
+  number: n,
+  title: `PR ${n}`,
+  author: { login: 'ana', avatarUrl: null },
+  isDraft: false,
+  createdAt: ago(1),
+  updatedAt: ago(0.5),
+  baseRef: 'main',
+  headRef: `b${n}`,
+  headOid: 'x',
+  additions: 1,
+  deletions: 1,
+  changedFiles: 1,
+  reviewDecision: null,
+  approvals: 0,
+  reviews: 0,
+  checks: { state: 'success', passed: 1, failed: 0, pending: 0 },
+  requested: { users: [], teams: [] },
+  myReviewOid: null,
+  ...over,
+});
+const row = (n: number, over: Partial<InboxRow> = {}, p: Partial<TrackedPr> = {}): InboxRow => ({ pr: pr(n, p), buckets: ['mine-to-review'], tracking: [{ kind: 'me' }], review: null, ...over });
+const teamTracking = (team: string, name = team.split('/')[1]) => ({ kind: 'team' as const, team, name });
+const config = (over: Partial<TrackerConfig> = {}): TrackerConfig => ({ host: 'github.com', teams: [], repos: [], ...over });
+const filter = (over: Partial<InboxFilter> = {}): InboxFilter => ({ bucket: 'mine-to-review', ready: true, drafts: false, failing: false, team: null, repos: [], ...over });
+
+test('idle: open two days or more with no approving or changes-requested review', () => {
+  expect(idleDays(row(1, {}, { createdAt: ago(1.9) }), NOW)).toBeNull();
+  expect(idleDays(row(1, {}, { createdAt: ago(3.2) }), NOW)).toBe(3);
+  expect(idleDays(row(1, {}, { createdAt: ago(9), reviews: 1 }), NOW)).toBeNull();
+});
+
+test('filters: the bucket, ready or drafts, failing CI, a team (asked of it or listed for it), picked repos (any case)', () => {
+  const rows = [
+    row(1),
+    row(2, {}, { isDraft: true }),
+    row(3, {}, { checks: { state: 'failure', passed: 0, failed: 1, pending: 0 } }),
+    row(4, { buckets: ['tracked'] }),
+    row(5, { tracking: [teamTracking('acme/feed')] }),
+    row(6, {}, { requested: { users: [], teams: [{ slug: 'acme/feed', name: 'Feed' }] } }),
+    row(7, {}, { repo: 'acme/Web' }),
+  ];
+  const n = (f: Partial<InboxFilter>) => filterRows(rows, filter(f)).map((r) => r.pr.number);
+  expect(n({})).toEqual([1, 3, 5, 6, 7]);
+  expect(n({ drafts: true })).toEqual([1, 2, 3, 5, 6, 7]);
+  expect(n({ drafts: true, ready: false })).toEqual([2]);
+  expect(n({ failing: true })).toEqual([3]);
+  expect(n({ team: 'ACME/feed' })).toEqual([5, 6]);
+  expect(n({ repos: ['acme/web'] })).toEqual([7]);
+  expect(n({ repos: ['acme/web', 'acme/api'] })).toEqual([1, 3, 5, 6, 7]);
+  expect(n({ bucket: 'tracked' })).toEqual([4]);
+});
+
+test('groups keep the order of their first row; by team, a PR with no team falls back to what tracks it', () => {
+  const rows = [row(1, {}, { repo: 'acme/web' }), row(2), row(3, {}, { repo: 'acme/web' })];
+  expect(groupRows(rows, 'repo').map(([g, list]) => [g, list.map((r) => r.pr.number)])).toEqual([
+    ['acme/web', [1, 3]],
+    ['acme/api', [2]],
+  ]);
+  expect(groupRows(rows, 'none')).toEqual([['', rows]]);
+  const byTeam = [row(1, { tracking: [teamTracking('acme/feed')] }), row(2), row(3, { tracking: [{ kind: 'returned' }] }), row(4, { tracking: [{ kind: 'author' }] }), row(5, { tracking: [] })];
+  expect(groupRows(byTeam, 'team').map(([g]) => g)).toEqual(['@feed', 'asked of you', 'returned to you', 'yours', 'tracked repos']);
+  expect(groupRows([row(1, {}, { author: null })], 'author')[0][0]).toBe('unknown author');
+});
+
+test('tile lines', () => {
+  const rows = [row(1), row(2, {}, { isDraft: true }), row(6, { tracking: [teamTracking('acme/feed')] }), row(3, { buckets: ['tracked'] }, { updatedAt: ago(3) }), row(4, { buckets: ['tracked'] }), row(5, { buckets: ['authored'] }, { createdAt: ago(4) })];
+  const teams = [{ slug: 'acme/feed', name: 'Feed', org: 'acme', members: 3, parent: null }];
+  expect(tileSub('mine-to-review', rows, config(), [], NOW)).toBe('1 asked of you · 1 of your teams');
+  expect(tileSub('mine-to-review', [], config(), [], NOW)).toBe('nothing waiting');
+  expect(tileSub('my-teams', rows, config(), teams, NOW)).toBe('pick teams in Identity & teams');
+  expect(tileSub('my-teams', rows, config({ teams: ['acme/feed', 'acme/a', 'acme/b'] }), teams, NOW)).toBe('Feed · a +1');
+  expect(tileSub('tracked', rows, config(), [], NOW)).toBe('track repos to fill this');
+  expect(tileSub('tracked', rows, config({ repos: [{ repo: 'acme/api', show: 'all' }] }), [], NOW)).toBe('1 updated today');
+  expect(tileSub('authored', rows, config(), [], NOW)).toBe('1 open 2+ days, no review');
+});
+
+test('rail teams: ticked first, then by count; names from identity, else from the PRs, else the slug', () => {
+  const rows = [
+    row(1, { tracking: [teamTracking('acme/infra')] }, { requested: { users: [], teams: [{ slug: 'acme/infra', name: 'Infra' }] } }),
+    row(2, { tracking: [teamTracking('acme/infra')] }),
+    row(3, { tracking: [teamTracking('acme/ops')] }),
+  ];
+  const teams = [{ slug: 'acme/feed', name: 'Feed', org: 'acme', members: 3, parent: null }];
+  expect(railTeams(rows, config({ teams: ['acme/feed'] }), teams)).toEqual([
+    { slug: 'acme/feed', name: 'Feed', ticked: true, count: 0 },
+    { slug: 'acme/infra', name: 'Infra', ticked: false, count: 2 },
+    { slug: 'acme/ops', name: 'ops', ticked: false, count: 1 },
+  ]);
+});
+
+test('rail repos: every tracked repo by name, picked or not, counting what it adds under the other filters', () => {
+  const rows = [row(1, {}, { repo: 'acme/web' }), row(2), row(3), row(4, {}, { isDraft: true }), row(5, { buckets: ['tracked'] })];
+  const c = config({ repos: [{ repo: 'acme/web', show: 'mine' }, { repo: 'acme/api', show: 'all' }, { repo: 'acme/quiet', show: 'all' }] });
+  expect(railRepos(rows, c, filter({ repos: ['acme/web'] }))).toEqual([
+    { repo: 'acme/api', show: 'all', on: false, count: 2 },
+    { repo: 'acme/quiet', show: 'all', on: false, count: 0 },
+    { repo: 'acme/web', show: 'mine', on: true, count: 1 },
+  ]);
+});
+
+test('the GitHub search: one per bucket and filters; none for several teams at once', () => {
+  const q = (f: Partial<InboxFilter>, c: Partial<TrackerConfig> = {}) => {
+    const url = githubSearch(filter(f), config(c));
+    return url && decodeURIComponent(url.split('?q=')[1]);
+  };
+  const api = { repos: [{ repo: 'acme/api', show: 'all' as const }] };
+  expect(q({}, api)).toBe('is:pr is:open archived:false review-requested:@me repo:acme/api draft:false');
+  expect(q({ bucket: 'my-teams' }, { teams: ['acme/a', 'acme/b'] })).toBeNull();
+  expect(q({ bucket: 'my-teams', team: 'acme/a' }, { teams: ['acme/a', 'acme/b'], ...api })).toBe('is:pr is:open archived:false team-review-requested:acme/a repo:acme/api draft:false');
+  expect(q({ bucket: 'tracked' })).toBeNull(); // nothing tracked: nothing listed
+  expect(q({ bucket: 'tracked', drafts: true, failing: true }, { repos: [{ repo: 'acme/api', show: 'all' }, { repo: 'acme/web', show: 'all' }] })).toBe(
+    'is:pr is:open archived:false repo:acme/api repo:acme/web status:failure',
+  );
+  expect(q({ bucket: 'returned', repos: ['acme/web'], team: 'acme/a', drafts: true, ready: false }, api)).toBe('is:pr is:open archived:false reviewed-by:@me -author:@me repo:acme/web team-review-requested:acme/a draft:true');
+  expect(githubSearch(filter(), config({ host: 'ghe.example', ...api }))).toStartWith('https://ghe.example/pulls?q=');
+});
+
+test('job steps: where it is, and where a failed one stopped', () => {
+  const states = (job: Parameters<typeof jobSteps>[0]) => jobSteps(job).map((s) => s.state);
+  expect(states({ mode: 'walkthrough', step: 'fetching', routeId: null, drafts: 0 })).toEqual(['now', 'todo', 'todo', 'todo']);
+  expect(states({ mode: 'walkthrough', step: 'generating', routeId: 'r', drafts: 1 })).toEqual(['done', 'done', 'now', 'todo']);
+  expect(states({ mode: 'walkthrough', step: 'ready', routeId: 'r', drafts: 3 })).toEqual(['done', 'done', 'done', 'done']);
+  expect(states({ mode: 'walkthrough', step: 'failed', routeId: null, drafts: 0 })).toEqual(['failed', 'todo', 'todo', 'todo']);
+  expect(states({ mode: 'walkthrough', step: 'failed', routeId: 'r', drafts: 0 })).toEqual(['done', 'failed', 'todo', 'todo']);
+  expect(states({ mode: 'walkthrough', step: 'failed', routeId: 'r', drafts: 2 })).toEqual(['done', 'done', 'failed', 'todo']);
+  expect(states({ mode: 'setup', step: 'ready', routeId: 'r', drafts: 0 })).toEqual(['done', 'done']);
+  expect(states({ mode: 'setup', step: 'failed', routeId: 'r', drafts: 0 })).toEqual(['done', 'failed']);
+});
