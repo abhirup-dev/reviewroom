@@ -2,7 +2,7 @@
 // returns what it has at once; when that is older than REFRESH_MS (or the page's Refresh forced it), a fetch runs in the
 // background and the page's next poll sees it. No timer of its own: an unwatched hub makes no GitHub requests.
 //   identity   /user, /user/orgs, /user/teams; kept IDENTITY_MS
-//   fetch      one search document + one per REPO_BATCH tracked repos (queries.ts, fetch.ts)
+//   fetch      three searches over the tracked repos, and their open PRs (queries.ts, fetch.ts)
 //   classify   rows, buckets, reasons; joined with the reviews on this machine (by Review ID)
 //   jobs       the Review button: addPr, then play for a walkthrough; in memory (a hub restart forgets the steps,
 //              not the review)
@@ -126,7 +126,9 @@ export class Tracker {
     try {
       const gh = await this.gh(config.host);
       if (!this.identity || this.identity.value.error || this.now() - this.identity.at > IDENTITY_MS) this.identity = { at: this.now(), value: await readIdentity(gh, config.host) };
-      const fetched = await fetchAll(gh, searches(), config.repos.map((r) => r.repo));
+      const repos = config.repos.map((r) => r.repo);
+      const fetched = await fetchAll(gh, searches(repos), repos);
+      fetched.viewer ??= this.identity?.value.login ?? null; // every search failed: the repos' PRs still say which are mine
       if (this.config().version !== version) return false;
       this.fetched = fetched;
       this.fetchError = null;
@@ -140,7 +142,7 @@ export class Tracker {
 
   private prune(f: Fetched) {
     const live = new Set<string>();
-    for (const s of f.searches.values()) for (const pr of s.prs) live.add(pr.url);
+    for (const prs of f.searches.values()) for (const pr of prs) live.add(pr.url);
     for (const prs of f.repos.values()) for (const pr of prs) live.add(pr.url);
     const state = readState(this.deps.files?.state);
     const next = pruneState(state, live);

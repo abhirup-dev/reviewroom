@@ -8,7 +8,7 @@ import { classify } from './classify.ts';
 import { fetchAll, toTrackedPr, type Fetched, type GitHubApi } from './fetch.ts';
 import { ConfigConflict, pruneState, readConfig, writeConfig } from './files.ts';
 import { hasReadOrg, parseSso, readIdentity } from './identity.ts';
-import { REPO_BATCH, repoDocuments, searchDocument, searches } from './queries.ts';
+import { REPO_BATCH, REPO_PR_CAP, REPO_PRS, repoDocuments, SEARCH_CHARS, searchDocument, searches } from './queries.ts';
 
 const config = (o: Partial<Config> = {}) => TrackerConfig.parse(o);
 const pr = (n: number, o: Partial<TrackedPr> = {}): TrackedPr => ({
@@ -21,12 +21,15 @@ const fetched = (o: Partial<Fetched>): Fetched => ({ viewer: 'me', searches: new
 const state = { hidden: [] };
 
 describe('queries', () => {
-  test('three searches however many teams are ticked', () => {
-    const list = searches();
-    expect(list.map((s) => s.source)).toEqual(['mine-to-review', 'returned', 'authored']);
-    const doc = searchDocument(list);
-    expect(doc.query).toContain('s_authored: search(type: ISSUE');
-    expect(doc.variables.q_s_mine).toEndWith('sort:updated-desc');
+  test('three searches, each over the tracked repos, split to keep every query short; none without repos', () => {
+    const repos = Array.from({ length: 20 }, (_, i) => `acme-platform/service-${i}`);
+    const list = searches(repos);
+    expect(new Set(list.map((s) => s.source))).toEqual(new Set(['mine-to-review', 'returned', 'authored']));
+    for (const s of list) expect(searchDocument(s).variables.q.length).toBeLessThanOrEqual(SEARCH_CHARS);
+    for (const s of list) expect(s.query).not.toMatch(/\b(AND|OR|NOT)\b/); // GitHub allows 5; repo: qualifiers OR without them
+    const mine = list.filter((s) => s.alias === 's_mine').flatMap((s) => s.query.match(/repo:\S+/g) ?? []);
+    expect(mine).toEqual(repos.map((r) => `repo:${r}`)); // each repo in exactly one of them
+    expect(searches([])).toEqual([]);
   });
 
   test('tracked repos are batched into aliased documents', () => {
@@ -53,20 +56,14 @@ describe('fetch', () => {
     expect(toTrackedPr(null)).toBeNull();
   });
 
-  test('a refresh is 3 searches + one request per REPO_BATCH tracked repos, whatever the teams', async () => {
-    let requests = 0;
-    const gh: GitHubApi = { request: async () => ({ data: null, headers: {} }), graphql: async () => (requests++, {}) as never };
-    await fetchAll(gh, searches(), Array.from({ length: REPO_BATCH + 5 }, (_, i) => `acme/r${i}`));
-    expect(requests).toBe(3 + 2);
-  });
+  const node = (n: number) => ({ url: `https://github.com/acme/api/pull/${n}`, number: n, title: 't', repository: { nameWithOwner: 'acme/api' } });
 
   test('one request per search; a failing one (partial data, or a GitHub 502) keeps the others', async () => {
-    const node = { url: 'https://github.com/acme/api/pull/1', number: 1, title: 't', repository: { nameWithOwner: 'acme/api' } };
     const seen: string[] = [];
     const gh: GitHubApi = {
       request: async () => ({ data: null, headers: {} }),
-      graphql: async (_query, vars) => {
-        const alias = Object.keys(vars ?? {})[0].slice(2);
+      graphql: async (query) => {
+        const alias = /(s_\w+): search/.exec(query)![1];
         seen.push(alias);
         if (alias === 's_returned') {
           throw Object.assign(new Error('partial'), {
@@ -75,16 +72,37 @@ describe('fetch', () => {
           });
         }
         if (alias === 's_authored') throw Object.assign(new Error('<html>502 Bad Gateway</html>'), { status: 502 });
-        return { viewer: { login: 'me' }, [alias]: { issueCount: alias === 's_mine' ? 1 : 0, nodes: alias === 's_mine' ? [node] : [] } } as never;
+        return { viewer: { login: 'me' }, [alias]: { issueCount: 1, nodes: [node(1)] } } as never;
       },
     };
-    const f = await fetchAll(gh, searches(), []);
+    const f = await fetchAll(gh, searches(['acme/api']), []);
     expect(seen).toEqual(['s_mine', 's_returned', 's_authored']);
     expect(f.viewer).toBe('me');
-    expect(f.searches.get('s_mine')!.prs.map((p) => p.number)).toEqual([1]);
+    expect(f.searches.get('s_mine')!.map((p) => p.number)).toEqual([1]);
     expect(f.errors).toEqual([
       { source: 'returned', message: 'Resource protected by organization SAML enforcement' },
       { source: 'authored', message: 'GitHub answered 502 (it timed out or is down; Refresh to retry)' },
+    ]);
+  });
+
+  test('a repo past its first page is read on, up to REPO_PR_CAP, then says what it left out; a search past 100 too', async () => {
+    const total = REPO_PR_CAP + 30;
+    const page = (from: number) => {
+      const nodes = Array.from({ length: Math.min(REPO_PRS, total - from) }, (_, i) => node(from + i));
+      return { totalCount: total, pageInfo: { hasNextPage: from + nodes.length < total, endCursor: String(from + nodes.length) }, nodes };
+    };
+    const gh: GitHubApi = {
+      request: async () => ({ data: null, headers: {} }),
+      graphql: async (_query, vars) =>
+        (vars && 'o0' in vars
+          ? { r0: { pullRequests: page(Number(vars.cursor ?? 0)) } }
+          : { viewer: { login: 'me' }, s_mine: { issueCount: 140, nodes: [node(1)] } }) as never,
+    };
+    const f = await fetchAll(gh, searches(['acme/api']).filter((s) => s.alias === 's_mine'), ['acme/api']);
+    expect(f.repos.get('acme/api')).toHaveLength(REPO_PR_CAP);
+    expect(f.errors).toEqual([
+      { source: 'mine-to-review', message: 'GitHub found 140: the 1 most recently updated are listed' },
+      { source: 'repo:acme/api', message: `${total} open pull requests: the ${REPO_PR_CAP} most recently updated are listed` },
     ]);
   });
 });
@@ -101,8 +119,8 @@ describe('classify', () => {
     const { rows, totals } = classify({
       fetched: fetched({
         searches: new Map([
-          ['s_mine', { prs: [direct, team, hidden, untracked], total: 4 }], // "my teams" comes from here: no search of its own
-          ['s_returned', { prs: [reviewedNoPush, reviewedPushed], total: 2 }],
+          ['s_mine', [direct, team, hidden, untracked]], // "my teams" comes from here: no search of its own
+          ['s_returned', [reviewedNoPush, reviewedPushed]],
         ]),
         repos: new Map([['acme/api', [team, other]]]),
       }),
@@ -119,15 +137,29 @@ describe('classify', () => {
     expect(totals['mine-to-review']).toBe(2);
   });
 
-  test('a request GitHub calls mine, with no direct one, names its teams (a parent of my team counts)', () => {
-    const viaParent = pr(1, { requested: { users: ['someone'], teams: [{ slug: 'acme/infra', name: 'Infra' }] } });
-    const { rows } = classify({ fetched: fetched({ searches: new Map([['s_mine', { prs: [viaParent], total: 1 }]]) }), config: config({ repos: [{ repo: 'acme/api', show: 'mine' }] }), state, teams: [] });
-    expect(rows[0].tracking).toEqual([{ kind: 'team', team: 'acme/infra', name: 'Infra' }]);
+  test("a repo's PRs the searches missed still land in my buckets: asked of me or my team's parent, mine, returned", () => {
+    const asked = pr(1, { requested: { users: [], teams: [{ slug: 'acme/infra', name: 'Infra' }] } });
+    const mine = pr(2, { author: { login: 'Me', avatarUrl: null } });
+    const back = pr(3, { myReviewOid: 'old' });
+    const { rows } = classify({
+      fetched: fetched({ repos: new Map([['acme/api', [asked, mine, back]]]) }),
+      config: config({ repos: [{ repo: 'acme/api', show: 'all' }] }),
+      state,
+      teams: [{ slug: 'acme/infra-db', name: 'DB', org: 'acme', members: 3, parent: 'acme/infra' }],
+    });
+    expect(rows.map((r) => [r.pr.number, r.buckets])).toEqual([
+      [3, ['returned', 'tracked']],
+      [2, ['tracked', 'authored']],
+      [1, ['mine-to-review', 'tracked']],
+    ]);
+    expect(rows[2].tracking).toEqual([{ kind: 'team', team: 'acme/infra', name: 'Infra' }]);
   });
 
-  test("totals count listed rows, not GitHub's total (which spans untracked repos)", () => {
-    const { totals } = classify({ fetched: fetched({ searches: new Map([['s_authored', { prs: [pr(1)], total: 140 }]]) }), config: config({ repos: [{ repo: 'acme/api', show: 'all' }] }), state, teams: [] });
-    expect(totals.authored).toBe(1);
+  test('a request GitHub calls mine names a team only when it can tell which', () => {
+    const one = pr(1, { requested: { users: ['someone'], teams: [{ slug: 'acme/infra', name: 'Infra' }] } });
+    const two = pr(2, { requested: { users: [], teams: [{ slug: 'acme/infra', name: 'Infra' }, { slug: 'acme/web', name: 'Web' }] } });
+    const { rows } = classify({ fetched: fetched({ searches: new Map([['s_mine', [one, two]]]) }), config: config({ repos: [{ repo: 'acme/api', show: 'mine' }] }), state, teams: [] });
+    expect(rows.map((r) => r.tracking)).toEqual([[{ kind: 'via-team' }], [{ kind: 'team', team: 'acme/infra', name: 'Infra' }]]);
   });
 });
 

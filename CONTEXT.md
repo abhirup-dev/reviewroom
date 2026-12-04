@@ -155,8 +155,8 @@ A PR the reviewer reviewed whose author has pushed since: it is back with the re
 _Avoid_: re-requested, updated
 
 **Tracking**:
-What tracks a PR, shown as chips: asked of the reviewer, of one of their teams, returned, or theirs; with none, only
-its repo's rule.
+What tracks a PR, shown as chips: asked of the reviewer, of one of their teams (or of a team they are in through a
+nested one, when GitHub doesn't say which), returned, or theirs; with none, only its repo's rule.
 _Avoid_: why, reason, source
 
 ### Outside reviewroom

@@ -27,7 +27,7 @@ function card(repo: string, info: RepoInfo | undefined, s: State, a: Actions) {
   const t = s.tracker!;
   const rule = t.config.repos.find((r) => same(r.repo, repo));
   const host = t.config.host;
-  const asks = t.rows.filter((r) => same(r.pr.repo, repo) && r.tracking.some((w) => w.kind === 'me' || w.kind === 'team')).length;
+  const asks = t.rows.filter((r) => same(r.pr.repo, repo) && r.tracking.some((w) => w.kind === 'me' || w.kind === 'team' || w.kind === 'via-team')).length;
   const setTracked = (on: boolean) =>
     void a.setConfig((c): { repos: Repos } => ({ repos: on ? [...c.repos.filter((r) => !same(r.repo, repo)), { repo, show: 'all' }] : c.repos.filter((r) => !same(r.repo, repo)) }));
   const setShow = (show: RepoShow) => void a.setConfig((c) => ({ repos: c.repos.map((r) => (same(r.repo, repo) ? { ...r, show } : r)) }));

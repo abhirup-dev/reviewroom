@@ -62,6 +62,7 @@ function groupOf(row: InboxRow, by: InboxGroup): string {
       const team = row.tracking.find((w) => w.kind === 'team');
       if (team?.kind === 'team') return `@${team.team.split('/')[1]}`;
       if (row.tracking.some((w) => w.kind === 'me')) return 'asked of you';
+      if (row.tracking.some((w) => w.kind === 'via-team')) return 'a team of yours';
       if (row.tracking.some((w) => w.kind === 'returned')) return 'returned to you';
       if (row.tracking.some((w) => w.kind === 'author')) return 'yours';
       return 'tracked repos';

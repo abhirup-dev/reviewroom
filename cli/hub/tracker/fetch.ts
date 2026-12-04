@@ -2,7 +2,7 @@
 // behind SSO, a team that was renamed) leaves the others' data: GraphQL answers with partial `data` plus `errors`
 // whose `path` names the alias, and each becomes a SourceError instead of blanking the inbox.
 import type { CheckState, SourceError, TrackedPr } from '../../../src/hub/tracker.shared.ts';
-import { repoDocuments, searchDocument, type Search } from './queries.ts';
+import { REPO_PR_CAP, repoDocuments, repoPageDocument, searchDocument, type Search } from './queries.ts';
 
 /** The slice of Octokit the tracker uses, so tests pass a fake. */
 export interface GitHubApi {
@@ -90,9 +90,9 @@ export function toTrackedPr(node: Partial<Node> | null | undefined): TrackedPr |
 // ------------------------------------------------------------ running the documents
 export interface Fetched {
   viewer: string | null;
-  /** Each search's PRs and GitHub's total, by alias. */
-  searches: Map<string, { prs: TrackedPr[]; total: number }>;
-  /** Each tracked repo's open PRs (up to REPO_PRS). */
+  /** Each search's PRs by alias (a search split over several requests is merged back). */
+  searches: Map<string, TrackedPr[]>;
+  /** Each tracked repo's open PRs, most recently updated first (up to REPO_PR_CAP). */
   repos: Map<string, TrackedPr[]>;
   errors: SourceError[];
 }
@@ -105,32 +105,53 @@ function failed(e: unknown): { data: Partial<Record<string, unknown>>; errors: G
 }
 
 const aliasOf = (e: GqlError) => (typeof e.path?.[0] === 'string' ? e.path[0] : null);
+type Pulls = { totalCount: number; pageInfo?: { hasNextPage: boolean; endCursor: string | null }; nodes: Partial<Node>[] };
+const prsOf = (nodes: Partial<Node>[]) => nodes.map(toTrackedPr).filter((p) => p !== null);
 
 export async function fetchAll(gh: GitHubApi, list: Search[], repos: readonly string[]): Promise<Fetched> {
   const out: Fetched = { viewer: null, searches: new Map(), repos: new Map(), errors: [] };
-  const sourceOf = new Map(list.map((s) => [s.alias, s.source]));
-  const docs = repoDocuments(repos);
   const run = (doc: { query: string; variables: Record<string, unknown> }) => runGraphql<Record<string, unknown>>(gh, doc.query, doc.variables).then((r) => ({ ...r, error: null }), failed);
+  /** The rest of a repo's open PRs past its first page, one page at a time up to REPO_PR_CAP. */
+  const rest = async (repo: string, first: Pulls) => {
+    const prs = prsOf(first.nodes);
+    for (let page = first; page.pageInfo?.hasNextPage && page.pageInfo.endCursor; ) {
+      if (prs.length >= REPO_PR_CAP) {
+        out.errors.push({ source: `repo:${repo}`, message: `${first.totalCount} open pull requests: the ${prs.length} most recently updated are listed` });
+        break;
+      }
+      const { data, errors, error } = await run(repoPageDocument(repo, page.pageInfo.endCursor));
+      const next = (data.r0 as { pullRequests: Pulls } | null | undefined)?.pullRequests;
+      for (const m of [...errors.map((e) => e.message), ...(error ? [error] : [])]) out.errors.push({ source: `repo:${repo}`, message: m });
+      if (!next) break;
+      prs.push(...prsOf(next.nodes));
+      page = next;
+    }
+    out.repos.set(repo, prs);
+  };
+  const docs = repoDocuments(repos);
   // one request per search: each costs GitHub seconds, and together they cross its 10 s limit (a 502 for all of them)
-  const [found, batches] = await Promise.all([Promise.all(list.map((s) => run(searchDocument([s])))), Promise.all(docs.map(run))]);
+  const [found, batches] = await Promise.all([Promise.all(list.map((s) => run(searchDocument(s)))), Promise.all(docs.map(run))]);
   list.forEach((s, i) => {
     const { data, errors, error } = found[i];
     out.viewer ??= (data.viewer as { login?: string } | undefined)?.login ?? null;
     const r = data[s.alias] as { issueCount: number; nodes: Partial<Node>[] } | null | undefined;
-    if (r) out.searches.set(s.alias, { prs: r.nodes.map(toTrackedPr).filter((p) => p !== null), total: r.issueCount });
-    for (const e of [...errors, ...(error ? [{ message: error }] : [])]) out.errors.push({ source: sourceOf.get(s.alias) ?? 'search', message: e.message });
+    if (r) out.searches.set(s.alias, [...(out.searches.get(s.alias) ?? []), ...prsOf(r.nodes)]);
+    if (r && r.issueCount > r.nodes.length) out.errors.push({ source: s.source, message: `GitHub found ${r.issueCount}: the ${r.nodes.length} most recently updated are listed` });
+    for (const e of [...errors, ...(error ? [{ message: error }] : [])]) out.errors.push({ source: s.source, message: e.message });
   });
+  const more: Promise<void>[] = [];
   docs.forEach((d, b) => {
     const { data, errors, error } = batches[b];
     if (error) out.errors.push({ source: d.repos.length === 1 ? `repo:${d.repos[0]}` : 'repos', message: error });
     d.repos.forEach((repo, i) => {
-      const r = data[`r${i}`] as { pullRequests: { nodes: Partial<Node>[] } } | null | undefined;
-      if (r) out.repos.set(repo, r.pullRequests.nodes.map(toTrackedPr).filter((p) => p !== null));
+      const r = data[`r${i}`] as { pullRequests: Pulls } | null | undefined;
+      if (r) more.push(rest(repo, r.pullRequests));
     });
     for (const e of errors) {
       const i = Number(aliasOf(e)?.slice(1));
       out.errors.push({ source: Number.isInteger(i) && d.repos[i] ? `repo:${d.repos[i]}` : 'repos', message: e.message });
     }
   });
+  await Promise.all(more);
   return out;
 }

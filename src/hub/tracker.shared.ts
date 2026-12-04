@@ -35,6 +35,7 @@ export type Bucket = (typeof BUCKETS)[number];
 export type Tracking =
   | { kind: 'me' }
   | { kind: 'team'; team: string /* org/slug */; name: string }
+  | { kind: 'via-team' } // asked of one of several teams, none of which you are known to be in (a nested team)
   | { kind: 'returned' } // I reviewed and the author pushed since
   | { kind: 'author' }; // I opened it
 
@@ -132,7 +133,7 @@ export interface TrackerSnapshot {
   configError: string | null;
   identity: Identity | null;
   rows: InboxRow[];
-  /** Per bucket: how many GitHub matched, which can exceed the rows fetched (100 per search). */
+  /** Rows per bucket. */
   totals: Partial<Record<Bucket, number>>;
   errors: SourceError[];
   jobs: ReviewJob[];

@@ -35,7 +35,7 @@ function setup({ track = true, generate = { ok: true, started: true }, gate }: {
         calls.detail.push(vars.pr as string);
         return { resource: { body: 'Shards **reads**.' } } as never;
       }
-      if (vars && 'q_s_mine' in vars) calls.graphql++; // one per refresh (each search is its own request)
+      if (String(vars?.q).includes('review-requested')) calls.graphql++; // one per refresh (each search is its own request)
       return { viewer: { login: 'me' }, s_mine: { issueCount: 1, nodes: [node] }, s_returned: { issueCount: 0, nodes: [] }, s_authored: { issueCount: 0, nodes: [] } } as never;
     },
     request: async (route) => (route === 'GET /user' ? { data: { login: 'me' }, headers: { 'x-oauth-scopes': 'read:org' } } : { data: [], headers: {} }),
