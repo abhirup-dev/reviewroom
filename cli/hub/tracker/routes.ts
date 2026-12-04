@@ -1,7 +1,6 @@
 // The tracker's API on the hub server (behind hubAccess, like the rest). Writes need their x-reviewroom-action header.
 //   GET  /api/tracker               TrackerSnapshot; ?refresh=1 forces a fetch (at most every 10 s)
 //   PUT  /api/tracker/config        { patch, version }: tracker.json; 409 when it changed since `version` (tracker-config)
-//   POST /api/tracker/hide          { urls, hidden? }: hide (or with hidden: false, show again) (tracker-hide)
 //   GET  /api/tracker/repos         ?org=&q=: Browse & track
 //   POST /api/tracker/review        { url, mode }: start a review job (tracker-review)
 //   POST /api/tracker/review/stop   { url }: stop that job's generation; the review keeps running (tracker-stop)
@@ -10,7 +9,7 @@ import type { Context, Hono } from 'hono';
 import type { z } from 'zod';
 import { TRACKER_ACTIONS } from '../../../src/hub/tracker.shared.ts';
 import { ConfigConflict } from './files.ts';
-import { ConfigBody, HideBody, PrUrl, StartReview } from './schema.ts';
+import { ConfigBody, PrUrl, StartReview } from './schema.ts';
 import type { Tracker } from './tracker.ts';
 
 export function trackerRoutes(app: Hono, tracker: Tracker) {
@@ -34,14 +33,6 @@ export function trackerRoutes(app: Hono, tracker: Tracker) {
       if (e instanceof ConfigConflict) return c.json({ error: e.message }, 409);
       throw e;
     }
-  });
-
-  app.post('/api/tracker/hide', async (c) => {
-    if (!action(c, TRACKER_ACTIONS.hide)) return refused(c);
-    const b = await body(c, HideBody);
-    if (!b) return c.json({ error: 'expected { urls, hidden? }' }, 400);
-    tracker.setHidden(b.urls, b.hidden);
-    return c.json({ ok: true });
   });
 
   app.get('/api/tracker/repos', async (c) => {

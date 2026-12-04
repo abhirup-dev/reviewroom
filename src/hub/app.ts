@@ -29,7 +29,6 @@ export interface Actions {
   openDrawer(url: string | null): void;
   startReview(url: string, mode: ReviewMode): Promise<void>;
   stopReview(url: string): Promise<void>;
-  setHidden(urls: string[], hidden: boolean): Promise<void>;
   /** Patch tracker.json. A function patch is recomputed and retried once when someone else changed the file first. */
   setConfig(patch: ConfigPatch): Promise<void>;
   /** Browse & track: a new org or text searches its repos (debounced); the filter and sort only show. */
@@ -130,7 +129,6 @@ export function startApp(root: HTMLElement) {
     },
     startReview: (url, mode) => run(() => api.startReview(url, mode)),
     stopReview: (url) => run(() => api.stopReview(url)),
-    setHidden: (urls, hidden) => run(() => api.setHidden(urls, hidden)),
     setConfig: (patch) =>
       run(async () => {
         const send = () => {

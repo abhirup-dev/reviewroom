@@ -14,7 +14,7 @@ import { trackerFile } from '../../lib/paths.ts';
 import { reviewStore } from '../../lib/review-store.ts';
 import { classify } from './classify.ts';
 import { fetchAll, type Fetched, type GitHubApi } from './fetch.ts';
-import { pruneState, readConfig, readState, writeConfig, writeState, type ConfigRead } from './files.ts';
+import { readConfig, writeConfig, type ConfigRead } from './files.ts';
 import { readIdentity } from './identity.ts';
 import { searches } from './queries.ts';
 import { browseRepos } from './browse.ts';
@@ -42,8 +42,8 @@ export interface TrackerDeps {
   /** Stop the built-in assistant's running turn in a review (its own loopback api/assistant/stop). */
   stopGeneration(routeId: string): Promise<Done>;
   now?: () => number;
-  /** Override the files (tests). */
-  files?: { config?: string; state?: string };
+  /** Override tracker.json's path (tests). */
+  configFile?: string;
 }
 
 const reviewKey = (pr: Pick<TrackedPr, 'repo' | 'number'>) => `${pr.repo}#${pr.number}`.toLowerCase();
@@ -68,7 +68,7 @@ export class Tracker {
   }
 
   private config(): ConfigRead {
-    return readConfig(this.deps.files?.config);
+    return readConfig(this.deps.configFile);
   }
 
   /** gh's user's API; a 401 (the token was revoked or rotated) renews the client and who you are for the next request. */
@@ -132,7 +132,6 @@ export class Tracker {
       if (this.config().version !== version) return false;
       this.fetched = fetched;
       this.fetchError = null;
-      if (!fetched.errors.length) this.prune(fetched);
     } catch (e) {
       this.fetchError = (e as Error).message;
     }
@@ -140,18 +139,8 @@ export class Tracker {
     return true;
   }
 
-  private prune(f: Fetched) {
-    const live = new Set<string>();
-    for (const prs of f.searches.values()) for (const pr of prs) live.add(pr.url);
-    for (const prs of f.repos.values()) for (const pr of prs) live.add(pr.url);
-    const state = readState(this.deps.files?.state);
-    const next = pruneState(state, live);
-    if (next.hidden.length !== state.hidden.length) writeState(next, this.deps.files?.state);
-  }
-
   private async view(): Promise<TrackerSnapshot> {
     const { config, error: configError, version: configVersion } = this.config();
-    const state = readState(this.deps.files?.state);
     const sessions = await this.deps.sessions(); // a review's generation moves on without the hub being asked
     const byReview = new Map(sessions.filter((s) => s.tool === 'reviewroom' && s.reviewId && s.routeId).map((s) => [s.reviewId!.toLowerCase(), s]));
     const reviewOf = (pr: TrackedPr): PrReview | null => {
@@ -164,7 +153,7 @@ export class Tracker {
       };
     };
     const { rows, totals } = this.fetched
-      ? classify({ fetched: this.fetched, config, state, teams: this.identity?.value.teams ?? [], reviewOf })
+      ? classify({ fetched: this.fetched, config, teams: this.identity?.value.teams ?? [], reviewOf })
       : { rows: [] as InboxRow[], totals: {} };
     return {
       syncedAt: this.syncedAt === null ? null : new Date(this.syncedAt).toISOString(),
@@ -174,8 +163,7 @@ export class Tracker {
       rows, totals,
       errors: [...(this.fetchError ? [{ source: 'github', message: this.fetchError }] : []), ...(this.fetched?.errors ?? [])],
       jobs: this.jobList(sessions),
-      hidden: state.hidden,
-      configPath: this.deps.files?.config ?? trackerFile(),
+      configPath: this.deps.configFile ?? trackerFile(),
       configVersion,
     };
   }
@@ -183,20 +171,10 @@ export class Tracker {
   // ------------------------------------------------------------ writes from the page
   /** tracker.json from the settings views; `version` is the mtime the page last read (refused when it changed). */
   async setConfig(patch: Partial<TrackerConfig>, version: number | null) {
-    const read = writeConfig(patch, version, this.deps.files?.config);
+    const read = writeConfig(patch, version, this.deps.configFile);
     this.identity = patch.host ? null : this.identity;
     await this.sync();
     return read;
-  }
-
-  setHidden(urls: readonly string[], hidden: boolean) {
-    const state = readState(this.deps.files?.state);
-    const set = new Set(state.hidden);
-    for (const url of urls) {
-      if (hidden) set.add(url);
-      else set.delete(url);
-    }
-    writeState({ ...state, hidden: [...set] }, this.deps.files?.state);
   }
 
   /** The drawer's detail of one PR: its description. */

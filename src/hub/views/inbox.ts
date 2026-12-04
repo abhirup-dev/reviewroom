@@ -75,7 +75,6 @@ function reviewCell(r: InboxRow, s: State, a: Actions) {
         const v = e.detail.value;
         if (v === 'walkthrough' || v === 'setup') start(v);
         if (v === 'details') a.openDrawer(r.pr.url);
-        if (v === 'hide') void a.setHidden([r.pr.url], true);
       }}
     >
       <ui-menu-trigger><button class="rr-btn rr-btn--small rr-btn--primary rr-hb-split__more" type="button" aria-label="More ways to review" title="More ways to review">${icon('chevronDown', 12)}</button></ui-menu-trigger>
@@ -83,7 +82,6 @@ function reviewCell(r: InboxRow, s: State, a: Actions) {
         <ui-menu-item value="walkthrough">Review with walkthrough</ui-menu-item>
         <ui-menu-item value="setup">Set up only (check out, no agent)</ui-menu-item>
         <ui-menu-item value="details">Show details</ui-menu-item>
-        <ui-menu-item value="hide">Hide this PR</ui-menu-item>
       </ui-menu-content>
     </ui-menu>
   </span>`;
@@ -180,14 +178,6 @@ function rail(s: State, a: Actions) {
       ${check(f.drafts, 'Drafts', (drafts) => a.inbox({ drafts }), 'Show draft pull requests')}
       ${check(f.failing, 'CI failing only', (failing) => a.inbox({ failing }), 'Show only pull requests whose CI checks fail')}
     </section>
-    ${t.hidden.length
-      ? html`<section class="rr-hb-rail__section">
-          <h3 class="rr-hb-rail__label">Hidden</h3>
-          <button type="button" class="rr-hb-rail__item" title="Show every pull request you hid again" @click=${() => void a.setHidden(t.hidden, false)}>
-            <span class="rr-hb-rail__name">${plural(t.hidden.length, 'PR')} hidden</span><span class="rr-hb-rail__n">show</span>
-          </button>
-        </section>`
-      : nothing}
   </aside>`;
 }
 

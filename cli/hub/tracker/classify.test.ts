@@ -6,7 +6,7 @@ import type { TrackedPr, TrackerConfig as Config } from '../../../src/hub/tracke
 import { TrackerConfig } from './schema.ts';
 import { classify } from './classify.ts';
 import { fetchAll, toTrackedPr, type Fetched, type GitHubApi } from './fetch.ts';
-import { ConfigConflict, pruneState, readConfig, writeConfig } from './files.ts';
+import { ConfigConflict, readConfig, writeConfig } from './files.ts';
 import { hasReadOrg, parseSso, readIdentity } from './identity.ts';
 import { REPO_BATCH, REPO_PR_CAP, REPO_PRS, repoDocuments, SEARCH_CHARS, searchDocument, searches } from './queries.ts';
 
@@ -18,7 +18,6 @@ const pr = (n: number, o: Partial<TrackedPr> = {}): TrackedPr => ({
   requested: { users: [], teams: [] }, myReviewOid: null, ...o,
 });
 const fetched = (o: Partial<Fetched>): Fetched => ({ viewer: 'me', searches: new Map(), repos: new Map(), errors: [], ...o });
-const state = { hidden: [] };
 
 describe('queries', () => {
   test('three searches, each over the tracked repos, split to keep every query short; none without repos', () => {
@@ -108,28 +107,26 @@ describe('fetch', () => {
 });
 
 describe('classify', () => {
-  test('direct vs team requests, returned only after a push, tracked show filters, hidden, untracked repos', () => {
+  test('direct vs team requests, returned only after a push, tracked show filters, untracked repos', () => {
     const direct = pr(1, { requested: { users: ['me'], teams: [] } });
     const team = pr(2, { requested: { users: [], teams: [{ slug: 'acme/feed', name: 'Feed' }] } });
     const reviewedNoPush = pr(3, { myReviewOid: 'head3' });
     const reviewedPushed = pr(4, { myReviewOid: 'old' });
     const other = pr(5);
-    const hidden = pr(6, { requested: { users: ['me'], teams: [] } });
     const untracked = pr(7, { repo: 'acme/web', url: 'https://github.com/acme/web/pull/7', requested: { users: ['me'], teams: [] } });
     const { rows, totals } = classify({
       fetched: fetched({
         searches: new Map([
-          ['s_mine', [direct, team, hidden, untracked]], // "my teams" comes from here: no search of its own
+          ['s_mine', [direct, team, untracked]], // "my teams" comes from here: no search of its own
           ['s_returned', [reviewedNoPush, reviewedPushed]],
         ]),
         repos: new Map([['acme/api', [team, other]]]),
       }),
       config: config({ teams: ['acme/feed'], repos: [{ repo: 'acme/api', show: 'my-teams' }] }),
-      state: { hidden: [hidden.url] },
       teams: [{ slug: 'acme/feed', name: 'Feed', org: 'acme', members: 3, parent: null }],
     });
     const by = new Map(rows.map((r) => [r.pr.number, r]));
-    expect([...by.keys()]).toEqual([4, 2, 1]); // newest first; 3 not pushed since my review, 5 filtered by show, 6 hidden, 7 in an untracked repo
+    expect([...by.keys()]).toEqual([4, 2, 1]); // newest first; 3 not pushed since my review, 5 filtered by show, 7 in an untracked repo
     expect(by.get(1)!.tracking).toEqual([{ kind: 'me' }]);
     expect(by.get(2)!.buckets).toEqual(['mine-to-review', 'my-teams', 'tracked']);
     expect(by.get(2)!.tracking).toEqual([{ kind: 'team', team: 'acme/feed', name: 'Feed' }]);
@@ -144,7 +141,6 @@ describe('classify', () => {
     const { rows } = classify({
       fetched: fetched({ repos: new Map([['acme/api', [asked, mine, back]]]) }),
       config: config({ repos: [{ repo: 'acme/api', show: 'all' }] }),
-      state,
       teams: [{ slug: 'acme/infra-db', name: 'DB', org: 'acme', members: 3, parent: 'acme/infra' }],
     });
     expect(rows.map((r) => [r.pr.number, r.buckets])).toEqual([
@@ -158,7 +154,7 @@ describe('classify', () => {
   test('a request GitHub calls mine names a team only when it can tell which', () => {
     const one = pr(1, { requested: { users: ['someone'], teams: [{ slug: 'acme/infra', name: 'Infra' }] } });
     const two = pr(2, { requested: { users: [], teams: [{ slug: 'acme/infra', name: 'Infra' }, { slug: 'acme/web', name: 'Web' }] } });
-    const { rows } = classify({ fetched: fetched({ searches: new Map([['s_mine', [one, two]]]) }), config: config({ repos: [{ repo: 'acme/api', show: 'mine' }] }), state, teams: [] });
+    const { rows } = classify({ fetched: fetched({ searches: new Map([['s_mine', [one, two]]]) }), config: config({ repos: [{ repo: 'acme/api', show: 'mine' }] }), teams: [] });
     expect(rows.map((r) => r.tracking)).toEqual([[{ kind: 'via-team' }], [{ kind: 'team', team: 'acme/infra', name: 'Infra' }]]);
   });
 });
@@ -210,9 +206,5 @@ describe('files', () => {
     expect(read.error).toContain('not valid JSON');
     expect(() => writeConfig({ teams: [] }, read.version, file)).toThrow(ConfigConflict);
     expect(fs.readFileSync(file, 'utf8')).toBe('{ nope');
-  });
-
-  test('pruning keeps only PRs still returned', () => {
-    expect(pruneState({ hidden: ['a', 'c'] }, new Set(['a']))).toEqual({ hidden: ['a'] });
   });
 });

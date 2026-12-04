@@ -163,13 +163,13 @@ describe('server', () => {
       request: async (route) => (route === 'GET /user' ? { data: { login: 'me' }, headers: { 'x-oauth-scopes': 'read:org' } } : { data: [], headers: {} }),
     };
     const refuse = async () => ({ ok: false as const, error: 'not in this test' });
-    const tracker = new Tracker({ ...hubTrackerDeps(hub), api: async () => gh, addPr: refuse, play: refuse, stopGeneration: refuse, files: { config: path.join(dir, 'tracker.json'), state: path.join(dir, 'tracker-state.json') } });
+    const tracker = new Tracker({ ...hubTrackerDeps(hub), api: async () => gh, addPr: refuse, play: refuse, stopGeneration: refuse, configFile: path.join(dir, 'tracker.json') });
     using server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: hubApp(hub, null, tracker).fetch });
     const base = `http://127.0.0.1:${server.port}`;
 
     hub.invalidate();
     const snap = await (await fetch(`${base}/api/tracker`)).json();
-    expect(snap).toMatchObject({ configVersion: null, configPath: path.join(dir, 'tracker.json'), hidden: [] });
+    expect(snap).toMatchObject({ configVersion: null, configPath: path.join(dir, 'tracker.json') });
     expect(hub.lastPollAtMs).toBeGreaterThan(0); // the reviews' state is polled, not the last copy (a finished walkthrough shows)
     expect((await fetch(`${base}/api/tracker`, { headers: { host: 'evil.example' } })).status).toBe(403); // DNS rebinding
 

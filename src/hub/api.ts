@@ -27,7 +27,6 @@ export const api = {
   /** 409 (ApiError.status) when tracker.json changed since `version`: reload and retry. */
   setConfig: (patch: Partial<TrackerConfig>, version: number | null) =>
     call<{ config: TrackerConfig; configVersion: number | null }>('api/tracker/config', { method: 'PUT', body: JSON.stringify({ patch, version }) }, TRACKER_ACTIONS.config),
-  setHidden: (urls: string[], hidden = true) => post<{ ok: true }>('api/tracker/hide', { urls, hidden }, TRACKER_ACTIONS.hide),
   repos: (org: string, q: string) => call<{ repos: RepoInfo[] }>(`api/tracker/repos?${new URLSearchParams({ org, q })}`),
   startReview: (url: string, mode: ReviewMode) => post<ReviewJob>('api/tracker/review', { url, mode }, TRACKER_ACTIONS.review),
   stopReview: (url: string) => post<{ ok: true }>('api/tracker/review/stop', { url }, TRACKER_ACTIONS.stop),

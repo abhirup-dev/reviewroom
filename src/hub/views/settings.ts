@@ -79,7 +79,7 @@ export function settings(s: State, a: Actions) {
     </div>
     <div class="rr-hb-box">
       <h2 class="rr-hb-h2">tracker.json</h2>
-      <p class="rr-hb-dim">${firstRun ? 'Will be saved as' : 'Saved as'} <code class="rr-hb-path">${t.configPath}</code>. What the Open PRs tab watches. The agent may edit it too; the hub keeps keys it doesn’t know, and never overwrites a file it can’t read. Hidden PRs live apart, in tracker-state.json.</p>
+      <p class="rr-hb-dim">${firstRun ? 'Will be saved as' : 'Saved as'} <code class="rr-hb-path">${t.configPath}</code>. What the Open PRs tab watches. The agent may edit it too; the hub keeps keys it doesn’t know, and never overwrites a file it can’t read.</p>
       <pre class="rr-hb-file">${fileText(t.config)}</pre>
     </div>
   </section>`;

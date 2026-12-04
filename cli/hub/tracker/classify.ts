@@ -3,13 +3,12 @@
 // author, my latest review. Each PR becomes one row, in every bucket it matches, with what tracks it (Tracking).
 // Team requests are told apart from direct ones by reviewRequests, not by a second search;
 // GitHub drops a team's request once any member reviews, so "my teams" shows what still waits on the team.
-import { BUCKETS, type Bucket, type InboxRow, type PrReview, type Team, type TrackedPr, type TrackerConfig, type TrackerState, type Tracking } from '../../../src/hub/tracker.shared.ts';
+import { BUCKETS, type Bucket, type InboxRow, type PrReview, type Team, type TrackedPr, type TrackerConfig, type Tracking } from '../../../src/hub/tracker.shared.ts';
 import type { Fetched } from './fetch.ts';
 
 export interface ClassifyInput {
   fetched: Fetched;
   config: TrackerConfig;
-  state: TrackerState;
   /** Every team the viewer is in (identity), for chip names and for team requests to unticked teams. */
   teams: readonly Team[];
   /** The reviewroom review of a PR url, if any. */
@@ -88,15 +87,14 @@ function reasons(pr: TrackedPr, buckets: ReadonlySet<Bucket>, me: Me): Tracking[
   return tracking;
 }
 
-export function classify({ fetched, config, state, teams, reviewOf = () => null }: ClassifyInput): { rows: InboxRow[]; totals: Partial<Record<Bucket, number>> } {
+export function classify({ fetched, config, teams, reviewOf = () => null }: ClassifyInput): { rows: InboxRow[]; totals: Partial<Record<Bucket, number>> } {
   // membership of a child team counts for its parent
   const mine = [...config.teams, ...teams.flatMap((t) => (t.parent ? [t.slug, t.parent] : [t.slug]))];
   const me: Me = { login: fetched.viewer?.toLowerCase() ?? null, teams: new Set(mine.map((t) => t.toLowerCase())) };
   const tracked = new Set(config.repos.map((r) => r.repo.toLowerCase()));
-  const hidden = new Set(state.hidden);
   const rows: InboxRow[] = [];
   for (const { pr, buckets } of collect(fetched, config, me)) {
-    if (hidden.has(pr.url) || !tracked.has(pr.repo.toLowerCase())) continue;
+    if (!tracked.has(pr.repo.toLowerCase())) continue;
     rows.push({ pr, tracking: reasons(pr, buckets, me), buckets: BUCKETS.filter((b) => buckets.has(b)), review: reviewOf(pr) });
   }
   rows.sort((a, b) => b.pr.updatedAt.localeCompare(a.pr.updatedAt));

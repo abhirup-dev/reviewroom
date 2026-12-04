@@ -1,14 +1,12 @@
-// The tracker's two files in ~/.reviewroom/ (docs/review-state.md):
-//   tracker.json        TrackerConfig. Hand-editable, so it is never overwritten when it doesn't parse (the page shows
-//                       why); a write is a read-modify-write that keeps unknown keys and refuses when the file changed
-//                       since the caller read it (the agent and the settings view both write it).
-//   tracker-state.json  TrackerState. Only the hub writes it; a broken one reads as empty.
+// tracker.json in ~/.reviewroom/ (docs/review-state.md): TrackerConfig. Hand-editable, so it is never overwritten when
+// it doesn't parse (the page shows why); a write is a read-modify-write that keeps unknown keys and refuses when the
+// file changed since the caller read it (the agent and the settings view both write it).
 import fs from 'node:fs';
 import writeFileAtomic from 'write-file-atomic';
 import { issueText } from '../../../src/kernel/state/schema.shared.ts';
-import type { TrackerConfig as Config, TrackerState as State } from '../../../src/hub/tracker.shared.ts';
-import { TrackerConfig, TrackerState, emptyConfig } from './schema.ts';
-import { trackerFile, trackerStateFile } from '../../lib/paths.ts';
+import type { TrackerConfig as Config } from '../../../src/hub/tracker.shared.ts';
+import { TrackerConfig, emptyConfig } from './schema.ts';
+import { trackerFile } from '../../lib/paths.ts';
 
 const read = (file: string) => {
   try {
@@ -56,25 +54,4 @@ export function writeConfig(patch: Partial<Config>, version: number | null, file
   if (now.version !== version) throw new ConfigConflict(`${file} changed since it was read; reload and try again`);
   write(file, TrackerConfig.parse({ ...now.config, ...patch })); // unknown keys of the file survive (looseObject)
   return readConfig(file);
-}
-
-/** tracker-state.json; empty when missing or broken (it only records what the reviewer saw and hid). */
-export function readState(file = trackerStateFile()): State {
-  try {
-    const raw = read(file);
-    return TrackerState.parse(raw === null ? {} : JSON.parse(raw));
-  } catch {
-    return TrackerState.parse({});
-  }
-}
-
-export function writeState(state: State, file = trackerStateFile()) {
-  write(file, state);
-}
-
-/** Drop hidden PRs no search returns any more (merged, closed), so the file doesn't grow forever. */
-export function pruneState(state: State, live: ReadonlySet<string>): State {
-  return {
-    hidden: state.hidden.filter((url) => live.has(url)),
-  };
 }

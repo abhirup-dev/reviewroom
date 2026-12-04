@@ -1,7 +1,6 @@
 // The hub's PR tracker (the Open PRs tab): what the reviewer watches on GitHub, the PRs it finds in tracked repos, and
-// what tracks each (Tracking). cli/hub/tracker/ fetches and classifies; the page (src/hub/) shows. Files in ~/.reviewroom/:
-//   tracker.json        what to watch; the reviewer, the agent and the hub's settings views edit it (TrackerConfig)
-//   tracker-state.json  the PRs the reviewer hid; only the hub writes it (TrackerState)
+// what tracks each (Tracking). cli/hub/tracker/ fetches and classifies; the page (src/hub/) shows. What to watch is
+// ~/.reviewroom/tracker.json, which the reviewer, the agent and the hub's settings views edit (TrackerConfig).
 // Types and constants only, so the page bundles no schema library: the zod schemas that check the files and the
 // request bodies live with the server (cli/hub/tracker/schema.ts).
 
@@ -18,12 +17,6 @@ export interface TrackerConfig {
   repos: { repo: string; show: RepoShow }[];
   /** Keys this version doesn't know survive a rewrite. */
   [unknown: string]: unknown;
-}
-
-// ------------------------------------------------------------ tracker-state.json
-export interface TrackerState {
-  /** PR urls the reviewer hid; pruned once the PR leaves every search. */
-  hidden: string[];
 }
 
 // ------------------------------------------------------------ what the API serves
@@ -43,7 +36,7 @@ export type CheckState = 'success' | 'failure' | 'pending' | 'none';
 
 /** A PR the tracker found, flattened from GitHub's GraphQL shape (cli/hub/tracker/fetch.ts). */
 export interface TrackedPr {
-  /** `https://github.com/owner/name/pull/n`: the key everywhere (hidden, the review join). */
+  /** `https://github.com/owner/name/pull/n`: the key everywhere (the review join, the drawer). */
   url: string;
   repo: string; // owner/name
   number: number;
@@ -137,8 +130,6 @@ export interface TrackerSnapshot {
   totals: Partial<Record<Bucket, number>>;
   errors: SourceError[];
   jobs: ReviewJob[];
-  /** PR urls the reviewer hid (tracker-state.json), to show again. */
-  hidden: string[];
   /** Where tracker.json is (it may not exist yet: the first change writes it). */
   configPath: string;
   /** tracker.json's mtime as read (null: no file yet, the first run); a write passes it back (409 when it changed). */
@@ -180,4 +171,4 @@ export interface RepoInfo {
 
 // ------------------------------------------------------------ requests
 /** The x-reviewroom-action each write needs (a header a cross-site form cannot send). */
-export const TRACKER_ACTIONS = { config: 'tracker-config', hide: 'tracker-hide', review: 'tracker-review', stop: 'tracker-stop' } as const;
+export const TRACKER_ACTIONS = { config: 'tracker-config', review: 'tracker-review', stop: 'tracker-stop' } as const;

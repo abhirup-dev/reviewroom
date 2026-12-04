@@ -58,7 +58,7 @@ function setup({ track = true, generate = { ok: true, started: true }, gate }: {
       return { ok: true };
     },
     now: () => now,
-    files: { config: path.join(dir, 'tracker.json'), state: path.join(dir, 'tracker-state.json') },
+    configFile: path.join(dir, 'tracker.json'),
   });
   const app = new Hono();
   trackerRoutes(app, tracker);
@@ -104,14 +104,6 @@ test('writes need their action header; config refuses a stale version', async ()
   expect(JSON.parse(fs.readFileSync(path.join(t.dir, 'tracker.json'), 'utf8')).teams).toEqual(['acme/feed']);
 });
 
-test('hidden', async () => {
-  const t = setup();
-  await t.tracker.sync();
-  expect((await t.get()).rows).toHaveLength(1);
-  await t.req('/api/tracker/hide', { method: 'POST', body: JSON.stringify({ urls: [URL1] }) }, TRACKER_ACTIONS.hide);
-  expect((await t.get()).rows).toEqual([]);
-});
-
 test('the Review job adds, plays, and is ready when generation is; the row joins the review', async () => {
   const t = setup();
   await t.tracker.sync();
@@ -126,15 +118,9 @@ test('the Review job adds, plays, and is ready when generation is; the row joins
   expect(snap.rows[0].review).toMatchObject({ routeId: 'abc123', round: 1, generation: 'ready', waitingOn: 'reviewer', newCommits: false });
 });
 
-test('the snapshot carries the hidden urls and where tracker.json lives', async () => {
+test('the snapshot says where tracker.json lives', async () => {
   const t = setup();
-  await t.tracker.sync();
-  await t.req('/api/tracker/hide', { method: 'POST', body: JSON.stringify({ urls: [URL1] }) }, TRACKER_ACTIONS.hide);
-  const snap = await t.get();
-  expect(snap.hidden).toEqual([URL1]);
-  expect(snap.configPath).toBe(path.join(t.dir, 'tracker.json'));
-  await t.req('/api/tracker/hide', { method: 'POST', body: JSON.stringify({ urls: [URL1], hidden: false }) }, TRACKER_ACTIONS.hide);
-  expect((await t.get()).hidden).toEqual([]);
+  expect((await t.get()).configPath).toBe(path.join(t.dir, 'tracker.json'));
 });
 
 test('the drawer detail: a PR url only, its description', async () => {
