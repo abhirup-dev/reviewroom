@@ -91,9 +91,13 @@ it was validated before publication. Go to Step 4b without replacing it. Otherwi
 
 1. Once you have read the diff, record it: `reviewroom progress <review> read`.
 2. Outline the intro, the story and a final **Risks** chapter. Use fewer slides for small diffs.
-   Each main risk is one line with a severity and an `rr:doc/<section id>` link to its finding in
-   the report; keep detailed findings out of the slides. For each risk, add a heading-only finding
-   section under Findings in the report, with a stable id for the link.
+   **The walkthrough stands alone**: assume the reviewer has read nothing (not the PR description,
+   not the issue, not the report). When a core part of the diff reshapes data, changes a rule or
+   alters behavior or call flow (such as RPC coalescing, caching or concurrency), include worked
+   examples (a small visual input → output or before/after early in the walkthrough; fuller cases
+   in the report). Each main risk is one line with a severity and an `rr:doc/<section id>` link to
+   its finding in the report; keep detailed findings out of the slides. For each risk, add a
+   heading-only finding section under Findings in the report, with a stable id for the link.
 3. Write the walkthrough. On slides that assume off-diff architecture, contracts, schemas, or
    external systems, add structural `prerequisites`; on later slides that build on earlier slides or
    report findings, link them in `covered` (`references/walkthrough-craft.md`).

@@ -235,6 +235,7 @@ class WalkthroughPanel implements PanelInstance {
   }
   private activeId = '';
   private spyBound = false;
+  private settle?: ResizeObserver;
 
   private reveal(id: string, path?: string, threadId?: string) {
     if (this.historic) void this.showRound(0);
@@ -243,8 +244,16 @@ class WalkthroughPanel implements PanelInstance {
     if (!el) return this.app.toast(this.isDesc ? 'That part of the PR description is gone' : `“${id}” is not in the report`, 'error');
     if (el instanceof HTMLDetailsElement) el.open = true;
     el.closest('details')?.setAttribute('open', '');
-    const top = el.getBoundingClientRect().top - this.scroller.getBoundingClientRect().top + this.scroller.scrollTop;
-    this.scroller.scrollTo({ top: Math.max(0, top - 56) }); // instant: the flash below shows where you landed
+    const place = () => {
+      const top = el.getBoundingClientRect().top - this.scroller.getBoundingClientRect().top + this.scroller.scrollTop;
+      this.scroller.scrollTo({ top: Math.max(0, top - 56) }); // instant: the flash below shows where you landed
+    };
+    place();
+    // a panel that was just floated is still taking its size, which moves the section: keep it in place while it does
+    this.settle?.disconnect();
+    const settle = (this.settle = new ResizeObserver(place));
+    settle.observe(this.scroller);
+    setTimeout(() => settle.disconnect(), 600);
     (el as HTMLElement).animate?.([{ backgroundColor: 'var(--rr-flash)' }, { backgroundColor: 'transparent' }], { duration: 1600, easing: 'ease-out' });
     if (threadId) this.focusChip(threadId);
   }
@@ -411,6 +420,7 @@ class WalkthroughPanel implements PanelInstance {
     this.tools.dispose();
     this.offs.forEach((f) => f());
     this.ro.disconnect();
+    this.settle?.disconnect();
     highlightRanges.delete(this.rootId);
     // keep the author's DOM alive so the panel can be reopened
     this.current.remove();
