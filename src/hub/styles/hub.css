@@ -1239,9 +1239,11 @@
 /* Track repos: the bar of controls, then the repo cards */
 .rr-hb-track-bar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: var(--rr-space-8);
+  max-width: 40em;
+}
+.rr-hb-track-bar__input {
+  flex: 1;
 }
 .rr-hb-repos {
   display: grid;
@@ -1256,10 +1258,6 @@
   border: 1px solid var(--rr-line);
   border-radius: var(--rr-radius-lg);
   background: var(--rr-surface-doc);
-}
-.rr-hb-repo.is-tracked {
-  border-color: var(--rr-team);
-  box-shadow: inset 3px 0 var(--rr-team);
 }
 .rr-hb-repo__head {
   display: flex;
@@ -1277,17 +1275,6 @@
   text-decoration: none;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.rr-hb-repo__desc {
-  margin: 0;
-  color: var(--rr-ink-2);
-  font-size: var(--rr-text-sm);
-}
-.rr-hb-repo__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--rr-space-4);
 }
 .rr-hb-repo__rule {
   display: flex;

@@ -2,7 +2,7 @@
 // `update` replaces state and schedules one render per frame. lit-html patches the DOM in place (keyed rows through
 // `repeat`), so focus, selection and open popups survive the 2 s polls.
 import type { HubSnapshot } from './model.shared';
-import type { RepoInfo, TrackerSnapshot } from './tracker.shared';
+import type { TrackerSnapshot } from './tracker.shared';
 import type { InboxFilter, InboxGroup } from './inbox.model';
 import type { ReviewsFacet, ReviewsGroup } from './reviews.model';
 
@@ -18,7 +18,7 @@ export interface State {
   route: Route;
   /** GET api/sessions: the reviews on this machine (Active reviews, and each PR's review). */
   sessions: HubSnapshot | null;
-  /** GET api/tracker: the Open PRs tab, Browse & track, Identity & teams. */
+  /** GET api/tracker: the Open PRs tab, Track repos, Identity & teams. */
   tracker: TrackerSnapshot | null;
   /** The last request that failed, shown as a banner until the next one succeeds. */
   error: string | null;
@@ -33,8 +33,8 @@ export interface State {
   /** The PR url whose drawer is open, and each opened PR's description (rendered, sanitized HTML) once fetched. */
   drawer: string | null;
   details: Record<string, { html: string } | { error: string }>;
-  /** Browse & track: the org searched, the text, its results. */
-  browse: { org: string | null; query: string; results: RepoInfo[] | null; loading: boolean; error: string | null; withPrs: boolean; sort: 'activity' | 'name' | 'prs' };
+  /** Track repos: a typed repo being checked, or why the last one wasn't tracked. */
+  repoForm: { busy: boolean; error: string | null };
 }
 
 export interface ReviewsView {
@@ -67,7 +67,7 @@ export const initialState = (route: Route): State => ({
   inbox: { bucket: 'mine-to-review', query: '', sort: { column: 'updated', dir: 'desc' }, group: 'repo', ready: true, drafts: false, failing: false, team: null, repos: [], collapsed: [], allRepos: false },
   drawer: null,
   details: {},
-  browse: { org: null, query: '', results: null, loading: false, error: null, withPrs: false, sort: 'activity' },
+  repoForm: { busy: false, error: null },
 });
 
 export interface Store {

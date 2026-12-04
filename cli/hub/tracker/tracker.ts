@@ -17,7 +17,6 @@ import { fetchAll, type Fetched, type GitHubApi } from './fetch.ts';
 import { readConfig, writeConfig, type ConfigRead } from './files.ts';
 import { readIdentity } from './identity.ts';
 import { searches } from './queries.ts';
-import { browseRepos } from './browse.ts';
 
 export const REFRESH_MS = 2 * 60_000;
 export const FORCE_MIN_MS = 10_000;
@@ -183,8 +182,15 @@ export class Tracker {
     return { body: data.resource?.body ?? '' };
   }
 
-  async repos(org: string, q: string) {
-    return browseRepos(await this.gh(), org, q);
+  /** The repo `owner/name` as GitHub spells it, or null when there is none the token can see (one REST call). */
+  async repo(owner: string, name: string): Promise<string | null> {
+    try {
+      const res = await (await this.gh()).request('GET /repos/{owner}/{repo}', { owner, repo: name });
+      return (res.data as { full_name: string }).full_name;
+    } catch (e) {
+      if ((e as { status?: number }).status === 404) return null;
+      throw e;
+    }
   }
 
   // ------------------------------------------------------------ the Review button

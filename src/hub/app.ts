@@ -13,7 +13,6 @@ import type { ReviewMode, TrackerConfig } from './tracker.shared';
 
 const SESSIONS_MS = 2000;
 const TRACKER_MS = 5000;
-const BROWSE_DEBOUNCE_MS = 300;
 
 
 type ConfigPatch = Partial<TrackerConfig> | ((config: TrackerConfig) => Partial<TrackerConfig>);
@@ -31,8 +30,8 @@ export interface Actions {
   stopReview(url: string): Promise<void>;
   /** Patch tracker.json. A function patch is recomputed and retried once when someone else changed the file first. */
   setConfig(patch: ConfigPatch): Promise<void>;
-  /** Browse & track: a new org or text searches its repos (debounced); the filter and sort only show. */
-  browse(patch: Partial<Pick<State['browse'], 'org' | 'query' | 'withPrs' | 'sort'>>): void;
+  /** Track a typed owner/repo (or its GitHub URL) once GitHub says it exists; true when it was. */
+  trackRepo(text: string): Promise<boolean>;
   // Active reviews
   addReview(url: string): Promise<boolean>;
   play(s: SessionInfo): Promise<void>;
@@ -72,14 +71,7 @@ export function startApp(root: HTMLElement) {
       // first run: no tracker.json yet, so Open PRs sends the reviewer to pick teams first
       if (first && tracker.configVersion === null && store.get().route === 'prs') actions.go('settings');
       first = false;
-      browseDefault();
     }, fail);
-  /** Browse & track searches the first org until the reviewer picks one. */
-  const browseDefault = () => {
-    const s = store.get();
-    const org = s.tracker?.identity?.orgs[0];
-    if (s.route === 'track' && !s.browse.org && org) actions.browse({ org });
-  };
   const poll = () => (store.get().route === 'reviews' ? pollSessions() : pollTracker());
 
   const detail = (url: string) => {
@@ -88,19 +80,6 @@ export function startApp(root: HTMLElement) {
     Promise.all([api.prDetail(url), import('../kernel/markdown')]).then(
       ([d, { renderMarkdown }]) => store.update((st) => ({ details: { ...st.details, [url]: { html: renderMarkdown(d.body.trim() || '_No description._') } } })),
       (e: unknown) => store.update((st) => ({ details: { ...st.details, [url]: { error: message(e) } } })),
-    );
-  };
-
-  let browseTimer: ReturnType<typeof setTimeout> | undefined;
-  let browseSeq = 0;
-  const searchRepos = () => {
-    const { org, query } = store.get().browse;
-    if (!org) return;
-    const seq = ++browseSeq;
-    store.update((st) => ({ browse: { ...st.browse, loading: true, error: null } }));
-    api.repos(org, query).then(
-      ({ repos }) => seq === browseSeq && store.update((st) => ({ browse: { ...st.browse, results: repos, loading: false } })),
-      (e: unknown) => seq === browseSeq && store.update((st) => ({ browse: { ...st.browse, results: null, loading: false, error: message(e) } })),
     );
   };
 
@@ -144,11 +123,17 @@ export function startApp(root: HTMLElement) {
           await send();
         }
       }),
-    browse: (patch) => {
-      store.update((st) => ({ browse: { ...st.browse, ...patch, ...(patch.org !== undefined && patch.org !== st.browse.org ? { results: null } : {}) } }));
-      if (patch.org === undefined && patch.query === undefined) return;
-      clearTimeout(browseTimer);
-      browseTimer = setTimeout(searchRepos, patch.org !== undefined ? 0 : BROWSE_DEBOUNCE_MS);
+    trackRepo: async (text) => {
+      store.update({ repoForm: { busy: true, error: null } });
+      try {
+        const { repo } = await api.checkRepo(text);
+        await actions.setConfig((c) => ({ repos: [...c.repos.filter((r) => r.repo.toLowerCase() !== repo.toLowerCase()), { repo, show: 'all' }] }));
+        store.update({ repoForm: { busy: false, error: null } });
+        return true;
+      } catch (e) {
+        store.update({ repoForm: { busy: false, error: message(e) } });
+        return false;
+      }
     },
     addReview: async (url) => {
       say({ text: `Adding ${url}: cloning or fetching, then setting up the review…` });
@@ -202,7 +187,6 @@ export function startApp(root: HTMLElement) {
 
   addEventListener('hashchange', () => {
     store.update({ route: routeOf(location.hash), drawer: null });
-    browseDefault();
     void poll();
   });
   store.subscribe((s: State) => render(shell(s, actions), root));

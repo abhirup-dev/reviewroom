@@ -160,15 +160,6 @@ export interface PrDetail {
   body: string;
 }
 
-// ------------------------------------------------------------ Browse & track
-export interface RepoInfo {
-  repo: string; // owner/name
-  description: string | null;
-  openPrs: number;
-  pushedAt: string | null;
-  isPrivate: boolean;
-}
-
 // ------------------------------------------------------------ requests
 /** The x-reviewroom-action each write needs (a header a cross-site form cannot send). */
 export const TRACKER_ACTIONS = { config: 'tracker-config', review: 'tracker-review', stop: 'tracker-stop' } as const;

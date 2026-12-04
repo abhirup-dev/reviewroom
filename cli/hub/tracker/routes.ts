@@ -1,7 +1,7 @@
 // The tracker's API on the hub server (behind hubAccess, like the rest). Writes need their x-reviewroom-action header.
 //   GET  /api/tracker               TrackerSnapshot; ?refresh=1 forces a fetch (at most every 10 s)
 //   PUT  /api/tracker/config        { patch, version }: tracker.json; 409 when it changed since `version` (tracker-config)
-//   GET  /api/tracker/repos         ?org=&q=: Browse & track
+//   GET  /api/tracker/repo          ?name=: Track repos' check that owner/repo (or its URL) exists, as GitHub spells it
 //   POST /api/tracker/review        { url, mode }: start a review job (tracker-review)
 //   POST /api/tracker/review/stop   { url }: stop that job's generation; the review keeps running (tracker-stop)
 //   GET  /api/tracker/pr            ?url=: the drawer's detail of one PR (its description)
@@ -9,7 +9,7 @@ import type { Context, Hono } from 'hono';
 import type { z } from 'zod';
 import { TRACKER_ACTIONS } from '../../../src/hub/tracker.shared.ts';
 import { ConfigConflict } from './files.ts';
-import { ConfigBody, PrUrl, StartReview } from './schema.ts';
+import { ConfigBody, PrUrl, repoName, StartReview } from './schema.ts';
 import type { Tracker } from './tracker.ts';
 
 export function trackerRoutes(app: Hono, tracker: Tracker) {
@@ -35,11 +35,13 @@ export function trackerRoutes(app: Hono, tracker: Tracker) {
     }
   });
 
-  app.get('/api/tracker/repos', async (c) => {
-    const org = c.req.query('org') ?? '';
-    if (!/^[\w.-]+$/.test(org)) return c.json({ error: 'expected ?org=<login>' }, 400);
+  app.get('/api/tracker/repo', async (c) => {
+    const typed = c.req.query('name') ?? '';
+    const r = repoName(typed);
+    if (!r) return c.json({ error: `"${typed}" is not a repository: type owner/repo, or paste its GitHub URL.` }, 400);
     try {
-      return c.json({ repos: await tracker.repos(org, c.req.query('q') ?? '') });
+      const repo = await tracker.repo(r.owner, r.name);
+      return repo ? c.json({ repo }) : c.json({ error: `GitHub has no repository ${r.owner}/${r.name}, or your token cannot see it.` }, 404);
     } catch (e) {
       return c.json({ error: (e as Error).message }, 502);
     }

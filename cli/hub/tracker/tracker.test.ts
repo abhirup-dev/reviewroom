@@ -38,7 +38,13 @@ function setup({ track = true, generate = { ok: true, started: true }, gate }: {
       if (String(vars?.q).includes('review-requested')) calls.graphql++; // one per refresh (each search is its own request)
       return { viewer: { login: 'me' }, s_mine: { issueCount: 1, nodes: [node] }, s_returned: { issueCount: 0, nodes: [] }, s_authored: { issueCount: 0, nodes: [] } } as never;
     },
-    request: async (route) => (route === 'GET /user' ? { data: { login: 'me' }, headers: { 'x-oauth-scopes': 'read:org' } } : { data: [], headers: {} }),
+    request: async (route, params) => {
+      if (route === 'GET /repos/{owner}/{repo}') {
+        if (params?.repo !== 'API') throw Object.assign(new Error('Not Found'), { status: 404 });
+        return { data: { full_name: 'acme/api' }, headers: {} };
+      }
+      return route === 'GET /user' ? { data: { login: 'me' }, headers: { 'x-oauth-scopes': 'read:org' } } : { data: [], headers: {} };
+    },
   };
   const sessions: Partial<SessionInfo>[] = [];
   const tracker = new Tracker({
@@ -202,4 +208,12 @@ test('a refused token (401) and Refresh drop the GitHub client, so gh is asked f
   await t.req('/api/tracker?refresh=1');
   await t.settle();
   expect(t.calls.forget).toBe(2);
+});
+
+test('Track repos checks a typed repo (or its URL) exists, and answers its name as GitHub spells it', async () => {
+  const t = setup();
+  const check = (name: string) => t.req(`/api/tracker/repo?${new URLSearchParams({ name })}`);
+  expect(await (await check('https://github.com/Acme/API/pulls')).json()).toEqual({ repo: 'acme/api' });
+  expect((await check('acme/nope')).status).toBe(404);
+  expect((await check('not a repo')).status).toBe(400);
 });

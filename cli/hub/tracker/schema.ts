@@ -20,5 +20,10 @@ export const ConfigBody = z.object({
   patch: z.object({ host: z.string(), teams: z.array(Pair), repos: z.array(z.object({ repo: Pair, show: RepoShow })) }).partial(),
   version: z.number().nullable(),
 });
+/** `owner/repo`, or a URL of it or anything under it (`https://github.com/owner/repo/pulls`); null when it is neither. */
+export function repoName(text: string): { owner: string; name: string } | null {
+  const m = /^(?:https?:\/\/[^/]+\/)?([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:[/?#].*)?$/.exec(text.trim());
+  return m ? { owner: m[1], name: m[2] } : null;
+}
 export const PrUrl = z.object({ url: z.string().url().regex(/^https:\/\/[^/]+\/[\w.-]+\/[\w.-]+\/pull\/\d+$/) });
 export const StartReview = z.object({ url: z.string().url(), mode: z.enum(['walkthrough', 'setup'] satisfies ReviewMode[]).default('walkthrough') });
