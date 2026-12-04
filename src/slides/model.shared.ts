@@ -59,7 +59,7 @@ export const Step = z.object({
     .array(Prerequisite)
     .max(MAX_PREREQUISITES, `at most ${MAX_PREREQUISITES} prerequisites per slide`)
     .optional()
-    .describe('At most 2 concise single-line questions (starting with How, When, Where, or What) naming pre-existing codebase concepts this slide assumes'),
+    .describe('At most 2 concise single-line questions (starting with How, When, Where, or What) naming structural, off-diff codebase context (architecture, API/interface contracts, schemas, module layering, external dependencies; not stdlib trivia or local implementation details)'),
   covered: z
     .array(CoveredItem)
     .max(MAX_COVERED, `at most ${MAX_COVERED} covered items per slide`)

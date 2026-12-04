@@ -13,8 +13,8 @@
           "text": "<p>The service stores authenticated uploads immediately. <a href=\"rr:code/internal/upload/handler.go\">The handler</a> is the centre of this diff: it will join account identity, the bucket and the HTTP response.</p>",
           "ref": "rr:code/internal/upload/handler.go@base#L10-19",
           "prerequisites": [
-            "How does Go's net/http Handler interface dispatch incoming upload requests?",
-            "How does request context carry authenticated account identity into ServeHTTP?"
+            "How does authentication middleware attach an Account to the request context?",
+            "What contract does the upload.Store interface define between handler and storage?"
           ]
         },
         {
@@ -33,8 +33,7 @@
           "text": "<p><a href=\"rr:sym/Take\">Take</a> refills the account’s bucket before it spends: the tokens grow with the seconds since the last call, times the plan’s rate, and stop at the plan’s burst.</p><p>A new account starts full; after its first burst, uploads pass at the plan’s steady rate: one a second on Free, five on Pro.</p><p>When less than one token is left, Take refuses and returns the wait until the next token. The handler turns that into a Retry-After header in whole seconds.</p><p>A plan without a rate is never limited: <code>UploadsPerSec &lt;= 0</code> returns true before any bucket is made.</p><p>Worth checking: rates below one a second, and what a clock that moves backwards does to <code>elapsed</code>.</p>",
           "ref": "rr:code/internal/limit/bucket.go#L37-51",
           "prerequisites": [
-            "How does a token bucket allow bursts while capping steady-state rate?",
-            "What happens if concurrent requests call Take without a sync.Mutex?"
+            "Where is the in-memory limiter instantiated and shared across incoming requests?"
           ],
           "covered": [
             {
@@ -60,7 +59,7 @@
           "text": "<p>The handler asks Take before storing a body. A rejected request receives 429 and a Retry-After value rounded up to whole seconds.</p>",
           "ref": "rr:code/internal/upload/handler.go#L19-25",
           "prerequisites": [
-            "How do HTTP 429 and the Retry-After header signal backpressure to clients?"
+            "What rate-limit response contract do upload clients expect from this service?"
           ],
           "covered": [
             {
@@ -79,9 +78,6 @@
           "ref": [
             "rr:code/internal/upload/handler.go#L22",
             "rr:code/client/upload.go#L17-23"
-          ],
-          "prerequisites": [
-            "What happens to a bytes.Reader across retry attempts if it is not reset?"
           ],
           "covered": [
             {
@@ -140,11 +136,7 @@
         {
           "id": "s2",
           "text": "<p>The body is capped at a gigabyte while it is written, and a failed close now fails the upload instead of being dropped by <code>defer</code>.</p>",
-          "ref": "rr:code/internal/upload/disk.go#L29-30",
-          "prerequisites": [
-            "What goes wrong when defer f.Close() ignores the error on a written file?",
-            "How does http.MaxBytesReader enforce a body size cap during ReadFrom?"
-          ]
+          "ref": "rr:code/internal/upload/disk.go#L29-30"
         }
       ]
     },

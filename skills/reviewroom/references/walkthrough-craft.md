@@ -48,11 +48,23 @@ as subject, verbs that move data or control (reads, writes, calls, guards, drops
 **Prerequisites and covered concepts.** Never stuff "Prerequisite:" or "Covered:" callouts into
 `step.text` HTML — use the step's first-class optional fields instead:
 
-- `prerequisites`: at most 2 concise single-line questions starting with **How**, **When**,
-  **Where**, or **What** (ending with `?`), naming pre-existing codebase concepts this slide
-  silently assumes (for example, `"How does the request pipeline authenticate callers?"`). The
-  player renders these under **Clarify** with an **Ask** menu (**Explain in the report** and
-  **Add to the walkthrough**) when the built-in assistant is active. Omit when the slide stands on its own.
+- `prerequisites`: optional, at most 2 concise single-line questions starting with **How**, **When**,
+  **Where**, or **What** (ending with `?`). Rendered under **Clarify** with an **Ask** menu
+  (**Explain in the report** and **Add to the walkthrough**) when the built-in assistant is active.
+  - **Bar:** Name only **structural, off-diff codebase context** — architecture and request/data flow,
+    API or interface contracts, schemas and config ownership, module layering, or external dependencies.
+    Ask: *would an engineer who knows the language but is new to this codebase need this to see how
+    this slide fits into the system?*
+  - **Exclude:** Language or standard-library mechanics, textbook concepts, micro-implementation
+    details (timeouts, TTLs, buffer sizes, lock choices), edge cases (put real risks in **Risks** /
+    the report), or anything already visible in the diff on screen.
+  - **Default to empty:** Most slides stand on their own and should omit `prerequisites`.
+  - **Good:** `"How does authentication middleware attach account identity to requests?"`,
+    `"What contract does the Store interface expect from upload handlers?"`,
+    `"Where are plan quotas loaded and wired into the HTTP server at startup?"`
+  - **Bad:** `"What happens to a bytes.Reader across retries if not reset?"`,
+    `"What goes wrong when defer f.Close() ignores an error?"`,
+    `"What TTL does the cache use?"`
 - `covered`: at most 3 `{ "label": "…", "ref": "rr:tour/<chapter>/<step>" | "rr:doc/<id>" }`
   links pointing to concepts this slide builds on that were already explained earlier in the
   walkthrough or in the report. Rendered under **Also in the walkthrough** as clickable jump links

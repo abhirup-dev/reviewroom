@@ -73,7 +73,7 @@
                   }
                 },
                 "prerequisites": {
-                  "description": "At most 2 concise single-line questions (starting with How, When, Where, or What) naming pre-existing codebase concepts this slide assumes",
+                  "description": "At most 2 concise single-line questions (starting with How, When, Where, or What) naming structural, off-diff codebase context (architecture, API/interface contracts, schemas, module layering, external dependencies; not stdlib trivia or local implementation details)",
                   "maxItems": 2,
                   "type": "array",
                   "items": {
