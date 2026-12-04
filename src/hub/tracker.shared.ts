@@ -140,11 +140,13 @@ export interface TrackerSnapshot {
   hidden: string[];
   /** Where tracker.json is (it may not exist yet: the first change writes it). */
   configPath: string;
+  /** tracker.json's mtime as read (null: no file yet, the first run); a write passes it back (409 when it changed). */
+  configVersion: number | null;
 }
 
 // ------------------------------------------------------------ the Review button
 export type ReviewMode = 'walkthrough' | 'setup';
-export type JobStep = 'fetching' | 'setting-up' | 'starting' | 'generating' | 'ready' | 'failed';
+export type JobStep = 'fetching' | 'starting' | 'generating' | 'ready' | 'failed';
 /** Starting a review from the inbox: Add (clone, set up), then Play (start, generate) for `walkthrough`. In hub memory. */
 export interface ReviewJob {
   id: string;
@@ -173,7 +175,6 @@ export interface RepoInfo {
   openPrs: number;
   pushedAt: string | null;
   isPrivate: boolean;
-  archived: boolean;
 }
 
 // ------------------------------------------------------------ requests

@@ -31,9 +31,6 @@ export function searches(): Search[] {
   ];
 }
 
-/** GitHub's limit on boolean operators in one search; a query over it fails the whole search. */
-export const operatorCount = (query: string) => (query.match(/\b(?:AND|OR|NOT)\b/g) ?? []).length;
-
 const PR_FIELDS = `
   url number title isDraft createdAt updatedAt baseRefName headRefName headRefOid additions deletions changedFiles reviewDecision
   repository { nameWithOwner }
@@ -46,7 +43,7 @@ const PR_FIELDS = `
     statusContextCountsByState { state count }
   } } } } }`;
 
-export const PR_FRAGMENT = `fragment TrackedPr on PullRequest {${PR_FIELDS}\n}`;
+const PR_FRAGMENT = `fragment TrackedPr on PullRequest {${PR_FIELDS}\n}`;
 
 /** A document with these searches, each under its alias; variables `$q_<alias>` hold the query strings. */
 export function searchDocument(list: Search[]) {

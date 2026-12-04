@@ -1,5 +1,5 @@
 // The tracker's API on the hub server (behind hubAccess, like the rest). Writes need their x-reviewroom-action header.
-//   GET  /api/tracker               TrackerSnapshot (+ configVersion); ?refresh=1 forces a fetch (at most every 10 s)
+//   GET  /api/tracker               TrackerSnapshot; ?refresh=1 forces a fetch (at most every 10 s)
 //   PUT  /api/tracker/config        { patch, version }: tracker.json; 409 when it changed since `version` (tracker-config)
 //   POST /api/tracker/hide          { urls, hidden? }: hide (or with hidden: false, show again) (tracker-hide)
 //   GET  /api/tracker/repos         ?org=&q=: Browse & track
@@ -21,7 +21,7 @@ export function trackerRoutes(app: Hono, tracker: Tracker) {
   };
   const action = (c: Context, name: string) => c.req.header('x-reviewroom-action') === name;
 
-  app.get('/api/tracker', (c) => c.json({ ...tracker.snapshot({ force: c.req.query('refresh') === '1' }), configVersion: tracker.configVersion() }, 200, { 'cache-control': 'no-store' }));
+  app.get('/api/tracker', (c) => c.json(tracker.snapshot({ force: c.req.query('refresh') === '1' })));
 
   app.put('/api/tracker/config', async (c) => {
     if (!action(c, TRACKER_ACTIONS.config)) return refused(c);

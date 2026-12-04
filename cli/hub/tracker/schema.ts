@@ -25,6 +25,6 @@ export const ConfigBody = z.object({
   version: z.number().nullable(),
 });
 export const PrUrl = z.object({ url: z.string().url().regex(/^https:\/\/[^/]+\/[\w.-]+\/[\w.-]+\/pull\/\d+$/) });
-export const PrUrls = z.object({ urls: z.array(z.string().url()).min(1).max(500) });
+const PrUrls = z.object({ urls: z.array(z.string().url()).min(1).max(500) });
 export const HideBody = PrUrls.extend({ hidden: z.boolean().default(true) });
 export const StartReview = z.object({ url: z.string().url(), mode: z.enum(['walkthrough', 'setup'] satisfies ReviewMode[]).default('walkthrough') });

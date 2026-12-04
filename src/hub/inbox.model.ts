@@ -20,7 +20,7 @@ export interface InboxFilter {
 
 const DAY = 86_400_000;
 /** A PR open this long with no approving or changes-requested review is flagged idle. */
-export const IDLE_DAYS = 2;
+const IDLE_DAYS = 2;
 
 /** Whole days a PR has been open without a review, when that is IDLE_DAYS or more (else null). */
 export function idleDays(row: InboxRow, now: number): number | null {
@@ -50,7 +50,7 @@ export function filterRows(rows: readonly InboxRow[], f: InboxFilter): InboxRow[
 }
 
 /** A row's group name for `by`: its repo, its first team (or why it is mine), its author; '' for none. */
-export function groupOf(row: InboxRow, by: InboxGroup): string {
+function groupOf(row: InboxRow, by: InboxGroup): string {
   switch (by) {
     case 'repo':
       return row.pr.repo;
@@ -163,7 +163,7 @@ export function githubSearch(f: InboxFilter, config: TrackerConfig): string | nu
 
 // ------------------------------------------------------------ the Review job, as the drawer lists it
 const STEPS: { steps: JobStep[]; label: string }[] = [
-  { steps: ['fetching', 'setting-up'], label: 'Fetch the pull request and set up its review' },
+  { steps: ['fetching'], label: 'Fetch the pull request and set up its review' },
   { steps: ['starting'], label: 'Start the review' },
   { steps: ['generating'], label: 'The assistant writes the walkthrough and report' },
   { steps: ['ready'], label: 'Ready to read' },

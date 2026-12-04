@@ -49,9 +49,7 @@ export function writeConfig(patch: Partial<Config>, version: number | null, file
   const now = readConfig(file);
   if (now.error) throw new ConfigConflict(`${now.error}; fix or delete it first`);
   if (now.version !== version) throw new ConfigConflict(`${file} changed since it was read; reload and try again`);
-  const raw = now.exists ? (JSON.parse(read(file)!) as Record<string, unknown>) : {};
-  const next = TrackerConfig.parse({ ...raw, ...patch }); // unknown keys of the file survive (looseObject)
-  write(file, next);
+  write(file, TrackerConfig.parse({ ...now.config, ...patch })); // unknown keys of the file survive (looseObject)
   return readConfig(file);
 }
 

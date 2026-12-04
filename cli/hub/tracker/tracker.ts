@@ -63,6 +63,10 @@ export class Tracker {
     return readConfig(this.deps.files?.config);
   }
 
+  private async gh() {
+    return this.deps.api(this.config().config.host);
+  }
+
   /** What the page shows; starts a background fetch when the last one is stale (or `force`, at most every FORCE_MIN_MS). */
   snapshot({ force = false } = {}): TrackerSnapshot {
     const stale = this.syncedAt === null || this.now() - this.syncedAt > REFRESH_MS;
@@ -106,7 +110,8 @@ export class Tracker {
   }
 
   private view(): TrackerSnapshot {
-    const { config, error: configError } = this.config();
+    const { config, error: configError, version: configVersion } = this.config();
+    const state = readState(this.deps.files?.state);
     const sessions = this.deps.sessions();
     const byReview = new Map(sessions.filter((s) => s.tool === 'reviewroom' && s.reviewId && s.routeId).map((s) => [s.reviewId!.toLowerCase(), s]));
     const reviewOf = (pr: TrackedPr): PrReview | null => {
@@ -119,7 +124,7 @@ export class Tracker {
       };
     };
     const { rows, totals } = this.fetched
-      ? classify({ fetched: this.fetched, config, state: readState(this.deps.files?.state), teams: this.identity?.value.teams ?? [], reviewOf })
+      ? classify({ fetched: this.fetched, config, state, teams: this.identity?.value.teams ?? [], reviewOf })
       : { rows: [] as InboxRow[], totals: {} };
     return {
       syncedAt: this.syncedAt === null ? null : new Date(this.syncedAt).toISOString(),
@@ -129,8 +134,9 @@ export class Tracker {
       rows, totals,
       errors: [...(this.fetchError ? [{ source: 'github', message: this.fetchError }] : []), ...(this.fetched?.errors ?? [])],
       jobs: this.jobList(sessions),
-      hidden: readState(this.deps.files?.state).hidden,
+      hidden: state.hidden,
       configPath: this.deps.files?.config ?? trackerFile(),
+      configVersion,
     };
   }
 
@@ -141,10 +147,6 @@ export class Tracker {
     this.identity = patch.host ? null : this.identity;
     await this.sync();
     return read;
-  }
-
-  configVersion() {
-    return this.config().version;
   }
 
   setHidden(urls: readonly string[], hidden: boolean) {
@@ -159,14 +161,12 @@ export class Tracker {
 
   /** The drawer's detail of one PR: its description. */
   async prDetail(url: string): Promise<PrDetail> {
-    const gh = await this.deps.api(this.config().config.host);
-    const data = await gh.graphql<{ resource: { body?: string } | null }>(PR_DETAIL, { pr: url }); // not `url`: Octokit reserves it
+    const data = await (await this.gh()).graphql<{ resource: { body?: string } | null }>(PR_DETAIL, { pr: url }); // not `url`: Octokit reserves it
     return { body: data.resource?.body ?? '' };
   }
 
   async repos(org: string, q: string) {
-    const gh = await this.deps.api(this.config().config.host);
-    return browseRepos(gh, org, q);
+    return browseRepos(await this.gh(), org, q);
   }
 
   // ------------------------------------------------------------ the Review button

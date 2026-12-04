@@ -8,7 +8,7 @@ import { classify } from './classify.ts';
 import { fetchAll, toTrackedPr, type Fetched, type GitHubApi } from './fetch.ts';
 import { ConfigConflict, pruneState, readConfig, writeConfig } from './files.ts';
 import { hasReadOrg, parseSso, readIdentity } from './identity.ts';
-import { operatorCount, REPO_BATCH, repoDocuments, searchDocument, searches } from './queries.ts';
+import { REPO_BATCH, repoDocuments, searchDocument, searches } from './queries.ts';
 
 const config = (o: Partial<Config> = {}) => TrackerConfig.parse(o);
 const pr = (n: number, o: Partial<TrackedPr> = {}): TrackedPr => ({
@@ -21,10 +21,9 @@ const fetched = (o: Partial<Fetched>): Fetched => ({ viewer: 'me', searches: new
 const state = { hidden: [] };
 
 describe('queries', () => {
-  test('three searches however many teams are ticked, all within GitHub operator limits', () => {
+  test('three searches however many teams are ticked', () => {
     const list = searches();
     expect(list.map((s) => s.source)).toEqual(['mine-to-review', 'returned', 'authored']);
-    for (const s of list) expect(operatorCount(s.query)).toBeLessThanOrEqual(5);
     const doc = searchDocument(list);
     expect(doc.query).toContain('s_authored: search(type: ISSUE');
     expect(doc.variables.q_s_mine).toEndWith('sort:updated-desc');

@@ -23,7 +23,7 @@ const post = <T>(path: string, body: unknown, action: string) => call<T>(path, {
 
 export const api = {
   sessions: () => call<HubSnapshot>('api/sessions'),
-  tracker: (refresh = false) => call<TrackerSnapshot & { configVersion: number | null }>(`api/tracker${refresh ? '?refresh=1' : ''}`),
+  tracker: (refresh = false) => call<TrackerSnapshot>(`api/tracker${refresh ? '?refresh=1' : ''}`),
   /** 409 (ApiError.status) when tracker.json changed since `version`: reload and retry. */
   setConfig: (patch: Partial<TrackerConfig>, version: number | null) =>
     call<{ config: TrackerConfig; configVersion: number | null }>('api/tracker/config', { method: 'PUT', body: JSON.stringify({ patch, version }) }, TRACKER_ACTIONS.config),

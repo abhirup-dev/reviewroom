@@ -4,7 +4,7 @@
 //           its copy is older than 2 min, cli/hub/tracker/tracker.ts); nothing while the tab is hidden
 import { render } from 'lit-html';
 import { api, ApiError } from './api';
-import { createStore, initialState, ROUTES, type Notice, type Route, type State, type Store } from './store';
+import { createStore, initialState, ROUTES, type Notice, type Route, type State } from './store';
 import { shell } from './views/shell';
 import { inApp, remote } from './where';
 import type { SessionInfo } from './model.shared';
@@ -20,7 +20,6 @@ type ConfigPatch = Partial<TrackerConfig> | ((config: TrackerConfig) => Partial<
 
 export interface Actions {
   go(route: Route): void;
-  update: Store['update'];
   /** Merge into one tab's slice of State. */
   inbox(patch: Partial<State['inbox']>): void;
   reviews(patch: Partial<State['reviews']>): void;
@@ -33,16 +32,13 @@ export interface Actions {
   setHidden(urls: string[], hidden: boolean): Promise<void>;
   /** Patch tracker.json. A function patch is recomputed and retried once when someone else changed the file first. */
   setConfig(patch: ConfigPatch): Promise<void>;
-  /** Search an org's repos for Browse & track (debounced). */
-  browse(patch: Partial<Pick<State['browse'], 'org' | 'query'>>): void;
+  /** Browse & track: a new org or text searches its repos (debounced); the filter and sort only show. */
+  browse(patch: Partial<Pick<State['browse'], 'org' | 'query' | 'withPrs' | 'sort'>>): void;
   // Active reviews
-  say(n: Notice | null): void;
   addReview(url: string): Promise<boolean>;
   play(s: SessionInfo): Promise<void>;
   remove(s: SessionInfo, confirmed: boolean): Promise<void>;
   close(ids: string[]): Promise<void>;
-  /** Run a request, show its failure as the banner, then poll at once. */
-  run(fn: () => Promise<unknown>): Promise<void>;
 }
 
 /** Drop a picked facet value no review has any more (its sessions all ended). */
@@ -109,11 +105,21 @@ export function startApp(root: HTMLElement) {
     );
   };
 
+  /** Run a request, show its failure as the banner, then poll at once. */
+  const run = async (fn: () => Promise<unknown>) => {
+    try {
+      await fn();
+    } catch (e) {
+      fail(e);
+    }
+    await poll();
+  };
+  const say = (notice: Notice | null) => store.update({ notice });
+
   const actions: Actions = {
     go: (route) => {
       if (location.hash !== `#${route}`) location.hash = route; // hashchange updates the store
     },
-    update: (patch) => store.update(patch),
     inbox: (patch) => store.update((st) => ({ inbox: { ...st.inbox, ...patch } })),
     reviews: (patch) => store.update((st) => ({ reviews: { ...st.reviews, ...patch } })),
     refresh: () => pollTracker(true),
@@ -122,19 +128,11 @@ export function startApp(root: HTMLElement) {
       if (!url) return;
       detail(url);
     },
-    run: async (fn) => {
-      try {
-        await fn();
-      } catch (e) {
-        fail(e);
-      }
-      await poll();
-    },
-    startReview: (url, mode) => actions.run(() => api.startReview(url, mode)),
-    stopReview: (url) => actions.run(() => api.stopReview(url)),
-    setHidden: (urls, hidden) => actions.run(() => api.setHidden(urls, hidden)),
+    startReview: (url, mode) => run(() => api.startReview(url, mode)),
+    stopReview: (url) => run(() => api.stopReview(url)),
+    setHidden: (urls, hidden) => run(() => api.setHidden(urls, hidden)),
     setConfig: (patch) =>
-      actions.run(async () => {
+      run(async () => {
         const send = () => {
           const t = store.get().tracker;
           return api.setConfig(typeof patch === 'function' ? patch(t!.config) : patch, t?.configVersion ?? null);
@@ -150,19 +148,19 @@ export function startApp(root: HTMLElement) {
       }),
     browse: (patch) => {
       store.update((st) => ({ browse: { ...st.browse, ...patch, ...(patch.org !== undefined && patch.org !== st.browse.org ? { results: null } : {}) } }));
+      if (patch.org === undefined && patch.query === undefined) return;
       clearTimeout(browseTimer);
       browseTimer = setTimeout(searchRepos, patch.org !== undefined ? 0 : BROWSE_DEBOUNCE_MS);
     },
-    say: (notice) => store.update({ notice }),
     addReview: async (url) => {
-      actions.say({ text: `Adding ${url}: cloning or fetching, then setting up the review…` });
+      say({ text: `Adding ${url}: cloning or fetching, then setting up the review…` });
       actions.reviews({ adding: true });
       try {
         const r = await api.addReview(url);
-        actions.say({ text: r.running ? 'This review is already running.' : 'Added. Play it to start its review.' });
+        say({ text: r.running ? 'This review is already running.' : 'Added. Play it to start its review.' });
         return true;
       } catch (e) {
-        actions.say({ text: message(e), risk: true });
+        say({ text: message(e), risk: true });
         return false;
       } finally {
         actions.reviews({ adding: false });
@@ -170,7 +168,7 @@ export function startApp(root: HTMLElement) {
       }
     },
     play: async (s) => {
-      actions.say({ text: 'Starting the review…' });
+      say({ text: 'Starting the review…' });
       try {
         const r = await api.play(s.routeId ?? '');
         const url = remote ? `r/${s.routeId}/` : r.url;
@@ -180,18 +178,18 @@ export function startApp(root: HTMLElement) {
         const tab = window.open(url, '_blank');
         if (tab) tab.opener = null;
         else if (!inApp) notice = { ...notice, text: `${notice.text} Your browser blocked the new tab:`, link: url };
-        actions.say(notice);
+        say(notice);
       } catch (e) {
-        actions.say({ text: message(e) || 'The review did not start.', risk: true });
+        say({ text: message(e) || 'The review did not start.', risk: true });
       }
       await pollSessions();
     },
     remove: async (s, confirmed) => {
       try {
         await api.remove(s.routeId ?? '', confirmed);
-        actions.say({ text: 'Removed the review.' });
+        say({ text: 'Removed the review.' });
       } catch (e) {
-        actions.say({ text: message(e), risk: true });
+        say({ text: message(e), risk: true });
       }
       actions.reviews({ selected: store.get().reviews.selected.filter((id) => id !== s.id) });
       await pollSessions();

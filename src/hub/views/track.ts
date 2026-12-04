@@ -71,10 +71,10 @@ export function track(s: State, a: Actions) {
           : html`<span class="rr-hb-dim">${t.identity ? 'No organizations: the token may lack read:org (see Identity & teams).' : 'Asking GitHub who you are…'}</span>`}
       <label class="rr-hb-find">${icon('search', 14)}<input class="rr-input rr-hb-find__input" type="search" placeholder="Search repositories by name…" aria-label="Search repositories"
         .value=${b.query} ?disabled=${!b.org} @input=${(e: Event) => a.browse({ query: (e.target as HTMLInputElement).value })} /></label>
-      <label class="rr-hb-rail__check" title="Show only repositories with open pull requests"><input type="checkbox" .checked=${b.withPrs} @change=${(e: Event) => a.update((st) => ({ browse: { ...st.browse, withPrs: (e.target as HTMLInputElement).checked } }))} />Has open PRs</label>
+      <label class="rr-hb-rail__check" title="Show only repositories with open pull requests"><input type="checkbox" .checked=${b.withPrs} @change=${(e: Event) => a.browse({ withPrs: (e.target as HTMLInputElement).checked })} />Has open PRs</label>
       <span class="rr-hb-spacer"></span>
       <span class="rr-hb-dim">Sort</span>
-      ${segmented('Sort repositories', SORTS, b.sort, (sort) => a.update((st) => ({ browse: { ...st.browse, sort } })))}
+      ${segmented('Sort repositories', SORTS, b.sort, (sort) => a.browse({ sort }))}
     </div>
     ${b.error ? banner(`Could not search ${b.org}: ${b.error}`, 'warn') : nothing}
     <div>

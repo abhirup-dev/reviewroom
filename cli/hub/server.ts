@@ -22,20 +22,18 @@ import { githubClient } from '../lib/github.ts';
 import { trackerRoutes } from './tracker/routes.ts';
 import { Tracker } from './tracker/tracker.ts';
 
-const page = (title: string, entry: string) => `<!doctype html>
+const PAGE = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>${title} - reviewroom</title>
-${PWA_HEAD}<link rel="stylesheet" href="/_rr/${entry}.css">
-<script type="module" src="/_rr/${entry}.js"></script>
+<title>Hub - reviewroom</title>
+${PWA_HEAD}<link rel="stylesheet" href="/_rr/hub.css">
+<script type="module" src="/_rr/hub.js"></script>
 </head>
 <body></body>
 </html>
 `;
-
-const PAGE = page('Hub', 'hub');
 
 /** The tracker as the hub runs it: gh's user, the hub's sessions, its Add a PR and Play. */
 export const hubTracker = (hub: Hub) =>

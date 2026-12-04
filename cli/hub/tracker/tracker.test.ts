@@ -53,7 +53,7 @@ function setup({ track = true } = {}) {
   const app = new Hono();
   trackerRoutes(app, tracker);
   const req = (p: string, init: RequestInit = {}, act?: string) => app.request(p, { ...init, headers: { 'content-type': 'application/json', ...(act ? { 'x-reviewroom-action': act } : {}) } });
-  const get = async () => (await (await req('/api/tracker')).json()) as TrackerSnapshot & { configVersion: number | null };
+  const get = async () => (await (await req('/api/tracker')).json()) as TrackerSnapshot;
   return { tracker, req, get, calls, sessions, advance: (ms: number) => (now += ms), dir };
 }
 

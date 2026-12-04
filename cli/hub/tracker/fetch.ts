@@ -12,7 +12,7 @@ export interface GitHubApi {
 
 type GqlError = { message: string; path?: (string | number)[]; type?: string };
 /** Data and per-alias errors, whether GitHub answered fully, partly (GraphqlResponseError) or not at all. */
-export async function runGraphql<T extends object>(gh: GitHubApi, query: string, variables: Record<string, unknown>): Promise<{ data: Partial<T>; errors: GqlError[] }> {
+async function runGraphql<T extends object>(gh: GitHubApi, query: string, variables: Record<string, unknown>): Promise<{ data: Partial<T>; errors: GqlError[] }> {
   try {
     return { data: await gh.graphql<T>(query, variables), errors: [] };
   } catch (err) {

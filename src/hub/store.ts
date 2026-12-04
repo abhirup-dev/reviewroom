@@ -9,10 +9,9 @@ import type { ReviewsFacet, ReviewsGroup } from './reviews.model';
 export type Route = 'prs' | 'reviews' | 'track' | 'settings';
 export const ROUTES: readonly Route[] = ['prs', 'reviews', 'track', 'settings'];
 
-export type SortDir = 'asc' | 'desc';
 export interface Sort {
   column: string;
-  dir: SortDir;
+  dir: 'asc' | 'desc';
 }
 
 export interface State {
@@ -20,7 +19,7 @@ export interface State {
   /** GET api/sessions: the reviews on this machine (Active reviews, and each PR's review). */
   sessions: HubSnapshot | null;
   /** GET api/tracker: the Open PRs tab, Browse & track, Identity & teams. */
-  tracker: (TrackerSnapshot & { configVersion: number | null }) | null;
+  tracker: TrackerSnapshot | null;
   /** The last request that failed, shown as a banner until the next one succeeds. */
   error: string | null;
   /** Active reviews: filter, sort, grouping, the tile and facets chosen, selection, folded groups. */
