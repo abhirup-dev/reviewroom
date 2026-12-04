@@ -3,6 +3,7 @@
 //   poll    api/sessions every 2 s on Reviews; api/tracker every 5 s elsewhere (the server asks GitHub only when
 //           its copy is older than 2 min, cli/hub/tracker/tracker.ts); nothing while the tab is hidden
 import { render } from 'lit-html';
+import { errorText } from '../kernel/errors.shared';
 import { api, ApiError } from './api';
 import { createStore, initialState, ROUTES, type Notice, type Route, type State } from './store';
 import { shell } from './views/shell';
@@ -43,13 +44,12 @@ export interface Actions {
 const liveFacets = (facet: State['reviews']['facet'], all: SessionInfo[]) =>
   Object.fromEntries(Object.entries(facet).filter(([k, v]) => all.some((s) => facetOf[k as ReviewsFacet](s) === v)));
 const routeOf = (hash: string): Route => ((ROUTES as readonly string[]).includes(hash.slice(1)) ? (hash.slice(1) as Route) : ROUTES[0]);
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 type Compat = Record<string, { installed: string | null; verifiedAgainst: string; status: string }>;
 
 export function startApp(root: HTMLElement) {
   const store = createStore(initialState(routeOf(location.hash)));
-  const fail = (e: unknown) => store.update({ error: message(e) });
+  const fail = (e: unknown) => store.update({ error: errorText(e) });
 
   const pollSessions = async () => {
     try {
@@ -61,7 +61,7 @@ export function startApp(root: HTMLElement) {
       const ids = new Set(sessions.sessions.map((s) => s.id));
       store.update((st) => ({ sessions, warnings: [sessions.lastError, ...compat].filter((w): w is string => !!w), error: null, reviews: { ...st.reviews, selected: st.reviews.selected.filter((id) => ids.has(id)), facet: liveFacets(st.reviews.facet, sessions.sessions) } }));
     } catch (e) {
-      store.update({ error: `The hub is not answering (${message(e)}). Start it again with \`reviewroom hub\`.` });
+      store.update({ error: `The hub is not answering (${errorText(e)}). Start it again with \`reviewroom hub\`.` });
     }
   };
   let first = true;
@@ -79,7 +79,7 @@ export function startApp(root: HTMLElement) {
     // the markdown renderer (marked, DOMPurify, GitHub's emoji) loads with the first drawer, not with the page
     Promise.all([api.prDetail(url), import('../kernel/markdown')]).then(
       ([d, { renderMarkdown }]) => store.update((st) => ({ details: { ...st.details, [url]: { html: renderMarkdown(d.body.trim() || '_No description._') } } })),
-      (e: unknown) => store.update((st) => ({ details: { ...st.details, [url]: { error: message(e) } } })),
+      (e: unknown) => store.update((st) => ({ details: { ...st.details, [url]: { error: errorText(e) } } })),
     );
   };
 
@@ -131,7 +131,7 @@ export function startApp(root: HTMLElement) {
         store.update({ repoForm: { busy: false, error: null } });
         return true;
       } catch (e) {
-        store.update({ repoForm: { busy: false, error: message(e) } });
+        store.update({ repoForm: { busy: false, error: errorText(e) } });
         return false;
       }
     },
@@ -143,7 +143,7 @@ export function startApp(root: HTMLElement) {
         say({ text: r.running ? 'This review is already running.' : 'Added. Play it to start its review.' });
         return true;
       } catch (e) {
-        say({ text: message(e), risk: true });
+        say({ text: errorText(e), risk: true });
         return false;
       } finally {
         actions.reviews({ adding: false });
@@ -163,7 +163,7 @@ export function startApp(root: HTMLElement) {
         else if (!inApp) notice = { ...notice, text: `${notice.text} Your browser blocked the new tab:`, link: url };
         say(notice);
       } catch (e) {
-        say({ text: message(e) || 'The review did not start.', risk: true });
+        say({ text: errorText(e) || 'The review did not start.', risk: true });
       }
       await pollSessions();
     },
@@ -172,7 +172,7 @@ export function startApp(root: HTMLElement) {
         await api.remove(s.routeId ?? '', confirmed);
         say({ text: 'Removed the review.' });
       } catch (e) {
-        say({ text: message(e), risk: true });
+        say({ text: errorText(e), risk: true });
       }
       actions.reviews({ selected: store.get().reviews.selected.filter((id) => id !== s.id) });
       await pollSessions();

@@ -4,7 +4,7 @@
 // limit), split into as many as keep its query within SEARCH_CHARS; a repo with more than one page of PRs gets
 // follow-up requests, up to REPO_PR_CAP. "My teams" needs no search of its own: review-requested:@me already returns
 // requests to every team the viewer is in, and each PR's reviewRequests says which (classify.ts).
-import type { Bucket } from '../../../src/hub/tracker.shared.ts';
+import { BUCKET_SEARCH, OPEN_PRS, type Bucket } from '../../../src/hub/tracker.shared.ts';
 
 /** One GitHub search: its alias in the document, and what its results count toward. */
 export interface Search {
@@ -14,7 +14,6 @@ export interface Search {
   query: string;
 }
 
-const OPEN = 'is:pr is:open archived:false';
 const SORT = ' sort:updated-desc';
 /** Repos per GraphQL document: each fetches up to REPO_PRS open PRs; GitHub caps a document at 500k nodes. */
 export const REPO_BATCH = 25;
@@ -28,10 +27,10 @@ export const SEARCH_CHARS = 256;
 
 const BASE: Search[] = [
   // includes requests to my teams (GitHub's own definition): the "my teams" bucket is those asking a ticked team
-  { alias: 's_mine', source: 'mine-to-review', query: `${OPEN} review-requested:@me` },
+  { alias: 's_mine', source: 'mine-to-review', query: `${OPEN_PRS} ${BUCKET_SEARCH['mine-to-review']}` },
   // reviewed by me, not mine: "returned" when the head moved past my latest review (classify.ts)
-  { alias: 's_returned', source: 'returned', query: `${OPEN} reviewed-by:@me -author:@me` },
-  { alias: 's_authored', source: 'authored', query: `${OPEN} author:@me` },
+  { alias: 's_returned', source: 'returned', query: `${OPEN_PRS} ${BUCKET_SEARCH.returned}` },
+  { alias: 's_authored', source: 'authored', query: `${OPEN_PRS} ${BUCKET_SEARCH.authored}` },
 ];
 
 /** The searches over `repos`: each of the three once per run of repo: qualifiers that fits SEARCH_CHARS (none for no repos). */

@@ -7,7 +7,7 @@ import { html, nothing } from 'lit-html';
 import { ref } from 'lit-html/directives/ref.js';
 import { repeat } from 'lit-html/directives/repeat.js';
 import { unsafeHTML } from 'lit-html/directives/unsafe-html.js';
-import { backdropCloses, icon } from '../../kernel/dom';
+import { backdropCloses, icon, plural } from '../../kernel/dom';
 import type { Actions } from '../app';
 import { inApp } from '../where';
 import type { State } from '../store';
@@ -16,7 +16,7 @@ import type { SessionInfo } from '../model.shared';
 import { ownAgentPrompt } from '../prompt';
 import { CRIT_LOGO, PLANNOTATOR_LOGO } from '../logos';
 import { activity, facetCounts, filterSessions, groupSessions, groupTotals, haystack, prettyKind, stateText, subject, tabs, TILES, TOOLS, type ReviewsFacet, type ReviewsGroup } from '../reviews.model';
-import { ago, avatar, banner, diff, plural, segmented, sortHead, toggle } from './bits';
+import { ago, avatar, banner, diff, segmented, sortHead, toggle } from './bits';
 // the agents' own marks (LobeHub icons, MIT), bundled as text: trusted, ours, never from a review
 import claudeCode from '@lobehub/icons-static-svg/icons/claudecode-color.svg' with { type: 'text' };
 import codex from '@lobehub/icons-static-svg/icons/codex-color.svg' with { type: 'text' };

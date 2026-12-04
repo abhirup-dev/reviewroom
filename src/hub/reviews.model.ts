@@ -1,5 +1,6 @@
 // What Active reviews shows, as pure functions of the hub's sessions (GET api/sessions): each review's subject and
 // state in words, the snapshot tiles (each also a filter), the facets of the rail, and the groups. reviews.ts renders it.
+import { plural } from '../kernel/dom';
 import type { GenerationState, SessionInfo } from './model.shared';
 
 export type ReviewsGroup = 'repo' | 'author' | 'tool' | 'none';
@@ -25,7 +26,8 @@ export const tabs = (s: SessionInfo) => (s.browserClients === true ? 1 : typeof 
 export const activity = (s: SessionInfo) => s.updatedAt ?? s.startedAt;
 
 const GENERATION: Record<GenerationState, string> = { idle: 'not generated', generating: 'generating', ready: 'ready', stopped: 'generation stopped' };
-const WAITING = { agent: 'waiting on the agent', reviewer: 'waiting on you' } as const;
+/** Whose move it is, in words (Active reviews, and a PR's review in Open PRs). */
+export const WAITING = { agent: 'waiting on the agent', reviewer: 'waiting on you' } as const;
 /** Running or stopped, where generation stands and whose move it is (reviewroom only). */
 export const stateText = (s: SessionInfo) => [s.stopped ? 'Stopped' : 'Running', s.generation && GENERATION[s.generation], s.waitingOn && WAITING[s.waitingOn]].filter(Boolean).join(' · ');
 
@@ -51,7 +53,6 @@ export interface Tile {
 }
 
 const openThreads = (s: SessionInfo) => s.unresolvedCommentCount ?? 0;
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** The snapshot's counts, each also a filter. */
 export const TILES: Tile[] = [

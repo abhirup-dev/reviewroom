@@ -6,7 +6,7 @@
 //   classify   rows, buckets, reasons; joined with the reviews on this machine (by Review ID)
 //   jobs       the Review button: addPr, then play for a walkthrough; in memory (a hub restart forgets the steps,
 //              not the review)
-import type { InboxRow, Identity, PrDetail, PrReview, ReviewJob, ReviewMode, TrackedPr, TrackerConfig, TrackerSnapshot } from '../../../src/hub/tracker.shared.ts';
+import { jobRunning, type InboxRow, type Identity, type PrDetail, type PrReview, type ReviewJob, type ReviewMode, type TrackedPr, type TrackerConfig, type TrackerSnapshot } from '../../../src/hub/tracker.shared.ts';
 import type { SessionInfo } from '../../../src/hub/model.shared.ts';
 import type { GenerateResult } from '../reviews.ts';
 import { readProgress } from '../../lib/progress.ts';
@@ -196,7 +196,7 @@ export class Tracker {
   // ------------------------------------------------------------ the Review button
   /** Start (or return the running) job for a PR url. */
   startReview(url: string, mode: ReviewMode): ReviewJob {
-    const running = [...this.jobs.values()].find((j) => j.url === url && j.step !== 'ready' && j.step !== 'failed');
+    const running = [...this.jobs.values()].find((j) => j.url === url && jobRunning(j));
     if (running) return running;
     const job: ReviewJob = { id: crypto.randomUUID(), url, mode, step: 'fetching', routeId: null, error: null, startedAt: new Date(this.now()).toISOString(), drafts: 0, chapters: null };
     this.jobs.set(job.id, job);

@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import { REPO_SHOWS, type ReviewMode, type TrackerConfig as Config } from '../../../src/hub/tracker.shared.ts';
 
-const RepoShow = z.enum(REPO_SHOWS as ['all', 'my-teams', 'mine']);
+const RepoShow = z.enum(REPO_SHOWS);
 /** `owner/name`, as GitHub spells it; `org/team-slug`, the form `team-review-requested:` takes. */
 const Pair = z.string().regex(/^[\w.-]+\/[\w.-]+$/);
 

@@ -6,13 +6,13 @@
 // What is shown is computed in inbox.model.ts; this file only renders it.
 import { html, nothing } from 'lit-html';
 import { repeat } from 'lit-html/directives/repeat.js';
-import { icon } from '../../kernel/dom';
+import { icon, plural } from '../../kernel/dom';
 import type { Actions } from '../app';
 import type { State } from '../store';
 import { rowsTable } from '../table';
 import { filterRows, githubSearch, groupRows, idleDays, railRepos, railTeams, tileSub, type InboxGroup } from '../inbox.model';
-import { BUCKETS, type Bucket, type InboxRow, type ReviewMode } from '../tracker.shared';
-import { ago, approvalsText, avatar, banner, checksText, diff, plural, reviewState, segmented, sortHead, trackingChip } from './bits';
+import { BUCKETS, jobFor, jobRunning, toggled, type Bucket, type InboxRow, type ReviewMode } from '../tracker.shared';
+import { ago, approvalsText, avatar, banner, checksText, diff, reviewButton, reviewState, segmented, sortHead, trackingChip } from './bits';
 import { drawer } from './drawer';
 
 const TILES: Record<Bucket, { label: string; tip: string; tone: string }> = {
@@ -54,8 +54,8 @@ const table = rowsTable<InboxRow>(
 
 // ------------------------------------------------------------ the reviewroom column
 function reviewCell(r: InboxRow, s: State, a: Actions) {
-  const job = s.tracker?.jobs.findLast((j) => j.url === r.pr.url);
-  if (job && job.step !== 'ready' && job.step !== 'failed') {
+  const job = jobFor(s.tracker, r.pr.url);
+  if (jobRunning(job)) {
     const what = job.step === 'generating' ? `generating${job.drafts ? ` · ${plural(job.drafts, 'draft')}` : '…'}` : job.step === 'fetching' ? 'setting up…' : `${job.step}…`;
     return html`<button class="rr-hb-review is-busy" type="button" title="Show its progress" @click=${() => a.openDrawer(r.pr.url)}><span class="rr-mark rr-hb-review__mark" aria-hidden="true">rr</span>${what}</button>`;
   }
@@ -65,11 +65,8 @@ function reviewCell(r: InboxRow, s: State, a: Actions) {
     >`;
   }
   const start = (mode: ReviewMode) => void a.startReview(r.pr.url, mode);
-  const failed = job?.step === 'failed';
   return html`<span class="rr-hb-split">
-    <button class="rr-btn rr-btn--small rr-btn--primary rr-hb-split__main" type="button"
-      title=${failed ? `The last try failed: ${job.error ?? ''}. Try again` : 'Set up a review of this PR; the built-in assistant writes its walkthrough and report'}
-      @click=${() => start('walkthrough')}>${icon('play', 12)}${failed ? 'Retry' : 'Review'}</button>
+    ${reviewButton(r.pr.url, job, a, 'rr-btn--small rr-hb-split__main')}
     <ui-menu
       @action=${(e: CustomEvent<{ value: string }>) => {
         const v = e.detail.value;
@@ -164,7 +161,7 @@ function rail(s: State, a: Actions) {
         ? html`${item(!f.repos.length, html`<span class="rr-hb-rail__name">All tracked</span>`, null, () => a.inbox({ repos: [] }), { title: 'Show every tracked repository' })}
             ${(f.allRepos ? repos : repos.slice(0, RAIL_REPOS)).map((r) =>
               item(r.on, html`<span class=${r.on ? 'rr-hb-tick is-on' : 'rr-hb-tick'} aria-hidden="true">${r.on ? icon('check', 10) : nothing}</span><span class="rr-hb-rail__name rr-hb-mono">${r.repo.split('/')[1]}</span>`, r.count,
-                () => a.inbox({ repos: r.on ? f.repos.filter((x) => x !== r.repo) : [...f.repos, r.repo] }), {
+                () => a.inbox({ repos: toggled(f.repos, r.repo, !r.on) }), {
                   title: `${r.on ? 'Stop showing' : 'Show'} ${r.repo}; its rule lists ${r.show === 'all' ? 'all its PRs' : r.show === 'mine' ? 'only yours' : 'only your teams’'} under Tracked repos`,
                 }))}
             ${repos.length > RAIL_REPOS
@@ -225,7 +222,7 @@ export function inbox(s: State, a: Actions) {
           <span class="rr-hb-bar__count">${plural(rows.length, 'pull request')}</span>
           <span class=${`rr-hb-chip ${TILES[f.bucket].tone}`} title="What this bucket asks GitHub">${ASKS[f.bucket]}</span>
           ${f.team ? chip(`team: ${f.team.split('/')[1]}`, () => a.inbox({ team: null }), 'is-team') : nothing}
-          ${f.repos.map((r) => chip(`repo: ${r.split('/')[1]}`, () => a.inbox({ repos: f.repos.filter((x) => x !== r) })))}
+          ${f.repos.map((r) => chip(`repo: ${r.split('/')[1]}`, () => a.inbox({ repos: toggled(f.repos, r, false) })))}
           ${f.failing ? chip('CI failing', () => a.inbox({ failing: false })) : nothing}
           ${f.drafts ? chip(f.ready ? 'with drafts' : 'drafts only', () => a.inbox({ drafts: false, ready: true })) : nothing}
           <span class="rr-hb-spacer"></span>

@@ -5,8 +5,9 @@
 import { html, nothing } from 'lit-html';
 import type { Actions } from '../app';
 import type { State } from '../store';
-import { identityFixes, type Team, type TrackerConfig } from '../tracker.shared';
-import { command, plural } from './bits';
+import { identityFixes, sameName, teamName, toggled, type Team, type TrackerConfig } from '../tracker.shared';
+import { plural } from '../../kernel/dom';
+import { command } from './bits';
 
 const check = (tone: 'ok' | 'warn' | 'risk', body: unknown) =>
   html`<li class=${`is-${tone}`}><span class="rr-hb-checks__mark" aria-hidden="true">${tone === 'ok' ? '✓' : '!'}</span><div>${body}</div></li>`;
@@ -20,13 +21,12 @@ export function settings(s: State, a: Actions) {
   if (!t || !id) return html`<div class="rr-empty rr-hb-empty">${t?.syncing || !t ? 'Asking GitHub who you are…' : 'Not synced with GitHub yet.'}</div>`;
   const fix = identityFixes(id);
   const firstRun = t.configVersion === null;
-  const ticked = new Set(t.config.teams.map((x) => x.toLowerCase()));
+  const ticked = (slug: string) => t.config.teams.some((x) => sameName(x, slug));
   const byOrg = new Map<string, Team[]>();
   for (const team of id.teams) byOrg.set(team.org, [...(byOrg.get(team.org) ?? []), team]);
-  const nameOf = (slug: string | null) => (slug ? (id.teams.find((x) => x.slug.toLowerCase() === slug.toLowerCase())?.name ?? slug.split('/')[1]) : null);
+  const nameOf = (slug: string | null) => (slug ? teamName(id.teams, slug) : null);
   // recomputed from the file as it is when sent, so a change made elsewhere meanwhile isn't lost (app.ts retries on 409)
-  const toggle = (slug: string, on: boolean) =>
-    void a.setConfig((c) => ({ teams: on ? [...c.teams.filter((x) => x.toLowerCase() !== slug.toLowerCase()), slug] : c.teams.filter((x) => x.toLowerCase() !== slug.toLowerCase()) }));
+  const toggle = (slug: string, on: boolean) => void a.setConfig((c) => ({ teams: toggled(c.teams, slug, on) }));
   return html`<section class="rr-hb-page rr-hb-page--split">
     <div class="rr-hb-box">
       ${firstRun
@@ -59,7 +59,7 @@ export function settings(s: State, a: Actions) {
               ${teams.map(
                 (team) => html`<li>
                   <label title=${`Count ${team.name} (${team.slug}) as one of your teams`}>
-                    <input type="checkbox" .checked=${ticked.has(team.slug.toLowerCase())} @change=${(e: Event) => toggle(team.slug, (e.target as HTMLInputElement).checked)} />
+                    <input type="checkbox" .checked=${ticked(team.slug)} @change=${(e: Event) => toggle(team.slug, (e.target as HTMLInputElement).checked)} />
                     <span>${org} / <b>${team.name}</b>${team.parent ? html` <span class="rr-hb-dim">(in ${nameOf(team.parent)})</span>` : nothing}</span>
                   </label>
                   <span class="rr-hb-dim">${team.members === null ? '' : plural(team.members, 'member')}</span>

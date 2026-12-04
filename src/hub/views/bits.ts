@@ -2,14 +2,14 @@
 // review state of a PR, and banners. ui-sdk elements are bound by attribute (live), never by property: a property set
 // before the lazy chunk (ui.ts) defines the element would shadow its accessor.
 import { html, nothing, type TemplateResult } from 'lit-html';
-import { avatarUrl, icon, relTime } from '../../kernel/dom';
+import { avatarUrl, icon, plural, relTime } from '../../kernel/dom';
+import { WAITING } from '../reviews.model';
 import type { Sort } from '../store';
-import type { PrReview, TrackedPr, Tracking } from '../tracker.shared';
+import { jobRunning, type PrReview, type ReviewJob, type TrackedPr, type Tracking } from '../tracker.shared';
+import type { Actions } from '../app';
 
 /** "5 min. ago" within a week, else the day ("Oct 8"). */
 export const ago = (iso: string) => (Date.now() - Date.parse(iso) < 7 * 86400e3 ? relTime(iso) : new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }));
-
-export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export const diff = (add: number | null, del: number | null) =>
   add === null ? nothing : html`<span class="rr-hb-diff"><span class="rr-hb-diff__add">+${add}</span> <span class="rr-hb-diff__del">\u2212${del ?? 0}</span></span>`;
@@ -51,7 +51,6 @@ export const approvalsText = (p: TrackedPr) =>
     >${p.reviewDecision === 'CHANGES_REQUESTED' ? 'changes requested' : `${p.approvals} approved`}</span
   >`;
 
-const WAITING = { reviewer: 'waiting on you', agent: 'waiting on the agent' } as const;
 /** A PR's review in reviewroom: round, generation, whose move, new commits. */
 export function reviewState(r: PrReview) {
   const gen = r.stopped ? 'stopped' : r.generation === 'idle' ? null : r.generation;
@@ -101,3 +100,11 @@ export const command = (cmd: string) =>
 
 export const banner = (text: unknown, tone: 'risk' | 'warn' | 'info' = 'info', role: 'alert' | 'status' = tone === 'risk' ? 'alert' : 'status') =>
   html`<div class=${`rr-hb-banner is-${tone}`} role=${role}>${text}</div>`;
+
+/** Start a review of a PR (Retry after a failed one, saying why it failed); off while one runs. */
+export function reviewButton(url: string, job: ReviewJob | undefined, a: Pick<Actions, 'startReview'>, cls = '') {
+  const failed = job?.step === 'failed';
+  return html`<button class=${`rr-btn rr-btn--primary ${cls}`} type="button" ?disabled=${jobRunning(job)}
+    title=${failed ? `The last try failed: ${job.error ?? ''}. Try again` : 'Set up a review of this PR; the built-in assistant writes its walkthrough and report'}
+    @click=${() => void a.startReview(url, 'walkthrough')}>${icon('play', 12)}${failed ? 'Retry' : 'Review'}</button>`;
+}

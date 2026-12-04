@@ -40,12 +40,18 @@ export async function readIdentity(gh: GitHubApi, host: string): Promise<Identit
     return id;
   }
   const orgIdToLogin = new Map<string, string>();
+  const noteSso = (headers: Headers) => {
+    const sso = parseSso(headers);
+    for (const oid of sso?.orgIds ?? []) {
+      const org = orgIdToLogin.get(oid) ?? `org ${oid}`;
+      if (!id.ssoOrgs.some((s) => s.org === org)) id.ssoOrgs.push({ org, url: sso?.url ?? null });
+    }
+  };
   try {
     const orgs = await gh.request('GET /user/orgs', { per_page: 100 });
     for (const o of orgs.data as ApiOrg[]) orgIdToLogin.set(String(o.id), o.login);
     id.orgs = [...orgIdToLogin.values()];
-    const sso = parseSso(orgs.headers);
-    for (const oid of sso?.orgIds ?? []) id.ssoOrgs.push({ org: orgIdToLogin.get(oid) ?? `org ${oid}`, url: sso?.url ?? null });
+    noteSso(orgs.headers);
   } catch {} // teams still tell most orgs
   if (id.readOrg === false) return id;
   try {
@@ -56,11 +62,7 @@ export async function readIdentity(gh: GitHubApi, host: string): Promise<Identit
       members: t.members_count ?? null, parent: t.parent ? `${t.organization.login}/${t.parent.slug}` : null,
     }));
     for (const t of id.teams) if (!id.orgs.includes(t.org)) id.orgs.push(t.org);
-    const sso = parseSso(res.headers);
-    for (const oid of sso?.orgIds ?? []) {
-      const org = orgIdToLogin.get(oid) ?? `org ${oid}`;
-      if (!id.ssoOrgs.some((s) => s.org === org)) id.ssoOrgs.push({ org, url: sso?.url ?? null });
-    }
+    noteSso(res.headers);
   } catch (e) {
     const status = (e as { status?: number }).status;
     if (status === 403 && id.readOrg === null) id.readOrg = false;

@@ -3,12 +3,12 @@
 // and the hand-off to the review. Escape closes it and focus goes back to the row's title.
 import { html, nothing } from 'lit-html';
 import { unsafeHTML } from 'lit-html/directives/unsafe-html.js';
-import { icon } from '../../kernel/dom';
+import { icon, plural } from '../../kernel/dom';
 import type { Actions } from '../app';
 import type { State } from '../store';
 import { jobSteps } from '../inbox.model';
-import type { InboxRow, ReviewJob } from '../tracker.shared';
-import { ago, approvalsText, avatar, banner, checksText, plural, reviewState, trackingChip } from './bits';
+import { jobFor, jobRunning, type InboxRow, type ReviewJob } from '../tracker.shared';
+import { ago, approvalsText, avatar, banner, checksText, reviewButton, reviewState, trackingChip } from './bits';
 
 
 function progress(job: ReviewJob) {
@@ -62,14 +62,13 @@ function facts(r: InboxRow) {
 /** Review (or Retry), or Open review once there is one; Open on GitHub; Stop while generating. */
 function actions(r: InboxRow, job: ReviewJob | undefined, a: Actions) {
   const p = r.pr;
-  const running = !!job && job.step !== 'ready' && job.step !== 'failed';
+  const running = jobRunning(job);
   const routeId = r.review?.routeId ?? job?.routeId ?? null;
   const openable = !!routeId && (!!r.review || job?.step === 'generating' || job?.step === 'ready');
   return html`<div class="rr-hb-drawer__actions">
       ${openable
         ? html`<a class="rr-btn rr-btn--primary" href="r/${routeId}/" target="_blank" rel="noopener" title="Open the review in reviewroom; it may still be writing">${running ? 'Open review now' : 'Open review'}</a>`
-        : html`<button class="rr-btn rr-btn--primary" type="button" ?disabled=${running} title="Set up a review of this PR; the built-in assistant writes its walkthrough and report"
-            @click=${() => void a.startReview(p.url, 'walkthrough')}>${icon('play', 12)}${job?.step === 'failed' ? 'Retry' : 'Review'}</button>`}
+        : reviewButton(p.url, job, a)}
       <a class="rr-btn" href=${p.url} target="_blank" rel="noopener">${icon('github', 14)}Open on GitHub</a>
       ${job?.step === 'generating'
         ? html`<button class="rr-btn rr-btn--ghost" type="button" title="Stop the assistant; the review keeps running with what it wrote" @click=${() => void a.stopReview(p.url)}>Stop</button>`
@@ -80,7 +79,7 @@ function actions(r: InboxRow, job: ReviewJob | undefined, a: Actions) {
 
 export function drawer(r: InboxRow, s: State, a: Actions) {
   const p = r.pr;
-  const job = s.tracker?.jobs.findLast((j) => j.url === p.url);
+  const job = jobFor(s.tracker, p.url);
   const close = () => {
     a.openDrawer(null);
     // back to the row it came from, once the drawer is gone

@@ -5,7 +5,7 @@ import { html, nothing } from 'lit-html';
 import { repeat } from 'lit-html/directives/repeat.js';
 import type { Actions } from '../app';
 import type { State } from '../store';
-import type { RepoShow } from '../tracker.shared';
+import { sameName, type RepoShow } from '../tracker.shared';
 import { banner, segmented } from './bits';
 
 const SHOWS: { value: RepoShow; label: string; title: string }[] = [
@@ -14,17 +14,15 @@ const SHOWS: { value: RepoShow; label: string; title: string }[] = [
   { value: 'mine', label: 'Mine', title: 'Only pull requests that ask for your review, or that you opened' },
 ];
 
-const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-
 function card(repo: string, show: RepoShow, s: State, a: Actions) {
   const t = s.tracker!;
-  const asks = t.rows.filter((r) => same(r.pr.repo, repo) && r.tracking.some((w) => w.kind === 'me' || w.kind === 'team' || w.kind === 'via-team')).length;
-  const setShow = (next: RepoShow) => void a.setConfig((c) => ({ repos: c.repos.map((r) => (same(r.repo, repo) ? { ...r, show: next } : r)) }));
+  const asks = t.rows.filter((r) => sameName(r.pr.repo, repo) && r.tracking.some((w) => w.kind === 'me' || w.kind === 'team' || w.kind === 'via-team')).length;
+  const setShow = (next: RepoShow) => void a.setConfig((c) => ({ repos: c.repos.map((r) => (sameName(r.repo, repo) ? { ...r, show: next } : r)) }));
   return html`<li class="rr-hb-repo">
     <div class="rr-hb-repo__head">
       <a class="rr-hb-repo__name" href="https://${t.config.host}/${repo}/pulls" target="_blank" rel="noopener" title=${`${repo}: its pull requests on GitHub`}>${repo}</a>
       ${asks ? html`<span class="rr-hb-chip is-accent" title="Open pull requests asking for review from you or a team you are in">${asks} ${asks === 1 ? 'asks' : 'ask'} you or your teams</span>` : nothing}
-      <button class="rr-btn rr-btn--small" type="button" title=${`Stop tracking ${repo}`} @click=${() => void a.setConfig((c) => ({ repos: c.repos.filter((r) => !same(r.repo, repo)) }))}>Untrack</button>
+      <button class="rr-btn rr-btn--small" type="button" title=${`Stop tracking ${repo}`} @click=${() => void a.setConfig((c) => ({ repos: c.repos.filter((r) => !sameName(r.repo, repo)) }))}>Untrack</button>
     </div>
     <div class="rr-hb-repo__rule"><span class="rr-hb-dim">Show</span>${segmented(`Which pull requests of ${repo} to show`, SHOWS, show, setShow)}</div>
   </li>`;

@@ -6,8 +6,8 @@
 
 // ------------------------------------------------------------ tracker.json
 /** Which of a tracked repo's open PRs the inbox lists. */
-export type RepoShow = 'all' | 'my-teams' | 'mine';
-export const REPO_SHOWS: readonly RepoShow[] = ['all', 'my-teams', 'mine'];
+export const REPO_SHOWS = ['all', 'my-teams', 'mine'] as const;
+export type RepoShow = (typeof REPO_SHOWS)[number];
 
 export interface TrackerConfig {
   host: string;
@@ -31,6 +31,16 @@ export type Tracking =
   | { kind: 'via-team' } // asked of one of several teams, none of which you are known to be in (a nested team)
   | { kind: 'returned' } // I reviewed and the author pushed since
   | { kind: 'author' }; // I opened it
+
+/** GitHub's search qualifiers for open PRs and for each bucket a search fills, as the tracker asks them
+ *  (cli/hub/tracker/queries.ts) and the page links to github.com/pulls with them. */
+export const OPEN_PRS = 'is:pr is:open archived:false';
+export const BUCKET_SEARCH = { 'mine-to-review': 'review-requested:@me', returned: 'reviewed-by:@me -author:@me', authored: 'author:@me' } as const;
+
+/** Repo and team names compare as GitHub compares them: ignoring case. */
+export const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+/** `list` with `name` in it (`on`) or not. */
+export const toggled = (list: readonly string[], name: string, on: boolean) => [...list.filter((x) => !sameName(x, name)), ...(on ? [name] : [])];
 
 export type CheckState = 'success' | 'failure' | 'pending' | 'none';
 
@@ -89,6 +99,8 @@ export interface Team {
   members: number | null;
   parent: string | null; // org/slug
 }
+/** A team's name from the viewer's teams, else its slug's last part. */
+export const teamName = (teams: readonly Team[], slug: string) => teams.find((t) => sameName(t.slug, slug))?.name ?? slug.split('/')[1];
 
 /** Who the tracker is on GitHub, and what stops it seeing everything. */
 export interface Identity {
@@ -153,6 +165,10 @@ export interface ReviewJob {
   drafts: number;
   chapters: number | null;
 }
+
+/** The latest job for a PR, and whether it is still running. */
+export const jobFor = (t: Pick<TrackerSnapshot, 'jobs'> | null, url: string) => t?.jobs.findLast((j) => j.url === url);
+export const jobRunning = (j: ReviewJob | undefined): j is ReviewJob => !!j && j.step !== 'ready' && j.step !== 'failed';
 
 // ------------------------------------------------------------ the PR drawer
 /** What the drawer fetches when it opens (GET api/tracker/pr): the PR's description, as its author wrote it (markdown). */
