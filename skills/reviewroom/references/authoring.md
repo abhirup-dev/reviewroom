@@ -190,7 +190,9 @@ story chapter; follow `walkthrough-craft.md` for the intro and final Risks chapt
         {
           "id": "s1",
           "text": "<p>The handler asks Take before storing a body. A rejected request receives 429 and a Retry-After value rounded up to whole seconds.</p>",
-          "ref": "rr:code/internal/upload/handler.go#L18-25"
+          "ref": "rr:code/internal/upload/handler.go#L18-25",
+          "prerequisites": ["How does authentication attach an account plan to the request context?"],
+          "covered": [{ "label": "Account token bucket refill & burst", "ref": "rr:tour/bucket/s1" }]
         },
         {
           "id": "s2",
@@ -211,6 +213,8 @@ story chapter; follow `walkthrough-craft.md` for the intro and final Risks chapt
 | step `ref` | What the right pane shows: one `rr:code/`, `rr:file/`, `rr:sym/` or `rr:doc/` link (its whole file, the lines highlighted), or a list of them (each chunk stacked, across files) |
 | no `ref` | The pane keeps the chapter's last links; with none yet, the previous chapter's. The lead's diagram stays in the lead, next to the slide |
 | step `focus` | Labels of the diagram nodes (a Mermaid node's label, in the lead or the slide's text; a timeline's or gitGraph's nodes have none) that light up on this slide, as written; the rest dim, and the edges between lit nodes of a Mermaid flowchart or class diagram flow. Omitted: nodes whose `ref` (its `click` link) overlaps the code the pane shows light up; `[]` lights none. `check` flags a label no node has |
+| step `prerequisites` | Optional list of at most 2 concise single-line `How`/`When`/`Where`/`What` questions (`?`, <= 95 chars) naming structural, off-diff codebase context (selection bar in `walkthrough-craft.md`). Rendered under **Clarify** with an **Ask** menu when the built-in assistant is active (read-only otherwise and in standalone export) |
+| step `covered` | Optional list of at most 3 `{ label, ref }` items (label <= 60 chars; `ref` is `rr:tour/<chapter>/<step>` or `rr:doc/<id>`) naming concepts explained elsewhere in the walkthrough or report. Rendered under **Also in the walkthrough** as jump links with a `← Return` crumb; `check` and `slide-lint` validate every `ref` |
 
 Prose is HTML like the report's, with the same links, `<rr-ref>`, `<rr-code>` and `<rr-mermaid>`; a code
 link in the text shows that code in the pane without leaving the slide. It is display-only, since a walkthrough can come

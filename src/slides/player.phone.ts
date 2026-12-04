@@ -435,6 +435,7 @@ export function phonePlayer({ app, actor, root, player, split, left, right, pane
   });
   return {
     contents: () => contentsSheet(),
+    foldsContext: false,
     // each slide folds the intro again (but the chapter's first), unless the card is tall
     foldLead: () => { leadOpen = left.dataset.detent === 'tall'; paintLead(); },
     // upright, the card is over the code's lower part

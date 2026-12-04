@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { pickBlock } from './slides-file.ts';
+import { locate, pickBlock, tourText } from './slides-file.ts';
+import { checkLinks, problems } from './links.ts';
 import { ownMarked } from './github.ts';
 import { publishBody } from '../commands/walkthrough.ts';
 import type { Walkthrough } from '../../src/slides/model.shared.ts';
@@ -23,4 +24,15 @@ test('publish: the viewer\'s own marked comment is the one updated; oversize is 
   const w: Walkthrough = { version: 1, title: 'T', chapters: [{ id: 'a', title: 'A', steps: [{ id: 's', text: 'x' }] }] };
   expect(publishBody(w, 7)).toContain('reviewroom pr 7');
   expect(() => publishBody({ ...w, title: 'x'.repeat(70_000) })).toThrow(/at most 65536/);
+});
+
+test('covered links are checked and located like any other link', () => {
+  const covered = ['rr:tour/intro/s1', 'rr:tour/intro/s9', 'rr:doc/present', 'rr:doc/absent'].map((ref) => ({ label: 'x', ref }));
+  const w: Walkthrough = { version: 1, title: 'T', chapters: [{ id: 'intro', title: 'Intro', steps: [{ id: 's1', text: 'x' }, { id: 's2', text: 'y', covered }] }] };
+  const prov = { head: 'h', base: 'b', read: () => null, search: () => [] };
+  const { results } = checkLinks('<section id="present"><h2>Present</h2></section>', prov, {}, tourText(w), w);
+  expect(locate(problems(results), w).map((p) => [p.ref, p.status, p.where])).toEqual([
+    ['rr:tour/intro/s9', 'broken', ['intro/s2']],
+    ['rr:doc/absent', 'broken', ['intro/s2']],
+  ]);
 });

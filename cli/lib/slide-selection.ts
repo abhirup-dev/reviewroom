@@ -1,5 +1,5 @@
 // Select audits by stable ids without slicing the document the player uses to resolve inherited targets.
-import { target, type Walkthrough } from '../../src/slides/model.shared.ts';
+import { coveredRefs, target, type Walkthrough } from '../../src/slides/model.shared.ts';
 import { parseRef } from '../../src/kernel/refs/refs.shared.ts';
 import { fail } from './args.ts';
 import { extractLinks, uncomment } from './links.ts';
@@ -41,7 +41,7 @@ export function selectionLinks(w: Walkthrough, selection: SlideSelection): Map<s
     const ch = w.chapters[chapter], step = ch.steps.findIndex((s) => s.id === at.step);
     add(extractLinks(uncomment(ch.lead ?? '')), ch.id);
     const pane = target({ doc: w, chapter, step });
-    add([...extractLinks(uncomment(ch.steps[step].text)), ...(pane.kind === 'refs' ? pane.refs : [])], `${ch.id}/${at.step}`);
+    add([...extractLinks(uncomment(ch.steps[step].text)), ...(pane.kind === 'refs' ? pane.refs : []), ...coveredRefs(ch.steps[step])], `${ch.id}/${at.step}`);
   }
   return found;
 }

@@ -78,3 +78,26 @@ section (under **Your questions** for someone else's PR) that embeds the slide
 (`<rr-embed ref="rr:tour/<chapter>/<step>">`), links the thread at its top and expands on it. The reply
 links that section, and the discussion continues there. Edit the slide itself only if it was wrong or misleading; keep its ids (threads are anchored to them) and loop
 again using [Validation and audit](validation-and-audit.md) until clean.
+
+## Resolving slide prerequisites (Clarify)
+
+Two slide prerequisite actions from the **Ask** menu (sent via the built-in assistant with the slide's `rr:tour/<chapter>/<step>` anchor attached) ask for different targets:
+
+- **Explain in the report** (`Prerequisite (add to report): …`): the reviewer does not know this prerequisite.
+  Explain it grounded in the codebase, add a section to `report.html` (marked with `data-round` when
+  in a round-based flow, under **Your questions** for someone else's PR), leave `walkthrough.json`
+  untouched, run `reviewroom check`, and link that section as a Markdown link (`[label](rr:doc/<id>)`,
+  not in backticks) in your answer.
+- **Add to the walkthrough** (`Prerequisite (add to walkthrough): …`): weave the prerequisite into
+  `walkthrough.json` using your own judgment — add a slide, add a chapter, or fold it into an
+  existing chapter. In the same edit:
+  - On the slide that asked, remove the answered question from `prerequisites` (omit `prerequisites`
+    if empty so **Clarify** clears cleanly) and add a `covered` entry pointing to the clarification
+    (`rr:tour/<chapter>/<step>`, respecting the max-3 `covered` cap by replacing the least relevant
+    item or skipping if full).
+  - On a newly added clarification slide, optionally add 1 deeper structural `prerequisite` if the
+    explanation opens a deeper off-diff concept worth a follow-up deep dive (same structural bar as
+    `walkthrough-craft.md`; omit if not needed).
+  Keep existing chapter and step ids stable, run `reviewroom slide-lint` until it passes, and link
+  the new or updated slide(s) as Markdown links (`[label](rr:tour/<chapter>/<step>)`, not in
+  backticks) in your answer.

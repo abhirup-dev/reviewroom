@@ -63,6 +63,35 @@ slide right after a later claim when a separate rule or flow needs proof. Link t
 for the full cases, and follow the form, shared-input continuity and evidence rules in
 `report-craft.md` ("Worked examples").
 
+**Prerequisites and covered concepts.** Never stuff "Prerequisite:" or "Covered:" callouts into
+`step.text` HTML — use each step's first-class context fields instead:
+
+- `prerequisites`: at most 2 concise single-line questions starting with **How**, **When**,
+  **Where**, or **What** (ending with `?`, keep under 95 chars). Rendered under **Clarify** with an
+  **Ask** menu (**Explain in the report** and **Add to the walkthrough**) when the built-in
+  assistant is active.
+  - **When to include:** Actively check each chapter for slides that rely on **structural, off-diff
+    codebase context** — architecture and request/data flow, API or interface contracts, wire/storage
+    schemas and config ownership, module layering, or external dependencies/downstream readers.
+    Ask: *would an engineer who knows the language but is new to this codebase need this explained to
+    see how this slide fits into the system?* Most slides need 0, but a non-trivial walkthrough
+    typically has a handful of slides with genuine off-diff assumptions — surface them here instead
+    of leaving the reader guessing or burning a slide on untouched files.
+  - **Exclude:** Language or standard-library mechanics, textbook concepts, micro-implementation
+    details (timeouts, TTLs, buffer sizes, lock choices), edge cases (put real risks in **Risks** /
+    the report), or anything already visible in the diff on screen.
+  - **Good:** `"How does authentication middleware attach caller identity to requests?"`,
+    `"What contract does the storage interface expect from request handlers?"`,
+    `"How do downstream consumers decode the event envelope schema?"`
+  - **Bad:** `"What happens to a bytes.Reader across retries if not reset?"`,
+    `"What goes wrong when defer f.Close() ignores an error?"`,
+    `"What retry timeout or cache TTL does the worker use?"`
+- `covered`: at most 3 `{ "label": "…", "ref": "rr:tour/<chapter>/<step>" | "rr:doc/<id>" }`
+  links (keep labels under 60 chars) pointing to concepts this slide builds on that are explained
+  elsewhere in the walkthrough or in the report. Use it on later chapters (especially convergence
+  and **Risks**) when a slide depends on another slide's contract or mechanism. Rendered under
+  **Also in the walkthrough** as clickable jump links with a `← Return` crumb.
+
 **Dependency files never get a slide.** `go.mod`, `go.sum`, `package.json`, lockfiles, `requirements.txt`,
 `pyproject.toml`, `Cargo.toml`, `pom.xml` and their kin are not part of the story: don't point a `ref` at
 them or give them a chapter. A thread that needs a new library says so in a sentence on the slide that

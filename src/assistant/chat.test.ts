@@ -99,3 +99,35 @@ test.each([
   await until(() => c.chat.messages.length === ids.length && !c.getState().activeStreamId);
   expect(c.chat.messages.map((m) => m.id)).toEqual([...ids]);
 });
+
+test('sendPrompt dispatches when idle and stages quote + draft when a turn is already running', async () => {
+  const quote = { text: 'How does auth work?', messageId: '', ref: 'rr:tour/ch2/s1', label: 'Walkthrough · Handler · slide 1' };
+  let posted: { messages: UIMessage[] } | undefined;
+  serve({
+    'api/assistant': [() => history([]), () => history([msg('u1', 'user', 'prompt'), msg('a1', 'assistant', 'done')])],
+    'POST api/assistant': [(init?: RequestInit) => {
+      posted = JSON.parse(init!.body as string);
+      return sse('s2', answer('a1', 'done'));
+    }],
+  });
+  const idleChat = createAssistantChat();
+  expect(await idleChat.sendPrompt(Promise.resolve(quote), 'prompt')).toBe('sent');
+  await until(() => !!posted);
+  expect(posted!.messages.at(-1)?.metadata).toEqual({ custom: { quote } });
+
+  // While a turn is running, sendPrompt stages into composer without posting a second turn; staged state survives
+  // the composer taking quote/draft and clears (bumping `cleared`) on clearDraft or clearStaged.
+  const asked = serve({ 'api/assistant': [() => history([q], 's1')], [STREAM]: [stalls] });
+  const busyChat = createAssistantChat();
+  expect(await busyChat.sendPrompt(Promise.resolve(quote), 'staged prompt')).toBe('staged');
+  expect(asked).not.toContain('POST api/assistant');
+  expect(busyChat.getState()).toMatchObject({ quote, draft: 'staged prompt', staged: { quote, text: 'staged prompt' } });
+  busyChat.take('quote');
+  busyChat.take('draft');
+  expect(busyChat.getState()).toMatchObject({ quote: undefined, draft: undefined, staged: { quote, text: 'staged prompt' } });
+  busyChat.clearDraft();
+  expect(busyChat.getState()).toMatchObject({ quote: undefined, draft: undefined, staged: undefined, cleared: 1 });
+  expect(await busyChat.sendPrompt(Promise.resolve(quote), 'staged again')).toBe('staged');
+  busyChat.clearStaged();
+  expect(busyChat.getState().staged).toBeUndefined();
+});

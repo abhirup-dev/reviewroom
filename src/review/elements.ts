@@ -43,8 +43,9 @@ class RRRef extends HTMLElement {
     this.tabIndex = 0;
     this.classList.add('rr-chip');
     if (r) this.dataset.kind = r.type;
-    if (!this.textContent?.trim() && r) withApp((app) => (this.textContent = app.label(ref)));
-    if (r) this.prepend(h('span', { class: 'rr-chip__icon', 'aria-hidden': 'true' }, refIcon(r)));
+    const label = h('span', { class: 'rr-chip__label' }, ...this.childNodes);
+    this.replaceChildren(...(r ? [h('span', { class: 'rr-chip__icon', 'aria-hidden': 'true' }, refIcon(r))] : []), label);
+    if (!label.textContent?.trim() && r) withApp((app) => (label.textContent = app.label(ref)));
     this.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();

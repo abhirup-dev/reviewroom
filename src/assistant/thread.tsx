@@ -15,6 +15,8 @@ import type { AssistantChat, AssistantState } from './chat';
 
 // a read-only view (the loading screen's): no composer, no approvals
 const ReadOnly = createContext(false);
+// optional fallback summary for structured system prompts injected at composition (keeps assistant -> kernel layer clean)
+const PromptSummary = createContext<((text: string) => string | null) | undefined>(undefined);
 
 // Review Room's sanitised Markdown, as in threads
 const Text = ({ text }: TextMessagePartProps) => <div className="rr-prose" dangerouslySetInnerHTML={{ __html: renderMarkdown(text) }} />;
@@ -72,21 +74,35 @@ function Capped({ children }: { children: ReactNode }) {
   );
 }
 
-/** What you sent, on the right, as in a chat. The generate prompt (api/generate) is long and reads as instructions:
- *  one folded line across the transcript instead, opened on request. */
+/** Summary line for system-generated instruction prompts (Generate, Clarify actions); null for typed user messages. */
+function promptSummaryFor(
+  custom: Record<string, unknown> | undefined,
+  parts: readonly { type: string; text?: string }[],
+  summarize?: (text: string) => string | null,
+): string | null {
+  if (custom?.generate) return 'Generate review artifacts';
+  if (typeof custom?.prompt === 'string' && custom.prompt.trim()) return custom.prompt.trim();
+  const firstText = parts.find((p) => p.type === 'text' && p.text)?.text;
+  return firstText && summarize ? summarize(firstText) : null;
+}
+
+/** What you sent, on the right, as in a chat. System-generated prompts (Generate, Clarify actions) are long and read as
+ *  instructions: one full-width folded row across the transcript instead, opened on request. */
 const UserMessage = () => {
-  const generate = useAuiState((s) => !!s.message.metadata.custom?.generate);
-  return generate ? (
+  const summarize = useContext(PromptSummary);
+  const prompt = useAuiState((s) => promptSummaryFor(s.message.metadata.custom, s.message.parts, summarize));
+  return prompt ? (
     <MessagePrimitive.Root className="rr-assistant__msg is-prompt">
+      <MessagePrimitive.Quote>{(quote) => <About quote={quote} />}</MessagePrimitive.Quote>
       <details className="rr-assistant__prompt">
-        <summary title="Show the prompt the assistant was given">Generate review artifacts</summary>
-        <MessagePrimitive.Parts />
+        <summary title="Show the prompt the assistant was given">{prompt}</summary>
+        <MessagePrimitive.Parts components={{ Text }} />
       </details>
     </MessagePrimitive.Root>
   ) : (
     <MessagePrimitive.Root className="rr-assistant__msg is-user">
       <MessagePrimitive.Quote>{(quote) => <About quote={quote} />}</MessagePrimitive.Quote>
-      <Capped><MessagePrimitive.Parts /></Capped>
+      <Capped><MessagePrimitive.Parts components={{ Text }} /></Capped>
     </MessagePrimitive.Root>
   );
 };
@@ -157,22 +173,64 @@ function Status({ state }: { state: AssistantState }) {
     </div>
   );
 }
-function View({ service, host, readOnly, extra }: { service: AssistantChat; host: HTMLElement; readOnly: boolean; extra?: HTMLElement }) {
+/** Keeps the mounted composer and `AssistantChat`'s staged prompt state in sync across mounts, clears, edits and sends. */
+function ComposerSync({ service, state, runtime, host }: { service: AssistantChat; state: AssistantState; runtime: ReturnType<typeof useAISDKRuntime>; host: HTMLElement }) {
+  const restored = useRef(false);
+  const lastCleared = useRef(state.cleared ?? 0);
+  const composerText = useAuiState((s) => s.composer.text);
+  const composerQuoteRef = useAuiState((s) => (s.composer.quote as AskContext | undefined)?.ref);
+
+  // If the panel was reopened while a staged prompt still lives in the store, restore it into the fresh composer.
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    if (state.staged && !state.quote && state.draft === undefined) {
+      runtime.thread.composer.setQuote(state.staged.quote);
+      runtime.thread.composer.setText(state.staged.text);
+    }
+  }, [runtime, state.staged, state.quote, state.draft]);
+
+  // Apply explicit clears (undoing a staged prompt) and incoming pending quote/draft handoffs.
+  useEffect(() => {
+    const cleared = state.cleared ?? 0;
+    if (cleared !== lastCleared.current) {
+      lastCleared.current = cleared;
+      runtime.thread.composer.setQuote(undefined);
+      runtime.thread.composer.setText('');
+    }
+    if (!state.quote && state.draft === undefined) return;
+    if (state.quote) {
+      runtime.thread.composer.setQuote(state.quote);
+      service.take('quote');
+    }
+    if (state.draft !== undefined) {
+      runtime.thread.composer.setText(state.draft);
+      service.take('draft');
+    }
+    host.querySelector('textarea')?.focus();
+  }, [runtime, service, host, state.quote, state.draft, state.cleared]);
+
+  // Once the composer holds the staged prompt, editing/clearing/dismissing/sending it clears `staged` in the store.
+  useEffect(() => {
+    if (!state.staged || state.quote || state.draft !== undefined) return;
+    const live = runtime.thread.composer.getState();
+    const liveRef = (live.quote as AskContext | undefined)?.ref;
+    if (live.text !== state.staged.text || liveRef !== state.staged.quote.ref) service.clearStaged();
+  }, [runtime, service, state.staged, state.quote, state.draft, composerText, composerQuoteRef]);
+
+  return null;
+}
+
+function View({ service, host, readOnly, extra, promptSummary }: { service: AssistantChat; host: HTMLElement; readOnly: boolean; extra?: HTMLElement; promptSummary?: (text: string) => string | null }) {
   const state = useSyncExternalStore(service.subscribe, service.getState);
   const runtime = useAISDKRuntime(useChat({ chat: service.chat }));
   const tail = useTail(readOnly);
   const stop = state.activeStreamId && <button type="button" className="rr-btn" title="Stop Claude's current turn" disabled={!state.connected} onClick={() => void service.stop().catch(console.error)}>Stop</button>;
-  // the composer takes what the store holds for it: the context asked about, a refused question's text
-  useEffect(() => {
-    if (readOnly || (!state.quote && state.draft === undefined)) return;
-    if (state.quote) runtime.thread.composer.setQuote(state.quote);
-    if (state.draft !== undefined) runtime.thread.composer.setText(state.draft);
-    service.take(state.quote ? 'quote' : 'draft');
-    host.querySelector('textarea')?.focus();
-  }, [runtime, service, host, readOnly, state.quote, state.draft]);
   return (
     <ReadOnly.Provider value={readOnly}>
+    <PromptSummary.Provider value={promptSummary}>
     <AssistantRuntimeProvider runtime={runtime}>
+      {!readOnly && <ComposerSync service={service} state={state} runtime={runtime} host={host} />}
       <ThreadPrimitive.Root className={`rr-assistant__thread${readOnly ? ' is-readonly' : ''}`}>
         {state.error && <div className="rr-assistant__error" role="status">{state.error}</div>}
         <div className="rr-assistant__box">
@@ -205,14 +263,19 @@ function View({ service, host, readOnly, extra }: { service: AssistantChat; host
         </ComposerPrimitive.Root>}
       </ThreadPrimitive.Root>
     </AssistantRuntimeProvider>
+    </PromptSummary.Provider>
     </ReadOnly.Provider>
   );
 }
 
 /** Shows the page's conversation in `host`. `readOnly`: no composer, approvals or sends (generation's loading screen).
  *  Returns the unmount. */
-export function mount(host: HTMLElement, service: AssistantChat, { readOnly = false, extra }: { readOnly?: boolean; extra?: HTMLElement } = {}) {
+export function mount(
+  host: HTMLElement,
+  service: AssistantChat,
+  { readOnly = false, extra, promptSummary }: { readOnly?: boolean; extra?: HTMLElement; promptSummary?: (text: string) => string | null } = {},
+) {
   const root = createRoot(host);
-  root.render(<View service={service} host={host} readOnly={readOnly} extra={extra} />);
+  root.render(<View service={service} host={host} readOnly={readOnly} extra={extra} promptSummary={promptSummary} />);
   return () => root.unmount();
 }

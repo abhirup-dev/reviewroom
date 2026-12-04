@@ -98,7 +98,9 @@ it was validated before publication. Go to Step 4b without replacing it. Otherwi
    in the report). Each main risk is one line with a severity and an `rr:doc/<section id>` link to
    its finding in the report; keep detailed findings out of the slides. For each risk, add a
    heading-only finding section under Findings in the report, with a stable id for the link.
-3. Write the walkthrough.
+3. Write the walkthrough. On slides that assume off-diff architecture, contracts, schemas, or
+   external systems, add structural `prerequisites`; on later slides that build on earlier slides or
+   report findings, link them in `covered` (`references/walkthrough-craft.md`).
 4. Run a full `reviewroom slide-lint <review>` and follow its output until it passes. The reviewer
    sees a loading screen until a full run passes. See [Validation and audit](references/validation-and-audit.md).
 
