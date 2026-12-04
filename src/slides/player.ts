@@ -466,7 +466,9 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     box.querySelectorAll(':scope > .is-leaving').forEach(leave);
     const old = box.firstElementChild;
     if (old === el) return;
-    if (old) {
+    // an audit measures the new text alone: the old one fading over it would count as overflow
+    if (old && audits) leave(old);
+    else if (old) {
       old.classList.add('is-leaving');
       // only while it is still fading out here: going back to it within the second puts it on screen again
       const gone = () => old.parentElement === box && old.classList.contains('is-leaving') && leave(old);
@@ -720,7 +722,7 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
       const settled = (await settle(left)) && !late;
       paintFocus(); // settle may have refreshed and replaced Pele nodes
       const { chapter: ch, step: st } = current(ctx());
-      return measure({ left, lead, pane: layer }, proseAudit ? null : shown, { lead: proseRemoved(ch.lead ?? ''), text: proseRemoved(st.text) }, settled);
+      return measure({ left, lead, text: stepText, pane: layer }, proseAudit ? null : shown, { lead: proseRemoved(ch.lead ?? ''), text: proseRemoved(st.text) }, settled);
     } finally {
       audits--;
       proseAudit = priorProse;

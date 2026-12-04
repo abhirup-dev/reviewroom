@@ -11,7 +11,7 @@ Use it as is and go straight to filling the report; do not regenerate it.
 Otherwise record that you have read the diff, then write the walkthrough (SKILL.md, Step 4), then run
 `reviewroom slide-lint <review>` until a **full** run passes, before filling the report. It validates
 schema and links, measures every slide on screen, and reports coverage, pacing, focus, overflow,
-hidden code, stripped prose and page errors. A passing full run clears the reviewer's loading screen;
+sparse prose-only slides, hidden code, stripped prose and page errors. A passing full run clears the reviewer's loading screen;
 scoped runs (`--slide`, `--chapter`) are for iterating and do not count.
 
 Then fill the report and run `reviewroom check <review> --fix` until it passes. Use `--accept` only
@@ -30,5 +30,6 @@ or the layout matters: a diagram, a wide table, dense prose. Add `--native` when
 
 - `unsettled` means rendering did not finish; recheck it.
 - Static budget notes are estimates, not visual proof; rendered findings decide fit.
+- `sparse`: two adjacent prose-only slides of a chapter would fit on one; consider merging them.
 - Coverage counts files linked in slide prose too; changes under 10 lines, tests, generated files, dependencies, locks and docs get informational notes.
 - Headless audits disable motion automatically; no manual animation waits are needed.

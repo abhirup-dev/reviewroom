@@ -94,10 +94,14 @@ export function lintTour(w: Walkthrough, changed: ChangedFile[], symPath: (name:
 }
 
 const MIN_VISIBLE = 8; // code lines a stacked chunk should show at once
+// sparse prose-only slides (warn): one of a pair is past SPARSE_ONE empty and the two together past SPARSE_PAIR
+const SPARSE_ONE = 0.6;
+const SPARSE_PAIR = 0.5;
 const LEAD_SHARE = 0.4; // of the narration's height, past which the lead is named as the cause of an overflow
 
-/** One step measured at one viewport (`slide-lint`). */
-export const Measured = z.object({ viewport: z.string(), chapter: z.string(), step: z.string(), audit: StepAudit, errors: z.array(z.string()), ownRef: z.boolean().optional() });
+/** One step measured at one viewport (`slide-lint`). `solo`: prose only, the code pane empty and the narration full
+ *  width (`target()` is `empty`). */
+export const Measured = z.object({ viewport: z.string(), chapter: z.string(), step: z.string(), audit: StepAudit, errors: z.array(z.string()), ownRef: z.boolean().optional(), solo: z.boolean().optional() });
 export type Measured = z.infer<typeof Measured>;
 
 /** The rendered checks: what each step looks like on screen. The same problem at several viewports is one finding. */
@@ -135,6 +139,18 @@ export function judge(ms: Measured[]): Finding[] {
     for (const e of errors) add({ check: 'page-error', level: 'warn', where, message: e.slice(0, 200), fix: 'An error on the page while this slide showed: check its HTML.' }, viewport, 'console');
     if (!a.settled) add({ check: 'unsettled', level: 'warn', where, message: 'the page was still changing when measured', fix: 'The numbers for this slide may be off; measure it again.' }, viewport, 'timed out');
   }
+  // Adjacent prose-only slides of one chapter, pair by pair: one mostly empty and the two together over half empty
+  // would fit in the room one slide gives its prose. Measurements come in walkthrough order per viewport; a lone sparse
+  // slide is fine.
+  const empty = (m: Measured) => Math.max(0, 1 - m.audit.left.used / (m.audit.left.room || 1));
+  ms.forEach((b, i) => {
+    const a = ms[i - 1];
+    if (!a?.solo || !b.solo || a.viewport !== b.viewport || a.chapter !== b.chapter || !a.audit.settled || !b.audit.settled) return;
+    const together = 1 - (a.audit.left.used + b.audit.left.used) / (a.audit.left.room + b.audit.left.room || 1);
+    if (Math.max(empty(a), empty(b)) <= SPARSE_ONE || together <= SPARSE_PAIR) return;
+    const pct = (x: number) => `${Math.round(x * 100)}%`;
+    add({ check: 'sparse', level: 'warn', where: `${a.chapter}/${a.step}`, message: `this slide and ${b.chapter}/${b.step} are mostly empty`, fix: 'Consider merging them into one slide.' }, a.viewport, `${pct(empty(a))} and ${pct(empty(b))} empty`);
+  });
   return [...found.values()].map(({ at, ...f }) => ({ ...f, message: `${f.message} (${at.join('; ')})` }));
 }
 

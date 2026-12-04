@@ -85,6 +85,7 @@ findings, evidence, flagged questions and later answers. They need not share sec
   "Answer each thread" in `review-rounds.md`). Regenerate it when the reviewed code moves.
 - Each slide fits the screen ([Validation and audit](validation-and-audit.md) measures it). Split a slide
   rather than squeeze it.
+- Slides are full but not overflowing. Use one diagram per idea rather than several that show the same thing.
 
 If the PR ships a walkthrough pulled by `reviewroom pr`, use it as is. Do not replace it to
 match this shape. Write the report for the reviewer alongside it.

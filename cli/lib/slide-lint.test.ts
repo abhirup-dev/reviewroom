@@ -44,11 +44,11 @@ test('a link in an HTML comment shows nothing; Python test_ files are tests; unk
 });
 
 test('judge: one finding per problem across viewports; the lead is named when it is the cause; only code links need code', () => {
-  const a = (o: Partial<StepAudit> = {}): StepAudit => ({ left: { visible: 600, content: 600, lead: 0 }, chunks: [], wide: [], stripped: { lead: [], text: [] }, settled: true, ...o });
+  const a = (o: Partial<StepAudit> = {}): StepAudit => ({ left: { visible: 600, content: 600, lead: 0, used: 300, room: 560 }, chunks: [], wide: [], stripped: { lead: [], text: [] }, settled: true, ...o });
   const chunk = (ref: string, o = {}) => ({ ref, code: true, lines: 5, visible: 30, hidden: 0, ...o });
   const fs = judge([
-    { viewport: '1280x800', chapter: 'c', step: 's1', audit: a({ left: { visible: 600, content: 680, lead: 300 }, chunks: [chunk('rr:code/a.go#L1-5', { hidden: 2 })] }), errors: [] },
-    { viewport: '1440x900', chapter: 'c', step: 's1', audit: a({ left: { visible: 700, content: 720, lead: 100 } }), errors: [] },
+    { viewport: '1280x800', chapter: 'c', step: 's1', audit: a({ left: { visible: 600, content: 680, lead: 300, used: 680, room: 560 }, chunks: [chunk('rr:code/a.go#L1-5', { hidden: 2 })] }), errors: [] },
+    { viewport: '1440x900', chapter: 'c', step: 's1', audit: a({ left: { visible: 700, content: 720, lead: 100, used: 720, room: 660 } }), errors: [] },
     { viewport: '1280x800', chapter: 'c', step: 's2', audit: a({ chunks: [chunk('rr:sym/Gone', { code: false }), chunk('rr:doc/intro', { code: false }), chunk('rr:code/b.go#L1', { visible: 4 })], stripped: { lead: ['<script>'], text: [] } }), errors: ['boom'] },
   ]);
   const by = (check: string) => fs.filter((f) => f.check === check);
@@ -93,7 +93,7 @@ test('slide-lint reads Mermaid labels as the page does: entities decoded, whites
 });
 
 test('judge: inherited, zero-fit and unfinished code ranges get valid findings', () => {
-  const audit: StepAudit = { left: { visible: 600, content: 600, lead: 0 }, chunks: [{ ref: 'rr:code/a.go#L1-50', code: true, lines: 50, visible: 30, hidden: 20 }], wide: [], stripped: { lead: [], text: [] }, settled: true };
+  const audit: StepAudit = { left: { visible: 600, content: 600, lead: 0, used: 300, room: 560 }, chunks: [{ ref: 'rr:code/a.go#L1-50', code: true, lines: 50, visible: 30, hidden: 20 }], wide: [], stripped: { lead: [], text: [] }, settled: true };
   const fs = judge([
     { viewport: 'v', chapter: 'c', step: 's1', audit, errors: [] },
     { viewport: 'v', chapter: 'c', step: 's2', audit, errors: [], ownRef: false },
@@ -105,4 +105,23 @@ test('judge: inherited, zero-fit and unfinished code ranges get valid findings',
   const waiting = judge([{ viewport: 'v', chapter: 'c', step: 's1', audit: { ...audit, settled: false }, errors: [] }]);
   expect(waiting.map((f) => f.check)).toEqual(['unsettled']);
   expect(waiting[0].level).toBe('warn');
+});
+
+test('judge: adjacent sparse prose-only slides warn pair by pair; a lone one, a full neighbour or code slides do not', () => {
+  const m = (step: string, used: number, o: Partial<{ solo: boolean; chapter: string; viewport: string }> = {}) => ({ viewport: '1280x800', chapter: 'c', step, solo: true, errors: [], audit: { left: { visible: 600, content: 600, lead: 0, used, room: 600 }, chunks: [], wide: [], stripped: { lead: [], text: [] }, settled: true }, ...o });
+  const sparse = (ms: ReturnType<typeof m>[]) => judge(ms).filter((f) => f.check === 'sparse').map((f) => `${f.where} ${f.message}`);
+  // 80% and 70% empty: warns once, at the first slide, naming the second
+  expect(sparse([m('a', 120), m('b', 180)])).toEqual(['c/a this slide and c/b are mostly empty (1280x800: 80% and 70% empty)']);
+  // the same pair at two viewports is one finding
+  expect(sparse([m('a', 120), m('b', 180), m('a', 120, { viewport: '1440x900' }), m('b', 180, { viewport: '1440x900' })])).toHaveLength(1);
+  // a sparse slide next to a full one: 80% empty, but together only 45%
+  expect(sparse([m('a', 120), m('b', 540)])).toEqual([]);
+  // both past half empty but neither past 60%
+  expect(sparse([m('a', 270), m('b', 270)])).toEqual([]);
+  // a lone sparse slide; one beside a slide with code; one in the next chapter
+  expect(sparse([m('a', 60)])).toEqual([]);
+  expect(sparse([m('a', 60), m('b', 60, { solo: false })])).toEqual([]);
+  expect(sparse([m('a', 60), m('b', 60, { chapter: 'd' })])).toEqual([]);
+  // three in a row: each adjacent pair
+  expect(sparse([m('a', 60), m('b', 60), m('c', 60)]).map((f) => f.split(' ')[0])).toEqual(['c/a', 'c/b']);
 });

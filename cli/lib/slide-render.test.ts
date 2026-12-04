@@ -5,7 +5,7 @@ import type { StepAudit } from '../../src/slides/model.shared.ts';
 
 const viewports = [{ width: 1280, height: 800 }, { width: 1440, height: 900 }];
 const slides = Array.from({ length: 5 }, (_, i) => ({ chapter: 'c', step: `s${i}`, ownRef: true }));
-const audit: StepAudit = { left: { visible: 100, content: 100, lead: 0 }, chunks: [], wide: [], stripped: { lead: [], text: [] }, settled: true };
+const audit: StepAudit = { left: { visible: 100, content: 100, lead: 0, used: 50, room: 80 }, chunks: [], wide: [], stripped: { lead: [], text: [] }, settled: true };
 const pause = () => new Promise((r) => setTimeout(r, 5));
 
 test('jobs are explicit, bounded integers', () => {

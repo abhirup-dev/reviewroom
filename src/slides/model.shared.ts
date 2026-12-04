@@ -161,8 +161,10 @@ export type ChunkAudit = z.infer<typeof ChunkAudit>;
 /** Prose captures keep the normal split but do not resolve or render the right-hand code pane. */
 export type SlideAuditOptions = { proseOnly?: boolean };
 export const StepAudit = z.object({
-  /** Narration visible/full heights and chapter lead height, in CSS pixels. */
-  left: z.object({ visible: size, content: size, lead: size }),
+  /** Narration visible/full heights, chapter lead height, the height its prose (lead and slide text) takes and the
+   *  room the prose has (the narration less its padding, spacer, divider, ref chips and actions), in CSS pixels.
+   *  `used` below `room` is empty space (scrollHeight never reports less than the box). */
+  left: z.object({ visible: size, content: size, lead: size, used: size, room: size }),
   chunks: z.array(ChunkAudit),
   wide: z.array(z.string()),
   stripped: z.object({ lead: z.array(z.string()), text: z.array(z.string()) }),
