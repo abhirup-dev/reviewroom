@@ -24,9 +24,9 @@ export interface ListColumn<T, C> extends Column<T> {
 }
 
 /** A group's head: its name (`mono` for a repository), a dim line after it, and anything after that. */
-export type GroupHead = { name: string; mono: boolean; meta: string; extra?: unknown };
+type GroupHead = { name: string; mono: boolean; meta: string; extra?: unknown };
 
-export interface ListTable<T, C> {
+interface ListTable<T, C> {
   /** The list's accessible name, and its table's class besides rr-hb-table. */
   label: string;
   cls: string;
@@ -103,7 +103,7 @@ export function listTable<T, C>(o: ListTable<T, C>) {
 }
 
 /** One snapshot tile: a count that is also a filter. */
-export type Tile = { label: string; title: string; on: boolean; n: number; tone: string; sub: string; pick: () => void };
+type Tile = { label: string; title: string; on: boolean; n: number; tone: string; sub: string; pick: () => void };
 
 export const tiles = (label: string, items: readonly Tile[]) =>
   html`<section class="rr-hb-strip" aria-label=${label}>

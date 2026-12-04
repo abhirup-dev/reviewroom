@@ -6,7 +6,7 @@
 import { BUCKETS, type Bucket, type InboxRow, type PrReview, type Team, type TrackedPr, type TrackerConfig, type Tracking } from '../../../src/hub/tracker.shared.ts';
 import type { Fetched } from './fetch.ts';
 
-export interface ClassifyInput {
+interface ClassifyInput {
   fetched: Fetched;
   config: TrackerConfig;
   /** Every team the viewer is in (identity), for chip names and for team requests to unticked teams. */

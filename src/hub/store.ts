@@ -37,7 +37,7 @@ export interface State {
   repoForm: { busy: boolean; error: string | null };
 }
 
-export interface ReviewsView {
+interface ReviewsView {
   /** List Crit's and Plannotator's sessions too (the All tools switch), not only reviewroom's. */
   allTools: boolean;
   query: string;

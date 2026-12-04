@@ -37,7 +37,7 @@ export interface Column<T> {
   text?: (row: T) => string;
 }
 
-export interface RowsTable<T> {
+interface RowsTable<T> {
   /** `data` filtered by `query` (case-insensitive, every column's text) and sorted by `sort`; unknown values last. */
   rows(data: readonly T[], sort: Sort | null, query: string): T[];
 }
