@@ -147,6 +147,8 @@ export function createAssistantChat() {
     },
     /** The composer took the quote or the draft. */
     take: (key: 'quote' | 'draft') => set({ [key]: undefined }),
+    /** Clear any staged quote and draft (e.g. toggling off a staged prompt while busy). */
+    clearDraft: () => set({ quote: undefined, draft: undefined }),
     /** Asks about a context once it is read; a newer ask wins over a slower read. Throws only for the latest. */
     ask: (() => {
       let latest = 0;
@@ -160,6 +162,19 @@ export function createAssistantChat() {
         }
       };
     })(),
+    /** Send a prompt with attached context when idle, or stage quote + draft in the composer when busy or offline. */
+    sendPrompt: async (read: Promise<AskContext>, prompt: string): Promise<'sent' | 'staged'> => {
+      const [quote] = await Promise.all([read, sync()]);
+      if (!state.connected || state.activeStreamId || chat.status === 'submitted' || chat.status === 'streaming') {
+        set({ quote, draft: prompt });
+        return 'staged';
+      }
+      set({ quote: undefined, draft: undefined });
+      const sent = chat.sendMessage({ text: prompt, metadata: { custom: { quote } } });
+      set({}); // notify listeners once the optimistic user message is queued
+      void sent.catch(() => {});
+      return 'sent';
+    },
     /** Stops the running turn, for every page following it (POST stop; a page that leaves only detaches). */
     stop: () => fetch('api/assistant/stop', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ streamId: state.activeStreamId }) }),
   };

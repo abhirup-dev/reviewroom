@@ -67,6 +67,7 @@ async function boot(root: HTMLElement, bundle: WalkthroughBundle) {
     resolveCode: async (ref) => resolve(parseRef(ref)),
     codeOptions: { readOnly: true },
     openLink: (ref) => void open(ref),
+    hasReport: false,
     splitKey: key + ':split',
     position: null,
   });

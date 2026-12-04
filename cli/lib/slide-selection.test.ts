@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { Walkthrough } from '../../src/slides/model.shared.ts';
-import { selectSlides } from './slide-selection.ts';
+import { selectSlides, selectionLinks } from './slide-selection.ts';
 
 const w: Walkthrough = {
   version: 1, title: 'Selection', chapters: [
@@ -28,4 +28,17 @@ test('conflicting, unknown or malformed selectors fail rather than falling back 
   expect(() => selectSlides(w, { chapter: 'after', slide: 'after/s1' })).toThrow('mutually exclusive');
   expect(() => selectSlides(w, { chapter: 'After' })).toThrow('chapters: before, after');
   for (const slide of ['s1', 'after', 'after/s1/extra', 'after/missing', '1/1', 'rr:doc/after']) expect(() => selectSlides(w, { slide })).toThrow('slides: before/s1');
+});
+
+test('selectionLinks includes covered refs on selected slides', () => {
+  const withCovered: Walkthrough = {
+    ...w,
+    chapters: w.chapters.map((c) => c.id === 'after' ? {
+      ...c,
+      steps: c.steps.map((s) => s.id === 's1' ? { ...s, covered: [{ label: 'Prior step', ref: 'rr:tour/before/s1' }, { label: 'Doc', ref: 'rr:doc/details' }] } : s),
+    } : c),
+  };
+  const links = selectionLinks(withCovered, selectSlides(withCovered, { slide: 'after/s1' }));
+  expect(links.get('rr:tour/before/s1')).toEqual(['after/s1']);
+  expect(links.get('rr:doc/details')).toEqual(['after/s1']);
 });

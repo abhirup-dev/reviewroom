@@ -75,7 +75,20 @@ export interface AppEvents extends Record<string, unknown> {
   'open-thread': { id: string; focusComposer?: boolean };
   'compose-thread': { anchor: Anchor; quote?: string; to?: 'agent' | 'github' };
   /** ask the assistant (when the server runs one) about a code range or walkthrough block, with its text if known */
-  'ask-assistant': { anchor: Extract<Anchor, { kind: 'code' | 'doc' }>; quote?: string };
+  'ask-assistant': {
+    anchor: Extract<Anchor, { kind: 'code' | 'doc' | 'tour' }>;
+    quote?: string;
+    draft?: string;
+    send?: boolean;
+    onResult?: (outcome: 'sent' | 'staged') => void;
+  };
+  'assistant-clear-draft': undefined;
+  'assistant-state': {
+    messages: readonly { role: string; text: string; ref?: string }[];
+    activeStreamId: string | null;
+    draft?: string;
+    quoteRef?: string;
+  };
   selection: Selection;
   /** the report came again in place (takeReport, src/review/walkthrough.ts): what reads it reads it again */
   'doc-ready': HTMLElement;

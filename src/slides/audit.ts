@@ -64,11 +64,13 @@ function chunk(el: Element | undefined, pane: HTMLElement, ref: string, lines: n
 }
 
 /** Measure the step on screen. `shown`: what the pane shows (paneMachine's context). */
-export function measure(els: { left: HTMLElement; lead: HTMLElement; text: HTMLElement; pane: HTMLElement }, shown: PaneShown | null, stripped: StepAudit['stripped'], settled: boolean): StepAudit {
-  const { left, lead, text, pane } = els;
+export function measure(els: { left: HTMLElement; lead: HTMLElement; text: HTMLElement; context?: HTMLElement; pane: HTMLElement }, shown: PaneShown | null, stripped: StepAudit['stripped'], settled: boolean): StepAudit {
+  const { left, lead, text, context, pane } = els;
   // the room the prose (lead and text) can take: the narration less what sits above and below it (padding, the short
-  // layout's spacer, the divider, the slide's ref chips, the actions)
+  // layout's spacer, the divider, the slide's ref chips, the actions). The collapsible context footer is reported
+  // separately (`context`) so slide-lint can decide whether to count it toward overflow/sparse fit budgets.
   const leadH = lead.hidden ? 0 : lead.offsetHeight;
+  const contextH = context && !context.hidden ? context.offsetHeight + (parseFloat(getComputedStyle(context).marginTop) || 0) : 0;
   const above = text.getBoundingClientRect().top - left.getBoundingClientRect().top + left.scrollTop - leadH;
   const below = parseFloat(getComputedStyle(left).paddingBottom) + (text.parentElement!.offsetHeight - text.offsetHeight) + (left.querySelector<HTMLElement>(':scope > .rr-tour__actions')?.offsetHeight ?? 0);
   const slots = shown?.kind === 'refs' ? shown.slots : [];
@@ -78,7 +80,7 @@ export function measure(els: { left: HTMLElement; lead: HTMLElement; text: HTMLE
     ...[...left.querySelectorAll('pre, table, svg, img')].filter(wider).map((e) => e.tagName.toLowerCase()),
   ];
   return {
-    left: { visible: left.clientHeight, content: left.scrollHeight, lead: leadH, used: leadH + text.offsetHeight, room: Math.max(0, left.clientHeight - above - below) },
+    left: { visible: left.clientHeight, content: left.scrollHeight, lead: leadH, used: leadH + text.offsetHeight, room: Math.max(0, left.clientHeight - above - below), context: contextH },
     chunks: slots.map((s, i) => chunk(pane.children[i], pane, s.ref, s.code?.start ? (s.code.end ?? s.code.start) - s.code.start + 1 : 0)),
     wide: [...new Set(wide)],
     stripped,

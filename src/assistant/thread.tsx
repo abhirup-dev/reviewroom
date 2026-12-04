@@ -162,12 +162,17 @@ function View({ service, host, readOnly, extra }: { service: AssistantChat; host
   const runtime = useAISDKRuntime(useChat({ chat: service.chat }));
   const tail = useTail(readOnly);
   const stop = state.activeStreamId && <button type="button" className="rr-btn" title="Stop Claude's current turn" disabled={!state.connected} onClick={() => void service.stop().catch(console.error)}>Stop</button>;
-  // the composer takes what the store holds for it: the context asked about, a refused question's text
+  // the composer takes what the store holds for it: the context asked about, a refused or staged question's text
   useEffect(() => {
     if (readOnly || (!state.quote && state.draft === undefined)) return;
-    if (state.quote) runtime.thread.composer.setQuote(state.quote);
-    if (state.draft !== undefined) runtime.thread.composer.setText(state.draft);
-    service.take(state.quote ? 'quote' : 'draft');
+    if (state.quote) {
+      runtime.thread.composer.setQuote(state.quote);
+      service.take('quote');
+    }
+    if (state.draft !== undefined) {
+      runtime.thread.composer.setText(state.draft);
+      service.take('draft');
+    }
     host.querySelector('textarea')?.focus();
   }, [runtime, service, host, readOnly, state.quote, state.draft]);
   return (

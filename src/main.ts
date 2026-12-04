@@ -40,6 +40,7 @@ import { mountHoverCards, mountPalette, mountSelectionRelease } from './review/o
 import { mountToasts } from './kernel/toasts';
 import { mountTooltips, tip } from './kernel/tooltip';
 import { codeAt, mountWalkthrough, renderWalkthroughPreview } from './slides/player';
+import { findAssistantPrereq, formatPrereqPrompt, type AssistantPromptState } from './slides/prerequisites.shared';
 import { renderPreview, registerPreviewExtensions } from './review/previews';
 import { provideFocusCode } from './review/focus';
 import { openInNewPanel } from './review/code';
@@ -223,6 +224,8 @@ export async function boot(root: HTMLElement | null = document.querySelector('rr
   mountHoverCards(app);
   mountThreadPopup(app);
   mountGeneration(app); // first: the headers, the player and the report read where it stands
+  let assistantState: AssistantPromptState | null = null;
+  app.onDispose(app.bus.on('assistant-state', (s) => { assistantState = s; }));
   const tour = mountWalkthrough(app, {
     formFactory: ui.player,
     resolveCode: (ref) => codeAt(app, ref),
@@ -232,6 +235,33 @@ export async function boot(root: HTMLElement | null = document.querySelector('rr
       compose: (anchor) => app.compose(anchor),
       onSlide: (chapter, step) => app.state.threads.flatMap((t) => t.status === 'open' && t.anchor.kind === 'tour' && t.anchor.chapter === chapter && t.anchor.step === step ? [t.id] : []),
       open: (id) => app.bus.emit('open-thread', { id }),
+    },
+    prerequisites: {
+      available: () => !!app.commands.get('assistant.ask'),
+      state: (chapter, step, question) => findAssistantPrereq(assistantState, chapter, step, question),
+      trigger: (anchor, question, action, { pause }) => {
+        const match = findAssistantPrereq(assistantState, anchor.chapter, anchor.step, question);
+        if (match?.action === action) {
+          if (match.status === 'staged') {
+            app.bus.emit('assistant-clear-draft', undefined);
+            return;
+          }
+          pause();
+          app.commands.run('assistant.open');
+          return;
+        }
+        app.bus.emit('ask-assistant', {
+          anchor,
+          quote: question,
+          draft: formatPrereqPrompt(question, action),
+          send: true,
+          onResult: (outcome) => {
+            if (outcome === 'sent') pause();
+            else app.toast('Assistant is busy - prompt staged in Claude panel', 'info', { label: 'Open Claude', run: () => { pause(); app.commands.run('assistant.open'); } });
+          },
+        });
+      },
+      subscribe: (repaint) => app.bus.on('assistant-state', repaint),
     },
   });
   ui.mountSurface(app, dockHost, { lastLayout });

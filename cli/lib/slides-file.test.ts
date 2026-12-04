@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { pickBlock } from './slides-file.ts';
+import { locate, pickBlock, tourText } from './slides-file.ts';
+import { checkLinks, problems } from './links.ts';
 import { ownMarked } from './github.ts';
 import { publishBody } from '../commands/walkthrough.ts';
 import type { Walkthrough } from '../../src/slides/model.shared.ts';
@@ -23,4 +24,37 @@ test('publish: the viewer\'s own marked comment is the one updated; oversize is 
   const w: Walkthrough = { version: 1, title: 'T', chapters: [{ id: 'a', title: 'A', steps: [{ id: 's', text: 'x' }] }] };
   expect(publishBody(w, 7)).toContain('reviewroom pr 7');
   expect(() => publishBody({ ...w, title: 'x'.repeat(70_000) })).toThrow(/at most 65536/);
+});
+
+test('covered refs are checked and located in the walkthrough', () => {
+  const w: Walkthrough = {
+    version: 1,
+    title: 'T',
+    chapters: [
+      {
+        id: 'intro',
+        title: 'Intro',
+        steps: [
+          { id: 's1', text: '<p>Base</p>' },
+          {
+            id: 's2',
+            text: '<p>Follow-up</p>',
+            covered: [
+              { label: 'Base concept', ref: 'rr:tour/intro/s1' },
+              { label: 'Missing slide', ref: 'rr:tour/intro/s9' },
+              { label: 'Report section', ref: 'rr:doc/present' },
+              { label: 'Missing section', ref: 'rr:doc/absent' },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const prov = { head: 'h', base: 'b', read: () => null, search: () => [] };
+  const { results } = checkLinks('<section id="present"><h2>Present</h2></section>', prov, {}, tourText(w), w);
+  const bad = locate(problems(results), w);
+  expect(bad).toEqual([
+    expect.objectContaining({ ref: 'rr:tour/intro/s9', status: 'broken', where: ['intro/s2'] }),
+    expect.objectContaining({ ref: 'rr:doc/absent', status: 'broken', where: ['intro/s2'] }),
+  ]);
 });

@@ -23,9 +23,16 @@ test('the excerpt is the selected lines, capped', () => {
   expect(excerptLines(Array.from({ length: 100 }, (_, i) => i + 1).join('\n'), 1, 100).split('\n')).toHaveLength(40);
 });
 
-test('only a code or walkthrough link with a brief excerpt is accepted', () => {
+test('a walkthrough slide anchor formats as rr:tour/<chapter>/<step> and is accepted by AskContext', () => {
+  const ref = askRef({ kind: 'tour', chapter: 'enforce', step: 's1' }, all);
+  expect(ref).toBe('rr:tour/enforce/s1');
+  expect(AskContext.safeParse({ text: 'How does auth attach the plan?', messageId: '', ref, label: 'Walkthrough · Enforce · slide 1' }).success).toBe(true);
+});
+
+test('only a code, report or walkthrough link with a brief excerpt is accepted', () => {
   const ok = { text: 'x', messageId: '', ref: 'rr:code/a.ts#L1', label: 'a.ts:1' };
   expect(AskContext.safeParse(ok).success).toBe(true);
+  expect(AskContext.safeParse({ ...ok, ref: 'rr:tour/ch1/s1' }).success).toBe(true);
   expect(AskContext.safeParse({ ...ok, ref: 'rr:thread/t1' }).success).toBe(false);
   expect(AskContext.safeParse({ ...ok, ref: 'src/a.ts' }).success).toBe(false);
   expect(AskContext.safeParse({ ...ok, text: 'x'.repeat(MAX_EXCERPT + 1) }).success).toBe(false);

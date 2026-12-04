@@ -26,6 +26,24 @@ const unique = (ids: string[], what: string, ctx: z.RefinementCtx, at: (i: numbe
 const paneRefMessage = 'must be an rr:code/, rr:file/, rr:sym/ or rr:doc/ link (lines #L<start>-<end>, start >= 1, end >= start)';
 const PaneRef = z.string().regex(/^rr:(code|file|sym|doc)\//, paneRefMessage).refine(showable, { message: paneRefMessage, when: (p) => !p.issues.length });
 
+export const MAX_PREREQUISITES = 2;
+export const MAX_COVERED = 3;
+
+const oneLine = (max: number) => nonEmpty.max(max, `must be at most ${max} characters`).regex(/^[^\r\n]*$/, 'must be one line');
+const Prerequisite = oneLine(120);
+const coveredRefMessage = 'must be an rr:tour/<chapter>/<step> or rr:doc/<id> link';
+const coveredRefTarget = (input: string) => {
+  const r = parseRef(input);
+  return (r?.type === 'tour' && !!r.chapter && !!r.step) || (r?.type === 'doc' && !!r.id);
+};
+const CoveredRef = z.string().regex(/^rr:(tour|doc)\//, coveredRefMessage).refine(coveredRefTarget, { message: coveredRefMessage, when: (p) => !p.issues.length });
+
+export const CoveredItem = z.object({
+  label: oneLine(80),
+  ref: CoveredRef,
+});
+export type CoveredItem = z.infer<typeof CoveredItem>;
+
 export const Step = z.object({
   id,
   text: html.min(1, 'must be a non-empty string'),
@@ -37,10 +55,23 @@ export const Step = z.object({
     .array(nonEmpty)
     .optional()
     .describe('Labels of the diagram nodes (a Mermaid node in an <rr-mermaid>) that light up on this step, in the lead or the text. Omitted: nodes whose ref overlaps the code the pane shows; [] lights none'),
+  prerequisites: z
+    .array(Prerequisite)
+    .max(MAX_PREREQUISITES, `at most ${MAX_PREREQUISITES} prerequisites per slide`)
+    .optional()
+    .describe('At most 2 concise single-line questions (starting with How, When, Where, or What) naming pre-existing codebase concepts this slide assumes'),
+  covered: z
+    .array(CoveredItem)
+    .max(MAX_COVERED, `at most ${MAX_COVERED} covered items per slide`)
+    .optional()
+    .describe('At most 3 concepts already explained earlier in the walkthrough (rr:tour/<chapter>/<step>) or in the report (rr:doc/<id>)'),
 });
 
 /** A step's pane links as a list (`ref` may be one link or several). */
 export const stepRefs = (s: Pick<Step, 'ref'>): string[] => (s.ref === undefined ? [] : [s.ref].flat());
+
+/** A step's `covered` link targets as a list. */
+export const coveredRefs = (s: Pick<Step, 'covered'>): string[] => (s.covered ?? []).map((c) => c.ref);
 
 // the same code: one file at one revision, lines overlapping (a link without lines covers the file)
 const overlaps = (a: Ref | null, b: Ref | null): boolean => {
@@ -161,10 +192,11 @@ export type ChunkAudit = z.infer<typeof ChunkAudit>;
 /** Prose captures keep the normal split but do not resolve or render the right-hand code pane. */
 export type SlideAuditOptions = { proseOnly?: boolean };
 export const StepAudit = z.object({
-  /** Narration visible/full heights, chapter lead height, the height its prose (lead and slide text) takes and the
-   *  room the prose has (the narration less its padding, spacer, divider, ref chips and actions), in CSS pixels.
+  /** Narration visible/full heights, chapter lead height, the height its prose (lead and slide text) takes, the
+   *  room the prose has (the narration less its padding, spacer, divider, ref chips, context footer and actions),
+   *  and the collapsible context footer height (prerequisites/covered), in CSS pixels.
    *  `used` below `room` is empty space (scrollHeight never reports less than the box). */
-  left: z.object({ visible: size, content: size, lead: size, used: size, room: size }),
+  left: z.object({ visible: size, content: size, lead: size, used: size, room: size, context: size.optional() }),
   chunks: z.array(ChunkAudit),
   wide: z.array(z.string()),
   stripped: z.object({ lead: z.array(z.string()), text: z.array(z.string()) }),

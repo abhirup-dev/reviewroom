@@ -361,7 +361,7 @@ a shape from its longest slide (`src/slides/fit.ts`), so nothing moves between i
 read at the lede size (`text-xl`) a third of the way down beside a 28% narration, long ones (over 150 words) get 50%,
 the rest 36%. Narrow code widens it, up to half: the code keeps only the room the chapter's longest changed line needs
 (`codeWidth`, never less than the file band). A dragged width wins. The chapter title wraps under its arrows and
-position. Long titles use the 19px headline and wrap in balanced lines. Ref chips wrap and the bottom bar is ticks only.
+position. Long titles use the 19px headline and wrap in balanced lines. Ref chips wrap and the bottom bar is ticks only. Slides with `prerequisites` or `covered` links show a quiet collapsible footer below the prose (`surface-doc-2`, hairline borders, square `2px` corners, Margin Orange `--rr-comment` / `--rr-comment-soft` for queued agent actions) and a lightweight `← Return` crumb at the top of the narration after jumping to a `Covered` target.
 The player stops growing at `tour-width` and sits centred,
 so a wide screen keeps a laptop's proportions. The code is centred, whatever the narration does (`placement.ts`): the
 slide's change (its lines and the change blocks they touch, or its lines alone when that is taller than the pane) sits

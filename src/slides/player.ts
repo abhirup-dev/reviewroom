@@ -21,6 +21,8 @@ import { createCodePanel, litFor, loadDiffs, type CodePanelOptions, type Fit } f
 import type { ChangeBlock } from '../review/hunks';
 import { codeWidth, fitDiff, foldedHeight, shapeOf, stackSize, viewOf } from './fit';
 import { current, deepLink, target, decodeWalkthrough, edgeBetween, inFocus, stepRefs, type SlideAuditOptions, type StepAudit, type Walkthrough } from './model.shared';
+import { createSlideContext } from './context';
+import type { PrereqAction, PrereqMatch } from './prerequisites.shared';
 import { measure, settle } from './audit';
 import { parseRef, type Ref } from '../kernel/refs/refs.shared';
 
@@ -94,13 +96,23 @@ type ThreadControls = {
   onSlide: (chapter: string, step: string) => string[];
   open: (id: string) => void;
 };
+/** Pluggable handler for 1-click slide prerequisite actions (built-in assistant now; extensible to external agents later). */
+export type PrereqControls = {
+  available: () => boolean;
+  state: (chapter: string, step: string, question: string) => PrereqMatch | null;
+  trigger: (anchor: SlideAnchor, question: string, action: PrereqAction, helpers: { pause: () => void }) => void;
+  subscribe?: (repaint: () => void) => () => void;
+};
 type Position = { chapter?: string; step?: string };
 type PlayerOptions = {
   formFactory?: PlayerFormFactory;
   threads?: ThreadControls;
+  prerequisites?: PrereqControls;
   resolveCode?: (ref: string) => Promise<CodeAt | null>;
   holdCommands?: (playing: () => boolean) => void;
   openLink?: (ref: string) => void;
+  /** False in standalone HTML export, where there is no report to jump to. */
+  hasReport?: boolean;
   codeOptions?: CodePanelOptions;
   /** null leaves location and initial navigation to the embedding form. */
   position?: { read: () => Position | null; write: (at: Position | null) => void } | null;
@@ -335,11 +347,40 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     const { chapter, step } = current(ctx());
     return { kind: 'tour' as const, chapter: chapter.id, step: step.id };
   };
+  const prereqs = opts.prerequisites;
+  const slideContext = createSlideContext({
+    docLabel: (id) => app.docTitle(id) ?? app.describeDoc(id),
+    hasReport: opts.hasReport !== false,
+    jumpSlide: (chapter, step) => {
+      const c = ctx();
+      if (c.doc) {
+        const cur = current(c);
+        slideContext.pushReturn({ chapter: cur.chapter.id, step: cur.step.id, chapterIndex: c.chapter, stepIndex: c.step, chapterTitle: cur.chapter.title });
+      }
+      actor.send({ type: 'open', chapter, step });
+    },
+    openDoc: (ref) => {
+      if (!opts.openLink) return;
+      dismiss('pause');
+      opts.openLink(ref);
+    },
+    returnTo: (dest) => actor.send({ type: 'open', chapter: dest.chapter, step: dest.step }),
+    prerequisites: prereqs
+      ? {
+          available: () => prereqs.available(),
+          state: (chapter, step, question) => prereqs.state(chapter, step, question),
+          trigger: (chapter, step, question, action) => prereqs.trigger({ kind: 'tour', chapter, step }, question, action, { pause: () => dismiss('pause') }),
+        }
+      : undefined,
+  });
+  if (prereqs?.subscribe) app.onDispose(prereqs.subscribe(() => slideContext.repaint()));
   // the step's threads go through the usual composer and thread popup (threadMachine), and the feedback round
   const comment = threads && h('button', { class: 'rr-btn rr-btn--small rr-tour__comment', title: 'Comment on this slide: the agent gets it with your comment', onclick: () => threads.compose(anchor()) }, icon('thread', 12), h('span', null, 'Comment'));
   const badge = threads && h('button', { class: 'rr-tour__badge', title: 'Open the thread on this slide' });
   const paintThreads = () => {
-    if (!threads || !badge || !ctx().doc) return;
+    if (!ctx().doc) return;
+    slideContext.repaint();
+    if (!threads || !badge) return;
     const { chapter, step } = anchor();
     const ts = threads.onSlide(chapter, step);
     badge.hidden = !ts.length;
@@ -347,7 +388,7 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     badge.onclick = () => ts[0] && threads.open(ts[0]);
     progress.querySelectorAll<HTMLElement>('.rr-tour__tick').forEach((t) => t.classList.toggle('has-threads', threads.onSlide(t.dataset.chapter!, t.dataset.step!).length > 0));
   };
-  const left = h('div', { class: 'rr-tour__left' }, lead, h('div', { class: 'rr-tour__divider-row' }, divider, badge ?? null, leadToggle), stepBox, comment ? h('div', { class: 'rr-tour__actions' }, comment) : null);
+  const left = h('div', { class: 'rr-tour__left' }, slideContext.returnBar, lead, h('div', { class: 'rr-tour__divider-row' }, divider, badge ?? null, leadToggle), stepBox, slideContext.contextEl, comment ? h('div', { class: 'rr-tour__actions' }, comment) : null);
   // the boundary between the narration and the code drags to resize (side by side only: CSS hides it otherwise); the
   // share of the width is kept per device, a double-click goes back to the default
   const splitKey = opts.splitKey ?? 'reviewroom:tour-split';
@@ -493,7 +534,10 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     preloading = true;
     const one = () => {
       const next = todo.shift();
-      if (audits || !next || ctx().doc !== d || !actor.getSnapshot().matches('open')) return void (preloading = false);
+      if (disposed || audits || !next || ctx().doc !== d || !actor.getSnapshot().matches('open')) {
+        preloading = false;
+        return;
+      }
       proseFor(next.key, next.html);
       idle(one);
     };
@@ -521,7 +565,11 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     root.dataset.mode = mode; // first: the player can't take focus while hidden
     pill.inert = mode !== 'paused'; // transparent, not hidden: keep it out of the tab order
     if ((mode === 'playing') !== (was === 'playing')) modal(mode === 'playing');
-    if (!s.matches('open')) return void (last = { chapter: -1, step: -1, doc: null });
+    if (!s.matches('open')) {
+      slideContext.clearReturn();
+      last = { chapter: -1, step: -1, doc: null };
+      return;
+    }
     const { chapter, step, doc: d } = s.context;
     const cur = current(s.context);
     const ch = cur.chapter, n = ch.steps.length;
@@ -577,6 +625,7 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
       ...refs.map((ref) => h('button', { class: 'rr-tour__ref', title: refs.length > 1 ? 'Show only this in the code pane' : 'Show this in the code pane', onclick: () => actor.send({ type: 'focus', refs: [ref] }) }, refIcon(parseRef(ref)!), h('span', null, app.label(ref)))),
       ...(refs.length > 1 ? [h('button', { class: 'rr-tour__ref', title: 'Show all of this slide\'s code again', onclick: resetCode }, icon('split', 12), h('span', null, `All ${refs.length}`))] : []),
     );
+    slideContext.paint(d, chapter, step);
     prev.toggleAttribute('disabled', cur.isFirst);
     form.paintNav(cur);
     progress.replaceChildren(
@@ -722,7 +771,7 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
       const settled = (await settle(left)) && !late;
       paintFocus(); // settle may have refreshed and replaced Pele nodes
       const { chapter: ch, step: st } = current(ctx());
-      return measure({ left, lead, text: stepText, pane: layer }, proseAudit ? null : shown, { lead: proseRemoved(ch.lead ?? ''), text: proseRemoved(st.text) }, settled);
+      return measure({ left, lead, text: stepText, context: slideContext.contextEl, pane: layer }, proseAudit ? null : shown, { lead: proseRemoved(ch.lead ?? ''), text: proseRemoved(st.text) }, settled);
     } finally {
       audits--;
       proseAudit = priorProse;

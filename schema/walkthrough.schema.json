@@ -71,6 +71,41 @@
                     "type": "string",
                     "minLength": 1
                   }
+                },
+                "prerequisites": {
+                  "description": "At most 2 concise single-line questions (starting with How, When, Where, or What) naming pre-existing codebase concepts this slide assumes",
+                  "maxItems": 2,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "pattern": "^[^\\r\\n]*$"
+                  }
+                },
+                "covered": {
+                  "description": "At most 3 concepts already explained earlier in the walkthrough (rr:tour/<chapter>/<step>) or in the report (rr:doc/<id>)",
+                  "maxItems": 3,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80,
+                        "pattern": "^[^\\r\\n]*$"
+                      },
+                      "ref": {
+                        "type": "string",
+                        "pattern": "^rr:(tour|doc)\\/"
+                      }
+                    },
+                    "required": [
+                      "label",
+                      "ref"
+                    ]
+                  }
                 }
               },
               "required": [

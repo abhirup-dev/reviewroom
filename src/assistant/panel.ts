@@ -6,11 +6,21 @@ import { errorText } from '../kernel/errors.shared';
 import { stageOf } from '../kernel/state/progress.shared';
 import { addPanelAt, definePanel, showPanel } from '../kernel/dock';
 import type { ReviewApp } from '../app';
-import { askRef, excerptLines, type AskContext } from './context.shared';
+import { AskMetadata, askRef, excerptLines, type AskContext } from './context.shared';
 import type { AssistantChat } from './chat';
 
 const PANEL = { id: 'assistant', component: 'assistant', title: 'Claude', params: {} };
 const open = (app: ReviewApp) => showPanel(app, PANEL.id) || addPanelAt(app, PANEL, 'right');
+
+const snapshotOf = (c: AssistantChat) => {
+  const s = c.getState();
+  const messages = c.chat.messages.map((m) => ({
+    role: m.role,
+    text: m.parts.map((p) => (p.type === 'text' ? p.text : '')).join(''),
+    ref: AskMetadata.safeParse(m.metadata).data?.custom?.quote?.ref,
+  }));
+  return { messages, activeStreamId: s.activeStreamId, draft: s.draft, quoteRef: s.quote?.ref };
+};
 
 /** Registers the panel and its commands; returns how generation's loading screen shows the same conversation
  *  (read-only), so composition hands it over. */
@@ -19,12 +29,15 @@ export function registerAssistant(app: ReviewApp) {
   let chat: Promise<AssistantChat> | undefined;
   const service = () => (chat ??= import('./chat').then((m) => {
     const c = m.createAssistantChat();
-    void c.sync();
+    const emit = () => app.bus.emit('assistant-state', snapshotOf(c));
+    app.onDispose(c.subscribe(emit));
+    void c.sync().then(emit);
     return c;
   }));
   // it follows what the server does (a turn started, ended or paused, wherever) and the page's connection to it
   app.onDispose(app.bus.on('assistant-turn', () => void chat?.then((c) => c.sync())));
   app.onDispose(app.bus.on('connection', (c) => void chat?.then((chat) => chat.connected(c))));
+  app.onDispose(app.bus.on('assistant-clear-draft', () => void chat?.then((c) => c.clearDraft())));
   /** A view of the conversation in `host`; returns the unmount. */
   const view = (host: HTMLElement, readOnly: boolean, extra?: HTMLElement) => {
     let unmount: (() => void) | undefined, gone = false;
@@ -52,15 +65,28 @@ export function registerAssistant(app: ReviewApp) {
       return { element, dispose: () => { offGen(); unmount(); } };
     },
   }));
-  app.onDispose(app.bus.on('ask-assistant', ({ anchor, quote }) => {
+  app.onDispose(app.bus.on('ask-assistant', ({ anchor, quote, draft, send, onResult }) => {
     // fixed now: navigating afterwards doesn't change what was attached
     const ref = askRef(anchor, app.range);
     const rev = anchor.kind === 'code' ? app.range[anchor.rev] : '';
     const label = app.label(ref);
     const read = (async (): Promise<AskContext> => {
-      const text = anchor.kind === 'doc' ? excerptLines(anchor.quote?.exact ?? quote ?? '', 1, 40) : excerptLines((await app.services.code.read(anchor.path, rev)) ?? '', anchor.start, anchor.end);
+      const text = anchor.kind === 'code'
+        ? excerptLines((await app.services.code.read(anchor.path, rev)) ?? '', anchor.start, anchor.end)
+        : excerptLines((anchor.kind === 'doc' ? anchor.quote?.exact : undefined) ?? quote ?? '', 1, 40);
       return { text, messageId: '', ref, label };
     })();
+    if (send && draft) {
+      void service()
+        .then((c) => c.sendPrompt(read, draft))
+        .then((outcome) => {
+          if (outcome === 'sent') open(app);
+          if (onResult) onResult(outcome);
+          else if (outcome === 'staged') app.toast('Assistant is busy - prompt staged in Claude panel', 'info', { label: 'Open Claude', run: () => open(app) });
+        })
+        .catch(() => app.toast('Could not send that request to the assistant. Try again.', 'error'));
+      return;
+    }
     open(app);
     void service().then((c) => c.ask(read)).catch(() => app.toast('Could not attach that selection. Try again.', 'error'));
   }));

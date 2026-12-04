@@ -45,6 +45,18 @@ question waits: "<a href="rr:tour/convergence/s1">chapter 3</a> shows why this c
 as subject, verbs that move data or control (reads, writes, calls, guards, drops), not "updates",
 "refactors", "improves". Introduce a file by its role, then its name, once.
 
+**Prerequisites and covered concepts.** Never stuff "Prerequisite:" or "Covered:" callouts into
+`step.text` HTML — use the step's first-class optional fields instead:
+
+- `prerequisites`: at most 2 concise single-line questions starting with **How**, **When**,
+  **Where**, or **What** (ending with `?`), naming pre-existing codebase concepts this slide
+  silently assumes (for example, `"How does the request pipeline authenticate callers?"`). The
+  player renders each as a quiet 1-click prompt with **Ask agent** (explain and add to the report)
+  and **Add to walkthrough** (weave into the walkthrough). Omit when the slide stands on its own.
+- `covered`: at most 3 `{ "label": "…", "ref": "rr:tour/<chapter>/<step>" | "rr:doc/<id>" }`
+  links pointing to concepts this slide builds on that were already explained earlier in the
+  walkthrough or in the report. Each renders as a clickable jump link with a `← Return` crumb.
+
 **Dependency files never get a slide.** `go.mod`, `go.sum`, `package.json`, lockfiles, `requirements.txt`,
 `pyproject.toml`, `Cargo.toml`, `pom.xml` and their kin are not part of the story: don't point a `ref` at
 them or give them a chapter. A thread that needs a new library says so in a sentence on the slide that

@@ -1,0 +1,34 @@
+import { expect, test } from 'bun:test';
+import { findAssistantPrereq, formatPrereqPrompt, parsePrereqPrompt, type AssistantPromptState } from './prerequisites.shared';
+
+test('formatPrereqPrompt and parsePrereqPrompt round-trip both targets and ignore ordinary prompts', () => {
+  const q = 'How does authentication resolve the caller plan?';
+  const reportBody = formatPrereqPrompt(q, 'report');
+  const tourBody = formatPrereqPrompt(q, 'walkthrough');
+  expect(reportBody).toContain('report.html');
+  expect(tourBody).toContain('walkthrough.json');
+  expect(parsePrereqPrompt(reportBody)).toEqual({ action: 'report', question: q });
+  expect(parsePrereqPrompt(tourBody)).toEqual({ action: 'walkthrough', question: q });
+  expect(parsePrereqPrompt('Regular question about this slide.')).toBeNull();
+});
+
+test('findAssistantPrereq matches staged drafts first, then sent user messages for the exact slide anchor', () => {
+  const q = 'When does the cache invalidate entries?';
+  const sent: AssistantPromptState = {
+    messages: [
+      { role: 'user', text: formatPrereqPrompt(q, 'report'), ref: 'rr:tour/enforce/s1' },
+      { role: 'assistant', text: 'Explained in rr:doc/cache.' },
+    ],
+  };
+  expect(findAssistantPrereq(sent, 'enforce', 's1', q)).toEqual({ action: 'report', status: 'sent' });
+  expect(findAssistantPrereq(sent, 'enforce', 's2', q)).toBeNull();
+
+  // Staged draft in composer takes precedence while busy and can switch action cleanly.
+  const staged: AssistantPromptState = {
+    ...sent,
+    quoteRef: 'rr:tour/enforce/s1',
+    draft: formatPrereqPrompt(q, 'walkthrough'),
+  };
+  expect(findAssistantPrereq(staged, 'enforce', 's1', q)).toEqual({ action: 'walkthrough', status: 'staged' });
+  expect(findAssistantPrereq(null, 'enforce', 's1', q)).toBeNull();
+});

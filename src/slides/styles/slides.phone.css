@@ -312,6 +312,37 @@
 [data-form='phone'] .rr-tour__actions {
   display: none;
 }
+[data-form='phone'] .rr-tour__return {
+  margin-bottom: var(--rr-space-8);
+  border-radius: var(--rr-shape-s);
+}
+[data-form='phone'] .rr-tour__return-btn {
+  min-height: var(--rr-control-lg);
+  font-size: var(--rr-text-sm);
+}
+[data-form='phone'] .rr-tour__context {
+  margin-top: var(--rr-space-12);
+  padding-top: var(--rr-space-10);
+}
+[data-form='phone'] .rr-tour__prereq {
+  border-radius: var(--rr-shape-s);
+}
+[data-form='phone'] .rr-tour__prereq-q {
+  padding: var(--rr-space-8) var(--rr-space-10);
+  font-size: var(--rr-text-md);
+}
+[data-form='phone'] .rr-tour__prereq-btn {
+  height: var(--rr-control-lg);
+  padding: 0 var(--rr-space-12);
+  border-radius: var(--rr-shape-s);
+  font-size: var(--rr-text-sm);
+}
+[data-form='phone'] .rr-tour__covered-btn {
+  min-height: var(--rr-control-lg);
+  padding: var(--rr-space-6) var(--rr-space-8);
+  border-radius: var(--rr-shape-s);
+  font-size: var(--rr-text-md);
+}
 /* the progress: a thin row over the code at the screen's foot, under the floating toolbar; shown, not
    a control (4px targets) */
 [data-form='phone'] .rr-tour__progress {
