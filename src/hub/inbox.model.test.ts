@@ -1,35 +1,9 @@
 import { expect, test } from 'bun:test';
 import type { InboxRow, TrackedPr, TrackerConfig } from './tracker.shared';
+import { ago, NOW, trackedPr } from './tracker.fixtures.shared';
 import { filterRows, githubSearch, groupKey, idleDays, jobSteps, openRoute, railRepos, railTeams, tileSub, type InboxFilter } from './inbox.model';
 
-const NOW = Date.parse('2026-12-05T12:00:00Z');
-const DAY = 86_400_000;
-const ago = (days: number) => new Date(NOW - days * DAY).toISOString();
-
-const pr = (n: number, over: Partial<TrackedPr> = {}): TrackedPr => ({
-  url: `https://github.com/acme/api/pull/${n}`,
-  repo: 'acme/api',
-  number: n,
-  title: `PR ${n}`,
-  author: { login: 'ana', avatarUrl: null },
-  isDraft: false,
-  createdAt: ago(1),
-  updatedAt: ago(0.5),
-  baseRef: 'main',
-  headRef: `b${n}`,
-  headOid: 'x',
-  additions: 1,
-  deletions: 1,
-  changedFiles: 1,
-  reviewDecision: null,
-  approvals: 0,
-  reviews: 0,
-  checks: { state: 'success', passed: 1, failed: 0, pending: 0 },
-  requested: { users: [], teams: [] },
-  myReviewOid: null,
-  ...over,
-});
-const row = (n: number, over: Partial<InboxRow> = {}, p: Partial<TrackedPr> = {}): InboxRow => ({ pr: pr(n, p), buckets: ['mine-to-review'], tracking: [{ kind: 'me' }], review: null, ...over });
+const row = (n: number, over: Partial<InboxRow> = {}, p: Partial<TrackedPr> = {}): InboxRow => ({ pr: trackedPr(n, p), buckets: ['mine-to-review'], tracking: [{ kind: 'me' }], review: null, ...over });
 const teamTracking = (team: string, name = team.split('/')[1]) => ({ kind: 'team' as const, team, name });
 const config = (over: Partial<TrackerConfig> = {}): TrackerConfig => ({ host: 'github.com', teams: [], repos: [], ...over });
 const filter = (over: Partial<InboxFilter> = {}): InboxFilter => ({ bucket: 'mine-to-review', ready: true, drafts: false, failing: false, team: null, repos: [], ...over });

@@ -2,21 +2,17 @@ import { describe, expect, test } from 'bun:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { TrackedPr, TrackerConfig as Config } from '../../../src/hub/tracker.shared.ts';
+import type { TrackerConfig as Config } from '../../../src/hub/tracker.shared.ts';
 import { TrackerConfig } from './schema.ts';
 import { classify } from './classify.ts';
-import { fetchAll, toTrackedPr, type Fetched, type GitHubApi } from './fetch.ts';
+import { trackedPr } from '../../../src/hub/tracker.fixtures.shared.ts';
+import { fetchAll, toTrackedPr, type Fetched } from './fetch.ts';
+import { fakeGitHub } from './testing.ts';
 import { ConfigConflict, readConfig, writeConfig } from './files.ts';
 import { hasReadOrg, parseSso, readIdentity } from './identity.ts';
 import { REPO_BATCH, REPO_PR_CAP, REPO_PRS, repoDocuments, SEARCH_CHARS, searchDocument, searches } from './queries.ts';
 
 const config = (o: Partial<Config> = {}) => TrackerConfig.parse(o);
-const pr = (n: number, o: Partial<TrackedPr> = {}): TrackedPr => ({
-  url: `https://github.com/acme/api/pull/${n}`, repo: 'acme/api', number: n, title: `PR ${n}`, author: { login: 'bob', avatarUrl: null },
-  isDraft: false, createdAt: '2026-12-01T00:00:00Z', updatedAt: `2026-12-0${n}T00:00:00Z`, baseRef: 'main', headRef: `b${n}`, headOid: `head${n}`,
-  additions: 1, deletions: 1, changedFiles: 1, reviewDecision: null, approvals: 0, reviews: 0, checks: { state: 'none', passed: 0, failed: 0, pending: 0 },
-  requested: { users: [], teams: [] }, myReviewOid: null, ...o,
-});
 const fetched = (o: Partial<Fetched>): Fetched => ({ viewer: 'me', searches: new Map(), repos: new Map(), errors: [], ...o });
 
 describe('queries', () => {
@@ -59,8 +55,7 @@ describe('fetch', () => {
 
   test('one request per search; a failing one (partial data, or a GitHub 502) keeps the others', async () => {
     const seen: string[] = [];
-    const gh: GitHubApi = {
-      request: async () => ({ data: null, headers: {} }),
+    const gh = fakeGitHub({
       graphql: async (query) => {
         const alias = /(s_\w+): search/.exec(query)![1];
         seen.push(alias);
@@ -73,7 +68,7 @@ describe('fetch', () => {
         if (alias === 's_authored') throw Object.assign(new Error('<html>502 Bad Gateway</html>'), { status: 502 });
         return { viewer: { login: 'me' }, [alias]: { issueCount: 1, nodes: [node(1)] } } as never;
       },
-    };
+    });
     const f = await fetchAll(gh, searches(['acme/api']), []);
     expect(seen).toEqual(['s_mine', 's_returned', 's_authored']);
     expect(f.viewer).toBe('me');
@@ -90,13 +85,12 @@ describe('fetch', () => {
       const nodes = Array.from({ length: Math.min(REPO_PRS, total - from) }, (_, i) => node(from + i));
       return { totalCount: total, pageInfo: { hasNextPage: from + nodes.length < total, endCursor: String(from + nodes.length) }, nodes };
     };
-    const gh: GitHubApi = {
-      request: async () => ({ data: null, headers: {} }),
+    const gh = fakeGitHub({
       graphql: async (_query, vars) =>
         (vars && 'o0' in vars
           ? { r0: { pullRequests: page(Number(vars.cursor ?? 0)) } }
           : { viewer: { login: 'me' }, s_mine: { issueCount: 140, nodes: [node(1)] } }) as never,
-    };
+    });
     const f = await fetchAll(gh, searches(['acme/api']).filter((s) => s.alias === 's_mine'), ['acme/api']);
     expect(f.repos.get('acme/api')).toHaveLength(REPO_PR_CAP);
     expect(f.errors).toEqual([
@@ -108,12 +102,12 @@ describe('fetch', () => {
 
 describe('classify', () => {
   test('direct vs team requests, returned only after a push, tracked show filters, untracked repos', () => {
-    const direct = pr(1, { requested: { users: ['me'], teams: [] } });
-    const team = pr(2, { requested: { users: [], teams: [{ slug: 'acme/feed', name: 'Feed' }] } });
-    const reviewedNoPush = pr(3, { myReviewOid: 'head3' });
-    const reviewedPushed = pr(4, { myReviewOid: 'old' });
-    const other = pr(5);
-    const untracked = pr(7, { repo: 'acme/web', url: 'https://github.com/acme/web/pull/7', requested: { users: ['me'], teams: [] } });
+    const direct = trackedPr(1, { requested: { users: ['me'], teams: [] } });
+    const team = trackedPr(2, { requested: { users: [], teams: [{ slug: 'acme/feed', name: 'Feed' }] } });
+    const reviewedNoPush = trackedPr(3, { myReviewOid: 'head3' });
+    const reviewedPushed = trackedPr(4, { myReviewOid: 'old' });
+    const other = trackedPr(5);
+    const untracked = trackedPr(7, { repo: 'acme/web', url: 'https://github.com/acme/web/pull/7', requested: { users: ['me'], teams: [] } });
     const { rows, totals } = classify({
       fetched: fetched({
         searches: new Map([
@@ -135,9 +129,9 @@ describe('classify', () => {
   });
 
   test("a repo's PRs the searches missed still land in my buckets: asked of me or my team's parent, mine, returned", () => {
-    const asked = pr(1, { requested: { users: [], teams: [{ slug: 'acme/infra', name: 'Infra' }] } });
-    const mine = pr(2, { author: { login: 'Me', avatarUrl: null } });
-    const back = pr(3, { myReviewOid: 'old' });
+    const asked = trackedPr(1, { requested: { users: [], teams: [{ slug: 'acme/infra', name: 'Infra' }] } });
+    const mine = trackedPr(2, { author: { login: 'Me', avatarUrl: null } });
+    const back = trackedPr(3, { myReviewOid: 'old' });
     const { rows } = classify({
       fetched: fetched({ repos: new Map([['acme/api', [asked, mine, back]]]) }),
       config: config({ repos: [{ repo: 'acme/api', show: 'all' }] }),
@@ -152,8 +146,8 @@ describe('classify', () => {
   });
 
   test('a request GitHub calls mine names a team only when it can tell which', () => {
-    const one = pr(1, { requested: { users: ['someone'], teams: [{ slug: 'acme/infra', name: 'Infra' }] } });
-    const two = pr(2, { requested: { users: [], teams: [{ slug: 'acme/infra', name: 'Infra' }, { slug: 'acme/web', name: 'Web' }] } });
+    const one = trackedPr(1, { requested: { users: ['someone'], teams: [{ slug: 'acme/infra', name: 'Infra' }] } });
+    const two = trackedPr(2, { requested: { users: [], teams: [{ slug: 'acme/infra', name: 'Infra' }, { slug: 'acme/web', name: 'Web' }] } });
     const { rows } = classify({ fetched: fetched({ searches: new Map([['s_mine', [one, two]]]) }), config: config({ repos: [{ repo: 'acme/api', show: 'mine' }] }), teams: [] });
     expect(rows.map((r) => r.tracking)).toEqual([[{ kind: 'via-team' }], [{ kind: 'team', team: 'acme/infra', name: 'Infra' }]]);
   });
@@ -169,14 +163,13 @@ describe('identity', () => {
   });
 
   test('teams with slugs, orgs hidden by SSO named from /user/orgs', async () => {
-    const gh: GitHubApi = {
-      graphql: async () => ({}) as never,
+    const gh = fakeGitHub({
       request: async (route) => {
         if (route === 'GET /user') return { data: { login: 'me' }, headers: { 'x-oauth-scopes': 'repo, read:org' } };
         if (route === 'GET /user/orgs') return { data: [{ login: 'acme', id: 1 }, { login: 'moj', id: 2 }], headers: { 'x-github-sso': 'partial-results; organizations=2' } };
         return { data: [{ slug: 'feed', name: 'Feed Delivery Team', members_count: 14, organization: { login: 'acme' }, parent: { slug: 'platform' } }], headers: {} };
       },
-    };
+    });
     const id = await readIdentity(gh, 'github.com');
     expect(id.login).toBe('me');
     expect(id.teams).toEqual([{ slug: 'acme/feed', name: 'Feed Delivery Team', org: 'acme', members: 14, parent: 'acme/platform' }]);

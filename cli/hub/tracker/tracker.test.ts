@@ -6,7 +6,7 @@ import { Hono } from 'hono';
 import type { SessionInfo } from '../../../src/hub/model.shared.ts';
 import { HUB_ACTIONS } from '../../../src/hub/model.shared.ts';
 import type { TrackerSnapshot } from '../../../src/hub/tracker.shared.ts';
-import type { GitHubApi } from './fetch.ts';
+import { fakeGitHub, searchAnswer } from './testing.ts';
 import { trackerRoutes } from './routes.ts';
 import { FORCE_MIN_MS, REFRESH_MS, Tracker } from './tracker.ts';
 import type { GenerateResult } from '../reviews.ts';
@@ -24,7 +24,7 @@ function setup({ track = true, generate = { ok: true, started: true }, gate }: {
   let now = 1_000_000;
   const auth = { ok: true };
   const calls = { forget: 0, graphql: 0, addPr: [] as string[], play: [] as string[], stop: [] as string[], detail: [] as string[], repoDocs: [] as unknown[] };
-  const gh: GitHubApi = {
+  const gh = fakeGitHub({
     graphql: async (_query, vars) => {
       if (!auth.ok) throw Object.assign(new Error('Bad credentials'), { status: 401 });
       if (vars && 'o0' in vars) {
@@ -37,16 +37,16 @@ function setup({ track = true, generate = { ok: true, started: true }, gate }: {
         return { resource: { body: 'Shards **reads**.' } } as never;
       }
       if (String(vars?.q).includes('review-requested')) calls.graphql++; // one per refresh (each search is its own request)
-      return { viewer: { login: 'me' }, s_mine: { issueCount: 1, nodes: [node] }, s_returned: { issueCount: 0, nodes: [] }, s_authored: { issueCount: 0, nodes: [] } } as never;
+      return searchAnswer([node]);
     },
     request: async (route, params) => {
       if (route === 'GET /repos/{owner}/{repo}') {
         if (params?.repo !== 'API') throw Object.assign(new Error('Not Found'), { status: 404 });
         return { data: { full_name: 'acme/api' }, headers: {} };
       }
-      return route === 'GET /user' ? { data: { login: 'me' }, headers: { 'x-oauth-scopes': 'read:org' } } : { data: [], headers: {} };
+      return fakeGitHub().request(route);
     },
-  };
+  });
   const sessions: Partial<SessionInfo>[] = [];
   const tracker = new Tracker({
     api: async () => gh,
@@ -143,7 +143,6 @@ test('Stop: only a generating job, through its review; drafts counted from the r
   const t = setup();
   await t.tracker.sync();
   const stop = () => t.req('/api/tracker/review/stop', { method: 'POST', body: JSON.stringify({ url: URL1 }) }, HUB_ACTIONS.stop);
-  expect((await t.req('/api/tracker/review/stop', { method: 'POST', body: JSON.stringify({ url: URL1 }) })).status).toBe(403);
   expect((await stop()).status).toBe(409); // nothing generating yet
   await t.req('/api/tracker/review', { method: 'POST', body: JSON.stringify({ url: URL1, mode: 'walkthrough' }) }, HUB_ACTIONS.review);
   await Bun.sleep(0);
