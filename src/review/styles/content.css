@@ -1,7 +1,7 @@
 /* Mermaid diagrams follow the active review theme. */
 rr-mermaid { display: block; min-width: 0; margin: var(--rr-space-12) 0 var(--rr-space-24); --pele-bg: var(--rr-panel); --pele-fg: var(--rr-ink); --pele-muted: var(--rr-muted); --pele-line: var(--rr-ink-2); --pele-surface: var(--rr-panel-2); --pele-surface-alt: var(--rr-panel); --pele-border: var(--rr-line); --pele-accent: var(--rr-accent); --pele-font: var(--rr-font); --pele-font-mono: var(--rr-mono); --pele-radius: var(--rr-radius); }
 .rr-mermaid__diagram { width: 100%; min-width: 0; overflow: hidden; }
-.rr-mermaid__diagram svg { max-width: 100%; height: auto; }
+.rr-mermaid__diagram svg { display: block; max-width: 100%; height: auto; margin-inline: auto; } /* a narrow diagram sits in the middle of a wide panel */
 .rr-mermaid__source { font: var(--rr-text-sm)/1.5 var(--rr-font); margin-top: var(--rr-space-8); color: var(--rr-muted); }
 .rr-mermaid__source summary { cursor: pointer; width: fit-content; }
 .rr-mermaid__source pre { overflow: auto; max-height: 280px; white-space: pre-wrap; font-family: var(--rr-mono); color: var(--rr-ink); }

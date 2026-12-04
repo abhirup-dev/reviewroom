@@ -22,7 +22,7 @@
   color: var(--rr-ink);
 }
 /* the selected row (the open file, the current section): no fill, its name bold and underlined, so it reads apart from
-   hover and the diff washes in either theme */
+   hover in either theme */
 .rr-file-row.is-active,
 .rr-toc-item.is-active {
   color: var(--rr-ink);
@@ -36,13 +36,6 @@
 }
 .rr-file-row.is-deleted .rr-file-row__name {
   text-decoration: line-through;
-}
-/* new and deleted files get a faint wash of the diff colours */
-.rr-file-row.is-added:not(:hover) {
-  background: color-mix(in srgb, var(--rr-add) var(--rr-mix-xs), transparent);
-}
-.rr-file-row.is-deleted:not(:hover) {
-  background: color-mix(in srgb, var(--rr-del) var(--rr-mix-xs), transparent);
 }
 /* tree: file names line up with sibling folder names (past the chevron), and faint guides mark each level */
 .rr-files.is-tree .rr-file-row {

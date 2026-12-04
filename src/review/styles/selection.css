@@ -40,8 +40,9 @@
 ::highlight(rr-thread-hot) {
   background-color: var(--rr-highlight-hot);
 }
+/* a thread on a whole block: a rule down its right edge, on the side of the thread rail where its chip sits */
 .rr-doc [data-rr-anchored] {
-  box-shadow: -10px 0 0 -8px var(--rr-comment);
+  box-shadow: 10px 0 0 -8px var(--rr-comment);
 }
 .rr-doc [data-rr-hot] {
   background: var(--rr-highlight);
