@@ -483,6 +483,7 @@ button.rr-tour__prereq-q {
     flex-wrap: nowrap;
     padding: 0 0 0 var(--rr-space-24);
     background: linear-gradient(90deg, transparent, var(--rr-surface-doc-2) 20%);
+    pointer-events: none;
   }
 }
 .rr-tour__prereq-btn {
@@ -497,6 +498,7 @@ button.rr-tour__prereq-q {
   color: var(--rr-ink-2);
   font: 500 var(--rr-text-xs) var(--rr-font);
   white-space: nowrap;
+  pointer-events: auto;
   cursor: pointer;
 }
 .rr-tour__prereq-btn:hover {
