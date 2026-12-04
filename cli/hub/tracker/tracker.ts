@@ -8,6 +8,7 @@
 //              not the review)
 import type { InboxRow, Identity, PrDetail, PrReview, ReviewJob, ReviewMode, TrackedPr, TrackerConfig, TrackerSnapshot } from '../../../src/hub/tracker.shared.ts';
 import type { SessionInfo } from '../../../src/hub/model.shared.ts';
+import type { GenerateResult } from '../reviews.ts';
 import { readProgress } from '../../lib/progress.ts';
 import { trackerFile } from '../../lib/paths.ts';
 import { reviewStore } from '../../lib/review-store.ts';
@@ -24,18 +25,20 @@ const IDENTITY_MS = 10 * 60_000;
 const JOBS_KEPT = 20;
 
 type AddResult = { ok: true; routeId: string } | { ok: false; error: string };
-type PlayResult = { ok: true } | { ok: false; error: string };
+type Done = { ok: true } | { ok: false; error: string };
+/** Play's answer: whether it started the server, and what asking it to generate did (null: not asked). */
+type Played = { ok: true; started: boolean; generate: GenerateResult | null } | { ok: false; error: string };
 
 export interface TrackerDeps {
   /** gh's user's API for a host (cli/lib/github.ts githubClient). */
   api(host: string): Promise<GitHubApi>;
-  /** The hub's sessions: reviews on this machine, running or stopped (Hub.snapshot()). */
-  sessions(): SessionInfo[];
+  /** The hub's sessions, polled when stale (Hub.fresh()): reviews on this machine, running or stopped. */
+  sessions(): Promise<SessionInfo[]>;
   /** The hub's Add a PR and Play (cli/hub/reviews.ts). */
   addPr(url: string): Promise<AddResult>;
-  play(routeId: string): Promise<PlayResult>;
+  play(routeId: string): Promise<Played>;
   /** Stop the built-in assistant's running turn in a review (its own loopback api/assistant/stop). */
-  stopGeneration(routeId: string): Promise<PlayResult>;
+  stopGeneration(routeId: string): Promise<Done>;
   now?: () => number;
   /** Override the files (tests). */
   files?: { config?: string; state?: string };
@@ -68,7 +71,7 @@ export class Tracker {
   }
 
   /** What the page shows; starts a background fetch when the last one is stale (or `force`, at most every FORCE_MIN_MS). */
-  snapshot({ force = false } = {}): TrackerSnapshot {
+  async snapshot({ force = false } = {}): Promise<TrackerSnapshot> {
     const stale = this.syncedAt === null || this.now() - this.syncedAt > REFRESH_MS;
     const forced = force && this.now() - this.lastForced > FORCE_MIN_MS;
     if (forced) {
@@ -109,10 +112,10 @@ export class Tracker {
     if (next.hidden.length !== state.hidden.length) writeState(next, this.deps.files?.state);
   }
 
-  private view(): TrackerSnapshot {
+  private async view(): Promise<TrackerSnapshot> {
     const { config, error: configError, version: configVersion } = this.config();
     const state = readState(this.deps.files?.state);
-    const sessions = this.deps.sessions();
+    const sessions = await this.deps.sessions(); // a review's generation moves on without the hub being asked
     const byReview = new Map(sessions.filter((s) => s.tool === 'reviewroom' && s.reviewId && s.routeId).map((s) => [s.reviewId!.toLowerCase(), s]));
     const reviewOf = (pr: TrackedPr): PrReview | null => {
       const s = byReview.get(reviewKey(pr));
@@ -190,11 +193,17 @@ export class Tracker {
     job.step = 'starting';
     const played = await this.deps.play(added.routeId).catch((e: Error) => ({ ok: false as const, error: e.message }));
     if (!played.ok) return fail(played.error);
-    job.step = 'generating';
+    const g = played.generate;
+    if (g && !g.ok) return fail(`The review started, but the built-in assistant is not writing it: ${g.error}`);
+    if (g) return void (job.step = 'generating');
+    // not asked to generate: its documents were ready (it started), or it was running already (then go by its state)
+    const generation = played.started ? 'ready' : (await this.deps.sessions()).find((s) => s.routeId === added.routeId)?.generation;
+    if (generation === 'generating' || generation === 'ready') job.step = generation;
+    else fail('The review was already running and is not generating anything. Open it to ask for the walkthrough.');
   }
 
   /** Stop the running job's generation (the review keeps running, its drafts kept). */
-  async stopReview(url: string): Promise<PlayResult> {
+  async stopReview(url: string): Promise<Done> {
     const job = [...this.jobs.values()].findLast((j) => j.url === url && j.step === 'generating');
     if (!job?.routeId) return { ok: false, error: 'Nothing is being generated for this pull request.' };
     return this.deps.stopGeneration(job.routeId);

@@ -21,7 +21,7 @@ export function trackerRoutes(app: Hono, tracker: Tracker) {
   };
   const action = (c: Context, name: string) => c.req.header('x-reviewroom-action') === name;
 
-  app.get('/api/tracker', (c) => c.json(tracker.snapshot({ force: c.req.query('refresh') === '1' })));
+  app.get('/api/tracker', async (c) => c.json(await tracker.snapshot({ force: c.req.query('refresh') === '1' })));
 
   app.put('/api/tracker/config', async (c) => {
     if (!action(c, TRACKER_ACTIONS.config)) return refused(c);

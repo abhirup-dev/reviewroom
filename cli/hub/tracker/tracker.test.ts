@@ -8,13 +8,14 @@ import { TRACKER_ACTIONS, type TrackerSnapshot } from '../../../src/hub/tracker.
 import type { GitHubApi } from './fetch.ts';
 import { trackerRoutes } from './routes.ts';
 import { FORCE_MIN_MS, REFRESH_MS, Tracker } from './tracker.ts';
+import type { GenerateResult } from '../reviews.ts';
 import { recordArtifact, requestGeneration } from '../../lib/progress.ts';
 import { WALKTHROUGH_FILE } from '../../../src/kernel/state/files.shared.ts';
 
 const URL1 = 'https://github.com/acme/api/pull/7';
 const node = { url: URL1, number: 7, title: 'Shard reads', updatedAt: '2026-12-04T10:00:00Z', headRefOid: 'new', repository: { nameWithOwner: 'acme/api' }, reviewRequests: { nodes: [{ requestedReviewer: { __typename: 'User', login: 'me' } }] } };
 
-function setup({ track = true } = {}) {
+function setup({ track = true, generate = { ok: true, started: true } }: { track?: boolean; generate?: GenerateResult | null } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rr-tracker-'));
   // the inbox lists only tracked repos' PRs
   if (track) fs.writeFileSync(path.join(dir, 'tracker.json'), JSON.stringify({ repos: [{ repo: 'acme/api', show: 'mine' }] }));
@@ -34,14 +35,14 @@ function setup({ track = true } = {}) {
   const sessions: Partial<SessionInfo>[] = [];
   const tracker = new Tracker({
     api: async () => gh,
-    sessions: () => sessions as SessionInfo[],
+    sessions: async () => sessions as SessionInfo[],
     addPr: async (url) => {
       calls.addPr.push(url);
       return { ok: true, routeId: 'abc123' };
     },
     play: async (id) => {
       calls.play.push(id);
-      return { ok: true };
+      return { ok: true, started: true, generate };
     },
     stopGeneration: async (id) => {
       calls.stop.push(id);
@@ -54,13 +55,17 @@ function setup({ track = true } = {}) {
   trackerRoutes(app, tracker);
   const req = (p: string, init: RequestInit = {}, act?: string) => app.request(p, { ...init, headers: { 'content-type': 'application/json', ...(act ? { 'x-reviewroom-action': act } : {}) } });
   const get = async () => (await (await req('/api/tracker')).json()) as TrackerSnapshot;
-  return { tracker, req, get, calls, sessions, advance: (ms: number) => (now += ms), dir };
+  /** Wait out the fetch a look started (a look returns before it ends). */
+  const settle = async () => {
+    while ((await get()).syncing) await Bun.sleep(1);
+  };
+  return { tracker, req, get, settle, calls, sessions, advance: (ms: number) => (now += ms), dir };
 }
 
 test('fetches only when looked at and stale; Refresh forces at most every 10 s', async () => {
   const t = setup();
   expect((await t.get()).syncing).toBe(true); // the first look starts a fetch and returns at once
-  await t.tracker.sync();
+  await t.settle();
   const snap = await t.get();
   expect(snap.rows.map((r) => r.pr.number)).toEqual([7]);
   expect(snap.rows[0].tracking).toEqual([{ kind: 'me' }]);
@@ -70,13 +75,13 @@ test('fetches only when looked at and stale; Refresh forces at most every 10 s',
   expect(t.calls.graphql).toBe(1); // fresh: no GitHub request
   t.advance(FORCE_MIN_MS + 1);
   await t.req('/api/tracker?refresh=1');
-  await t.tracker.sync();
+  await t.settle();
   expect(t.calls.graphql).toBe(2);
   await t.req('/api/tracker?refresh=1');
   expect(t.calls.graphql).toBe(2); // forced again too soon
   t.advance(REFRESH_MS + 1);
   await t.get();
-  await t.tracker.sync();
+  await t.settle();
   expect(t.calls.graphql).toBe(3);
 });
 
@@ -153,4 +158,14 @@ test('Stop: only a generating job, through its review; drafts counted from the r
   expect(t.calls.stop).toEqual(['abc123']);
   t.sessions[0].generation = 'stopped';
   expect((await t.get()).jobs[0]).toMatchObject({ step: 'failed', error: 'Generation stopped. Open the review to continue it.' });
+});
+
+test('Play that started the review but could not generate fails the job; Review again starts a new one', async () => {
+  const t = setup({ generate: { ok: false, code: 'assistant_off', error: 'The assistant is off.' } });
+  await t.tracker.sync();
+  const start = async () => (await (await t.req('/api/tracker/review', { method: 'POST', body: JSON.stringify({ url: URL1, mode: 'walkthrough' }) }, TRACKER_ACTIONS.review)).json()) as { id: string };
+  const first = await start();
+  await Bun.sleep(0);
+  expect((await t.get()).jobs[0]).toMatchObject({ step: 'failed', error: 'The review started, but the built-in assistant is not writing it: The assistant is off.' });
+  expect((await start()).id).not.toBe(first.id);
 });

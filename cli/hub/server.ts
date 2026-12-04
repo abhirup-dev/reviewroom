@@ -20,7 +20,7 @@ import { serveProxy } from './proxy.ts';
 import { addPr, play, remove, stopGeneration } from './reviews.ts';
 import { githubClient } from '../lib/github.ts';
 import { trackerRoutes } from './tracker/routes.ts';
-import { Tracker } from './tracker/tracker.ts';
+import { Tracker, type TrackerDeps } from './tracker/tracker.ts';
 
 const PAGE = `<!doctype html>
 <html lang="en">
@@ -35,18 +35,20 @@ ${PWA_HEAD}<link rel="stylesheet" href="/_rr/hub.css">
 </html>
 `;
 
-/** The tracker as the hub runs it: gh's user, the hub's sessions, its Add a PR and Play. */
-export const hubTracker = (hub: Hub) =>
-  new Tracker({
-    api: githubClient,
-    sessions: () => hub.snapshot().sessions,
-    addPr: (url) => addPr(url, hub.entry).finally(() => hub.invalidate()),
-    play: (routeId) => play(routeId, hub.entry).finally(() => hub.invalidate()),
-    stopGeneration: (routeId) => stopGeneration(routeId).finally(() => hub.invalidate()),
-  });
+/** The tracker as the hub runs it: gh's user, the hub's sessions (polled when stale), its Add a PR and Play. */
+export const hubTrackerDeps = (hub: Hub): TrackerDeps => ({
+  api: githubClient,
+  sessions: async () => {
+    await hub.fresh();
+    return hub.snapshot().sessions;
+  },
+  addPr: (url) => addPr(url, hub.entry).finally(() => hub.invalidate()),
+  play: (routeId) => play(routeId, hub.entry).finally(() => hub.invalidate()),
+  stopGeneration: (routeId) => stopGeneration(routeId).finally(() => hub.invalidate()),
+});
 
 /** `publicOrigin`: the origin a front (tailscale serve, a tunnel) serves the hub at, from ~/.reviewroom/config.json. */
-export function hubApp(hub: Hub, publicOrigin: string | null = null, tracker: Tracker = hubTracker(hub)) {
+export function hubApp(hub: Hub, publicOrigin: string | null = null, tracker: Tracker = new Tracker(hubTrackerDeps(hub))) {
   const started = Date.now();
   const app = new Hono();
   app.use(guarded((c) => hubAccess(c, publicOrigin)));
