@@ -10,7 +10,7 @@ import { shell } from './views/shell';
 import { inApp, remote } from './where';
 import type { SessionInfo } from './model.shared';
 import { facetOf, type ReviewsFacet, TOOLS } from './reviews.model';
-import type { ReviewMode, TrackerConfig } from './tracker.shared';
+import { sameName, type ReviewMode, type TrackerConfig } from './tracker.shared';
 
 const SESSIONS_MS = 2000;
 const TRACKER_MS = 5000;
@@ -27,15 +27,17 @@ export interface Actions {
   refresh(): Promise<void>;
   /** Open a PR's drawer (fetching its description once), or close it with null. */
   openDrawer(url: string | null): void;
-  startReview(url: string, mode: ReviewMode): Promise<void>;
-  stopReview(url: string): Promise<void>;
-  /** Patch tracker.json. A function patch is recomputed and retried once when someone else changed the file first. */
-  setConfig(patch: ConfigPatch): Promise<void>;
+  startReview(url: string, mode: ReviewMode): Promise<boolean>;
+  stopReview(url: string): Promise<boolean>;
+  /** Patch tracker.json; true when it was saved. A function patch is recomputed and retried once when someone else
+   *  changed the file first. */
+  setConfig(patch: ConfigPatch): Promise<boolean>;
   /** Track a typed owner/repo (or its GitHub URL) once GitHub says it exists; true when it was. */
   trackRepo(text: string): Promise<boolean>;
   // Active reviews
   addReview(url: string): Promise<boolean>;
-  play(s: SessionInfo): Promise<void>;
+  /** Start a stopped review and open it. */
+  play(routeId: string): Promise<void>;
   remove(s: SessionInfo, confirmed: boolean): Promise<void>;
   close(ids: string[]): Promise<void>;
 }
@@ -49,7 +51,6 @@ type Compat = Record<string, { installed: string | null; verifiedAgainst: string
 
 export function startApp(root: HTMLElement) {
   const store = createStore(initialState(routeOf(location.hash)));
-  const fail = (e: unknown) => store.update({ error: errorText(e) });
 
   const pollSessions = async () => {
     try {
@@ -71,7 +72,7 @@ export function startApp(root: HTMLElement) {
       // first run: no tracker.json yet, so Open PRs sends the reviewer to pick teams first
       if (first && tracker.configVersion === null && store.get().route === 'prs') actions.go('settings');
       first = false;
-    }, fail);
+    }, (e: unknown) => store.update({ error: errorText(e) }));
   const poll = () => (store.get().route === 'reviews' ? pollSessions() : pollTracker());
 
   const detail = (url: string) => {
@@ -83,16 +84,36 @@ export function startApp(root: HTMLElement) {
     );
   };
 
-  /** Run a request, show its failure as the banner, then poll at once. */
+  const say = (notice: Notice | null) => store.update({ notice });
+  /** Run an action's request, then poll at once; true when it worked. Its failure is the notice, which polls leave
+   *  alone (their own failures are State.error, cleared by the next poll that works). */
   const run = async (fn: () => Promise<unknown>) => {
+    say(null);
+    let ok = true;
     try {
       await fn();
     } catch (e) {
-      fail(e);
+      ok = false;
+      say({ text: errorText(e), risk: true });
     }
     await poll();
+    return ok;
   };
-  const say = (notice: Notice | null) => store.update({ notice });
+  /** Patch tracker.json, or throw why not. */
+  const writeConfig = async (patch: ConfigPatch) => {
+    const send = () => {
+      const t = store.get().tracker;
+      return api.setConfig(typeof patch === 'function' ? patch(t!.config) : patch, t?.configVersion ?? null);
+    };
+    try {
+      await send();
+    } catch (e) {
+      if (!(e instanceof ApiError && e.status === 409)) throw e;
+      await pollTracker(); // someone (the agent, an editor) changed tracker.json: build the change on theirs
+      if (typeof patch !== 'function') throw new Error('tracker.json changed on disk, so the change was not saved. The page shows the file as it is now: try again.', { cause: e });
+      await send();
+    }
+  };
 
   const actions: Actions = {
     go: (route) => {
@@ -108,32 +129,19 @@ export function startApp(root: HTMLElement) {
     },
     startReview: (url, mode) => run(() => api.startReview(url, mode)),
     stopReview: (url) => run(() => api.stopReview(url)),
-    setConfig: (patch) =>
-      run(async () => {
-        const send = () => {
-          const t = store.get().tracker;
-          return api.setConfig(typeof patch === 'function' ? patch(t!.config) : patch, t?.configVersion ?? null);
-        };
-        try {
-          await send();
-        } catch (e) {
-          if (!(e instanceof ApiError && e.status === 409)) throw e;
-          await pollTracker(); // someone (the agent, an editor) changed tracker.json: build the change on theirs
-          if (typeof patch !== 'function') throw new Error('tracker.json changed on disk, so the change was not saved. The page shows the file as it is now: try again.', { cause: e });
-          await send();
-        }
-      }),
+    setConfig: (patch) => run(() => writeConfig(patch)),
     trackRepo: async (text) => {
       store.update({ repoForm: { busy: true, error: null } });
+      let error: string | null = null;
       try {
         const { repo } = await api.checkRepo(text);
-        await actions.setConfig((c) => ({ repos: [...c.repos.filter((r) => r.repo.toLowerCase() !== repo.toLowerCase()), { repo, show: 'all' }] }));
-        store.update({ repoForm: { busy: false, error: null } });
-        return true;
+        await writeConfig((c) => ({ repos: [...c.repos.filter((r) => !sameName(r.repo, repo)), { repo, show: 'all' }] }));
       } catch (e) {
-        store.update({ repoForm: { busy: false, error: errorText(e) } });
-        return false;
+        error = errorText(e);
       }
+      store.update({ repoForm: { busy: false, error } });
+      await pollTracker();
+      return !error;
     },
     addReview: async (url) => {
       say({ text: `Adding ${url}: cloning or fetching, then setting up the review…` });
@@ -150,11 +158,11 @@ export function startApp(root: HTMLElement) {
         await pollSessions();
       }
     },
-    play: async (s) => {
+    play: async (routeId) => {
       say({ text: 'Starting the review…' });
       try {
-        const r = await api.play(s.routeId ?? '');
-        const url = remote ? `r/${s.routeId}/` : r.url;
+        const r = await api.play(routeId);
+        const url = remote ? `r/${routeId}/` : r.url;
         const g = r.generate;
         let notice: Notice = g && !g.ok ? { text: `Started, but the assistant is not writing it: ${g.error}`, risk: true } : { text: g?.started ? 'Started; the built-in assistant is writing the walkthrough and report.' : 'Started.' };
         // after the request the click's activation may have expired: a blocked tab gets a link instead
@@ -165,7 +173,7 @@ export function startApp(root: HTMLElement) {
       } catch (e) {
         say({ text: errorText(e) || 'The review did not start.', risk: true });
       }
-      await pollSessions();
+      await poll();
     },
     remove: async (s, confirmed) => {
       try {
@@ -179,14 +187,14 @@ export function startApp(root: HTMLElement) {
     },
     close: async (ids) => {
       const closed = new Set<string>();
-      for (const id of ids) await api.close(id).then(() => closed.add(id), fail);
+      for (const id of ids) await api.close(id).then(() => closed.add(id), (e: unknown) => say({ text: errorText(e), risk: true }));
       actions.reviews({ selected: store.get().reviews.selected.filter((id) => !closed.has(id)) });
       setTimeout(() => void pollSessions(), 250);
     },
   };
 
   addEventListener('hashchange', () => {
-    store.update({ route: routeOf(location.hash), drawer: null });
+    store.update({ route: routeOf(location.hash), drawer: null, notice: null });
     void poll();
   });
   store.subscribe((s: State) => render(shell(s, actions), root));

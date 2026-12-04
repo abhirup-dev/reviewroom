@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { InboxRow, TrackedPr, TrackerConfig } from './tracker.shared';
-import { filterRows, githubSearch, groupRows, idleDays, jobSteps, railRepos, railTeams, tileSub, type InboxFilter } from './inbox.model';
+import { filterRows, githubSearch, groupKey, idleDays, jobSteps, openRoute, railRepos, railTeams, tileSub, type InboxFilter } from './inbox.model';
 
 const NOW = Date.parse('2026-12-05T12:00:00Z');
 const DAY = 86_400_000;
@@ -61,16 +61,11 @@ test('filters: the bucket, ready or drafts, failing CI, a team (asked of it or l
   expect(n({ bucket: 'tracked' })).toEqual([4]);
 });
 
-test('groups keep the order of their first row; by team, a PR with no team falls back to what tracks it', () => {
-  const rows = [row(1, {}, { repo: 'acme/web' }), row(2), row(3, {}, { repo: 'acme/web' })];
-  expect(groupRows(rows, 'repo').map(([g, list]) => [g, list.map((r) => r.pr.number)])).toEqual([
-    ['acme/web', [1, 3]],
-    ['acme/api', [2]],
-  ]);
-  expect(groupRows(rows, 'none')).toEqual([['', rows]]);
+test('by team, a PR with no team is grouped by what tracks it', () => {
   const byTeam = [row(1, { tracking: [teamTracking('acme/feed')] }), row(2), row(3, { tracking: [{ kind: 'returned' }] }), row(4, { tracking: [{ kind: 'author' }] }), row(5, { tracking: [] })];
-  expect(groupRows(byTeam, 'team').map(([g]) => g)).toEqual(['@feed', 'asked of you', 'returned to you', 'yours', 'tracked repos']);
-  expect(groupRows([row(1, {}, { author: null })], 'author')[0][0]).toBe('unknown author');
+  expect(byTeam.map(groupKey('team')!)).toEqual(['@feed', 'asked of you', 'returned to you', 'yours', 'tracked repos']);
+  expect(groupKey('author')!(row(1, {}, { author: null }))).toBe('unknown author');
+  expect(groupKey('none')).toBeNull();
 });
 
 test('tile lines', () => {
@@ -136,4 +131,12 @@ test('job steps: where it is, and where a failed one stopped', () => {
   expect(states({ mode: 'walkthrough', step: 'failed', routeId: 'r', drafts: 2 })).toEqual(['done', 'done', 'failed', 'todo']);
   expect(states({ mode: 'setup', step: 'ready', routeId: 'r', drafts: 0 })).toEqual(['done', 'done']);
   expect(states({ mode: 'setup', step: 'failed', routeId: 'r', drafts: 0 })).toEqual(['done', 'failed']);
+});
+
+test("a PR's Open link goes only to a review that runs: a stopped one's page is gone until Play", () => {
+  const review = { routeId: 'r1', stopped: false, round: 1, generation: 'ready', waitingOn: null, newCommits: false } as const;
+  expect(openRoute(review, undefined)).toBe('r1');
+  expect(openRoute({ ...review, stopped: true }, { step: 'ready', routeId: 'r1' })).toBeNull();
+  expect(openRoute(null, { step: 'generating', routeId: 'r2' })).toBe('r2');
+  expect(openRoute(null, { step: 'fetching', routeId: 'r2' })).toBeNull();
 });

@@ -77,17 +77,6 @@ export function facetCounts(all: readonly SessionInfo[], k: ReviewsFacet): [stri
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 
-/** Groups in the order of their first row, so the sort decides which group leads. */
-export function groupSessions(rows: readonly SessionInfo[], by: ReviewsGroup): [string, SessionInfo[]][] {
-  if (by === 'none') return [['', [...rows]]];
-  const groups = new Map<string, SessionInfo[]>();
-  for (const s of rows) {
-    const k = facetOf[by](s);
-    groups.set(k, [...(groups.get(k) ?? []), s]);
-  }
-  return [...groups];
-}
-
 /** A group's totals for its header. */
 export function groupTotals(rows: readonly SessionInfo[]) {
   return {

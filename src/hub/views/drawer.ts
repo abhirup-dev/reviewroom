@@ -6,7 +6,7 @@ import { unsafeHTML } from 'lit-html/directives/unsafe-html.js';
 import { icon, plural } from '../../kernel/dom';
 import type { Actions } from '../app';
 import type { State } from '../store';
-import { jobSteps } from '../inbox.model';
+import { jobSteps, openRoute } from '../inbox.model';
 import { jobFor, jobRunning, type InboxRow, type ReviewJob } from '../tracker.shared';
 import { ago, approvalsText, avatar, banner, checksText, reviewButton, reviewState, trackingChip } from './bits';
 
@@ -59,16 +59,17 @@ function facts(r: InboxRow) {
     </dl>`;
 }
 
-/** Review (or Retry), or Open review once there is one; Open on GitHub; Stop while generating. */
+/** Review (or Retry); Open review once one runs, Play while it is stopped; Open on GitHub; Stop while generating. */
 function actions(r: InboxRow, job: ReviewJob | undefined, a: Actions) {
   const p = r.pr;
   const running = jobRunning(job);
-  const routeId = r.review?.routeId ?? job?.routeId ?? null;
-  const openable = !!routeId && (!!r.review || job?.step === 'generating' || job?.step === 'ready');
+  const route = openRoute(r.review, job);
   return html`<div class="rr-hb-drawer__actions">
-      ${openable
-        ? html`<a class="rr-btn rr-btn--primary" href="r/${routeId}/" target="_blank" rel="noopener" title="Open the review in reviewroom; it may still be writing">${running ? 'Open review now' : 'Open review'}</a>`
-        : reviewButton(p.url, job, a)}
+      ${route
+        ? html`<a class="rr-btn rr-btn--primary" href="r/${route}/" target="_blank" rel="noopener" title="Open the review in reviewroom; it may still be writing">${running ? 'Open review now' : 'Open review'}</a>`
+        : r.review
+          ? html`<button class="rr-btn rr-btn--primary" type="button" title="Its review is stopped: start it and open it" @click=${() => void a.play(r.review!.routeId)}>${icon('play', 12)}Play</button>`
+          : reviewButton(p.url, job, a)}
       <a class="rr-btn" href=${p.url} target="_blank" rel="noopener">${icon('github', 14)}Open on GitHub</a>
       ${job?.step === 'generating'
         ? html`<button class="rr-btn rr-btn--ghost" type="button" title="Stop the assistant; the review keeps running with what it wrote" @click=${() => void a.stopReview(p.url)}>Stop</button>`

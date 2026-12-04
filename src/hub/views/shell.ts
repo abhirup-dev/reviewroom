@@ -71,6 +71,7 @@ export function shell(s: State, a: Actions) {
       ${install}
     </header>
     ${s.error ? banner(s.error, 'risk') : nothing}
+    ${s.notice ? banner(html`${s.notice.text}${s.notice.link ? html` <a href=${s.notice.link} target="_blank" rel="noopener">open it</a>` : nothing}`, s.notice.risk ? 'risk' : 'info') : nothing}
     ${t?.configError && s.route !== 'reviews' ? banner(html`tracker.json can’t be read, so the hub won’t change it: ${t.configError}`, 'risk') : nothing}
     ${t?.identity?.error && s.route !== 'reviews'
       ? banner(html`GitHub: ${t.identity.error}. The tracker uses the GitHub CLI’s login: run <code>gh auth login</code>.`, 'risk')

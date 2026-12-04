@@ -71,10 +71,7 @@ export function settings(s: State, a: Actions) {
       <p class="rr-hb-dim">A ticked team gets its own bucket, chip and rail entry. Unticked teams still count for GitHub’s own “review requested”.</p>
       ${firstRun
         ? html`<p><button class="rr-btn rr-btn--primary" type="button" title="Write tracker.json and show your pull requests"
-            @click=${async () => {
-              await a.setConfig((c) => ({ teams: c.teams }));
-              a.go('prs');
-            }}>Save and show my pull requests</button></p>`
+            @click=${async () => (await a.setConfig((c) => ({ teams: c.teams }))) && a.go('prs')}>Save and show my pull requests</button></p>`
         : nothing}
     </div>
     <div class="rr-hb-box">

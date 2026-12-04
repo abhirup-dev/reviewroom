@@ -20,13 +20,13 @@ export interface State {
   sessions: HubSnapshot | null;
   /** GET api/tracker: the Open PRs tab, Track repos, Identity & teams. */
   tracker: TrackerSnapshot | null;
-  /** The last request that failed, shown as a banner until the next one succeeds. */
+  /** The last poll that failed, shown as a banner until the next one succeeds. */
   error: string | null;
   /** Active reviews: filter, sort, grouping, the tile and facets chosen, selection, folded groups. */
   reviews: ReviewsView;
   /** GET api/health: tools whose installed version the hub wasn't checked against. */
   warnings: string[];
-  /** What the last action on Active reviews did (Add, Play, Remove), until the next one. */
+  /** What the last action did or why it failed, until the next action or a change of tab. */
   notice: Notice | null;
   /** The Open PRs tab: bucket, text, sort, grouping, the rail's filters, folded groups. */
   inbox: InboxFilter & { query: string; sort: Sort; group: InboxGroup; collapsed: string[]; allRepos: boolean };

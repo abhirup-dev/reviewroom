@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { SessionInfo } from './model.shared';
-import { facetCounts, filterSessions, groupSessions, groupTotals, stateText, subject, TILES } from './reviews.model';
+import { facetCounts, filterSessions, groupTotals, stateText, subject, TILES } from './reviews.model';
 
 const session = (id: string, over: Partial<SessionInfo> = {}): SessionInfo =>
   ({ id, tool: 'reviewroom', kind: 'pull-request-review', category: 'review', repository: 'acme/api', author: 'ana', health: 'ok', browserClients: 0, reviewRound: 1, commentCount: 0, unresolvedCommentCount: 0, updatedAt: null, startedAt: null, ...over }) as SessionInfo;
@@ -50,13 +50,7 @@ test('facets: counts most first, and a picked one filters; an unknown tile shows
   expect(filterSessions(all, 'gone', { repo: 'acme/api', author: 'ana' }).map((s) => s.id)).toEqual(['a', 'b']);
 });
 
-test('groups in the order of their first row, with their totals', () => {
-  const rows = [all[2], all[0], all[1]];
-  expect(groupSessions(rows, 'repo').map(([g, list]) => [g, list.map((s) => s.id)])).toEqual([
-    ['acme/web', ['c']],
-    ['acme/api', ['a', 'b']],
-  ]);
-  expect(groupSessions(rows, 'none')).toEqual([['', rows]]);
+test("a group's totals: open threads, unreachable sessions, the latest activity", () => {
   expect(groupTotals([session('x', { updatedAt: '2026-12-01T00:00:00Z', unresolvedCommentCount: 2 }), session('y', { startedAt: '2026-12-03T00:00:00Z', health: 'unreachable' })])).toEqual({
     open: 2,
     down: 1,

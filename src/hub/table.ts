@@ -1,5 +1,5 @@
 // The hub's tables (Reviews, Pull requests) through TanStack Table's headless core: it owns sorting and the text filter;
-// the page owns the state (State.*.sort and .query) and the markup (lit-html, keyed by row id). A view builds one
+// the page owns the state (State.*.sort and .query) and the markup (views/list.ts). A view builds one
 // RowsTable at module load and asks it for rows on every render.
 import {
   columnFilteringFeature,
@@ -74,4 +74,18 @@ export function rowsTable<T extends RowData>(columns: readonly Column<T>[], rowI
       return table.getRowModel().rows.map((r) => r.original);
     },
   };
+}
+
+/** `rows` in groups by `key`, in the order of each group's first row (so the sort decides which leads); one unnamed
+ *  group when there is no key. */
+export function groupBy<T>(rows: readonly T[], key: ((row: T) => string) | null): [string, T[]][] {
+  if (!key) return [['', [...rows]]];
+  const groups = new Map<string, T[]>();
+  for (const r of rows) {
+    const k = key(r);
+    const g = groups.get(k);
+    if (g) g.push(r);
+    else groups.set(k, [r]);
+  }
+  return [...groups];
 }

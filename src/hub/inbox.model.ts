@@ -1,7 +1,7 @@
 // What the Open PRs tab shows, as pure functions of the tracker's snapshot and the tab's own state: which rows
 // pass the rail's filters, how they group, what each tile and rail entry counts, which PRs have sat without a review,
 // and the GitHub search that lists the same PRs. views/inbox.ts renders them; inbox.model.test.ts checks them.
-import { BUCKET_SEARCH, OPEN_PRS, sameName, teamName, type Bucket, type InboxRow, type JobStep, type ReviewJob, type Team, type TrackerConfig } from './tracker.shared';
+import { BUCKET_SEARCH, OPEN_PRS, sameName, teamName, type Bucket, type InboxRow, type JobStep, type PrReview, type ReviewJob, type Team, type TrackerConfig } from './tracker.shared';
 
 export type InboxGroup = 'repo' | 'team' | 'author' | 'none';
 
@@ -44,15 +44,13 @@ export function filterRows(rows: readonly InboxRow[], f: InboxFilter): InboxRow[
   );
 }
 
-/** A row's group name for `by`: its repo, its first team (or why it is mine), its author; '' for none. */
-function groupOf(row: InboxRow, by: InboxGroup): string {
+/** A row's group name for `by`: its repo, its first team (or why it is mine), its author. */
+function groupOf(row: InboxRow, by: Exclude<InboxGroup, 'none'>): string {
   switch (by) {
     case 'repo':
       return row.pr.repo;
     case 'author':
       return row.pr.author?.login ?? 'unknown author';
-    case 'none':
-      return '';
     case 'team': {
       const team = row.tracking.find((w) => w.kind === 'team');
       if (team?.kind === 'team') return `@${team.team.split('/')[1]}`;
@@ -65,15 +63,8 @@ function groupOf(row: InboxRow, by: InboxGroup): string {
   }
 }
 
-/** Rows grouped by `by`, in the order of each group's first row, so the sort decides which group leads. */
-export function groupRows(rows: readonly InboxRow[], by: InboxGroup): [string, InboxRow[]][] {
-  const out = new Map<string, InboxRow[]>();
-  for (const r of rows) {
-    const k = groupOf(r, by);
-    out.set(k, [...(out.get(k) ?? []), r]);
-  }
-  return [...out];
-}
+/** What a row is grouped by for `by` (table.ts groupBy); null for none. */
+export const groupKey = (by: InboxGroup) => (by === 'none' ? null : (r: InboxRow) => groupOf(r, by));
 
 /** Each tile's second line: what is new or notable in its bucket. */
 export function tileSub(bucket: Bucket, rows: readonly InboxRow[], config: TrackerConfig, teams: readonly Team[], now: number): string {
@@ -163,4 +154,13 @@ export function jobSteps(job: Pick<ReviewJob, 'mode' | 'step' | 'routeId' | 'dra
     label,
     state: failedAt >= 0 ? (i < failedAt ? 'done' : i === failedAt ? 'failed' : 'todo') : job.step === 'ready' || i < at ? 'done' : i === at ? 'now' : 'todo',
   }));
+}
+
+/**
+ * The review a PR's Open link goes to: its review while that runs, else the one its job is writing. Null when none
+ * runs: a stopped review's page is gone (r/<id>/ answers 404) until Play starts it.
+ */
+export function openRoute(review: PrReview | null | undefined, job: Pick<ReviewJob, 'step' | 'routeId'> | undefined): string | null {
+  if (review) return review.stopped ? null : review.routeId;
+  return job?.routeId && (job.step === 'generating' || job.step === 'ready') ? job.routeId : null;
 }
