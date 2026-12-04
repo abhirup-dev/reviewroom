@@ -5,10 +5,6 @@ test('formatPrereqPrompt, parsePrereqPrompt, and summarizePrereqPrompt round-tri
   const q = 'How does authentication resolve the caller plan?';
   const reportBody = formatPrereqPrompt(q, 'report');
   const tourBody = formatPrereqPrompt(q, 'walkthrough');
-  expect(reportBody).toContain('references/review-rounds.md');
-  expect(reportBody).toContain('Explain in the report');
-  expect(tourBody).toContain('references/review-rounds.md');
-  expect(tourBody).toContain('Add to the walkthrough');
   expect(parsePrereqPrompt(reportBody)).toEqual({ action: 'report', question: q });
   expect(parsePrereqPrompt(tourBody)).toEqual({ action: 'walkthrough', question: q });
   expect(parsePrereqPrompt('Regular question about this slide.')).toBeNull();

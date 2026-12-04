@@ -26,35 +26,13 @@ test('publish: the viewer\'s own marked comment is the one updated; oversize is 
   expect(() => publishBody({ ...w, title: 'x'.repeat(70_000) })).toThrow(/at most 65536/);
 });
 
-test('covered refs are checked and located in the walkthrough', () => {
-  const w: Walkthrough = {
-    version: 1,
-    title: 'T',
-    chapters: [
-      {
-        id: 'intro',
-        title: 'Intro',
-        steps: [
-          { id: 's1', text: '<p>Base</p>' },
-          {
-            id: 's2',
-            text: '<p>Follow-up</p>',
-            covered: [
-              { label: 'Base concept', ref: 'rr:tour/intro/s1' },
-              { label: 'Missing slide', ref: 'rr:tour/intro/s9' },
-              { label: 'Report section', ref: 'rr:doc/present' },
-              { label: 'Missing section', ref: 'rr:doc/absent' },
-            ],
-          },
-        ],
-      },
-    ],
-  };
+test('covered links are checked and located like any other link', () => {
+  const covered = ['rr:tour/intro/s1', 'rr:tour/intro/s9', 'rr:doc/present', 'rr:doc/absent'].map((ref) => ({ label: 'x', ref }));
+  const w: Walkthrough = { version: 1, title: 'T', chapters: [{ id: 'intro', title: 'Intro', steps: [{ id: 's1', text: 'x' }, { id: 's2', text: 'y', covered }] }] };
   const prov = { head: 'h', base: 'b', read: () => null, search: () => [] };
   const { results } = checkLinks('<section id="present"><h2>Present</h2></section>', prov, {}, tourText(w), w);
-  const bad = locate(problems(results), w);
-  expect(bad).toEqual([
-    expect.objectContaining({ ref: 'rr:tour/intro/s9', status: 'broken', where: ['intro/s2'] }),
-    expect.objectContaining({ ref: 'rr:doc/absent', status: 'broken', where: ['intro/s2'] }),
+  expect(locate(problems(results), w).map((p) => [p.ref, p.status, p.where])).toEqual([
+    ['rr:tour/intro/s9', 'broken', ['intro/s2']],
+    ['rr:doc/absent', 'broken', ['intro/s2']],
   ]);
 });

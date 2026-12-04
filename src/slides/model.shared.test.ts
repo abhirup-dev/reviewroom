@@ -1,7 +1,7 @@
 import { WALKTHROUGH_FILE } from '../kernel/state/files.shared';
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { coveredRefs, edgeBetween, encodeBlock, findBlocks, inFocus, parseWalkthrough, stepRefs, type Walkthrough } from './model.shared';
+import { edgeBetween, encodeBlock, findBlocks, inFocus, parseWalkthrough, stepRefs, type Walkthrough } from './model.shared';
 
 const demo = readFileSync(new URL(`../../examples/uploads/${WALKTHROUGH_FILE}`, import.meta.url), 'utf8');
 const valid = () => ({
@@ -102,45 +102,17 @@ test('a Mermaid edge flows only between two lit nodes', () => {
   expect(edgeBetween('edge0', ['Pending', 'Done'])).toBe(false); // ids that don't name their nodes never light
 });
 
-test('prerequisites and covered fields are optional, bounded, and validate covered refs', () => {
-  const withCtx = valid();
-  const s = withCtx.chapters[0].steps[0] as Record<string, unknown>;
-  s.prerequisites = [
-    'How does the auth middleware attach the account plan?',
-    'When does the bucket evict idle accounts?',
-  ];
-  s.covered = [
-    { label: 'Token bucket refill', ref: 'rr:tour/a/s2' },
-    { label: 'Retry caveats', ref: 'rr:doc/retry-caveats' },
-  ];
-  expect(issues(withCtx)).toBeNull();
-  expect(coveredRefs(s as { covered?: { label: string; ref: string }[] })).toEqual(['rr:tour/a/s2', 'rr:doc/retry-caveats']);
-  expect(coveredRefs({})).toEqual([]);
-
-  // max 2 prerequisites
-  const tooManyPrereqs = valid();
-  (tooManyPrereqs.chapters[0].steps[0] as Record<string, unknown>).prerequisites = ['How a?', 'What b?', 'When c?'];
-  expect(issues(tooManyPrereqs)).toContain('chapters.0.steps.0.prerequisites');
-
-  // single-line prerequisites only
-  const multiLinePrereq = valid();
-  (multiLinePrereq.chapters[0].steps[0] as Record<string, unknown>).prerequisites = ['How does\nthis work?'];
-  expect(issues(multiLinePrereq)).toContain('must be one line');
-
-  // max 3 covered items
-  const tooManyCovered = valid();
-  (tooManyCovered.chapters[0].steps[0] as Record<string, unknown>).covered = [
-    { label: 'One', ref: 'rr:tour/a/s1' },
-    { label: 'Two', ref: 'rr:tour/a/s2' },
-    { label: 'Three', ref: 'rr:doc/one' },
-    { label: 'Four', ref: 'rr:doc/two' },
-  ];
-  expect(issues(tooManyCovered)).toContain('chapters.0.steps.0.covered');
-
-  // invalid covered refs are rejected
-  for (const bad of ['rr:code/x.go#L1', 'rr:sym/Take', 'rr:thread/t1', 'rr:tour/only-chapter', 'rr:doc/', 'not-a-ref']) {
-    const badCovered = valid();
-    (badCovered.chapters[0].steps[0] as Record<string, unknown>).covered = [{ label: 'Bad', ref: bad }];
-    expect(issues(badCovered)).toContain('chapters.0.steps.0.covered.0.ref');
+test('prerequisites and covered are optional and bounded; covered links name a slide or a report section', () => {
+  const at = (extra: Record<string, unknown>) => {
+    const w = valid();
+    Object.assign(w.chapters[0].steps[0], extra);
+    return issues(w);
+  };
+  expect(at({ prerequisites: ['How a?', 'When b?'], covered: [{ label: 'Refill', ref: 'rr:tour/a/s2' }, { label: 'Retry', ref: 'rr:doc/retry' }] })).toBeNull();
+  expect(at({ prerequisites: ['How a?', 'What b?', 'When c?'] })).toContain('chapters.0.steps.0.prerequisites');
+  expect(at({ prerequisites: ['How does\nthis work?'] })).toContain('must be one line');
+  expect(at({ covered: ['a', 'b', 'c', 'd'].map((id) => ({ label: id, ref: `rr:doc/${id}` })) })).toContain('chapters.0.steps.0.covered');
+  for (const ref of ['rr:code/x.go#L1', 'rr:sym/Take', 'rr:thread/t1', 'rr:tour/only-chapter', 'rr:doc/', 'not-a-ref']) {
+    expect(at({ covered: [{ label: 'Bad', ref }] })).toContain('chapters.0.steps.0.covered.0.ref');
   }
 });

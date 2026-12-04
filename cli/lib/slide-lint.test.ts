@@ -126,69 +126,20 @@ test('judge: adjacent sparse prose-only slides warn pair by pair; a lone one, a 
   expect(sparse([m('a', 60), m('b', 60), m('c', 60)]).map((f) => f.split(' ')[0])).toEqual(['c/a', 'c/b']);
 });
 
-test('lintTour validates prerequisites phrasing, length, and covered label length/self-links', () => {
-  const doc: Walkthrough = {
-    version: 1,
-    title: 'T',
-    chapters: [
-      {
-        id: 'intro',
-        title: 'Intro',
-        steps: [
-          {
-            id: 's1',
-            text: '<p>Good slide.</p>',
-            prerequisites: ['How does the auth middleware populate account context?', 'When does the bucket reset?'],
-            covered: [{ label: 'Config format', ref: 'rr:doc/config-format' }],
-          },
-          {
-            id: 's2',
-            text: '<p>Bad context metadata.</p>',
-            prerequisites: [
-              'Why is this not a How/When/Where/What question?',
-              'What happens when a prerequisite question is written far too verbosely to sit cleanly on a single line in the slide footer?',
-            ],
-            covered: [
-              { label: 'Self link', ref: 'rr:tour/intro/s2' },
-              { label: 'A covered concept label that is way too long to fit cleanly in the quiet footer row', ref: 'rr:tour/intro/s1' },
-            ],
-          },
-        ],
-      },
-    ],
+test('lint: questions open with How/When/Where/What and stay short; Covered labels stay short and never link their own slide', () => {
+  const good = { id: 's1', text: 'x', prerequisites: ['How does auth populate the account?', 'When does the bucket reset?'], covered: [{ label: 'Config format', ref: 'rr:doc/config' }] };
+  const bad = {
+    id: 's2', text: 'y',
+    prerequisites: ['Why is this not a How/When/Where/What question?', 'What happens when a prerequisite question is written far too verbosely to sit cleanly on a single line in the slide footer?'],
+    covered: [{ label: 'Self link', ref: 'rr:tour/intro/s2' }, { label: 'A covered concept label that is way too long to fit cleanly in the quiet footer row', ref: 'rr:tour/intro/s1' }],
   };
-  const fs = lintTour(doc, [], () => undefined, { estimates: false });
-  expect(fs.filter((f) => f.where === 'intro/s1')).toEqual([]);
-  expect(fs.filter((f) => f.where === 'intro/s2').map((f) => f.check)).toEqual([
-    'prerequisite-phrasing',
-    'prerequisite-length',
-    'covered-self',
-    'covered-label',
-  ]);
+  const fs = lintTour({ version: 1, title: 'T', chapters: [{ id: 'intro', title: 'Intro', steps: [good, bad] }] }, [], () => undefined, { estimates: false });
+  expect(fs.map((f) => `${f.where} ${f.check}`)).toEqual(['intro/s2 prerequisite-phrasing', 'intro/s2 prerequisite-length', 'intro/s2 covered-self', 'intro/s2 covered-label']);
 });
 
 test('judge: context footer height is excluded from prose overflow while real prose overflow still warns', () => {
-  // 520px of prose + 140px of quiet footer = 660px scrollHeight in a 600px viewport.
-  const withFooter = {
-    viewport: '1280x800',
-    chapter: 'c',
-    step: 's1',
-    errors: [] as string[],
-    audit: {
-      left: { visible: 600, content: 660, lead: 0, used: 500, room: 560, context: 140 },
-      chunks: [],
-      wide: [],
-      stripped: { lead: [], text: [] },
-      settled: true,
-    },
-  };
-  expect(judge([withFooter]).filter((f) => f.check === 'overflow')).toEqual([]);
-
-  const proseOverflows = {
-    ...withFooter,
-    audit: { ...withFooter.audit, left: { visible: 600, content: 790, lead: 0, used: 620, room: 560, context: 140 } },
-  };
-  expect(judge([proseOverflows]).map((f) => `${f.check}: ${f.message}`)).toEqual([
-    'overflow: the narration needs scrolling (1280x800: 50px more than the 600px it has)',
-  ]);
+  // a 600px pane with a 140px footer: 660px fits once the footer is set aside, 790px doesn't
+  const at = (content: number, used: number) => judge([{ viewport: '1280x800', chapter: 'c', step: 's1', errors: [], audit: { left: { visible: 600, content, lead: 0, used, room: 560, context: 140 }, chunks: [], wide: [], stripped: { lead: [], text: [] }, settled: true } }]);
+  expect(at(660, 500).filter((f) => f.check === 'overflow')).toEqual([]);
+  expect(at(790, 620).map((f) => `${f.check}: ${f.message}`)).toEqual(['overflow: the narration needs scrolling (1280x800: 50px more than the 600px it has)']);
 });
