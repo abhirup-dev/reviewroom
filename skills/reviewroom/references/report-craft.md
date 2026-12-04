@@ -72,6 +72,29 @@ something else (a byte layout, a grid of cases, a before/after of a structure). 
 quickest, not a requirement. Make the parts clickable into the code (`click` in Mermaid,
 `rr.open(…)` in widgets), and build each one for a narrow column.
 
+## Worked examples
+
+When a core part of the diff reshapes data (fields renamed, dropped or derived; a batch or call
+stack reshaped), changes a validation, routing or decision rule, or alters behavior or call flow
+(such as RPC coalescing, caching, concurrency or request/response flow), fill the **Worked examples**
+section (`<section id="examples">`). Give each example its own `id`'d block so slides and threads
+can link straight to it (`rr:doc/<id>`).
+
+- **Form.** Use a small, realistic input from the domain (names from the diff or PR description),
+  the concrete output, and the picture that shows input → output or before/after: a before/after
+  flowchart (`rr-diagram-baseline` → `rr-diagram-delta`) or table, an `<rr-code>` block, a Mermaid
+  sequence for a call stack, or a casebook table (`input → rule that fires → message`) for rule
+  changes. Full tables and multi-case breakdowns live here while the walkthrough leads with the
+  smallest example and links `rr:doc/examples`.
+- **Continuity.** When a review has several worked examples, run them against one shared fixture
+  (for example, one user and one set of events) so each example picks up where the last ended and
+  differences come from the code, not changing data. Name the shared input once near the top of the
+  section and reuse its names and values in the walkthrough slides.
+- **Evidence.** Prefer outputs produced by running the code at the head revision without modifying
+  the reviewed checkout (for example, via existing tests or a throwaway worktree or temporary
+  directory, cleaned up afterwards) over hand-worked ones. Label each example `run at <sha>` or
+  `illustrative`.
+
 ## Formatting prose
 
 The reviewer scans before they read. Before handing over, read each section as text in the
