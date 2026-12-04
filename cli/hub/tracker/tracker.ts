@@ -49,7 +49,8 @@ const reviewKey = (pr: Pick<TrackedPr, 'repo' | 'number'>) => `${pr.repo}#${pr.n
 export class Tracker {
   private fetched: Fetched | null = null;
   private syncedAt: number | null = null;
-  private syncing: Promise<void> | null = null;
+  /** The fetch running now, and the tracker.json version it fetches for. */
+  private syncing: { version: number | null; done: Promise<void> } | null = null;
   private lastForced = 0;
   private identity: { at: number; value: Identity } | null = null;
   private fetchError: string | null = null;
@@ -82,25 +83,40 @@ export class Tracker {
     return this.view();
   }
 
-  /** Fetch now and wait (tests, and the first load after a config change). */
+  /**
+   * Fetch now and wait (tests, and the first load after a config change). One fetch at a time: a call while one runs
+   * for the same tracker.json joins it; one after the file changed waits for it, then fetches for the file as it is.
+   */
   async sync(): Promise<void> {
-    if (this.syncing) return this.syncing;
-    this.syncing = (async () => {
-      const { config } = this.config();
-      try {
-        const gh = await this.deps.api(config.host);
-        if (!this.identity || this.now() - this.identity.at > IDENTITY_MS) this.identity = { at: this.now(), value: await readIdentity(gh, config.host) };
-        this.fetched = await fetchAll(gh, searches(), config.repos.map((r) => r.repo));
-        this.fetchError = null;
-        if (!this.fetched.errors.length) this.prune(this.fetched);
-      } catch (e) {
-        this.fetchError = (e as Error).message;
-      } finally {
-        this.syncedAt = this.now();
-        this.syncing = null;
-      }
-    })();
-    return this.syncing;
+    const read = this.config();
+    if (this.syncing?.version === read.version) return this.syncing.done;
+    if (this.syncing) {
+      await this.syncing.done;
+      return this.sync();
+    }
+    const done = this.fetch(read).then((current) => {
+      this.syncing = null;
+      if (!current) void this.sync(); // tracker.json changed during it (the agent, an editor): fetch for the new one
+    });
+    this.syncing = { version: read.version, done };
+    return done;
+  }
+
+  /** One fetch for this read of tracker.json; false (and nothing kept) when the file changed while it ran. */
+  private async fetch({ config, version }: ConfigRead): Promise<boolean> {
+    try {
+      const gh = await this.deps.api(config.host);
+      if (!this.identity || this.now() - this.identity.at > IDENTITY_MS) this.identity = { at: this.now(), value: await readIdentity(gh, config.host) };
+      const fetched = await fetchAll(gh, searches(), config.repos.map((r) => r.repo));
+      if (this.config().version !== version) return false;
+      this.fetched = fetched;
+      this.fetchError = null;
+      if (!fetched.errors.length) this.prune(fetched);
+    } catch (e) {
+      this.fetchError = (e as Error).message;
+    }
+    this.syncedAt = this.now();
+    return true;
   }
 
   private prune(f: Fetched) {

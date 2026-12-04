@@ -13,16 +13,22 @@ import { recordArtifact, requestGeneration } from '../../lib/progress.ts';
 import { WALKTHROUGH_FILE } from '../../../src/kernel/state/files.shared.ts';
 
 const URL1 = 'https://github.com/acme/api/pull/7';
+const URL2 = 'https://github.com/acme/web/pull/8';
 const node = { url: URL1, number: 7, title: 'Shard reads', updatedAt: '2026-12-04T10:00:00Z', headRefOid: 'new', repository: { nameWithOwner: 'acme/api' }, reviewRequests: { nodes: [{ requestedReviewer: { __typename: 'User', login: 'me' } }] } };
 
-function setup({ track = true, generate = { ok: true, started: true } }: { track?: boolean; generate?: GenerateResult | null } = {}) {
+function setup({ track = true, generate = { ok: true, started: true }, gate }: { track?: boolean; generate?: GenerateResult | null; gate?: Promise<void> } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rr-tracker-'));
   // the inbox lists only tracked repos' PRs
   if (track) fs.writeFileSync(path.join(dir, 'tracker.json'), JSON.stringify({ repos: [{ repo: 'acme/api', show: 'mine' }] }));
   let now = 1_000_000;
-  const calls = { graphql: 0, addPr: [] as string[], play: [] as string[], stop: [] as string[], detail: [] as string[] };
+  const calls = { graphql: 0, addPr: [] as string[], play: [] as string[], stop: [] as string[], detail: [] as string[], repoDocs: [] as unknown[] };
   const gh: GitHubApi = {
     graphql: async (_query, vars) => {
+      if (vars && 'o0' in vars) {
+        calls.repoDocs.push(vars.n0);
+        await gate;
+        return { r0: { pullRequests: { nodes: [vars.n0 === 'web' ? { ...node, url: URL2, number: 8, repository: { nameWithOwner: 'acme/web' } } : node] } } } as never;
+      }
       if (vars && 'pr' in vars) {
         calls.detail.push(vars.pr as string);
         return { resource: { body: 'Shards **reads**.' } } as never;
@@ -168,4 +174,25 @@ test('Play that started the review but could not generate fails the job; Review 
   await Bun.sleep(0);
   expect((await t.get()).jobs[0]).toMatchObject({ step: 'failed', error: 'The review started, but the built-in assistant is not writing it: The assistant is off.' });
   expect((await start()).id).not.toBe(first.id);
+});
+
+test('a config saved during a fetch: that answer is dropped and the new tracker.json fetched', async () => {
+  let open = () => {};
+  const t = setup({ gate: new Promise<void>((r) => (open = r)) });
+  const first = t.tracker.sync(); // for acme/api, held at its repo document
+  await Bun.sleep(5);
+  const saved = t.tracker.setConfig({ repos: [{ repo: 'acme/web', show: 'all' }] }, (await t.get()).configVersion);
+  open();
+  await Promise.all([first, saved]);
+  expect(t.calls.repoDocs).toEqual(['api', 'web']);
+  expect((await t.get()).rows.map((r) => r.pr.url)).toEqual([URL2]);
+});
+
+test('an unreadable tracker.json is reported, and the fetch still ends', async () => {
+  const t = setup({ track: false });
+  fs.mkdirSync(path.join(t.dir, 'tracker.json'));
+  await t.tracker.sync();
+  const snap = await t.get();
+  expect(snap.configError).toContain('could not be read');
+  expect(snap.syncing).toBe(false);
 });

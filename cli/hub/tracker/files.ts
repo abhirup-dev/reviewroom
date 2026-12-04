@@ -23,10 +23,15 @@ const write = (file: string, value: unknown) => writeFileAtomic.sync(file, JSON.
 
 export type ConfigRead = { config: Config; error: string | null; /** mtime at read; pass back to writeConfig */ version: number | null; exists: boolean };
 
-/** tracker.json, or the defaults (with `error` set) when it is missing or broken. */
+/** tracker.json, or the defaults (with `error` set) when it is missing, unreadable or broken. Never throws. */
 export function readConfig(file = trackerFile()): ConfigRead {
   const version = mtime(file);
-  const raw = read(file);
+  let raw: string | null;
+  try {
+    raw = read(file);
+  } catch (e) {
+    return { config: emptyConfig(), error: `${file} could not be read (${(e as Error).message})`, version, exists: true };
+  }
   if (raw === null) return { config: emptyConfig(), error: null, version, exists: false };
   let data: unknown;
   try {
