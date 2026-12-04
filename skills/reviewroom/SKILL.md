@@ -92,8 +92,9 @@ it was validated before publication. Go to Step 4b without replacing it. Otherwi
 1. Once you have read the diff, record it: `reviewroom progress <review> read`.
 2. Outline the intro, the story and a final **Risks** chapter. Use fewer slides for small diffs.
    **The walkthrough stands alone**: assume the reviewer has read nothing (not the PR description,
-   not the issue, not the report). When a core part of the diff reshapes data or changes a rule,
-   include worked examples (a small concrete input → output early in the walkthrough; fuller cases
+   not the issue, not the report). When a core part of the diff reshapes data, changes a rule or
+   alters behavior or call flow (such as RPC coalescing, caching or concurrency), include worked
+   examples (a small visual input → output or before/after early in the walkthrough; fuller cases
    in the report). Each main risk is one line with a severity and an `rr:doc/<section id>` link to
    its finding in the report; keep detailed findings out of the slides. For each risk, add a
    heading-only finding section under Findings in the report, with a stable id for the link.

@@ -53,12 +53,15 @@ question waits: "<a href="rr:tour/convergence/s1">chapter 3</a> shows why this c
 as subject, verbs that move data or control (reads, writes, calls, guards, drops), not "updates",
 "refactors", "improves". Introduce a file by its role, then its name, once.
 
-**Worked examples.** When a core part of the diff reshapes data or changes a validation, routing or
-decision rule, show a concrete input → output instead of only describing the mechanics. Place a
-small, realistic example **early** — in Context or the first story chapter — so the reviewer sees
-what the change does before walking the code; add an example slide right after a later claim when a
-separate rule needs proof. Link to `rr:doc/examples` for the full cases, and follow the form,
-shared-input continuity and evidence rules in `report-craft.md` ("Worked examples").
+**Worked examples.** When a core part of the diff reshapes data, changes a validation, routing or
+decision rule, or alters behavior or call flow (for example RPC coalescing, caching, concurrency or
+request/response flow), show a concrete input → output or before/after instead of only describing
+the mechanics. Place a small, visual example **early** — in Context or the first story chapter —
+leading with a before/after diagram or compact input → output without forcing dense test code into
+the code pane upfront (link the test optionally, or show it later when verifying); add an example
+slide right after a later claim when a separate rule or flow needs proof. Link to `rr:doc/examples`
+for the full cases, and follow the form, shared-input continuity and evidence rules in
+`report-craft.md` ("Worked examples").
 
 **Dependency files never get a slide.** `go.mod`, `go.sum`, `package.json`, lockfiles, `requirements.txt`,
 `pyproject.toml`, `Cargo.toml`, `pom.xml` and their kin are not part of the story: don't point a `ref` at

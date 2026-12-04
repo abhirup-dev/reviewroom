@@ -76,7 +76,13 @@
     {
       "id": 13,
       "prompt": "Review PR 194 in reviewroom. It changes event field extraction and adds a schema validation rule, plus regenerates two *.pb.go files from the updated .proto.",
-      "expected_output": "Writes the walkthrough to stand alone without assuming the reviewer read the PR description. Includes a small concrete input-to-output worked example early in the walkthrough (reusing one shared input across examples, labeled run at <sha> or illustrative) and puts the full Worked examples section with id'd blocks in report.html, linked from the slides. Excludes the regenerated *.pb.go files from walkthrough slides and points at the hand-written .proto source instead (since the PR is consumer logic, not a generator change).",
+      "expected_output": "Writes the walkthrough to stand alone without assuming the reviewer read the PR description. Includes a small visual input-to-output worked example early in the walkthrough without forcing dense test code into the code pane upfront (reusing one shared input across examples, labeled run at <sha> or illustrative) and puts the full Worked examples section with id'd blocks in report.html, linked from the slides via rr:doc/examples. Excludes the regenerated *.pb.go files from walkthrough slides and points at the hand-written .proto source instead (since the PR is consumer logic, not a generator change).",
+      "files": []
+    },
+    {
+      "id": 14,
+      "prompt": "Review PR 512 in reviewroom. It coalesces two separate feature-store RPC calls into a single batched request with an in-flight cache.",
+      "expected_output": "Writes the walkthrough to stand alone without assuming the reviewer read the PR description. Recognizes the behavioral/call-flow change (RPC coalescing and caching) as a worked-example trigger and leads early with a small visual before/after diagram or input-to-output trace without forcing dense test code into the code pane upfront, linking rr:doc/examples for fuller cases.",
       "files": []
     }
   ]
