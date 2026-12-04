@@ -53,6 +53,7 @@
 }
 .rr-assistant__msg .rr-prose {
   font: var(--rr-assistant-text) / 1.5 var(--rr-font);
+  white-space: normal;
 }
 .rr-assistant__msg .rr-prose > * {
   margin-block: var(--rr-space-6);
@@ -72,6 +73,8 @@
 }
 /* a long message: its first lines, fading out, until Show more */
 .rr-assistant__cap {
+  width: 100%;
+  max-width: 100%;
   max-height: 8em;
   overflow: hidden;
 }
@@ -81,10 +84,12 @@
 .rr-assistant__cap.is-open {
   max-height: none;
 }
-.rr-assistant__cap > :first-child {
+.rr-assistant__cap > :first-child,
+.rr-assistant__cap .rr-prose > :first-child {
   margin-top: 0;
 }
-.rr-assistant__cap > :last-child {
+.rr-assistant__cap > :last-child,
+.rr-assistant__cap .rr-prose > :last-child {
   margin-bottom: 0;
 }
 .rr-assistant__more {
@@ -219,6 +224,7 @@
 }
 .rr-assistant__about {
   min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   white-space: nowrap;
 }

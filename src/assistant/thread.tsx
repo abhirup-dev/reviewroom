@@ -86,7 +86,7 @@ const UserMessage = () => {
   ) : (
     <MessagePrimitive.Root className="rr-assistant__msg is-user">
       <MessagePrimitive.Quote>{(quote) => <About quote={quote} />}</MessagePrimitive.Quote>
-      <Capped><MessagePrimitive.Parts /></Capped>
+      <Capped><MessagePrimitive.Parts components={{ Text }} /></Capped>
     </MessagePrimitive.Root>
   );
 };

@@ -24,6 +24,12 @@ test('rr: links and images become chips and embeds', () => {
   expect(renderMarkdown('![cap](rr:doc/s)')).toContain('<rr-embed ref="rr:doc/s" caption="cap"></rr-embed>');
 });
 
+test('backticked and bare inline rr: refs become chips while placeholders stay code', () => {
+  expect(renderMarkdown('Added `rr:tour/convergence/merge`.')).toBe('<p>Added <rr-ref ref="rr:tour/convergence/merge"></rr-ref>.</p>\n');
+  expect(renderMarkdown('On rr:tour/convergence/s1, see rr:code/a.go#L1-5.')).toBe('<p>On <rr-ref ref="rr:tour/convergence/s1"></rr-ref>, see <rr-ref ref="rr:code/a.go#L1-5"></rr-ref>.</p>\n');
+  expect(renderMarkdown('Format: `rr:tour/<chapter>/<step>` or `rr:doc/`.')).toBe('<p>Format: <code>rr:tour/&lt;chapter&gt;/&lt;step&gt;</code> or <code>rr:doc/</code>.</p>\n');
+});
+
 test('only rr-ref and rr-embed survive sanitising; javascript: links go', () => {
   expect(renderMarkdown('<rr-check id="t">x</rr-check>[a](javascript:alert(1))')).not.toMatch(/rr-check|javascript/);
 });

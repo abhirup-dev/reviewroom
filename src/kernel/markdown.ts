@@ -8,11 +8,13 @@ import { Marked } from 'marked';
 import DOMPurify from 'dompurify';
 import { markedEmoji } from 'marked-emoji';
 import { githubEmoji } from './emoji' with { type: 'macro' };
-import { looksLikeRef } from './refs/refs.shared';
+import { looksLikeRef, parseRef, trimLink } from './refs/refs.shared';
 
 const md = new Marked(markedEmoji({ emojis: githubEmoji(), renderer: (t) => t.emoji })); // :tada: as on GitHub
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const INLINE_REF = /^(rr:(?:code|file|sym|doc|tour|thread|round)\/[^\s"'<>`)\]]+)/;
+const validInlineRef = (raw: string) => !/[<>\s]/.test(raw) && !raw.endsWith('/') && !!parseRef(raw);
 
 md.use({
   extensions: [
@@ -26,11 +28,27 @@ md.use({
       },
       renderer: (t) => `<rr-embed ref="${esc(t.ref)}"></rr-embed>\n`,
     },
+    {
+      name: 'rrRef',
+      level: 'inline',
+      start: (src) => src.match(/\brr:(?:code|file|sym|doc|tour|thread|round)\//)?.index,
+      tokenizer(src) {
+        const m = INLINE_REF.exec(src);
+        if (!m) return;
+        const ref = trimLink(m[1]);
+        if (validInlineRef(ref)) return { type: 'rrRef', raw: ref, ref };
+      },
+      renderer: (t) => `<rr-ref ref="${esc(t.ref)}"></rr-ref>`,
+    },
   ],
   // anything that isn't an rr: link falls through (false) to marked's own renderer
   renderer: {
     code(token) {
       return token.lang?.trim().split(/\s+/)[0].toLowerCase() === 'mermaid' && `<rr-mermaid>${esc(token.text)}</rr-mermaid>\n`;
+    },
+    codespan(token) {
+      const raw = token.text.trim();
+      return validInlineRef(raw) && `<rr-ref ref="${esc(raw)}"></rr-ref>`;
     },
     link(token) {
       return looksLikeRef(token.href) && `<rr-ref ref="${esc(token.href)}">${this.parser.parseInline(token.tokens)}</rr-ref>`;
