@@ -66,6 +66,10 @@ test.skipIf(!browser)('the export plays from disk with bundled code and no netwo
     expect(await hash()).toBe('#bucket/s1');
     await click('.rr-tour__return-btn');
     expect(await hash()).toBe('#enforce/s1');
+    // the export has no report: a Covered report link is plain text
+    await next();
+    await unfold();
+    expect(await page.evaluate(`document.querySelector('.rr-tour__covered-btn.is-static')?.tagName`)).toBe('SPAN');
     await click('.rr-export-tick[data-chapter="risks"][data-step="s2"]');
     await next();
     expect(await hash()).toBe('#end');

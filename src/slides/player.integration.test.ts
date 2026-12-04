@@ -126,6 +126,9 @@ test('Ask on a question: busy stages, the other action replaces, the same one un
 
   ask().click();
   expect(items().map((b) => b.textContent)).toEqual(['Explain in the report', 'Add to the walkthrough']);
+  // a busy turn streaming leaves the open menu alone
+  f.app.bus.emit('assistant-state', { ...a.state, activeStreamId: 'turn' });
+  expect(items()).toHaveLength(2);
   // leaving the slide closes the menu, so it can't send the old slide's question
   tour.actor.send({ type: 'open', chapter: 'ch1', step: 's1' });
   expect(items()).toHaveLength(0);

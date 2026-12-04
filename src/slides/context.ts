@@ -344,7 +344,14 @@ export function createSlideContext(deps: SlideContextDeps) {
       if (activeMenu === close) activeMenu = null;
       openMenus = Math.max(0, openMenus - 1);
       if (openMenus === 0 && preview && !toggles.matches(':hover')) scheduleClose();
+      if (deferred) repaint();
     },
+  };
+  // outside changes (an assistant turn streaming, a thread) wait for an open Ask menu: a repaint rebuilds its button
+  let deferred = false;
+  const refresh = () => {
+    if (activeMenu) deferred = true;
+    else repaint();
   };
 
   const renderCovered = (doc: Walkthrough, label: string, ref: string) => {
@@ -365,6 +372,7 @@ export function createSlideContext(deps: SlideContextDeps) {
   };
 
   const repaint = () => {
+    deferred = false;
     closeMenus();
     if (!currentSlide) return;
     const { doc, chapter, step } = currentSlide;
@@ -479,7 +487,7 @@ export function createSlideContext(deps: SlideContextDeps) {
     contextEl,
     toggles,
     paint,
-    repaint,
+    repaint: refresh,
     syncOverflow,
     reachedEnd,
     dismissPreview,

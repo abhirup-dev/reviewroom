@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { Walkthrough } from '../../src/slides/model.shared.ts';
-import { selectSlides } from './slide-selection.ts';
+import { selectSlides, selectionLinks } from './slide-selection.ts';
 
 const w: Walkthrough = {
   version: 1, title: 'Selection', chapters: [
@@ -30,3 +30,9 @@ test('conflicting, unknown or malformed selectors fail rather than falling back 
   for (const slide of ['s1', 'after', 'after/s1/extra', 'after/missing', '1/1', 'rr:doc/after']) expect(() => selectSlides(w, { slide })).toThrow('slides: before/s1');
 });
 
+test('Covered links on a selected slide are checked with its other links', () => {
+  const covered = [{ label: 'Prior step', ref: 'rr:tour/before/s1' }, { label: 'Doc', ref: 'rr:doc/details' }];
+  const v: Walkthrough = { ...w, chapters: w.chapters.map((c) => (c.id === 'after' ? { ...c, steps: c.steps.map((s) => (s.id === 's1' ? { ...s, covered } : s)) } : c)) };
+  const links = selectionLinks(v, selectSlides(v, { slide: 'after/s1' }));
+  expect([links.get('rr:tour/before/s1'), links.get('rr:doc/details')]).toEqual([['after/s1'], ['after/s1']]);
+});
