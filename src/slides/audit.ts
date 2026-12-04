@@ -63,6 +63,10 @@ function chunk(el: Element | undefined, pane: HTMLElement, ref: string, lines: n
   return { ref, code: true, lines, visible: Math.floor((box.bottom - box.top) / lineH), hidden: Math.min(lines, hidden) };
 }
 
+// the actions row sticks to the narration's foot and reaches into its bottom padding (a negative margin): count only the
+// room it takes from the flow
+const actionsH = (el: HTMLElement | null) => (el ? el.offsetHeight + (parseFloat(getComputedStyle(el).marginBottom) || 0) : 0);
+
 /** Measure the step on screen. `shown`: what the pane shows (paneMachine's context). */
 export function measure(els: { left: HTMLElement; lead: HTMLElement; text: HTMLElement; context?: HTMLElement; pane: HTMLElement }, shown: PaneShown | null, stripped: StepAudit['stripped'], settled: boolean): StepAudit {
   const { left, lead, text, context, pane } = els;
@@ -72,7 +76,7 @@ export function measure(els: { left: HTMLElement; lead: HTMLElement; text: HTMLE
   const leadH = lead.hidden ? 0 : lead.offsetHeight;
   const contextH = context && !context.hidden ? context.offsetHeight + (parseFloat(getComputedStyle(context).marginTop) || 0) : 0;
   const above = text.getBoundingClientRect().top - left.getBoundingClientRect().top + left.scrollTop - leadH;
-  const below = parseFloat(getComputedStyle(left).paddingBottom) + (text.parentElement!.offsetHeight - text.offsetHeight) + (left.querySelector<HTMLElement>(':scope > .rr-tour__actions')?.offsetHeight ?? 0);
+  const below = parseFloat(getComputedStyle(left).paddingBottom) + (text.parentElement!.offsetHeight - text.offsetHeight) + actionsH(left.querySelector<HTMLElement>(':scope > .rr-tour__actions'));
   const slots = shown?.kind === 'refs' ? shown.slots : [];
   const wider = (e: Element) => e.scrollWidth > e.clientWidth + 1;
   const wide = [

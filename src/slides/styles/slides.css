@@ -320,8 +320,22 @@
   cursor: pointer;
 }
 .rr-tour__actions {
+  position: sticky;
+  /* sticks to the narration's foot: a sticky box stops at the scroller's padding, so it reaches through it, and takes
+     the padding over itself (the margin and padding below) so the row never sits flush on the edge */
+  bottom: calc(-1 * var(--rr-space-16));
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap; /* a narrow narration puts the toggles on a line of their own */
+  align-items: center;
+  gap: var(--rr-space-6);
   margin-top: auto;
-  padding-top: var(--rr-space-16);
+  margin-bottom: calc(-1 * var(--rr-space-16));
+  padding: var(--rr-space-16) 0;
+  background: var(--rr-surface-doc);
+}
+.rr-tour__actions:not(:has(> :not([hidden]))) {
+  display: none;
 }
 /* ← Return crumb after jumping to a Covered target */
 .rr-tour__return {
@@ -363,204 +377,243 @@
   height: var(--rr-control-sm);
   flex: none;
 }
-/* Quiet collapsible context footer: Prerequisites & Covered links, distinct from prose */
+/* Prerequisites and Covered: quiet sections under the prose, folded on a long slide into their toggles in the actions
+   row (context.ts). Sentence-case labels, plain rows, ink links; Margin Orange only for a queued agent action. */
 .rr-tour__context {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--rr-space-10);
+  gap: var(--rr-space-12);
   margin-top: var(--rr-space-16);
-  padding-top: var(--rr-space-12);
+  padding-top: var(--rr-space-8);
   border-top: 1px solid var(--rr-line);
 }
-.rr-tour__context[hidden] {
+.rr-tour__context[hidden],
+.rr-tour__ctx-toggles[hidden],
+.rr-tour__ctx-toggle[hidden],
+.rr-tour__ctx-card[hidden] {
   display: none;
+}
+/* folds both sections away; sits level with the first label */
+.rr-tour__ctx-fold {
+  position: absolute;
+  top: var(--rr-space-8);
+  right: calc(-1 * var(--rr-space-4));
+  width: var(--rr-control-sm);
+  height: var(--rr-control-sm);
 }
 .rr-tour__ctx-section {
   min-width: 0;
 }
 .rr-tour__ctx-head {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: var(--rr-space-4);
-  list-style: none;
-  padding: var(--rr-space-2) 0;
-  color: var(--rr-muted);
-  font: 600 var(--rr-text-xs) var(--rr-font);
-  letter-spacing: var(--rr-tracking-caps);
-  text-transform: uppercase;
-  cursor: pointer;
-  user-select: none;
-}
-.rr-tour__ctx-head::-webkit-details-marker {
-  display: none;
-}
-.rr-tour__ctx-head:hover {
-  color: var(--rr-ink-2);
-}
-.rr-tour__ctx-head > .rr-icon {
-  color: var(--rr-faint);
-  transition: transform 0.15s ease;
-}
-.rr-tour__ctx-section:not([open]) > .rr-tour__ctx-head > .rr-icon {
-  transform: rotate(-90deg);
+  min-height: var(--rr-control-sm);
 }
 .rr-tour__ctx-title {
-  line-height: 1;
-}
-.rr-tour__ctx-info {
-  display: inline-flex;
-  align-items: center;
-  color: var(--rr-faint);
+  color: var(--rr-ink-2);
+  font: 600 var(--rr-text-sm) var(--rr-font);
 }
 .rr-tour__prereqs,
 .rr-tour__covered {
   display: flex;
   flex-direction: column;
-  gap: var(--rr-space-4);
-  margin: var(--rr-space-6) 0 0;
+  gap: var(--rr-space-2);
+  margin: 0;
   padding: 0;
   list-style: none;
 }
-.rr-tour__prereq {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--rr-line);
+/* a prerequisite: an elbow (it follows from the slide), the question in quotes, and at the right one Ask button whose
+   menu names each action. The button's column is always laid out; a hover or focus on the row fades it in (opacity,
+   never size), so nothing moves under the pointer. A Covered row shares the grid: an arrow, the label, its place. */
+.rr-tour__prereq,
+.rr-tour__covered-btn {
+  display: grid;
+  grid-template-columns: var(--rr-space-16) minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: var(--rr-space-8);
+  margin: 0 calc(-1 * var(--rr-space-8));
+  padding: var(--rr-space-4) var(--rr-space-6) var(--rr-space-4) var(--rr-space-8);
+  border: 1px solid transparent;
   border-radius: var(--rr-radius);
-  background: var(--rr-surface-doc-2);
-  transition: border-color 0.12s ease, background 0.12s ease;
+  color: var(--rr-ink-2);
+  font: 400 var(--rr-text-md) / 1.45 var(--rr-font);
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
-.rr-tour__prereq:hover:not(.is-readonly) {
-  border-color: var(--rr-line-strong);
+.rr-tour__prereq:not(.is-readonly):is(:hover, :focus-within),
+.rr-tour__covered-btn:not(.is-static):is(:hover, :focus-visible) {
+  background: var(--rr-hover);
+  color: var(--rr-ink);
 }
 .rr-tour__prereq.is-active {
   border-color: color-mix(in srgb, var(--rr-comment) var(--rr-mix-md), transparent);
   background: var(--rr-comment-soft);
+  color: var(--rr-ink);
+}
+.rr-tour__prereq-mark,
+.rr-tour__covered-mark {
+  display: grid;
+  place-items: center;
+  height: 1.45em; /* the first line's height: the mark sits level with it */
+  color: var(--rr-faint);
+  transition: color 0.12s ease;
+}
+.rr-tour__prereq:not(.is-readonly):is(:hover, :focus-within) .rr-tour__prereq-mark,
+.rr-tour__covered-btn:not(.is-static):hover .rr-tour__covered-mark {
+  color: var(--rr-ink);
+}
+.rr-tour__prereq.is-active .rr-tour__prereq-mark {
+  color: var(--rr-comment);
 }
 .rr-tour__prereq-q {
-  display: block;
-  width: 100%;
-  padding: var(--rr-space-6) var(--rr-space-8);
-  border: 0;
-  background: transparent;
-  color: var(--rr-ink-2);
-  font: 400 var(--rr-text-sm) / 1.4 var(--rr-font);
-  text-align: left;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  quotes: '\201C' '\201D';
 }
-button.rr-tour__prereq-q {
-  cursor: pointer;
+.rr-tour__prereq-q::before {
+  content: open-quote;
 }
-.rr-tour__prereq.is-open .rr-tour__prereq-q,
-.rr-tour__prereq.is-active .rr-tour__prereq-q,
-.rr-tour__prereq.is-readonly .rr-tour__prereq-q {
-  white-space: normal;
-  overflow: visible;
-  text-overflow: clip;
+.rr-tour__prereq-q::after {
+  content: close-quote;
 }
 .rr-tour__prereq.is-active .rr-tour__prereq-q {
-  color: var(--rr-ink);
   font-weight: 500;
 }
 .rr-tour__prereq-actions {
-  display: none;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--rr-space-4);
-  padding: 0 var(--rr-space-8) var(--rr-space-6);
+  position: relative;
+  opacity: 0;
+  transition: opacity 0.12s ease;
 }
-.rr-tour__prereq.is-open .rr-tour__prereq-actions,
-.rr-tour__prereq.is-active .rr-tour__prereq-actions {
-  display: flex;
+.rr-tour__prereq:is(:hover, :focus-within, .is-active) .rr-tour__prereq-actions,
+.rr-tour__prereq-actions.is-open {
+  opacity: 1;
 }
-@media (hover: hover) {
-  .rr-tour__prereq:not(.is-open, .is-active):is(:hover, :focus-within) .rr-tour__prereq-actions {
-    position: absolute;
-    inset: 0 var(--rr-space-4) 0 auto;
-    display: flex;
-    flex-wrap: nowrap;
-    padding: 0 0 0 var(--rr-space-24);
-    background: linear-gradient(90deg, transparent, var(--rr-surface-doc-2) 20%);
-    pointer-events: none;
+@media (hover: none) {
+  .rr-tour__prereq-actions {
+    opacity: 1;
   }
 }
-.rr-tour__prereq-btn {
+.rr-tour__prereq-ask {
   display: inline-flex;
   align-items: center;
   gap: var(--rr-space-4);
   height: var(--rr-control-sm);
-  padding: 0 var(--rr-space-8);
+  padding: 0 var(--rr-space-4) 0 var(--rr-space-6);
   border: 1px solid var(--rr-line-strong);
   border-radius: var(--rr-radius);
-  background: var(--rr-surface-doc);
-  color: var(--rr-ink-2);
-  font: 500 var(--rr-text-xs) var(--rr-font);
+  background: var(--rr-panel);
+  color: var(--rr-ink);
+  font: 500 var(--rr-text-sm) var(--rr-font);
   white-space: nowrap;
-  pointer-events: auto;
   cursor: pointer;
 }
-.rr-tour__prereq-btn:hover {
+.rr-tour__prereq-ask:hover,
+.rr-tour__prereq-ask[aria-expanded='true'] {
+  background: var(--rr-active);
+}
+.rr-tour__prereq-ask > .rr-icon:last-child {
+  color: var(--rr-muted);
+}
+.rr-tour__prereq-ask.is-on {
   border-color: var(--rr-comment);
-  background: var(--rr-comment-soft);
   color: var(--rr-comment);
-}
-.rr-tour__prereq-btn.is-on {
-  border-color: var(--rr-comment);
-  background: var(--rr-comment);
-  color: var(--rr-comment-ink);
-}
-.rr-tour__prereq-btn.is-on:hover {
-  background: color-mix(in srgb, var(--rr-comment), var(--rr-ink) var(--rr-mix-sm));
-  color: var(--rr-comment-ink);
 }
 .rr-tour__covered-row {
   min-width: 0;
 }
+/* a Covered row reads as plain text at the prerequisites' size, its place on the right; its label underlines on hover */
 .rr-tour__covered-btn {
-  display: flex;
+  width: calc(100% + 2 * var(--rr-space-8));
   align-items: baseline;
-  justify-content: space-between;
-  gap: var(--rr-space-8);
-  width: 100%;
-  padding: var(--rr-space-4) var(--rr-space-8);
-  border: 1px solid transparent;
-  border-radius: var(--rr-radius);
   background: transparent;
-  color: var(--rr-ink-2);
-  font: 400 var(--rr-text-sm) / 1.4 var(--rr-font);
   text-align: left;
   cursor: pointer;
 }
-.rr-tour__covered-btn:hover:not(.is-static) {
-  border-color: var(--rr-line);
-  background: var(--rr-surface-doc-2);
-  color: var(--rr-ink);
-}
-.rr-tour__covered-btn.is-static {
-  cursor: default;
-  color: var(--rr-muted);
+.rr-tour__covered-mark {
+  align-self: start;
 }
 .rr-tour__covered-label {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  text-underline-offset: 3px;
   white-space: nowrap;
 }
-.rr-tour__covered-btn:hover:not(.is-static) .rr-tour__covered-label {
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 2px;
+.rr-tour__covered-btn:not(.is-static):hover .rr-tour__covered-label {
+  text-decoration-line: underline;
+}
+.rr-tour__covered-btn.is-static {
+  cursor: default;
+  color: var(--rr-muted);
 }
 .rr-tour__covered-dest {
-  flex: none;
   color: var(--rr-muted);
   font: 500 var(--rr-text-xs) var(--rr-font);
   white-space: nowrap;
 }
 .rr-tour__covered-dest.is-mono {
   font-family: var(--rr-mono);
+}
+/* the toggles: Comment's size, the count in pencil, an arrow that says what a click does (up opens, down folds) */
+.rr-tour__ctx-toggles {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--rr-space-6);
+  margin-left: auto;
+}
+.rr-tour__ctx-toggle {
+  gap: var(--rr-space-4);
+  padding-right: var(--rr-space-6);
+}
+.rr-tour__ctx-toggle[aria-expanded='true'] {
+  background: var(--rr-active);
+}
+.rr-tour__ctx-count {
+  color: var(--rr-muted);
+}
+.rr-tour__ctx-toggle > .rr-icon {
+  color: var(--rr-muted);
+  transform: rotate(180deg);
+  transition: transform 0.12s ease;
+}
+.rr-tour__ctx-toggle:hover > .rr-icon {
+  color: var(--rr-ink);
+}
+.rr-tour__ctx-toggle[aria-expanded='true'] > .rr-icon {
+  transform: none;
+}
+.rr-tour__ctx-toggle.is-queued {
+  border-color: var(--rr-comment);
+  color: var(--rr-comment);
+}
+/* a hover on a closed toggle previews its list above the row */
+.rr-tour__ctx-card {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--rr-space-6));
+  z-index: 2;
+  width: 24em;
+  max-width: 80vw;
+  box-sizing: border-box;
+  padding: var(--rr-space-12);
+  border: 1px solid var(--rr-line);
+  border-radius: var(--rr-radius-lg);
+  background: var(--rr-surface-overlay);
+  box-shadow: var(--rr-shadow);
+  --rr-panel: var(--rr-surface-overlay);
+  animation: rr-ctx-card-in 0.12s ease-out;
+}
+.rr-tour__ctx-hint {
+  margin-top: var(--rr-space-8);
+  padding-top: var(--rr-space-6);
+  border-top: 1px solid var(--rr-line);
+  color: var(--rr-muted);
+  font: 500 var(--rr-text-xs) var(--rr-font);
+}
+@keyframes rr-ctx-card-in {
+  from {
+    opacity: 0;
+  }
 }
 .rr-tour__comment {
   color: var(--rr-comment);
@@ -868,8 +921,11 @@ button.rr-tour__chunk-head:hover {
     display: none;
   }
   .rr-tour__lead-toggle svg,
-  .rr-tour__ctx-head > .rr-icon {
+  .rr-tour__ctx-toggle > .rr-icon {
     transition: none;
+  }
+  .rr-tour__ctx-card {
+    animation: none;
   }
 }
 

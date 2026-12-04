@@ -63,6 +63,12 @@ const contextWalkthrough = {
             { label: 'Retry caveats', ref: 'rr:doc/retry-caveats' },
           ],
         },
+        {
+          id: 's2',
+          text: `<p>${'word '.repeat(160)}</p>`,
+          prerequisites: ['Why does a long slide fold its sections?'],
+          covered: [{ label: 'Token bucket refill', ref: 'rr:tour/ch1/s1' }],
+        },
       ],
     },
   ],
@@ -141,47 +147,62 @@ test('built-in assistant player: prerequisites dispatch/stage/switch/undo via as
   const ctxEl = document.querySelector<HTMLElement>('.rr-tour__context')!;
   expect(ctxEl.hidden).toBe(true);
 
-  // Slide with prerequisites/covered shows both sections open by default, outside .rr-tour__text.
+  // A slide that fits shows both sections open, outside .rr-tour__text, with no toggles in the actions row.
   tour.actor.send({ type: 'open', chapter: 'ch2', step: 's1' });
   expect(ctxEl.hidden).toBe(false);
   expect(document.querySelector('.rr-tour__text')?.contains(ctxEl)).toBe(false);
-  const sections = [...ctxEl.querySelectorAll<HTMLDetailsElement>('details.rr-tour__ctx-section')];
-  expect(sections.map((s) => [s.dataset.section, s.open])).toEqual([['prerequisites', true], ['covered', true]]);
+  expect([...ctxEl.querySelectorAll<HTMLElement>('.rr-tour__ctx-section')].map((s) => s.dataset.section)).toEqual(['covered', 'prerequisites']);
+  expect(document.querySelector<HTMLElement>('.rr-tour__actions .rr-tour__ctx-toggles')!.hidden).toBe(true);
 
-  // Clicking the question toggles .is-open (touch/click reveal).
-  ctxEl.querySelector<HTMLButtonElement>('.rr-tour__prereq-q')!.click();
-  expect(ctxEl.querySelector('.rr-tour__prereq')?.classList.contains('is-open')).toBe(true);
+  // One Ask button per question, laid out from the start (a hover only fades it in, so nothing shifts under the
+  // pointer); its shared popMenu names both actions.
+  const ask = () => ctxEl.querySelector<HTMLButtonElement>('.rr-tour__prereq-actions .rr-tour__prereq-ask')!;
+  const menuItems = () => [...document.querySelectorAll<HTMLButtonElement>('.rr-menu[popover=auto] [role=menuitem]')];
+  ask().click();
+  expect(ask().getAttribute('aria-expanded')).toBe('true');
+  expect(menuItems().map((b) => b.textContent)).toEqual(['Explain in the report', 'Add to the walkthrough']);
+  // Opening another popMenu (e.g. chapter picker) dismisses the Ask popover cleanly without throwing.
+  document.querySelector<HTMLButtonElement>('.rr-tour__chapter')!.click();
+  expect(ask().getAttribute('aria-expanded')).toBe('false');
+  document.querySelectorAll<HTMLElement>('.rr-menu').forEach((m) => m.hidePopover());
+  ask().click();
+  expect(menuItems()).toHaveLength(2);
+  ask().click();
+  expect(menuItems()).toHaveLength(0);
+  const pick = (label: string) => {
+    ask().click();
+    menuItems().find((b) => b.textContent === label)!.click();
+  };
 
-  // While assistant is busy, clicking "Ask agent" stages without pausing or creating threads.
-  const btnByLabel = (label: string) => [...ctxEl.querySelectorAll<HTMLButtonElement>('.rr-tour__prereq-btn')].find((b) => b.textContent?.trim() === label)!;
-  btnByLabel('Ask agent').click();
+  // While assistant is busy, "Explain in the report" stages without pausing or creating threads.
+  pick('Explain in the report');
   expect(f.app.state.threads).toHaveLength(0);
   expect(document.querySelector<HTMLElement>('.rr-tour')?.dataset.mode).toBe('playing');
-  expect(btnByLabel('Ask agent').classList.contains('is-on')).toBe(true);
+  expect(menuItems()).toHaveLength(0);
+  expect(ask().dataset.active).toBe('report');
   expect(ctxEl.querySelector('.rr-tour__prereq')?.classList.contains('is-active')).toBe(true);
   expect(assistantCalls.at(-1)).toMatchObject({ ref: 'rr:tour/ch2/s1', send: true });
   expect(assistantCalls.at(-1)?.draft).toContain('Prerequisite (add to report):');
 
-  // Switching to "Add to walkthrough" while busy replaces the staged draft cleanly.
-  btnByLabel('Add to walkthrough').click();
-  expect(btnByLabel('Ask agent').classList.contains('is-on')).toBe(false);
-  expect(btnByLabel('Add to walkthrough').classList.contains('is-on')).toBe(true);
+  // Switching to "Add to the walkthrough" while busy replaces the staged draft cleanly.
+  pick('Add to the walkthrough');
+  expect(ask().dataset.active).toBe('walkthrough');
   expect(assistantState.draft).toContain('Prerequisite (add to walkthrough):');
 
   // Clicking the active staged action again clears/undoes it cleanly.
-  btnByLabel('Add to walkthrough').click();
+  pick('Add to the walkthrough');
   expect(assistantState.draft).toBeUndefined();
   expect(ctxEl.querySelector('.rr-tour__prereq')?.classList.contains('is-active')).toBe(false);
 
-  // When assistant is idle, clicking "Ask agent" dispatches, pauses the walkthrough, and marks it sent.
+  // When assistant is idle, picking "Explain in the report" dispatches, pauses the walkthrough, and marks it sent.
   assistantState = { ...assistantState, activeStreamId: null };
-  btnByLabel('Ask agent').click();
+  pick('Explain in the report');
   expect(assistantState.messages).toHaveLength(1);
   expect(document.querySelector<HTMLElement>('.rr-tour')?.dataset.mode).toBe('paused');
   tour.actor.send({ type: 'resume' });
-  expect(btnByLabel('Ask agent').classList.contains('is-on')).toBe(true);
+  expect(ask().dataset.active).toBe('report');
   // Clicking the already-sent action opens the assistant panel rather than resending.
-  btnByLabel('Ask agent').click();
+  pick('Explain in the report');
   expect(assistantOpenCount).toBe(1);
   expect(assistantState.messages).toHaveLength(1);
   tour.actor.send({ type: 'resume' });
@@ -202,6 +223,77 @@ test('built-in assistant player: prerequisites dispatch/stage/switch/undo via as
   ctxEl.querySelectorAll<HTMLButtonElement>('.rr-tour__covered-btn')[1].click();
   expect(opened).toEqual(['rr:doc/retry-caveats']);
   expect(document.querySelector<HTMLElement>('.rr-tour')?.dataset.mode).toBe('paused');
+});
+
+test('the sections fold only on a long slide: it starts folded with toggles, opens at the end of the prose, and the toggles and fold arrow close them', async () => {
+  const f = fixture = await mountReview('<section id="retry-caveats"><h2>Retry caveats</h2></section>');
+  using t = scope();
+  t.global('location', f.window.location);
+  t.global('history', f.window.history);
+  f.app.backend.walkthrough = async () => contextWalkthrough;
+  const { mountWalkthrough } = await import('./player');
+  const tour = mountWalkthrough(f.app);
+  await new Promise((r) => setTimeout(r, 0));
+  tour.actor.send({ type: 'open', chapter: 'ch2', step: 's1' });
+  const ctxEl = document.querySelector<HTMLElement>('.rr-tour__context')!;
+  const sections = () => (ctxEl.hidden ? [] : [...ctxEl.querySelectorAll<HTMLElement>('.rr-tour__ctx-section')].map((s) => s.dataset.section));
+  const toggle = (s: string) => document.querySelector<HTMLButtonElement>(`.rr-tour__ctx-toggle[data-section="${s}"]`)!;
+
+  // a slide that fits shows its sections open, with no toggles and no fold arrow
+  expect(sections()).toEqual(['covered', 'prerequisites']);
+  expect(document.querySelector<HTMLElement>('.rr-tour__ctx-toggles')!.hidden).toBe(true);
+  expect(ctxEl.querySelector('.rr-tour__ctx-fold')).toBeNull();
+
+  // a long slide (over 150 words) starts folded, with toggles (and counts); reaching the end of the prose opens what
+  // the reader left alone
+  tour.actor.send({ type: 'open', chapter: 'ch2', step: 's2' });
+  expect(sections()).toEqual([]);
+  expect([toggle('covered'), toggle('prerequisites')].map((b) => [b.hidden, b.textContent])).toEqual([[false, 'Also in the walkthrough1'], [false, 'Clarify1']]);
+  const left = document.querySelector<HTMLElement>('.rr-tour__left')!;
+  left.dispatchEvent(new f.window.Event('scroll'));
+  expect(sections()).toEqual(['covered', 'prerequisites']);
+
+  // a toggle closes and reopens its own section; the arrow on the open sections folds both
+  toggle('covered').click();
+  expect(sections()).toEqual(['prerequisites']);
+  expect(toggle('covered').getAttribute('aria-expanded')).toBe('false');
+  toggle('covered').click();
+  expect(sections()).toEqual(['covered', 'prerequisites']);
+  ctxEl.querySelector<HTMLButtonElement>('.rr-tour__ctx-fold')!.click();
+  expect(sections()).toEqual([]);
+  expect([toggle('prerequisites'), toggle('covered')].map((b) => b.getAttribute('aria-expanded'))).toEqual(['false', 'false']);
+
+  // ...but reaching the end leaves alone a section the reader opened and closed again themselves
+  tour.actor.send({ type: 'open', chapter: 'ch2', step: 's1' });
+  tour.actor.send({ type: 'open', chapter: 'ch2', step: 's2' });
+  toggle('covered').click();
+  toggle('covered').click();
+  left.dispatchEvent(new f.window.Event('scroll'));
+  expect(sections()).toEqual(['prerequisites']);
+
+  // a hover previews a list in the card when it isn't on screen: closed, or open but scrolled away (a click then
+  // scrolls to it and leaves it open)
+  const card = document.querySelector<HTMLElement>('.rr-tour__ctx-card')!;
+  const hover = async (s: string) => {
+    const e = new f.window.Event('pointerover', { bubbles: true });
+    Object.defineProperty(e, 'pointerType', { value: 'mouse' });
+    toggle(s).dispatchEvent(e);
+    await new Promise((r) => setTimeout(r, 200));
+  };
+  await hover('covered');
+  expect(card.hidden).toBe(false);
+  expect(card.querySelector('.rr-tour__ctx-section')?.getAttribute('data-section')).toBe('covered');
+  toggle('covered').click();
+  expect(card.hidden).toBe(true);
+  expect(sections()).toEqual(['covered', 'prerequisites']);
+  const prereq = ctxEl.querySelector<HTMLElement>('.rr-tour__ctx-section[data-section="prerequisites"]')!;
+  prereq.getBoundingClientRect = () => ({ top: 500, bottom: 600 }) as DOMRect;
+  await hover('prerequisites');
+  expect(card.hidden).toBe(false);
+  expect(card.querySelector('.rr-tour__ctx-hint')?.textContent).toBe('Click to scroll to it');
+  toggle('prerequisites').click();
+  expect(card.hidden).toBe(true);
+  expect(sections()).toEqual(['covered', 'prerequisites']);
 });
 
 test('without built-in assistant (external agent) and in standalone export: prerequisites are read-only while covered links work', async () => {
@@ -226,7 +318,7 @@ test('without built-in assistant (external agent) and in standalone export: prer
 
   const ctxEl = document.querySelector<HTMLElement>('.rr-tour__context')!;
   expect(ctxEl.querySelector('.rr-tour__prereq')?.classList.contains('is-readonly')).toBe(true);
-  expect(ctxEl.querySelectorAll('.rr-tour__prereq-btn')).toHaveLength(0);
+  expect(ctxEl.querySelectorAll('.rr-tour__prereq-ask')).toHaveLength(0);
 
   // Tour covered link is clickable and jumps with ← Return; doc covered link is static text when hasReport=false.
   const tourBtn = ctxEl.querySelector<HTMLButtonElement>('button.rr-tour__covered-btn')!;

@@ -1,5 +1,5 @@
-// Slide prerequisite actions: format and match the prompts dispatched by
-// 1-click "Ask agent" (add to report) and "Add to walkthrough" buttons.
+// Slide prerequisite actions: format and match the prompts dispatched by the
+// Ask menu ("Explain in the report" and "Add to the walkthrough").
 // No DOM or Node imports, so both the browser and tests can import it directly.
 import { formatRef } from '../kernel/refs/refs.shared';
 import { REPORT_FILE, WALKTHROUGH_FILE } from '../kernel/state/files.shared';

@@ -51,11 +51,12 @@ as subject, verbs that move data or control (reads, writes, calls, guards, drops
 - `prerequisites`: at most 2 concise single-line questions starting with **How**, **When**,
   **Where**, or **What** (ending with `?`), naming pre-existing codebase concepts this slide
   silently assumes (for example, `"How does the request pipeline authenticate callers?"`). The
-  player renders each as a quiet 1-click prompt with **Ask agent** (explain and add to the report)
-  and **Add to walkthrough** (weave into the walkthrough). Omit when the slide stands on its own.
+  player renders these under **Clarify** with an **Ask** menu (**Explain in the report** and
+  **Add to the walkthrough**) when the built-in assistant is active. Omit when the slide stands on its own.
 - `covered`: at most 3 `{ "label": "…", "ref": "rr:tour/<chapter>/<step>" | "rr:doc/<id>" }`
   links pointing to concepts this slide builds on that were already explained earlier in the
-  walkthrough or in the report. Each renders as a clickable jump link with a `← Return` crumb.
+  walkthrough or in the report. Rendered under **Also in the walkthrough** as clickable jump links
+  with a `← Return` crumb.
 
 **Dependency files never get a slide.** `go.mod`, `go.sum`, `package.json`, lockfiles, `requirements.txt`,
 `pyproject.toml`, `Cargo.toml`, `pom.xml` and their kin are not part of the story: don't point a `ref` at

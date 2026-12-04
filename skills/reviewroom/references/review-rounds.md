@@ -79,13 +79,13 @@ section (under **Your questions** for someone else's PR) that embeds the slide
 links that section, and the discussion continues there. Edit the slide itself only if it was wrong or misleading; keep its ids (threads are anchored to them) and loop
 again using [Validation and audit](validation-and-audit.md) until clean.
 
-Two 1-click slide prerequisite actions (sent via the built-in assistant with the slide's `rr:tour/<chapter>/<step>` anchor attached) ask for different targets:
+Two slide prerequisite actions from the **Ask** menu (sent via the built-in assistant with the slide's `rr:tour/<chapter>/<step>` anchor attached) ask for different targets:
 
-- **Ask agent** (`Prerequisite (add to report): …`): the reviewer does not know this prerequisite.
+- **Explain in the report** (`Prerequisite (add to report): …`): the reviewer does not know this prerequisite.
   Explain it grounded in the codebase, add a section to `report.html` (marked with `data-round` when
   in a round-based flow, under **Your questions** for someone else's PR), run `reviewroom check`,
   and link that section (`rr:doc/<id>`) in your answer.
-- **Add to walkthrough** (`Prerequisite (add to walkthrough): …`): weave the prerequisite into
+- **Add to the walkthrough** (`Prerequisite (add to walkthrough): …`): weave the prerequisite into
   `walkthrough.json` using your own judgment — add a slide, add a chapter, or fold it into an
   existing chapter (and update `covered` / `prerequisites` on the slide that asked, if helpful).
   Keep existing chapter and step ids stable, run `reviewroom slide-lint` until it passes, and link

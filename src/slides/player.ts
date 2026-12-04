@@ -365,6 +365,10 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
       opts.openLink(ref);
     },
     returnTo: (dest) => actor.send({ type: 'open', chapter: dest.chapter, step: dest.step }),
+    // the phone shows the sections open in the flow (it has no actions row for the toggles)
+    collapsible: () => root.dataset.form !== 'phone',
+    overflows: () => left.scrollHeight > left.clientHeight + 1,
+    afterLayout: (run) => requestAnimationFrame(run),
     prerequisites: prereqs
       ? {
           available: () => prereqs.available(),
@@ -388,7 +392,17 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     badge.onclick = () => ts[0] && threads.open(ts[0]);
     progress.querySelectorAll<HTMLElement>('.rr-tour__tick').forEach((t) => t.classList.toggle('has-threads', threads.onSlide(t.dataset.chapter!, t.dataset.step!).length > 0));
   };
-  const left = h('div', { class: 'rr-tour__left' }, slideContext.returnBar, lead, h('div', { class: 'rr-tour__divider-row' }, divider, badge ?? null, leadToggle), stepBox, slideContext.contextEl, comment ? h('div', { class: 'rr-tour__actions' }, comment) : null);
+  const left = h('div', { class: 'rr-tour__left' }, slideContext.returnBar, lead, h('div', { class: 'rr-tour__divider-row' }, divider, badge ?? null, leadToggle), stepBox, slideContext.contextEl, h('div', { class: 'rr-tour__actions' }, comment ?? null, slideContext.toggles));
+  // reading a long slide to its end opens the sections it folded, and brings them into view above the actions row
+  left.addEventListener(
+    'scroll',
+    () => {
+      if (left.scrollTop + left.clientHeight < left.scrollHeight - 4 || !slideContext.reachedEnd()) return;
+      const smooth = typeof matchMedia === 'function' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      requestAnimationFrame(() => left.scrollTo({ top: left.scrollHeight, behavior: smooth ? 'smooth' : 'auto' }));
+    },
+    { passive: true },
+  );
   // the boundary between the narration and the code drags to resize (side by side only: CSS hides it otherwise); the
   // share of the width is kept per device, a double-click goes back to the default
   const splitKey = opts.splitKey ?? 'reviewroom:tour-split';
@@ -770,6 +784,7 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
       await Promise.race([Promise.all(left.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))), new Promise((r) => setTimeout(r, 1000))]);
       const settled = (await settle(left)) && !late;
       paintFocus(); // settle may have refreshed and replaced Pele nodes
+      slideContext.syncOverflow();
       const { chapter: ch, step: st } = current(ctx());
       return measure({ left, lead, text: stepText, context: slideContext.contextEl, pane: layer }, proseAudit ? null : shown, { lead: proseRemoved(ch.lead ?? ''), text: proseRemoved(st.text) }, settled);
     } finally {
@@ -777,7 +792,7 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
       proseAudit = priorProse;
     }
   }
-  app.onDispose(() => { disposed = true; actor.stop(); dispose(); if (old) drop(old); root.remove(); });
+  app.onDispose(() => { disposed = true; slideContext.dispose(); actor.stop(); dispose(); if (old) drop(old); root.remove(); });
   return { actor, audit };
 }
 
