@@ -8,7 +8,7 @@ import { reviewStore } from '../lib/review-store.ts';
 import { hubApp, hubTrackerDeps } from './server.ts';
 import { Tracker } from './tracker/tracker.ts';
 import type { GitHubApi } from './tracker/fetch.ts';
-import { TRACKER_ACTIONS } from '../../src/hub/tracker.shared.ts';
+import { HUB_ACTIONS } from '../../src/hub/model.shared.ts';
 import { agentAncestor, lsofCwd, runCapture } from './proc.ts';
 import { readCritRaw, readPlanRaw, readReviewroom, resolvePlannotatorDataDir } from './sources.ts';
 
@@ -175,11 +175,11 @@ describe('server', () => {
 
     const put = (headers: Record<string, string>) => fetch(`${base}/api/tracker/config`, { method: 'PUT', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify({ patch: { teams: ['acme/feed'] }, version: null }) });
     expect((await put({})).status).toBe(403);
-    expect((await put({ 'x-reviewroom-action': TRACKER_ACTIONS.config, origin: 'http://evil.example' })).status).toBe(403);
-    expect((await put({ 'x-reviewroom-action': TRACKER_ACTIONS.config })).status).toBe(200);
+    expect((await put({ 'x-reviewroom-action': HUB_ACTIONS.config, origin: 'http://evil.example' })).status).toBe(403);
+    expect((await put({ 'x-reviewroom-action': HUB_ACTIONS.config })).status).toBe(200);
     expect(JSON.parse(fs.readFileSync(path.join(dir, 'tracker.json'), 'utf8')).teams).toEqual(['acme/feed']);
 
-    const stop = await fetch(`${base}/api/tracker/review/stop`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-reviewroom-action': TRACKER_ACTIONS.stop }, body: JSON.stringify({ url: 'https://github.com/acme/api/pull/7' }) });
+    const stop = await fetch(`${base}/api/tracker/review/stop`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-reviewroom-action': HUB_ACTIONS.stop }, body: JSON.stringify({ url: 'https://github.com/acme/api/pull/7' }) });
     expect(stop.status).toBe(409); // nothing generating
   });
 });

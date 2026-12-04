@@ -4,7 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { Hono } from 'hono';
 import type { SessionInfo } from '../../../src/hub/model.shared.ts';
-import { TRACKER_ACTIONS, type TrackerSnapshot } from '../../../src/hub/tracker.shared.ts';
+import { HUB_ACTIONS } from '../../../src/hub/model.shared.ts';
+import type { TrackerSnapshot } from '../../../src/hub/tracker.shared.ts';
 import type { GitHubApi } from './fetch.ts';
 import { trackerRoutes } from './routes.ts';
 import { FORCE_MIN_MS, REFRESH_MS, Tracker } from './tracker.ts';
@@ -104,16 +105,16 @@ test('writes need their action header; config refuses a stale version', async ()
   const t = setup({ track: false });
   const put = (version: number | null, act?: string) => t.req('/api/tracker/config', { method: 'PUT', body: JSON.stringify({ patch: { teams: ['acme/feed'] }, version }) }, act);
   expect((await put(null)).status).toBe(403);
-  const ok = await put(null, TRACKER_ACTIONS.config);
+  const ok = await put(null, HUB_ACTIONS.config);
   expect(ok.status).toBe(200);
-  expect((await put(null, TRACKER_ACTIONS.config)).status).toBe(409); // the file exists now
+  expect((await put(null, HUB_ACTIONS.config)).status).toBe(409); // the file exists now
   expect(JSON.parse(fs.readFileSync(path.join(t.dir, 'tracker.json'), 'utf8')).teams).toEqual(['acme/feed']);
 });
 
 test('the Review job adds, plays, and is ready when generation is; the row joins the review', async () => {
   const t = setup();
   await t.tracker.sync();
-  const res = await t.req('/api/tracker/review', { method: 'POST', body: JSON.stringify({ url: URL1, mode: 'walkthrough' }) }, TRACKER_ACTIONS.review);
+  const res = await t.req('/api/tracker/review', { method: 'POST', body: JSON.stringify({ url: URL1, mode: 'walkthrough' }) }, HUB_ACTIONS.review);
   expect(res.status).toBe(202);
   await Bun.sleep(0);
   expect(t.calls).toMatchObject({ addPr: [URL1], play: ['abc123'] });
@@ -141,10 +142,10 @@ test('the drawer detail: a PR url only, its description', async () => {
 test('Stop: only a generating job, through its review; drafts counted from the review progress', async () => {
   const t = setup();
   await t.tracker.sync();
-  const stop = () => t.req('/api/tracker/review/stop', { method: 'POST', body: JSON.stringify({ url: URL1 }) }, TRACKER_ACTIONS.stop);
+  const stop = () => t.req('/api/tracker/review/stop', { method: 'POST', body: JSON.stringify({ url: URL1 }) }, HUB_ACTIONS.stop);
   expect((await t.req('/api/tracker/review/stop', { method: 'POST', body: JSON.stringify({ url: URL1 }) })).status).toBe(403);
   expect((await stop()).status).toBe(409); // nothing generating yet
-  await t.req('/api/tracker/review', { method: 'POST', body: JSON.stringify({ url: URL1, mode: 'walkthrough' }) }, TRACKER_ACTIONS.review);
+  await t.req('/api/tracker/review', { method: 'POST', body: JSON.stringify({ url: URL1, mode: 'walkthrough' }) }, HUB_ACTIONS.review);
   await Bun.sleep(0);
   // the review saved its walkthrough twice since the assistant was asked for it: two drafts
   const review = fs.mkdtempSync(path.join(t.dir, 'review-'));
@@ -164,7 +165,7 @@ test('Stop: only a generating job, through its review; drafts counted from the r
 test('Play that started the review but could not generate fails the job; Review again starts a new one', async () => {
   const t = setup({ generate: { ok: false, code: 'assistant_off', error: 'The assistant is off.' } });
   await t.tracker.sync();
-  const start = async () => (await (await t.req('/api/tracker/review', { method: 'POST', body: JSON.stringify({ url: URL1, mode: 'walkthrough' }) }, TRACKER_ACTIONS.review)).json()) as { id: string };
+  const start = async () => (await (await t.req('/api/tracker/review', { method: 'POST', body: JSON.stringify({ url: URL1, mode: 'walkthrough' }) }, HUB_ACTIONS.review)).json()) as { id: string };
   const first = await start();
   await Bun.sleep(0);
   expect((await t.get()).jobs[0]).toMatchObject({ step: 'failed', error: 'The review started, but the built-in assistant is not writing it: The assistant is off.' });

@@ -6,28 +6,31 @@
 //   POST /api/tracker/review/stop   { url }: stop that job's generation; the review keeps running (tracker-stop)
 //   GET  /api/tracker/pr            ?url=: the drawer's detail of one PR (its description)
 import type { Context, Hono } from 'hono';
-import type { z } from 'zod';
-import { TRACKER_ACTIONS } from '../../../src/hub/tracker.shared.ts';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { HUB_ACTIONS } from '../../../src/hub/model.shared.ts';
+import { errorText } from '../../../src/kernel/errors.shared.ts';
+import { ReviewroomError } from '../../../src/kernel/state/ops.shared.ts';
+import { jsonBody, requireAction } from '../../lib/server.ts';
 import { ConfigConflict } from './files.ts';
 import { ConfigBody, PrUrl, repoName, StartReview } from './schema.ts';
 import type { Tracker } from './tracker.ts';
 
-export function trackerRoutes(app: Hono, tracker: Tracker) {
-  const refused = (c: Context) => c.json({ error: 'missing action confirmation header' }, 403);
-  const body = async <T>(c: Context, schema: z.ZodType<T>) => {
-    const parsed = schema.safeParse(await c.req.json().catch(() => null));
-    return parsed.success ? parsed.data : null;
-  };
-  const action = (c: Context, name: string) => c.req.header('x-reviewroom-action') === name;
+/** A read from GitHub: its answer, or its failure as a 502 (a ReviewroomError's own status). */
+async function fromGitHub(c: Context, read: () => Promise<object>) {
+  try {
+    return c.json(await read());
+  } catch (e) {
+    return c.json({ error: errorText(e) }, e instanceof ReviewroomError ? (e.status as ContentfulStatusCode) : 502);
+  }
+}
 
+export function trackerRoutes(app: Hono, tracker: Tracker) {
   app.get('/api/tracker', async (c) => c.json(await tracker.snapshot({ force: c.req.query('refresh') === '1' })));
 
-  app.put('/api/tracker/config', async (c) => {
-    if (!action(c, TRACKER_ACTIONS.config)) return refused(c);
-    const b = await body(c, ConfigBody);
-    if (!b) return c.json({ error: 'expected { patch, version }' }, 400);
+  app.put('/api/tracker/config', requireAction(HUB_ACTIONS.config), jsonBody(ConfigBody), async (c) => {
+    const { patch, version } = c.req.valid('json');
     try {
-      const read = await tracker.setConfig(b.patch, b.version);
+      const read = await tracker.setConfig(patch, version);
       return c.json({ config: read.config, configVersion: read.version });
     } catch (e) {
       if (e instanceof ConfigConflict) return c.json({ error: e.message }, 409);
@@ -39,36 +42,22 @@ export function trackerRoutes(app: Hono, tracker: Tracker) {
     const typed = c.req.query('name') ?? '';
     const r = repoName(typed);
     if (!r) return c.json({ error: `"${typed}" is not a repository: type owner/repo, or paste its GitHub URL.` }, 400);
-    try {
-      const repo = await tracker.repo(r.owner, r.name);
-      return repo ? c.json({ repo }) : c.json({ error: `GitHub has no repository ${r.owner}/${r.name}, or your token cannot see it.` }, 404);
-    } catch (e) {
-      return c.json({ error: (e as Error).message }, 502);
-    }
+    return fromGitHub(c, async () => ({ repo: await tracker.repo(r.owner, r.name) }));
   });
 
-  app.post('/api/tracker/review', async (c) => {
-    if (!action(c, TRACKER_ACTIONS.review)) return refused(c);
-    const b = await body(c, StartReview);
-    if (!b) return c.json({ error: 'expected { url, mode }' }, 400);
-    return c.json(tracker.startReview(b.url, b.mode), 202);
+  app.post('/api/tracker/review', requireAction(HUB_ACTIONS.review), jsonBody(StartReview), (c) => {
+    const { url, mode } = c.req.valid('json');
+    return c.json(tracker.startReview(url, mode), 202);
   });
 
-  app.post('/api/tracker/review/stop', async (c) => {
-    if (!action(c, TRACKER_ACTIONS.stop)) return refused(c);
-    const b = await body(c, PrUrl);
-    if (!b) return c.json({ error: 'expected { url }' }, 400);
-    const r = await tracker.stopReview(b.url);
+  app.post('/api/tracker/review/stop', requireAction(HUB_ACTIONS.stop), jsonBody(PrUrl), async (c) => {
+    const r = await tracker.stopReview(c.req.valid('json').url);
     return r.ok ? c.json({ ok: true }) : c.json({ error: r.error }, 409);
   });
 
   app.get('/api/tracker/pr', async (c) => {
     const parsed = PrUrl.safeParse({ url: c.req.query('url') });
     if (!parsed.success) return c.json({ error: 'expected ?url=<pull request url>' }, 400);
-    try {
-      return c.json(await tracker.prDetail(parsed.data.url));
-    } catch (e) {
-      return c.json({ error: (e as Error).message }, 502);
-    }
+    return fromGitHub(c, () => tracker.prDetail(parsed.data.url));
   });
 }

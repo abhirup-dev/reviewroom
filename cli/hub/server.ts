@@ -9,12 +9,13 @@
 //   *    /api/tracker*              the Open PRs tab's PR tracker (cli/hub/tracker/routes.ts)
 //   ALL  /r/<hash>/*                the review whose directory has this hash, proxied to its server (ADR 0001)
 // Behind hubAccess: loopback, or the configured public origin.
-import { Hono, type Context } from 'hono';
+import { Hono } from 'hono';
 import { compress } from 'hono/compress';
 import { hubAccess } from './access.ts';
 import { assessCompatibility } from './compat.ts';
 import type { Hub } from './hub.ts';
-import { guarded } from '../lib/server.ts';
+import { guarded, requireAction } from '../lib/server.ts';
+import { HUB_ACTIONS } from '../../src/hub/model.shared.ts';
 import { PWA_HEAD, serveClient } from '../lib/pwa.ts';
 import { serveProxy } from './proxy.ts';
 import { addPr, play, remove, stopGeneration } from './reviews.ts';
@@ -80,32 +81,24 @@ export function hubApp(hub: Hub, publicOrigin: string | null = null, tracker: Tr
       compatibility: assessCompatibility(versions),
     });
   });
-  app.post('/api/sessions/:id/close', async (c) => {
-    // a header a cross-site form cannot send (and a cross-site fetch cannot without a preflight we never allow)
-    if (c.req.header('x-reviewroom-action') !== 'close-session') return c.json({ error: 'missing action confirmation header' }, 403);
+  app.post('/api/sessions/:id/close', requireAction(HUB_ACTIONS.close), async (c) => {
     const result = await hub.closeSession(c.req.param('id'));
     if (!result.ok) return c.json({ error: result.reason }, result.reason === 'not-found' ? 404 : 409);
     return c.json({ ok: true, id: result.session.id, pid: result.session.pid, signal: 'SIGTERM' }, 202);
   });
-  // a header a cross-site form cannot send, as for close
-  const action = (c: Context, name: string) => c.req.header('x-reviewroom-action') === name;
-  const refused = (c: Context) => c.json({ error: 'missing action confirmation header' }, 403);
-  app.post('/api/reviews', async (c) => {
-    if (!action(c, 'add-review')) return refused(c);
+  app.post('/api/reviews', requireAction(HUB_ACTIONS.add), async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { url?: unknown };
     const r = await addPr(typeof body.url === 'string' ? body.url : '', hub.entry);
     hub.invalidate();
     return r.ok ? c.json({ ok: true, routeId: r.routeId, running: r.running }, 201) : c.json({ error: r.error }, 422);
   });
-  app.post('/api/reviews/:routeId/play', async (c) => {
-    if (!action(c, 'play-review')) return refused(c);
+  app.post('/api/reviews/:routeId/play', requireAction(HUB_ACTIONS.play), async (c) => {
     const r = await play(c.req.param('routeId'), hub.entry);
     hub.invalidate();
     return r.ok ? c.json(r) : c.json({ error: r.error }, 409);
   });
   trackerRoutes(app, tracker);
-  app.post('/api/reviews/:routeId/remove', async (c) => {
-    if (!action(c, 'remove-review')) return refused(c);
+  app.post('/api/reviews/:routeId/remove', requireAction(HUB_ACTIONS.remove), async (c) => {
     const body = (await c.req.json().catch(() => null)) as { confirmed?: unknown } | null;
     const r = await remove(c.req.param('routeId'), body?.confirmed === true);
     hub.invalidate();

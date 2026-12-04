@@ -175,7 +175,3 @@ export const jobRunning = (j: ReviewJob | undefined): j is ReviewJob => !!j && j
 export interface PrDetail {
   body: string;
 }
-
-// ------------------------------------------------------------ requests
-/** The x-reviewroom-action each write needs (a header a cross-site form cannot send). */
-export const TRACKER_ACTIONS = { config: 'tracker-config', review: 'tracker-review', stop: 'tracker-stop' } as const;

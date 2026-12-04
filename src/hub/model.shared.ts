@@ -130,3 +130,9 @@ export interface HubSnapshot {
   /** Non-fatal discovery errors from the latest poll. */
   lastError: string | null;
 }
+
+/** The x-reviewroom-action each of the hub's writes needs (a header a cross-site form cannot send). */
+export const HUB_ACTIONS = {
+  close: 'close-session', add: 'add-review', play: 'play-review', remove: 'remove-review',
+  config: 'tracker-config', review: 'tracker-review', stop: 'tracker-stop',
+} as const;

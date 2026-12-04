@@ -9,6 +9,7 @@
 import { jobRunning, type InboxRow, type Identity, type PrDetail, type PrReview, type ReviewJob, type ReviewMode, type TrackedPr, type TrackerConfig, type TrackerSnapshot } from '../../../src/hub/tracker.shared.ts';
 import type { SessionInfo } from '../../../src/hub/model.shared.ts';
 import type { GenerateResult } from '../reviews.ts';
+import { ReviewroomError } from '../../../src/kernel/state/ops.shared.ts';
 import { readProgress } from '../../lib/progress.ts';
 import { trackerFile } from '../../lib/paths.ts';
 import { reviewStore } from '../../lib/review-store.ts';
@@ -182,13 +183,13 @@ export class Tracker {
     return { body: data.resource?.body ?? '' };
   }
 
-  /** The repo `owner/name` as GitHub spells it, or null when there is none the token can see (one REST call). */
-  async repo(owner: string, name: string): Promise<string | null> {
+  /** The repo `owner/name` as GitHub spells it (one REST call); a 404 ReviewroomError when the token sees none. */
+  async repo(owner: string, name: string): Promise<string> {
     try {
       const res = await (await this.gh()).request('GET /repos/{owner}/{repo}', { owner, repo: name });
       return (res.data as { full_name: string }).full_name;
     } catch (e) {
-      if ((e as { status?: number }).status === 404) return null;
+      if ((e as { status?: number }).status === 404) throw new ReviewroomError(`GitHub has no repository ${owner}/${name}, or your token cannot see it.`, 404, { cause: e });
       throw e;
     }
   }
