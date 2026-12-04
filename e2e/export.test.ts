@@ -50,12 +50,33 @@ test.skipIf(!browser)('the export plays from disk with bundled code and no netwo
     const layer = '.rr-tour__layer:not(.is-leaving)';
     await until(() => page.evaluate(`!!document.querySelector('${layer} diffs-container')?.shadowRoot?.querySelector('[data-line] span[style]')`));
     expect(await page.evaluate(`document.querySelector('${layer} .rr-file__path').textContent`)).toContain('handler.go');
+    // Prerequisites render read-only in standalone export: no Ask agent / Add to walkthrough controls.
+    expect(await page.evaluate(`({
+      prereqs: document.querySelectorAll('.rr-tour__prereq.is-readonly').length,
+      buttons: document.querySelectorAll('.rr-tour__prereq-btn, .rr-tour__prereq-actions').length,
+      prereqButtons: document.querySelectorAll('.rr-tour__prereq button').length,
+    })`)).toEqual({ prereqs: 2, buttons: 0, prereqButtons: 0 });
 
     await click('.rr-tour__step a[href="rr:tour/bucket/s2"]');
     expect(await hash()).toBe('#bucket/s2');
     await click('button[aria-label="Skip chapter intro"]');
     await next();
     expect(await hash()).toBe('#enforce/s1');
+    // Covered slide links jump with ← Return; prerequisites remain strictly read-only.
+    expect(await page.evaluate(`document.querySelectorAll('.rr-tour__prereq-btn, .rr-tour__prereq-actions').length`)).toBe(0);
+    await click('.rr-tour__covered-row:first-child .rr-tour__covered-btn');
+    expect(await hash()).toBe('#bucket/s1');
+    expect(await page.evaluate(`document.querySelector('.rr-tour__return-btn')?.textContent?.trim()`)).toBe('Return to Ch 3 · s1');
+    await click('.rr-tour__return-btn');
+    expect(await hash()).toBe('#enforce/s1');
+    // Report-only Covered links degrade to static read-only rows (no broken report jump).
+    await next();
+    expect(await hash()).toBe('#enforce/s2');
+    expect(await page.evaluate(`({
+      staticTag: document.querySelector('.rr-tour__covered-btn.is-static')?.tagName,
+      staticText: document.querySelector('.rr-tour__covered-btn.is-static')?.textContent?.trim(),
+      prereqButtons: document.querySelectorAll('.rr-tour__prereq-btn, .rr-tour__prereq-actions').length,
+    })`)).toEqual({ staticTag: 'SPAN', staticText: 'Retry finding in reportReport', prereqButtons: 0 });
     await click('.rr-export-tick[data-chapter="risks"][data-step="s2"]');
     await next();
     expect(await hash()).toBe('#end');
