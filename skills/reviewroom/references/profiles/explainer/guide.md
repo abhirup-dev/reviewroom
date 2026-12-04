@@ -12,6 +12,8 @@ inventory of observations; name what you could not verify.
 
 - **Summary**: what the diff does, a suggested verdict with reasons (advice to the reviewer, not a
   GitHub review), and the flagged questions the reviewer must settle.
+- **Worked examples**: concrete input → output examples when the diff reshapes data or changes a
+  rule (`report-craft.md`).
 - **Findings**: most serious first. Each says where, what is wrong, why it matters, the evidence and
   a suggested direction; its heading starts with the severity.
 - **Questions for the author**: what only the author can settle, kept apart from findings.

@@ -53,20 +53,12 @@ question waits: "<a href="rr:tour/convergence/s1">chapter 3</a> shows why this c
 as subject, verbs that move data or control (reads, writes, calls, guards, drops), not "updates",
 "refactors", "improves". Introduce a file by its role, then its name, once.
 
-**Worked examples.** When a core part of the diff reshapes data (fields renamed, dropped or derived;
-a batch or call stack's arguments/return values reshaped) or changes a validation, routing or
+**Worked examples.** When a core part of the diff reshapes data or changes a validation, routing or
 decision rule, show a concrete input → output instead of only describing the mechanics. Place a
-small example **early** — in Context or the first story chapter — so the reviewer sees what the
-change does to real domain data before walking the code; add an example slide right after a later
-claim when a separate rule needs proof. Use the smallest realistic input (domain names from the diff
-or description), show it as a before/after table, `<rr-code>` block, casebook table
-(`input → rule → message`) or Mermaid sequence, and link to the full `Worked examples` section in
-the report (`report-craft.md`). Prefer outputs produced by running the code at the head revision (a
-throwaway worktree or scratch test, deleted afterwards) over hand-worked ones, and label which it is
-(`run at <sha>` vs `illustrative`). Across multiple examples, reuse one shared input so each step
-picks up where the last ended and differences come from the code, not new data. When a risk depends
-on an event sequence (drift between two sources of truth, an ordering race), show a worked sequence
-scenario with hypothetical values labeled as hypothetical.
+small, realistic example **early** — in Context or the first story chapter — so the reviewer sees
+what the change does before walking the code; add an example slide right after a later claim when a
+separate rule needs proof. Link to `rr:doc/examples` for the full cases, and follow the form,
+shared-input continuity and evidence rules in `report-craft.md` ("Worked examples").
 
 **Dependency files never get a slide.** `go.mod`, `go.sum`, `package.json`, lockfiles, `requirements.txt`,
 `pyproject.toml`, `Cargo.toml`, `pom.xml` and their kin are not part of the story: don't point a `ref` at
@@ -75,11 +67,9 @@ uses it. The one exception is a PR that is only a dependency change.
 
 **Auto-generated files stay out of the walkthrough.** Codegen and compiler outputs (protobuf stubs,
 generated schemas, clients, types, snapshots, compiled artifacts and the like) are not part of the
-story when the PR is about consumer or application logic: don't give them a slide — point at the
-hand-written source (the schema, `.proto`, definition or config) instead. This exclusion does not
-apply when the PR's logic is about the generation process itself (changes to a generator, template
-or generator config where the generated diff is the evidence of what changed), or when a generated
-file shows a core point that its source cannot show better.
+story when the PR is about consumer logic: don't give them a slide — point at the hand-written
+source instead. This exclusion does not apply when the PR is about the generation process itself
+(changes to a generator, template or generator config where the generated diff is the evidence).
 
 **Pictures.** A slide is a picture with a caption, and the picture is often not code. The context
 chapter's lead is a diagram of the surrounding system with the threads marked; the convergence

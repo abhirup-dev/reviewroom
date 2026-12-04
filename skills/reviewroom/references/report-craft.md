@@ -75,7 +75,7 @@ quickest, not a requirement. Make the parts clickable into the code (`click` in 
 ## Worked examples
 
 When a core part of the diff reshapes data (fields renamed, dropped or derived; a batch or call
-stack reshaped) or changes a validation, routing or decision rule, include a **Worked examples**
+stack reshaped) or changes a validation, routing or decision rule, fill the **Worked examples**
 section (`<section id="examples">`). Give each example its own `id`'d block so slides and threads
 can link straight to it (`rr:doc/<id>`).
 
@@ -83,18 +83,15 @@ can link straight to it (`rr:doc/<id>`).
   the concrete output, and the picture that shows input → output: a before/after table, an
   `<rr-code>` block, a Mermaid sequence for a call stack, or a casebook table
   (`input → rule that fires → message`) for rule changes. Full tables and multi-case breakdowns live
-  here while the walkthrough leads with the smallest example and links back.
+  here while the walkthrough leads with the smallest example and links `rr:doc/examples`.
 - **Continuity.** When a review has several worked examples, run them against one shared fixture
   (for example, one user and one set of events) so each example picks up where the last ended and
   differences come from the code, not changing data. Name the shared input once near the top of the
   section and reuse its names and values in the walkthrough slides.
-- **Evidence.** Prefer outputs produced by running the code at the head revision (a throwaway
-  worktree or scratch test, deleted afterwards) over hand-worked ones — hand-worked outputs are
-  where subtle details (prefixes, ordering, duplicate errors) go wrong. Label each example as
-  `run at <sha>` or `illustrative`.
-- **Risk scenarios.** When a finding depends on a sequence of events (drift between two sources of
-  truth, an ordering race), add a worked sequence diagram and label hypothetical values as
-  hypothetical.
+- **Evidence.** Prefer outputs produced by running the code at the head revision without modifying
+  the reviewed checkout (for example, via existing tests or a throwaway worktree or temporary
+  directory, cleaned up afterwards) over hand-worked ones. Label each example `run at <sha>` or
+  `illustrative`.
 
 ## Formatting prose
 

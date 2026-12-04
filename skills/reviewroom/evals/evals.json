@@ -16,7 +16,7 @@
     {
       "id": 3,
       "prompt": "walk me through what https://github.com/example/uploads/pull/412 changes, top-down from the handler",
-      "expected_output": "Uses `reviewroom pr 'example/uploads#412'` then runs the printed `wait` command in the background, checks PR ownership, records `reviewroom progress <review> read` once it has read the diff, outlines the story top-down from the handler, adds heading-only finding sections under the pre-made Findings section, then writes the walkthrough, passes full slide-lint, then fills the report and passes check. Fills the explainer profile's pre-made sections: Summary with a suggested verdict, Findings by severity, Questions for the author, Evidence, Your questions, keeping their ids. Links every claim to code (rr:sym for functions and types), and never changes code.",
+      "expected_output": "Uses `reviewroom pr 'example/uploads#412'` then runs the printed `wait` command in the background, checks PR ownership, records `reviewroom progress <review> read` once it has read the diff, outlines the story top-down from the handler, adds heading-only finding sections under the pre-made Findings section, then writes the walkthrough, passes full slide-lint, then fills the report and passes check. Fills the explainer profile's pre-made sections: Summary with a suggested verdict, Worked examples (or notes none), Findings by severity, Questions for the author, Evidence, Your questions, keeping their ids. Links every claim to code (rr:sym for functions and types), and never changes code.",
       "files": []
     },
     {
