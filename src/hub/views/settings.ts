@@ -18,7 +18,7 @@ const fileText = (c: TrackerConfig) => JSON.stringify(c, null, 2);
 export function settings(s: State, a: Actions) {
   const t = s.tracker;
   const id = t?.identity;
-  if (!t || !id) return html`<div class="rr-empty rr-hb-empty">${t?.syncing || !t ? 'Asking GitHub who you are…' : 'Not synced with GitHub yet.'}</div>`;
+  if (!t || !id) return html`<div class="rr-empty">${t?.syncing || !t ? 'Asking GitHub who you are…' : 'Not synced with GitHub yet.'}</div>`;
   const fix = identityFixes(id);
   const firstRun = t.configVersion === null;
   const ticked = (slug: string) => t.config.teams.some((x) => sameName(x, slug));
@@ -76,7 +76,7 @@ export function settings(s: State, a: Actions) {
     </div>
     <div class="rr-hb-box">
       <h2 class="rr-hb-h2">tracker.json</h2>
-      <p class="rr-hb-dim">${firstRun ? 'Will be saved as' : 'Saved as'} <code class="rr-hb-path">${t.configPath}</code>. What the Open PRs tab watches. The agent may edit it too; the hub keeps keys it doesn’t know, and never overwrites a file it can’t read.</p>
+      <p class="rr-hb-dim">${firstRun ? 'Will be saved as' : 'Saved as'} <code class="rr-hb-mono rr-hb-path">${t.configPath}</code>. What the Open PRs tab watches. The agent may edit it too; the hub keeps keys it doesn’t know, and never overwrites a file it can’t read.</p>
       <pre class="rr-hb-file">${fileText(t.config)}</pre>
     </div>
   </section>`;

@@ -97,7 +97,7 @@ export function listTable<T, C>(o: ListTable<T, C>) {
               </tbody>`,
             )}
           </table>`
-        : html`<div class="rr-empty rr-hb-empty">${o.empty}</div>`}
+        : html`<div class="rr-empty">${o.empty}</div>`}
     </div>
   </section>`;
 }
@@ -110,7 +110,7 @@ export const tiles = (label: string, items: readonly Tile[]) =>
     ${items.map(
       (t) => html`<button class="rr-hb-tile" type="button" title=${t.title} aria-pressed=${t.on ? 'true' : 'false'} @click=${t.pick}>
         <span class="rr-hb-tile__label">${t.label}</span>
-        <span class="rr-hb-tile__num"><span class=${`rr-hb-tile__value ${t.n ? t.tone : 'is-zero'}`}>${t.n}</span><span class="rr-hb-tile__sub">${t.sub}</span></span>
+        <span class="rr-hb-tile__num"><span class=${`rr-hb-tile__value ${t.n ? `rr-hb-tone ${t.tone}` : 'rr-muted'}`}>${t.n}</span><span class="rr-hb-tile__sub rr-hb-dim">${t.sub}</span></span>
       </button>`,
     )}
   </section>`;
@@ -123,10 +123,10 @@ export const railSection = (label: unknown, body: unknown) =>
 /** A rail entry that filters the list: pressed while it does, with its count. */
 export const railItem = (on: boolean, label: unknown, n: number | null, pick: () => void, { title, cls = '' }: { title: string; cls?: string }) =>
   html`<button type="button" class=${`rr-hb-rail__item${cls ? ` ${cls}` : ''}${on ? ' is-on' : ''}`} aria-pressed=${on ? 'true' : 'false'} title=${title} @click=${pick}>
-    ${label}${n === null ? nothing : html`<span class="rr-hb-rail__n">${n}</span>`}
+    ${label}${n === null ? nothing : html`<span class="rr-hb-dim">${n}</span>`}
   </button>`;
 
 /** The bar's text filter. */
 export const findInput = (placeholder: string, title: string, value: string, set: (query: string) => void) =>
-  html`<label class="rr-hb-find">${icon('search', 14)}<input class="rr-input rr-hb-find__input" type="search" placeholder=${placeholder} aria-label="Filter"
+  html`<label class="rr-hb-find">${icon('search', 14)}<input class="rr-input" type="search" placeholder=${placeholder} aria-label="Filter"
     title=${title} .value=${value} @input=${(e: Event) => set((e.target as HTMLInputElement).value)} /></label>`;

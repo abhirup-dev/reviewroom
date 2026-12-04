@@ -55,7 +55,7 @@ const FACETS: { key: ReviewsFacet; label: string }[] = [
 
 const toolMark = (tool: string) =>
   html`<span class="rr-hb-tool" title=${TOOLS[tool] ?? tool} aria-label=${TOOLS[tool] ?? tool}
-    >${tool === 'reviewroom' ? html`<span class="rr-mark">rr</span>` : html`<img src=${tool === 'crit' ? CRIT_LOGO : PLANNOTATOR_LOGO} alt="" />`}</span
+    >${tool === 'reviewroom' ? html`<span class="rr-mark rr-hb-mark">rr</span>` : html`<img class="rr-hb-mark" src=${tool === 'crit' ? CRIT_LOGO : PLANNOTATOR_LOGO} alt="" />`}</span
   >`;
 
 const openTab = (url: string) => window.open(url, '_blank', 'noopener');
@@ -70,9 +70,9 @@ function reviewCell(s: SessionInfo, st: State) {
   // a PR's Review ID (owner/repo#n), unless it is the title already
   const pr = s.reviewId && s.reviewId !== name ? s.reviewId : s.target?.startsWith('#') ? s.target : null;
   const where = [prettyKind(s.kind), s.cwd, s.pid != null && `pid ${s.pid}${s.port ? ` on port ${s.port}` : ''}`].filter(Boolean).join(' · ');
-  const dot = s.stopped ? ['is-stopped', 'Stopped: no server runs for it; Play starts it'] : down ? ['is-down', 'Not answering: its server may be busy or stopped'] : tabs(s) ? ['is-tab', `Live, ${plural(tabs(s), 'tab')} open`] : ['', 'Live, no tab open'];
+  const dot = s.stopped ? ['', 'Stopped: no server runs for it; Play starts it'] : down ? ['is-risk', 'Not answering: its server may be busy or stopped'] : tabs(s) ? ['is-ok', `Live, ${plural(tabs(s), 'tab')} open`] : ['is-idle', 'Live, no tab open'];
   return html`<div class="rr-hb-pr">
-    <span class=${`rr-hb-live ${dot[0]}`} title=${dot[1]}></span>
+    <span class=${`rr-hb-dot ${dot[0]}`} title=${dot[1]}></span>
     ${toolMark(s.tool)}
     ${s.url
       ? html`<a class="rr-hb-title" href=${s.url} target="_blank" rel="noopener" title=${`${inApp ? 'Open in a tab here' : 'Open in a new tab'}: ${where}`}>${name}</a>`
@@ -134,12 +134,12 @@ function selectAll(c: Ctx) {
   const n = picked(c).length;
   const ids = new Set(c.rows.map((s) => s.id));
   const sel = c.st.reviews.selected;
-  return html`<input type="checkbox" class="rr-hb-check" aria-label="Select all shown" title="Select every session shown" .checked=${n === c.rows.length} .indeterminate=${n > 0 && n < c.rows.length}
+  return html`<input type="checkbox" aria-label="Select all shown" title="Select every session shown" .checked=${n === c.rows.length} .indeterminate=${n > 0 && n < c.rows.length}
     @change=${(e: Event) => c.a.reviews({ selected: (e.target as HTMLInputElement).checked ? [...new Set([...sel, ...ids])] : sel.filter((id) => !ids.has(id)) })} />`;
 }
 const select = (s: SessionInfo, { st, a }: Ctx) => {
   const on = st.reviews.selected.includes(s.id);
-  return html`<input type="checkbox" class="rr-hb-check" .checked=${on} aria-label=${`Select ${subject(s)}`} title="Select for Open or Close" @change=${() => a.reviews({ selected: toggled(st.reviews.selected, s.id, !on) })} />`;
+  return html`<input type="checkbox" .checked=${on} aria-label=${`Select ${subject(s)}`} title="Select for Open or Close" @change=${() => a.reviews({ selected: toggled(st.reviews.selected, s.id, !on) })} />`;
 };
 const statePill = (s: SessionInfo) =>
   html`<span class=${s.generation === 'ready' ? 'rr-pill rr-pill--ok' : 'rr-pill'} title=${s.stopped ? 'No server runs for this review: Play starts it' : 'Its server is running'}>${stateText(s)}</span>`;
@@ -152,7 +152,7 @@ const COLUMNS: ListColumn<SessionInfo, Ctx>[] = [
   { id: 'state', label: 'State', cls: 'c-state', tip: 'reviewroom: running or stopped (Play starts it), and where its walkthrough and report stand', value: stateText, cell: statePill },
   { id: 'author', label: 'Author', cls: 'c-author', tip: 'Who opened the pull request on GitHub (only for reviews of a PR)', value: (s) => s.author, cell: (s) => avatar(s.author, null) },
   { id: 'round', label: 'Round', cls: 'c-round', tip: 'The review round it is on: each round ends when the reviewer sends feedback', first: 'desc', value: (s) => s.reviewRound,
-    title: (s) => (s.reviewRound == null ? 'Not reported by this tool' : `Round ${s.reviewRound}`), cell: (s) => (s.reviewRound == null ? DASH('') : `R${s.reviewRound}`) },
+    title: (s) => (s.reviewRound == null ? 'Not reported by this tool' : `Round ${s.reviewRound}`), cell: (s) => (s.reviewRound == null ? DASH('') : html`<span class="rr-hb-dim">R${s.reviewRound}</span>`) },
   { id: 'changes', label: 'Size', cls: 'c-size', tip: 'Lines added and removed in the reviewed diff (reviewroom only)', first: 'desc', value: (s) => (s.additions == null ? null : s.additions + (s.deletions ?? 0)),
     title: (s) => (s.changedFiles == null ? undefined : plural(s.changedFiles, 'file')), cell: (s) => diff(s.additions, s.deletions) },
   // open first, then total
@@ -160,7 +160,7 @@ const COLUMNS: ListColumn<SessionInfo, Ctx>[] = [
   { id: 'origin', label: 'Agent', cls: 'c-agent', tip: 'The agent CLI that started it', value: (s) => s.origin, cell: agentCell },
   { id: 'activity', label: 'Active', cls: 'c-active', tip: 'Last activity: a thread, a round, a reply', first: 'desc', value: (s) => Date.parse(activity(s) ?? '') || null,
     title: activeTitle, cell: (s, _c, at = activity(s)) => html`<span class="rr-hb-dim">${at ? ago(at) : '–'}</span>` },
-  { id: 'actions', label: 'Actions', cls: 'c-actions', head: () => html`<span class="rr-hb-sr">Actions</span>`, cell: (s, { a }) => actionsCell(s, a) },
+  { id: 'actions', label: 'Actions', cls: 'c-actions', head: () => html`<span class="rr-sr">Actions</span>`, cell: (s, { a }) => actionsCell(s, a) },
 ];
 const table = rowsTable(COLUMNS, (s) => s.id);
 
@@ -168,7 +168,7 @@ const table = rowsTable(COLUMNS, (s) => s.id);
 function reviewsRail(st: State, a: Actions, all: SessionInfo[]) {
   const r = st.reviews;
   return rail(
-    railSection('Group by', segmented('Group by', r.allTools ? GROUPS : GROUPS.filter((g) => g.value !== 'tool'), r.group, (group) => a.reviews({ group, collapsed: [] }), 'rr-hb-seg--fill')),
+    railSection('Group by', segmented('Group by', r.allTools ? GROUPS : GROUPS.filter((g) => g.value !== 'tool'), r.group, (group) => a.reviews({ group, collapsed: [] }), 'rr-seg--fill')),
     (r.allTools ? FACETS : FACETS.filter((f) => f.key !== 'tool')).map(({ key, label }) =>
       railSection(
         label,
@@ -191,7 +191,7 @@ function top(st: State, a: Actions) {
     const facet = Object.fromEntries(Object.entries(r.facet).filter(([k]) => k !== 'tool'));
     a.reviews(allTools ? { allTools } : { allTools, facet, group: r.group === 'tool' ? 'repo' : r.group });
   };
-  return html`<div class="rr-hb-top">${addForm(st, a)}<span class="rr-hb-spacer"></span>${toggle('All tools', r.allTools, setAll, 'Also list Crit and Plannotator sessions, not only reviewroom’s reviews')}</div>`;
+  return html`<div class="rr-hb-top">${addForm(st, a)}<span class="rr-toolbar__spacer"></span>${toggle('All tools', r.allTools, setAll, 'Also list Crit and Plannotator sessions, not only reviewroom’s reviews')}</div>`;
 }
 
 // ------------------------------------------------------------ the tab
@@ -202,8 +202,8 @@ function addForm(st: State, a: Actions) {
     const url = (form.elements.namedItem('url') as HTMLInputElement).value.trim();
     if (url && (await a.addReview(url))) form.reset();
   };
-  return html`<form class="rr-hb-adder" @submit=${submit}>
-    <input class="rr-input rr-hb-adder__url" name="url" type="url" required placeholder="https://github.com/owner/repo/pull/123" aria-label="Pull request URL"
+  return html`<form class="rr-hb-form" @submit=${submit}>
+    <input class="rr-input" name="url" type="url" required placeholder="https://github.com/owner/repo/pull/123" aria-label="Pull request URL"
       title="A GitHub pull request: the hub clones (or fetches) its repository and sets up its review, stopped until you Play it. Adding one again picks up new commits" />
     <button class="rr-btn rr-btn--small rr-btn--primary" type="submit" ?disabled=${st.reviews.adding} title="Set up a review of this pull request">${st.reviews.adding ? 'Adding…' : 'Add PR'}</button>
   </form>`;
@@ -217,7 +217,7 @@ function bar(st: State, a: Actions, rows: SessionInfo[], all: SessionInfo[]) {
     ${filtered
       ? html`<button class="rr-btn rr-btn--ghost rr-btn--small" type="button" title="Clear every filter" @click=${() => a.reviews({ tile: 'all', query: '', facet: {} })}>Clear filters</button>`
       : nothing}
-    <span class="rr-hb-spacer"></span>
+    <span class="rr-toolbar__spacer"></span>
     ${sel.length ? html`<span class="rr-hb-dim">${sel.length} selected</span>` : nothing}
     <button class="rr-btn rr-btn--small" type="button" ?disabled=${!sel.some((s) => s.url)} title="Open the selected sessions in new tabs" @click=${() => sel.forEach((s) => s.url && openTab(s.url))}>
       ${icon('popout', 14)}Open
@@ -231,7 +231,7 @@ export function reviews(st: State, a: Actions) {
   const r = st.reviews;
   const all = st.sessions?.sessions.filter((s) => r.allTools || s.tool === 'reviewroom');
   const warnings = st.warnings.map((w) => banner(w, 'warn'));
-  if (!all) return html`${top(st, a)}${warnings}<div class="rr-empty rr-hb-empty">Looking for reviews…</div>`;
+  if (!all) return html`${top(st, a)}${warnings}<div class="rr-empty">Looking for reviews…</div>`;
   const rows = table.rows(filterSessions(all, r.tile, r.facet), r.sort, r.query);
   return html`
     ${top(st, a)}
@@ -268,7 +268,7 @@ export function reviews(st: State, a: Actions) {
             name,
             mono: r.group === 'repo',
             meta: `${plural(list.length, 'review')}${latest ? ` · active ${ago(latest)}` : ''}`,
-            extra: html`<span class="rr-hb-spacer"></span>
+            extra: html`<span class="rr-toolbar__spacer"></span>
               ${open ? html`<span class="rr-hb-chip is-comment">${plural(open, 'open thread')}</span>` : nothing}
               ${down ? html`<span class="rr-hb-chip is-risk">${down} unreachable</span>` : nothing}`,
           };

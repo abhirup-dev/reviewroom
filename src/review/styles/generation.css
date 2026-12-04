@@ -113,16 +113,6 @@ p.rr-gen__agent,
   color: var(--rr-muted);
   font-size: var(--rr-text-md);
 }
-/* the steps say both; kept for screen readers (the status is also the phone's one line, review.phone.css) */
-.rr-gen__label,
-.rr-gen__status {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
 
 /* the steps: square markers joined by a line, titles only (DESIGN.md, Generation steps). Four of them, with their
    most pass rows, are exactly --_steps-h tall */

@@ -54,20 +54,20 @@ export function shell(s: State, a: Actions) {
   const n = counts(s);
   const link = (x: Nav) => {
     const c = n[x.route];
-    return html`<a class="rr-hb-nav__link" href="#${x.route}" title=${x.title} aria-current=${s.route === x.route ? 'page' : 'false'}
-      >${x.label}${c ? html`<span class="rr-hb-nav__n" title=${c[1]}>${c[0]}</span>` : nothing}</a
+    return html`<a class="rr-hbtn rr-hb-nav__link" href="#${x.route}" title=${x.title} aria-current=${s.route === x.route ? 'page' : 'false'}
+      >${x.label}${c ? html`<span class="rr-hb-dim" title=${c[1]}>${c[0]}</span>` : nothing}</a
     >`;
   };
   const page = s.route === 'track' || s.route === 'settings';
   return html`
-    <header class="rr-header rr-hb-header">
+    <header class="rr-header">
       <div class="rr-header__id">
         <div class="rr-mark" aria-hidden="true">rr</div>
         <h1 class="rr-header__title">reviewroom</h1>
       </div>
-      <nav class="rr-hb-nav" aria-label="Lists">${LISTS.map(link)}</nav>
-      <div class="rr-hb-meta rr-hb-header__meta">${meta(s)}</div>
-      <nav class="rr-hb-nav" aria-label="Setup">${SETUP.map(link)}</nav>
+      <nav class="rr-header__actions" aria-label="Lists">${LISTS.map(link)}</nav>
+      <div class="rr-hb-dim rr-hb-header__meta">${meta(s)}</div>
+      <nav class="rr-header__actions" aria-label="Setup">${SETUP.map(link)}</nav>
       ${install}
     </header>
     ${s.error ? banner(s.error, 'risk') : nothing}
@@ -76,6 +76,6 @@ export function shell(s: State, a: Actions) {
     ${t?.identity?.error && s.route !== 'reviews'
       ? banner(html`GitHub: ${t.identity.error}. The tracker uses the GitHub CLI’s login: run <code>gh auth login</code>.`, 'risk')
       : nothing}
-    <main class="rr-hb-main">${page ? html`<div class="rr-hb-pagewrap">${VIEWS[s.route](s, a)}</div>` : VIEWS[s.route](s, a)}</main>
+    <main class="rr-hb-main">${page ? html`<div class="rr-hb-scroll rr-hb-pagewrap">${VIEWS[s.route](s, a)}</div>` : VIEWS[s.route](s, a)}</main>
   `;
 }

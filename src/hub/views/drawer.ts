@@ -10,14 +10,16 @@ import { jobSteps, openRoute } from '../inbox.model';
 import { jobFor, jobRunning, type InboxRow, type ReviewJob } from '../tracker.shared';
 import { ago, approvalsText, avatar, banner, checksText, reviewButton, reviewState, trackingChip } from './bits';
 
+/** A step's look in the list of checks (hub.css): its tone, spinning while it runs, muted while to do. */
+const STEP_CLASS = { done: 'is-ok', failed: 'is-risk', now: 'is-now', todo: 'rr-muted' } as const;
 
 function progress(job: ReviewJob) {
   return html`<section class="rr-hb-box">
-    <h3 class="rr-hb-box__title">Starting the review <span class="rr-hb-dim">· ${ago(job.startedAt)}</span></h3>
-    <ol class="rr-hb-steps">
+    <h3 class="rr-hb-h2">Starting the review <span class="rr-hb-dim">· ${ago(job.startedAt)}</span></h3>
+    <ol class="rr-hb-checks">
       ${jobSteps(job).map(
-        (x) => html`<li class=${`is-${x.state}`}>
-          <span class="rr-hb-steps__mark" aria-hidden="true">${x.state === 'done' ? icon('check', 10) : x.state === 'failed' ? icon('close', 10) : nothing}</span>
+        (x) => html`<li class=${STEP_CLASS[x.state]}>
+          <span class="rr-hb-checks__mark" aria-hidden="true">${x.state === 'done' ? icon('check', 10) : x.state === 'failed' ? icon('close', 10) : nothing}</span>
           <span>${x.label}${x.state === 'now' && job.step === 'generating'
             ? html`<br /><span class="rr-hb-dim">${job.drafts ? `${plural(job.drafts, 'draft')} so far${job.chapters ? `; the latest has ${plural(job.chapters, 'chapter')}` : ''}` : 'reading the diff'}</span>`
             : nothing}</span>
@@ -75,7 +77,7 @@ function actions(r: InboxRow, job: ReviewJob | undefined, a: Actions) {
         ? html`<button class="rr-btn rr-btn--ghost" type="button" title="Stop the assistant; the review keeps running with what it wrote" @click=${() => void a.stopReview(p.url)}>Stop</button>`
         : nothing}
     </div>
-    ${running ? html`<p class="rr-hb-dim rr-hb-drawer__note">You can open it while the walkthrough is being written; Active reviews lists it as generating.</p>` : nothing}`;
+    ${running ? html`<p class="rr-hb-dim">You can open it while the walkthrough is being written; Active reviews lists it as generating.</p>` : nothing}`;
 }
 
 export function drawer(r: InboxRow, s: State, a: Actions) {

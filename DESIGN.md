@@ -44,9 +44,7 @@ colors:
   sym-fn: "#7347c4"
   sym-type: "#0f7a6b"
   me: "#7347c4"
-  me-soft: "#efe9fb"
   team: "#0f7a6b"
-  team-soft: "#e1f3ef"
   sym-value: "#9a6200"
   dark-chrome: "#07080a"
   dark-surface-nav: "#111317"
@@ -297,8 +295,9 @@ A warm neutral palette with one conversational colour (orange) and a handful of 
 - **Diff** (`add`, `del`): added and removed code, its washes and changed words.
 - **State** (`ok`, `warn`, `risk` with `-soft` fills): approved, caution, failure. `risk` also marks unread replies.
 - **Symbol kinds** (`sym-fn`, `sym-type`, `sym-value`): the kind badge on links that name a function, type or value.
-- **Who review is asked of** (`me`, `team`, each with `-soft`): the hub's Pull requests tab, on the chips saying why a PR
-  is listed (asked of me directly, or of one of my teams).
+- **Who review is asked of** (`me`, `team`): the hub's Open PRs tab, on the chips saying why a PR is listed (asked of me
+  directly, or of one of my teams) and the counts of their buckets. Their fills are the colour faded (`--rr-mix-sm`), not
+  tokens of their own.
 
 **Derived colours.** Every colour the CSS derives from a token goes through one mix scale, so a wash, tint or rule has
 the same strength everywhere: `--rr-mix-xs` 6% (row washes, selections), `-sm` 12% (tints, badges, shadows, hover of

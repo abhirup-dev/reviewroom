@@ -44,7 +44,7 @@ type Ctx = { s: State; a: Actions; now: number };
 const CHECK_ORDER = { failure: 0, pending: 1, none: 2, success: 3 } as const;
 
 const prCell = ({ pr: p }: InboxRow, { s, a }: Ctx) => html`<div class="rr-hb-pr">
-  <span class="rr-hb-num">#${p.number}</span>
+  <span class="rr-hb-dim rr-hb-mono">#${p.number}</span>
   <button class="rr-hb-title" type="button" data-pr=${p.url} title=${`${p.title}: show its details`} @click=${() => a.openDrawer(p.url)}>${p.title}</button>
   ${p.isDraft ? html`<span class="rr-hb-chip">draft</span>` : nothing}
   ${s.inbox.group !== 'repo' ? html`<span class="rr-hb-dim rr-hb-mono rr-hb-pr__repo">${p.repo.split('/')[1]}</span>` : nothing}
@@ -71,7 +71,7 @@ const table = rowsTable(COLUMNS, (r) => r.pr.url);
 // ------------------------------------------------------------ the reviewroom column
 function reviewCell(r: InboxRow, s: State, a: Actions) {
   const job = jobFor(s.tracker, r.pr.url);
-  const mark = html`<span class="rr-mark rr-hb-review__mark" aria-hidden="true">rr</span>`;
+  const mark = html`<span class="rr-mark rr-hb-mark" aria-hidden="true">rr</span>`;
   if (jobRunning(job)) {
     const what = job.step === 'generating' ? `generating${job.drafts ? ` · ${plural(job.drafts, 'draft')}` : '…'}` : job.step === 'fetching' ? 'setting up…' : `${job.step}…`;
     return html`<button class="rr-hb-review is-busy" type="button" title="Show its progress" @click=${() => a.openDrawer(r.pr.url)}>${mark}${what}</button>`;
@@ -93,10 +93,10 @@ function reviewCell(r: InboxRow, s: State, a: Actions) {
       }}
     >
       <ui-menu-trigger><button class="rr-btn rr-btn--small rr-btn--primary rr-hb-split__more" type="button" aria-label="More ways to review" title="More ways to review">${icon('chevronDown', 12)}</button></ui-menu-trigger>
-      <ui-menu-content class="rr-hb-menu" side="bottom" align="end">
-        <ui-menu-item value="walkthrough">Review with walkthrough</ui-menu-item>
-        <ui-menu-item value="setup">Set up only (check out, no agent)</ui-menu-item>
-        <ui-menu-item value="details">Show details</ui-menu-item>
+      <ui-menu-content class="rr-menu" side="bottom" align="end">
+        <ui-menu-item class="rr-menu__item" value="walkthrough">Review with walkthrough</ui-menu-item>
+        <ui-menu-item class="rr-menu__item" value="setup">Set up only (check out, no agent)</ui-menu-item>
+        <ui-menu-item class="rr-menu__item" value="details">Show details</ui-menu-item>
       </ui-menu-content>
     </ui-menu>
   </span>`;
@@ -104,7 +104,7 @@ function reviewCell(r: InboxRow, s: State, a: Actions) {
 
 // ------------------------------------------------------------ the rail
 /** A rail section's settings: a small gear linking to the page that sets it up. */
-const gear = (href: string, title: string) => html`<a class="rr-hb-gear" href=${href} title=${title} aria-label=${title}>${icon('gear', 14)}</a>`;
+const gear = (href: string, title: string) => html`<a class="rr-icon-btn" href=${href} title=${title} aria-label=${title}>${icon('gear', 14)}</a>`;
 const tick = (on: boolean) => html`<span class=${on ? 'rr-hb-tick is-on' : 'rr-hb-tick'} aria-hidden="true">${on ? icon('check', 10) : nothing}</span>`;
 
 function inboxRail(s: State, a: Actions) {
@@ -115,7 +115,7 @@ function inboxRail(s: State, a: Actions) {
   const check = (on: boolean, label: string, set: (v: boolean) => void, title: string) =>
     html`<label class="rr-hb-rail__check" title=${title}><input type="checkbox" .checked=${on} @change=${(e: Event) => set((e.target as HTMLInputElement).checked)} />${label}</label>`;
   return rail(
-    railSection('Group by', segmented('Group by', GROUPS, f.group, (group) => a.inbox({ group, collapsed: [] }), 'rr-hb-seg--fill')),
+    railSection('Group by', segmented('Group by', GROUPS, f.group, (group) => a.inbox({ group, collapsed: [] }), 'rr-seg--fill')),
     railSection(
       html`My teams ${gear('#settings', 'Choose which of your teams count as yours')}`,
       teams.length
@@ -124,7 +124,7 @@ function inboxRail(s: State, a: Actions) {
             return railItem(on, html`${tick(team.ticked)}<span class="rr-hb-rail__name">${team.name}</span>`, team.count, () => a.inbox({ team: on ? null : team.slug }),
               { title: on ? 'Show every team again' : `Show only pull requests asking ${team.name} (${team.slug})${team.ticked ? '' : '; not ticked as yours'}`, cls: team.ticked ? '' : 'is-dim' });
           })
-        : html`<p class="rr-hb-rail__empty">No team asks for review here. <a href="#settings">Pick your teams</a>.</p>`,
+        : html`<p class="rr-hb-dim">No team asks for review here. <a href="#settings">Pick your teams</a>.</p>`,
     ),
     railSection(
       html`Repos ${gear('#track', 'Choose which repositories to track')}`,
@@ -136,7 +136,7 @@ function inboxRail(s: State, a: Actions) {
             ${repos.length > RAIL_REPOS
               ? html`<button type="button" class="rr-hb-rail__item is-dim" @click=${() => a.inbox({ allRepos: !f.allRepos })}>${f.allRepos ? 'Show fewer' : `+ ${repos.length - RAIL_REPOS} more`}</button>`
               : nothing}`
-        : html`<p class="rr-hb-rail__empty">None tracked yet. <a href="#track">Track a repository</a>.</p>`,
+        : html`<p class="rr-hb-dim">None tracked yet. <a href="#track">Track a repository</a>.</p>`,
     ),
     railSection(
       'State',
@@ -164,14 +164,14 @@ function bar(s: State, a: Actions, count: number) {
   const f = s.inbox;
   const search = githubSearch(f, t.config);
   const chip = (text: string, clear: () => void, cls = '') =>
-    html`<span class=${`rr-hb-chip is-removable ${cls}`}>${text}<button type="button" class="rr-hb-chip__x" aria-label=${`Remove the filter ${text}`} title="Remove this filter" @click=${clear}>${icon('close', 10)}</button></span>`;
+    html`<span class=${`rr-hb-chip ${cls}`}>${text}<button type="button" class="rr-hb-chip__x" aria-label=${`Remove the filter ${text}`} title="Remove this filter" @click=${clear}>${icon('close', 10)}</button></span>`;
   return html`<span class="rr-hb-bar__count">${plural(count, 'pull request')}</span>
     <span class=${`rr-hb-chip ${TILES[f.bucket].tone}`} title="What this bucket asks GitHub">${ASKS[f.bucket]}</span>
     ${f.team ? chip(`team: ${f.team.split('/')[1]}`, () => a.inbox({ team: null }), 'is-team') : nothing}
     ${f.repos.map((r) => chip(`repo: ${r.split('/')[1]}`, () => a.inbox({ repos: toggled(f.repos, r, false) })))}
     ${f.failing ? chip('CI failing', () => a.inbox({ failing: false })) : nothing}
     ${f.drafts ? chip(f.ready ? 'with drafts' : 'drafts only', () => a.inbox({ drafts: false, ready: true })) : nothing}
-    <span class="rr-hb-spacer"></span>
+    <span class="rr-toolbar__spacer"></span>
     ${findInput('Filter by title, repo, branch, author…', 'Show only pull requests containing this text', f.query, (query) => a.inbox({ query }))}
     ${search
       ? html`<a class="rr-btn rr-btn--small" href=${search} target="_blank" rel="noopener" title="The same search on GitHub">${icon('github', 14)}Open on GitHub</a>`
@@ -181,7 +181,7 @@ function bar(s: State, a: Actions, count: number) {
 
 export function inbox(s: State, a: Actions) {
   const t = s.tracker;
-  if (!t) return html`<div class="rr-empty rr-hb-empty">Loading pull requests…</div>`;
+  if (!t) return html`<div class="rr-empty">Loading pull requests…</div>`;
   const now = Date.now();
   const f = s.inbox;
   const rows = table.rows(filterRows(t.rows, f), f.sort, f.query);

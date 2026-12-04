@@ -12,11 +12,11 @@ import type { Actions } from '../app';
 export const ago = (iso: string) => (Date.now() - Date.parse(iso) < 7 * 86400e3 ? relTime(iso) : new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }));
 
 export const diff = (add: number | null, del: number | null) =>
-  add === null ? nothing : html`<span class="rr-hb-diff"><span class="rr-hb-diff__add">+${add}</span> <span class="rr-hb-diff__del">\u2212${del ?? 0}</span></span>`;
+  add === null ? nothing : html`<span class="rr-delta rr-delta--small"><span class="rr-add">+${add}</span><span class="rr-del">\u2212${del ?? 0}</span></span>`;
 
 export const avatar = (login: string | null | undefined, url: string | null | undefined) =>
   login
-    ? html`<span class="rr-hb-person"><img class="rr-hb-avatar" src=${avatarUrl(url ?? `https://avatars.githubusercontent.com/${login}`, 36)} alt="" loading="lazy" /><span class="rr-hb-person__name">${login}</span></span>`
+    ? html`<span class="rr-who rr-hb-person"><img class="rr-avatar rr-avatar--gh" src=${avatarUrl(url ?? `https://avatars.githubusercontent.com/${login}`, 36)} alt="" loading="lazy" /><span>${login}</span></span>`
     : html`<span class="rr-hb-dim">–</span>`;
 
 /** What tracks a PR besides its repo: asked of me, of one of my teams (by name), returned to me after a push, or mine. */
@@ -42,12 +42,12 @@ export function checksText(p: TrackedPr) {
   const [tone, text] =
     c.state === 'failure' ? ['is-risk', `${c.failed} failing`] : c.state === 'pending' ? ['is-warn', `${c.pending} running`] : c.state === 'success' ? ['is-ok', `${c.passed}/${total}`] : ['', 'no checks'];
   const tip = c.state === 'none' ? 'No CI checks reported on the head commit' : `CI checks on the head commit: ${c.passed} passed, ${c.failed} failed, ${c.pending} running`;
-  return html`<span class="rr-hb-ci" title=${tip}><span class=${`rr-hb-ci__dot ${tone}`} aria-hidden="true"></span>${text}</span>`;
+  return html`<span class="rr-hb-ci" title=${tip}><span class=${`rr-hb-dot ${tone}`} aria-hidden="true"></span>${text}</span>`;
 }
 
 export const approvalsText = (p: TrackedPr) =>
   html`<span title=${p.reviewDecision === 'CHANGES_REQUESTED' ? 'Changes requested' : `${plural(p.approvals, 'approving review')}${p.reviewDecision === 'REVIEW_REQUIRED' ? '; the repo requires review' : ''}`}
-    class=${p.reviewDecision === 'CHANGES_REQUESTED' ? 'rr-hb-warn-text' : p.reviewDecision === 'APPROVED' ? 'rr-hb-ok-text' : ''}
+    class=${p.reviewDecision === 'CHANGES_REQUESTED' ? 'rr-hb-tone is-warn' : p.reviewDecision === 'APPROVED' ? 'rr-hb-tone is-ok' : ''}
     >${p.reviewDecision === 'CHANGES_REQUESTED' ? 'changes requested' : `${p.approvals} approved`}</span
   >`;
 
@@ -56,7 +56,7 @@ export function reviewState(r: PrReview) {
   const gen = r.stopped ? 'stopped' : r.generation === 'idle' ? null : r.generation;
   return html`${[r.round ? `R${r.round}` : null, gen].filter(Boolean).join(' · ')}${r.waitingOn
     ? html`${r.round || gen ? ' · ' : ''}${r.waitingOn === 'reviewer' ? html`<b>${WAITING.reviewer}</b>` : WAITING.agent}`
-    : nothing}${r.newCommits ? html` · <span class="rr-hb-accent" title="The PR has commits the review hasn't fetched: Add it again to pick them up">new commits</span>` : nothing}`;
+    : nothing}${r.newCommits ? html` · <span class="rr-hb-tone is-accent" title="The PR has commits the review hasn't fetched: Add it again to pick them up">new commits</span>` : nothing}`;
 }
 
 /** A column head that sorts: the first click sorts by it (`first` direction), the next one flips it. */
@@ -70,7 +70,7 @@ export function sortHead(label: string, column: string, sort: Sort, set: (s: Sor
 
 /** A segmented control (ui-segmented-control): one of `options`, `value` checked. */
 export function segmented<T extends string>(label: string, options: readonly { value: T; label: string; title?: string }[], value: T, set: (v: T) => void, cls = '') {
-  return html`<ui-segmented-control class=${`rr-hb-seg ${cls}`} aria-label=${label} value=${value}
+  return html`<ui-segmented-control class=${`rr-seg rr-hb-seg ${cls}`} aria-label=${label} value=${value}
     @valuechange=${(e: CustomEvent<{ value: T | null }>) => e.detail.value && set(e.detail.value)}>
     <ui-segmented-control-indicator class="rr-hb-seg__indicator"></ui-segmented-control-indicator>
     ${options.map((o) => html`<ui-segmented-control-item class="rr-hb-seg__item" value=${o.value} title=${o.title ?? nothing}>${o.label}</ui-segmented-control-item>`)}
