@@ -1,6 +1,8 @@
 // A GitHub repository's local clone: every PR review reads its repository here, never the reviewer's own checkout.
 // Clones live in `<reposDir>/<owner>/<repo>` (reposDir in config.json, default <home>/repos); nothing else builds
 // that path. Full clones (`git clone`, or `gh repo clone` for the host's auth), one at a time on this machine's hub.
+// Each PR review reads its own worktree of that clone, `<reposDir>/.worktrees/<owner>/<repo>/<n>`, detached at the PR's
+// head: the server, sem and the assistant all work there, so two reviews of one repository never share a checkout.
 import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -45,6 +47,10 @@ function named(name: string): [string, string] {
 }
 /** `<reposDir>/<owner>/<repo>`, lowercased (GitHub names ignore case, as macOS does: one clone, one queue key). */
 export const clonePath = (owner: string, repo: string) => path.join(reposDir(), ...named(`${owner}/${repo}`));
+/** `<reposDir>/.worktrees/<owner>/<repo>/<n>`, lowercased: PR #n's own checkout (a GitHub owner never starts with a dot, so
+ *  it can't meet a clone). */
+export const worktreePath = (owner: string, repo: string, n: number) => path.join(reposDir(), '.worktrees', ...named(`${owner}/${repo}`), String(n));
+const worktreesOf = (owner: string, repo: string) => path.join(reposDir(), '.worktrees', ...named(`${owner}/${repo}`));
 
 /** Why `dir` (an absolute reposDir chosen in the hub) can't hold clones, or null. The default is never refused. */
 function reposDirProblem(dir: string) {
@@ -180,6 +186,7 @@ export function reclone(host: string, owner: string, repo: string, o: CloneOpts 
   const dest = clonePath(owner, repo);
   return serialized(dest, async () => {
     remove(dest);
+    fs.rmSync(worktreesOf(owner, repo), { recursive: true, force: true }); // they pointed into the old clone
     await cloneLocked(host, owner, repo, dest, o);
     return dest;
   });
@@ -199,11 +206,45 @@ export function fetchClone(owner: string, repo: string) {
   });
 }
 
+
+/** PR #n's worktree, checked out at `rev` exactly (made on first use; later runs move it, dropping anything written in
+ *  it: it is reviewroom's). The clone must be ready. */
+export function ensureWorktree(owner: string, repo: string, n: number, rev: string) {
+  const clone = clonePath(owner, repo), dest = worktreePath(owner, repo, n);
+  return serialized(clone, async () => {
+    const git = (cwd: string, ...args: string[]) => run('git', ['-C', cwd, ...args], { env: GIT_ENV, timeout: 10 * 60_000 });
+    try {
+      if (fs.existsSync(path.join(dest, '.git'))) {
+        await git(dest, 'checkout', '--quiet', '--force', '--detach', rev);
+        await git(dest, 'clean', '--quiet', '-fd');
+      } else {
+        fs.rmSync(dest, { recursive: true, force: true }); // a half-made one: .worktrees is ours
+        await git(clone, 'worktree', 'prune');
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        await git(clone, 'worktree', 'add', '--quiet', '--force', '--detach', dest, rev);
+      }
+    } catch (e) {
+      throw new Error(`Could not check out ${owner}/${repo}#${n} in ${dest}: ${why(e) ?? 'git is not installed.'}`, { cause: e });
+    }
+    return dest;
+  });
+}
+
+/** Deletes PR #n's worktree (the clone stays). */
+export function removeWorktree(owner: string, repo: string, n: number) {
+  const clone = clonePath(owner, repo), dest = worktreePath(owner, repo, n);
+  return serialized(clone, async () => {
+    fs.rmSync(dest, { recursive: true, force: true });
+    if (fs.existsSync(clone)) await run('git', ['-C', clone, 'worktree', 'prune']).catch(() => undefined);
+  });
+}
+
 /** Deletes the clone (only one reviewroom made). */
 export function deleteClone(owner: string, repo: string) {
   const dest = clonePath(owner, repo);
   return serialized(dest, async () => {
     remove(dest);
+    fs.rmSync(worktreesOf(owner, repo), { recursive: true, force: true });
     ops.delete(dest);
   });
 }

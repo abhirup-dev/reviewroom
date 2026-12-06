@@ -22,7 +22,7 @@ Review folders live outside the checkout; PR reviews at `<home>/reviews/<owner>_
 
 | File | Written by | Holds |
 | --- | --- | --- |
-| `config.json` | `reviewroom pr` | Repo (a local review's checkout; a PR review records its clone but always reads `reposDir`'s, and without one asks for `reviewroom pr`), base, head, PR metadata, report profile. `reportScaffoldHash`: the untouched scaffold (Remove asks before losing edits). `assistant: true`: the built-in assistant runs this review (hub Play, `pr --assistant`). |
+| `config.json` | `reviewroom pr` | `repoPath`: a local review's checkout (a PR review records none: it reads its PR worktree, below), base, head, PR metadata, report profile. `reportScaffoldHash`: the untouched scaffold (Remove asks before losing edits). `assistant: true`: the built-in assistant runs this review (hub Play, `pr --assistant`). |
 | `state.json` | the CLI and the server | Threads, rounds, viewed files, sign-offs. Schema in `src/kernel/state/schema.shared.ts`; `bun run schema` regenerates `schema/state.schema.json`. |
 | `state.lock` | the CLI and the server | `{pid, port}`. A running server holds it; otherwise the CLI holds it for one write. While a server holds it, the CLI sends writes to the server. |
 | `server.json`, `server.log` | the review server | The running server; its output. |
@@ -77,6 +77,11 @@ only the review's own URL, never through the hub (ADR 0001).
   A folder that isn't a git repository with the expected origin is broken: reported with its path, never used.
   `.tmp/` holds clones in progress. Changing `reposDir` moves nothing: repos there show as not cloned. Local reviews
   (branches, uncommitted work) stay in the reviewer's checkout.
+- `repos/.worktrees/<owner>/<repo>/<n>/`: each PR review's own worktree of the clone, detached at the PR's head: the
+  review server, the symbol index (sem) and the assistant all work there. `reviewroom pr` makes it, and on a re-run
+  moves it to the new head (`checkout --force`, `clean -fd`: what was written in it is dropped). Removing the review
+  deletes it; Reclone and Delete of the clone delete the repository's worktrees with it. A command other than `pr` on a
+  PR review without one asks for `reviewroom pr`.
 - `tracker.json`: what the hub's Open PRs tab watches (`TrackerConfig`, `src/hub/tracker.shared.ts`): `host`,
   `teams` (`org/slug`), `repos` (`{ repo, show }`). The reviewer, the agent and the hub's settings views edit it; a
   broken file is reported, never overwritten, and a write refuses when the file changed since it was read.

@@ -52,16 +52,20 @@ test('removed directory flag and shell-safe targets', () => {
   expect(shellArg("a'b#c")).toBe("'a'\\''b#c'");
 });
 
-test("a PR review reads only its clone, never the checkout config.json names; a local review keeps its checkout", () => {
+test("a PR review reads only its own worktree of the clone, never the checkout config.json names; a local review keeps its checkout", () => {
   // the review above was set up with repoPath: repo, and acme/api has no clone yet
   const missing = resolveReview(null, {}, 'acme/api#31', 'start');
   expect(missing.repo).toBeNull();
   expect(() => needCheckout(missing.repo, missing.dir)).toThrow("Run `reviewroom pr 'acme/api#31'` to clone it.");
-  const clone = path.join(tmp, 'home', 'repos', 'acme', 'api');
-  expect(resolveReview(null, {}, 'acme/api#31', 'pr').repo).toBe(clone); // pr clones it there
+  const clone = path.join(tmp, 'home', 'repos', 'acme', 'api'), tree = path.join(tmp, 'home', 'repos', '.worktrees', 'acme', 'api', '31');
+  expect(resolveReview(null, {}, 'acme/api#31', 'pr').repo).toBe(clone); // pr clones it there, then makes the worktree
   fs.mkdirSync(clone, { recursive: true });
   for (const args of [['init', '-b', 'main'], ['remote', 'add', 'origin', 'https://github.com/acme/api.git']]) execFileSync('git', args, { cwd: clone, stdio: 'ignore' });
-  expect(resolveReview(repo, {}, 'acme/api#31', 'start').repo).toBe(clone);
+  expect(resolveReview(repo, {}, 'acme/api#31', 'start').repo).toBeNull();
+  expect(() => needCheckout(null, pull)).toThrow("has no checkout yet");
+  fs.mkdirSync(tree, { recursive: true });
+  fs.writeFileSync(path.join(tree, '.git'), 'gitdir: elsewhere\n');
+  expect(resolveReview(repo, {}, 'acme/api#31', 'start').repo).toBe(tree);
   expect(resolveReview(null, {}, local, 'start').repo).toBe(fs.realpathSync(repo));
   expect(() => needCheckout(null, local)).toThrow('not inside a git repository');
 });

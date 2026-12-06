@@ -10,7 +10,7 @@ import { git, fetchRef, hasRef, defaultBase, isFullSha, remoteDefaultBranch, mak
 import { DEFAULT_PROFILE, profileSections, scaffold } from '../lib/scaffold.ts';
 import { type ReviewConfig, resolveReview, reviewArgs, loadConfig, readConfig } from '../lib/config.ts';
 import { formatReviewId, formatReviewRepository, parseReviewId, type ReviewId } from '../lib/review-id.ts';
-import { cloneFix, cloneState, ensureClone, reclone } from '../lib/repos.ts';
+import { cloneFix, cloneState, ensureClone, ensureWorktree, reclone } from '../lib/repos.ts';
 import { fetchPr } from '../lib/github.ts';
 import { reviewStore } from '../lib/review-store.ts';
 import { pickBlock } from '../lib/slides-file.ts';
@@ -123,8 +123,9 @@ function settleGeneration(dir: string, o: PrOpts, fresh: boolean, head: string) 
 }
 
 export async function cmdPr(selected: string | null, o: PrOpts, arg?: string) {
-  const { repo, dir, cfg: saved, pr, isPath } = resolveReview(selected, o, arg, 'pr');
-  if (!repo) fail('review checkout is unavailable (use --repo <path>)');
+  const { repo: resolved, dir, cfg: saved, pr, isPath } = resolveReview(selected, o, arg, 'pr');
+  if (!resolved) fail('review checkout is unavailable (use --repo <path>)');
+  let repo = resolved;
   const live = await runningServer(dir);
   if (live) {
     const args = reviewArgs(repo, dir, saved);
@@ -135,9 +136,11 @@ export async function cmdPr(selected: string | null, o: PrOpts, arg?: string) {
   if (pr) await cloneFor(pr, selected, o, arg);
   const remote = pr ? 'origin' : (o.remote ?? saved.remote ?? 'origin'); // a clone's origin is the PR's repository
   const found = pr ? prNumberConfig(repo, o, remote, pr, saved) : isPath ? loadConfig(dir, repo, o) : branchConfig(repo, o, arg!, remote);
+  // the PR's own worktree, at its head: everything from here on (the diff, the server, the assistant) reads it
+  if (pr) repo = await ensureWorktree(pr.owner, pr.repo, pr.number, git(['rev-parse', '--verify', `${found.head}^{commit}`], repo).trim()).catch((e: Error) => fail(e.message));
   const id = pr ? formatReviewId(pr) : undefined;
   // what this run found wins over config.json; what it did not find (undefined) keeps the file's value
-  const cfg = { ...saved, ...Object.fromEntries(Object.entries(found).filter(([, v]) => v !== undefined)), repoPath: repo, remote: pr ? remote : undefined, target: pr ? undefined : (isPath ? saved.target : arg), id: saved.id ?? id } as ReviewConfig;
+  const cfg = { ...saved, ...Object.fromEntries(Object.entries(found).filter(([, v]) => v !== undefined)), repoPath: pr ? undefined : repo, remote: pr ? remote : undefined, target: pr ? undefined : (isPath ? saved.target : arg), id: saved.id ?? id } as ReviewConfig;
   if (o.profile) profileSections(o.profile); // an unknown profile fails before anything is written
   cfg.profile = o.profile ?? cfg.profile ?? DEFAULT_PROFILE;
   if (o.assistant) cfg.assistant = true; // never cleared here: a later plain `pr` (an external agent) leaves it as it was
