@@ -9,11 +9,11 @@ import { icon, plural } from '../../kernel/dom';
 import type { Actions } from '../app';
 import type { State } from '../store';
 import { rowsTable } from '../table';
-import { filterRows, githubSearch, groupKey, idleDays, openRoute, railRepos, railTeams, tileSub, whyEmpty, type InboxGroup } from '../inbox.model';
+import { FILTERS, filterRows, githubSearch, groupKey, idleDays, inboxWhy, oneRepo, openRoute, railRepos, railTeams, tileSub, type InboxGroup } from '../inbox.model';
 import { BUCKETS, jobFor, jobRunning, sameName, toggled, type Bucket, type InboxRow, type RepoShow, type ReviewMode } from '../tracker.shared';
 import { ago, approvalsText, avatar, checksText, inlineStatus, diff, reviewButton, reviewState, segmented, trackingChip } from './bits';
 import { drawer } from './drawer';
-import { emptyWhy, findInput, listTable, rail, railItem, railSection, tiles, type ListColumn } from './list';
+import { chips, emptyWhy, findInput, listTable, rail, railItem, railSection, tiles, withOn, type ListColumn } from './list';
 
 const TILES: Record<Bucket, { label: string; tip: string; tone: string }> = {
   'mine-to-review': { label: 'Assigned to me', tip: 'Review is requested from you, or from a team you are in', tone: 'is-me' },
@@ -146,30 +146,23 @@ function emptyText(s: State, a: Actions) {
   if (!t.syncedAt) return t.syncing ? 'Asking GitHub…' : 'Not synced with GitHub yet.';
   if (!t.config.repos.length) return html`You track no repositories yet: only their pull requests are listed. <a href="#track">Track some</a>, and <a href="#settings">pick the teams that count as yours</a>.`;
   if (f.bucket === 'my-teams' && !t.config.teams.length) return html`No teams ticked yet. <a href="#settings">Pick the teams that count as yours</a>.`;
-  const why = whyEmpty(t.rows, f);
+  const why = inboxWhy(t.rows, f);
   if (!why) return 'Nothing here right now.';
-  const [e, repo] = [why.elsewhere, f.repos.length === 1 && why.on.length === 1 ? f.repos[0] : null];
+  const [e, repo] = [why.elsewhere, oneRepo(f)];
   const rule = repo && t.config.repos.find((r) => sameName(r.repo, repo))?.show;
-  return emptyWhy(
-    repo
-      ? `Nothing in ${repo.split('/')[1]} ${PHRASE[f.bucket]}.${e ? ` It has ${plural(e.n, 'open pull request')}; your rule for it is ${RULES[rule || 'all']}.` : ''}`
-      : `Nothing ${PHRASE[f.bucket]}${why.on.length ? ` with the ${why.on.map((o) => o.label).join(', ')} on` : ' right now'}.`,
-    [...(e ? [{ label: repo ? `Show its ${e.n} open PRs` : `Show ${e.n} in ${TILES[e.tile].label}`, run: () => a.inbox({ bucket: e.tile }) }] : []), ...why.on.map((o) => ({ label: `Clear ${o.label}`, run: () => a.inbox(o.patch) }))],
-  );
+  const text = repo
+    ? `Nothing in ${repo.split('/')[1]} ${PHRASE[f.bucket]}.${e ? ` It has ${plural(e.n, 'open pull request')}; your rule for it is ${RULES[rule || 'all']}.` : ''}`
+    : `Nothing ${PHRASE[f.bucket]}${withOn(why) || ' right now'}.`;
+  return emptyWhy(text, why, (p) => a.inbox(p), (to) => ({ label: repo ? `Show its ${to.n} open PRs` : `Show ${to.n} in ${TILES[to.tile].label}`, run: () => a.inbox({ bucket: to.tile }) }));
 }
 
 function bar(s: State, a: Actions, count: number) {
   const t = s.tracker!;
   const f = s.inbox;
   const search = githubSearch(f, t.config);
-  const chip = (text: string, clear: () => void, cls = '') =>
-    html`<span class=${`rr-pill ${cls}`}>${text}<button type="button" class="rr-hb-pill__x" aria-label=${`Remove the filter ${text}`} title="Remove this filter" @click=${clear}>${icon('close', 10)}</button></span>`;
   return html`<span class="rr-hb-bar__count">${plural(count, 'pull request')}</span>
     <span class="rr-hb-dim">Showing: <b>${TILES[f.bucket].label}</b></span>
-    ${f.team ? chip(`team: ${f.team.split('/')[1]}`, () => a.inbox({ team: null }), 'is-team') : nothing}
-    ${f.repos.map((r) => chip(`repo: ${r.split('/')[1]}`, () => a.inbox({ repos: toggled(f.repos, r, false) })))}
-    ${f.failing ? chip('CI failing', () => a.inbox({ failing: false })) : nothing}
-    ${f.drafts ? chip(f.ready ? 'with drafts' : 'drafts only', () => a.inbox({ drafts: false, ready: true })) : nothing}
+    ${chips(FILTERS, f, (p) => a.inbox(p))}
     <span class="rr-toolbar__spacer"></span>
     ${findInput('Filter by title, repo, branch, author…', 'Show only pull requests containing this text', f.query, (query) => a.inbox({ query }))}
     ${search

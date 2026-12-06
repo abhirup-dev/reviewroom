@@ -12,11 +12,11 @@ import type { State } from '../store';
 import { rowsTable } from '../table';
 import type { SessionInfo } from '../model.shared';
 import { CRIT_LOGO, PLANNOTATOR_LOGO } from '../logos';
-import { activity, facetCounts, facetOf, filterSessions, groupTotals, haystack, prettyKind, stateText, subject, tabs, TILES, TOOLS, whyEmpty, type ReviewsFacet, type ReviewsGroup } from '../reviews.model';
+import { activity, facetCounts, facetOf, filterSessions, groupTotals, haystack, prettyKind, stateText, subject, reviewsWhy, tabs, TILES, TOOLS, type ReviewsFacet, type ReviewsGroup } from '../reviews.model';
 import { toggled } from '../tracker.shared';
 import { ago, avatar, diff, segmented, toggle } from './bits';
 import { confirmClose, confirmRemove, ownAgent } from './dialogs';
-import { emptyWhy, findInput, listTable, rail, railItem, railSection, tiles, type ListColumn } from './list';
+import { emptyWhy, withOn, findInput, listTable, rail, railItem, railSection, tiles, type ListColumn } from './list';
 // the agents' own marks (LobeHub icons, MIT), bundled as text: trusted, ours, never from a review
 import claudeCode from '@lobehub/icons-static-svg/icons/claudecode-color.svg' with { type: 'text' };
 import codex from '@lobehub/icons-static-svg/icons/codex-color.svg' with { type: 'text' };
@@ -232,13 +232,10 @@ function bar(st: State, a: Actions, rows: SessionInfo[], all: SessionInfo[]) {
 /** Which filters emptied the list, and the ways out: All when the tile hid some, then one per filter. */
 function emptyReviews(st: State, a: Actions, all: SessionInfo[]) {
   const r = st.reviews;
-  const why = whyEmpty(all, r);
+  const why = reviewsWhy(all, r);
   if (!why) return 'No reviews match the filters.';
   const tile = (TILES.find((t) => t.id === r.tile) ?? TILES[0]).label;
-  return emptyWhy(`Nothing${r.tile === 'all' ? '' : ` under ${tile}`}${why.on.length ? ` with the ${why.on.map((o) => o.label).join(', ')} on` : ''}.`, [
-    ...(why.elsewhere ? [{ label: `Show all ${why.elsewhere.n}`, run: () => a.reviews({ tile: 'all' }) }] : []),
-    ...why.on.map((o) => ({ label: `Clear ${o.label}`, run: () => a.reviews(o.patch) })),
-  ]);
+  return emptyWhy(`Nothing${r.tile === 'all' ? '' : ` under ${tile}`}${withOn(why)}.`, why, (p) => a.reviews(p), (to) => ({ label: `Show all ${to.n}`, run: () => a.reviews({ tile: to.tile }) }));
 }
 
 export function reviews(st: State, a: Actions) {

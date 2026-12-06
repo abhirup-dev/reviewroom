@@ -4,7 +4,7 @@ import { html, nothing } from 'lit-html';
 import { repeat } from 'lit-html/directives/repeat.js';
 import { icon } from '../../kernel/dom';
 import type { Sort } from '../store';
-import { groupBy, type Column } from '../table';
+import { groupBy, type Column, type FilterSpec, type WhyEmpty } from '../table';
 import { toggled } from '../tracker.shared';
 import { sortHead } from './bits';
 
@@ -127,9 +127,17 @@ export const railItem = (on: boolean, label: unknown, n: number | null, pick: ()
     ${label}${n === null ? nothing : html`<span class="rr-hb-dim">${total !== undefined && total !== n ? `${n} / ${total}` : n}</span>`}
   </button>`;
 
-/** An empty list's reason and its ways out, the first one primary. */
-export const emptyWhy = (text: unknown, exits: { label: string; run: () => void }[]) =>
-  html`${text}<div class="rr-hb-exits">${exits.map((e, i) => html`<button class=${`rr-btn rr-btn--small${i ? '' : ' rr-btn--primary'}`} type="button" @click=${e.run}>${e.label}</button>`)}</div>`;
+/** An empty list's reason and its ways out: the tile with rows (primary), then Clear for each filter on. */
+export function emptyWhy<P, T>(text: unknown, why: WhyEmpty<P, T>, apply: (patch: P) => void, show: (to: { tile: T; n: number }) => { label: string; run: () => void }) {
+  const exits = [...(why.elsewhere ? [show(why.elsewhere)] : []), ...why.on.map((o) => ({ label: `Clear ${o.label}`, run: () => apply(o.patch) }))];
+  return html`${text}<div class="rr-hb-exits">${exits.map((e, i) => html`<button class=${`rr-btn rr-btn--small${i ? '' : ' rr-btn--primary'}`} type="button" @click=${e.run}>${e.label}</button>`)}</div>`;
+}
+/** What an empty list's reason adds: ` with <the filters on>`. */
+export const withOn = (why: WhyEmpty<unknown, unknown>) => (why.on.length ? ` with ${why.on.map((o) => o.label).join(', ')}` : '');
+/** The bar's filters as chips, each with the × that clears it. */
+export const chips = <F>(specs: readonly FilterSpec<F>[], f: F, apply: (patch: Partial<F>) => void) =>
+  specs.filter((s) => s.on(f)).map((s, _i, _all, text = s.label(f)) =>
+    html`<span class=${`rr-pill ${s.tone ?? ''}`}>${text}<button type="button" class="rr-hb-pill__x" aria-label=${`Remove the filter ${text}`} title="Remove this filter" @click=${() => apply(s.clear(f))}>${icon('close', 10)}</button></span>`);
 
 /** The bar's text filter. */
 export const findInput = (placeholder: string, title: string, value: string, set: (query: string) => void) =>

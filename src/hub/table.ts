@@ -76,8 +76,16 @@ export function rowsTable<T extends RowData>(columns: readonly Column<T>[], rowI
   };
 }
 
+/** One filter a list can have on (besides its tile and text), once: the bar's chips and an empty list's reasons. */
+export type FilterSpec<F> = { label: (f: F) => string; on: (f: F) => boolean; clear: (f: F) => Partial<F>; tone?: string };
 /** Why a filtered list is empty: each filter that is on, with the patch that clears it, and a tile that has rows. */
 export type WhyEmpty<P, T> = { on: { label: string; patch: P }[]; elsewhere: { tile: T; n: number } | null };
+/** The filters on (and the text), with `elsewhere`, the tile that has rows; null when there is neither. */
+export function whyEmpty<F extends { query: string }, T>(specs: readonly FilterSpec<F>[], f: F, elsewhere: WhyEmpty<Partial<F>, T>['elsewhere']): WhyEmpty<Partial<F>, T> | null {
+  const on = specs.filter((s) => s.on(f)).map((s) => ({ label: s.label(f), patch: s.clear(f) }));
+  if (f.query) on.push({ label: `text “${f.query}”`, patch: { query: '' } as Partial<F> });
+  return on.length || elsewhere ? { on, elsewhere } : null;
+}
 
 /** `rows` in groups by `key`, in the order of each group's first row (so the sort decides which leads); one unnamed
  *  group when there is no key. */

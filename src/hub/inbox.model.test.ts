@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { InboxRow, TrackedPr, TrackerConfig } from './tracker.shared';
 import { ago, NOW, trackedPr } from './tracker.fixtures.shared';
-import { filterRows, githubSearch, groupKey, idleDays, jobSteps, openRoute, railRepos, railTeams, whyEmpty, type InboxFilter } from './inbox.model';
+import { filterRows, githubSearch, groupKey, idleDays, jobSteps, openRoute, railRepos, railTeams, inboxWhy, type InboxFilter } from './inbox.model';
 
 const row = (n: number, over: Partial<InboxRow> = {}, p: Partial<TrackedPr> = {}): InboxRow => ({ pr: trackedPr(n, p), buckets: ['mine-to-review'], tracking: [{ kind: 'me' }], review: null, ...over });
 const teamTracking = (team: string, name = team.split('/')[1]) => ({ kind: 'team' as const, team, name });
@@ -68,8 +68,8 @@ test('rail repos: every tracked repo by name, picked or not, counting what it ad
 
 test('an empty list says which filters emptied it, and the way out to a tile with rows', () => {
   const rows = [row(1, { buckets: ['tracked'] }, { repo: 'acme/web' }), row(2, { buckets: ['tracked'] }, { repo: 'acme/web' }), row(3, { buckets: ['authored'] }, { repo: 'acme/api' })];
-  const why = (f: Partial<InboxFilter & { query: string }>) => whyEmpty(rows, { ...filter(f), query: '', ...f });
-  expect(why({ repos: ['acme/web'] })).toEqual({ on: [{ label: 'repo filter', patch: { repos: [] } }], elsewhere: { tile: 'tracked', n: 2 } });
+  const why = (f: Partial<InboxFilter & { query: string }>) => inboxWhy(rows, { ...filter(f), query: '', ...f });
+  expect(why({ repos: ['acme/web'] })).toEqual({ on: [{ label: 'repo web', patch: { repos: [] } }], elsewhere: { tile: 'tracked', n: 2 } });
   expect(why({})).toEqual({ on: [], elsewhere: { tile: 'tracked', n: 2 } });
   expect(why({ failing: true, query: 'x' })?.on.map((o) => o.patch)).toEqual([{ failing: false }, { query: '' }]);
   expect(why({ failing: true })?.elsewhere).toBeNull();
