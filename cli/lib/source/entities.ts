@@ -3,6 +3,7 @@
 // query and exits: no process stays resident. Each cached revision keeps its frozen snapshot (sem answers from its
 // files); sem's cache, config and telemetry seed live in the snapshot's temporary directory, so nothing is written to
 // the reviewed repository or the reviewer's home, and all of it is deleted with the snapshot.
+import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -27,9 +28,23 @@ export type CodeEntity = { id: string; name: string; kind: string; path: string;
 /** Entities by id, and who calls whom (both directions), for one revision. */
 export type EntityGraph = { entities: Map<string, CodeEntity>; callers: Map<string, string[]>; callees: Map<string, string[]> };
 
-/** The shipped platform binary (`@ataraxy-labs/sem` downloads it on install), independent of PATH. */
-export const semBinary = () =>
-  path.join(path.dirname(Bun.resolveSync('@ataraxy-labs/sem/package.json', PKG)), 'vendor', process.platform === 'win32' ? 'sem.exe' : 'sem');
+const semPackage = () => path.dirname(Bun.resolveSync('@ataraxy-labs/sem/package.json', PKG));
+const semBinary = () => path.join(semPackage(), 'vendor', process.platform === 'win32' ? 'sem.exe' : 'sem');
+let semReady: Promise<string> | undefined;
+
+/** The shipped platform binary, independent of PATH. `@ataraxy-labs/sem` downloads it in its postinstall, which a
+ *  package manager blocks unless the installing project trusts it (a global `bun add`, an npm install): then its
+ *  installer runs once here, on first use. */
+function ensureSem(): Promise<string> {
+  return (semReady ??= (async () => {
+    const bin = semBinary();
+    if (fs.existsSync(bin)) return bin;
+    await execute(process.execPath, [path.join(semPackage(), 'scripts', 'postinstall.mjs')], { cwd: semPackage(), timeout: 120_000 }).catch(() => undefined);
+    if (fs.existsSync(bin)) return bin;
+    semReady = undefined; // try again next time: the network may be back
+    throw new Error('sem is not installed (its install step was blocked): run `bun pm trust @ataraxy-labs/sem` where reviewroom is installed');
+  })());
+}
 
 // sem also emits prose and data (Markdown headings, YAML/JSON/TOML keys), object-literal keys, re-exports and test
 // cases named by their titles. The palette lists declarations only.
@@ -61,7 +76,7 @@ async function runSem(root: string, scratch: string, args: string[]) {
     // Windows needs its system root to start a process; its profile and temp directories go to scratch too
     ...(process.platform === 'win32' && { SystemRoot: process.env.SystemRoot ?? '', USERPROFILE: scratch, APPDATA: scratch, LOCALAPPDATA: scratch, TEMP: scratch, TMP: scratch }),
   };
-  const { stdout } = await execute(semBinary(), args, { cwd: root, env, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024, timeout: 120_000 });
+  const { stdout } = await execute(await ensureSem(), args, { cwd: root, env, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024, timeout: 120_000 });
   return stdout;
 }
 
