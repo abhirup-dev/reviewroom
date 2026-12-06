@@ -60,6 +60,8 @@ describe('git edges through the served provider', () => {
         ['search', { q: 'stable', rev }],
         ['symbols', { base: rev }],
         ['symbols', { head: rev }],
+        ['calls', { base: rev, path: 'a.txt', line: '1' }],
+        ['calls', { head: rev, path: 'a.txt', line: '1' }],
       ];
       for (const [endpoint, params] of requests) {
         const response = await request(endpoint, params);

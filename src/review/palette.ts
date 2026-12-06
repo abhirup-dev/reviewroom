@@ -48,6 +48,17 @@ type Kind = Target['kind'];
 export const KIND_ICON: Record<Kind, keyof typeof icons> = { command: 'chevron', file: 'files', document: 'doc', section: 'section', thread: 'thread', slide: 'play', symbol: 'symbol', text: 'search', link: 'link' };
 export const HEADING: Record<Kind, string> = { command: 'Commands', file: 'Files', document: 'Review', section: 'Sections', thread: 'Threads', slide: 'Walkthrough', symbol: 'Symbols', text: 'Code', link: 'Link' };
 
+// A symbol's kind (as sem names it) as a letter, coloured by family; the kind is also in the row's name. A kind not
+// here gets a neutral dot: a first letter misleads (`s` for static reads as setter).
+type Family = 'fn' | 'type' | 'value';
+const GLYPH = new Map<string, [string, Family]>([
+  ['function', ['ƒ', 'fn']], ['method', ['m', 'fn']], ['getter', ['g', 'fn']], ['setter', ['s', 'fn']], ['constructor', ['c', 'fn']],
+  ['class', ['C', 'type']], ['interface', ['I', 'type']], ['type', ['T', 'type']], ['struct', ['S', 'type']], ['enum', ['E', 'type']], ['trait', ['T', 'type']], ['impl', ['i', 'type']], ['module', ['M', 'type']], ['namespace', ['N', 'type']],
+  ['constant', ['K', 'value']], ['static', ['K', 'value']], ['variable', ['v', 'value']], ['field', ['f', 'value']],
+]);
+/** A symbol kind's mark and colour family. */
+export const symbolGlyph = (kind?: string): [string, Family] => GLYPH.get(kind ?? '') ?? ['•', 'value'];
+
 /** Rows under headings (a command's group, else its kind), groups in the order their best row ranks. */
 export function byHeading<T extends { kind: Kind; detail?: string }>(rows: T[]): [string, T[]][] {
   const groups = new Map<string, T[]>();

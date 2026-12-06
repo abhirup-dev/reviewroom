@@ -10,17 +10,9 @@ import type { SymbolTier } from '../kernel/state/model.shared';
 import type { ReviewApp } from '../app';
 import { defaultSide } from './files.shared';
 import { listKeys, reportSections } from './overlays';
-import { byHeading, catalogue, hitSpans, KIND_ICON, parseQuery, PREFIXES, rank, symbolTargets, textTargets, type Mode, type Reveal, type Target } from './palette';
+import { byHeading, catalogue, hitSpans, KIND_ICON, parseQuery, symbolGlyph, PREFIXES, rank, symbolTargets, textTargets, type Mode, type Reveal, type Target } from './palette';
 
 const KIND_NAME: Record<Target['kind'], string> = { command: 'Command', file: 'File', document: 'Document', section: 'Section', thread: 'Thread', slide: 'Walkthrough slide', symbol: 'Symbol', text: 'Code', link: 'Link' };
-// A symbol's kind (as sem names it) as a letter, coloured by family; the kind is also in the row's name. A kind not
-// here gets a neutral dot: a first letter misleads (`s` for static reads as setter).
-type Family = 'fn' | 'type' | 'value';
-const GLYPH = new Map<string, [string, Family]>([
-  ['function', ['ƒ', 'fn']], ['method', ['m', 'fn']], ['getter', ['g', 'fn']], ['setter', ['s', 'fn']], ['constructor', ['c', 'fn']],
-  ['class', ['C', 'type']], ['interface', ['I', 'type']], ['type', ['T', 'type']], ['struct', ['S', 'type']], ['enum', ['E', 'type']], ['trait', ['T', 'type']], ['impl', ['i', 'type']], ['module', ['M', 'type']], ['namespace', ['N', 'type']],
-  ['constant', ['K', 'value']], ['static', ['K', 'value']], ['variable', ['v', 'value']], ['field', ['f', 'value']],
-]);
 /** Why a symbol ranks high, as a tag; the rest of the repository has none. */
 const TIER: Partial<Record<SymbolTier, [label: string, title: string]>> = {
   changed: ['changed', 'This change touches it'],
@@ -43,7 +35,7 @@ function rowMark(it: Target): HTMLElement {
   if (it.kind === 'command') return h('span', { class: 'rr-palette__kind rr-palette__kind--blank' });
   if (o?.kind === 'review') return h('span', { class: 'rr-palette__kind rr-palette__kind--mark', title: 'Review document' }, 'rr');
   if (it.kind === 'symbol') {
-    const [g, fam] = GLYPH.get(it.symbolKind ?? '') ?? ['•', 'value'];
+    const [g, fam] = symbolGlyph(it.symbolKind);
     return h('span', { class: `rr-palette__kind rr-palette__kind--sym rr-palette__kind--${fam}`, title: it.symbolKind }, g);
   }
   if (it.kind === 'file' && it.lang) return h('span', { class: 'rr-palette__kind rr-palette__kind--lang', title: '.' + it.lang }, it.lang.slice(0, 4));

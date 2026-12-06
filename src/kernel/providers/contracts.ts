@@ -1,6 +1,6 @@
 // Contracts shared by provider implementations and their callers. No runtime dependencies.
 import type { Progress } from '../state/progress.shared';
-import type { ChangedFile, Commit, ReviewMeta, ReviewState, Rev, SearchHit, SymbolSearch, DiffRange, GitHubSnapshot } from '../state/model.shared';
+import type { ChangedFile, Commit, ReviewMeta, ReviewState, Rev, SearchHit, SymbolSearch, CallGraph, CallQuery, DiffRange, GitHubSnapshot } from '../state/model.shared';
 import type { GitHubAction } from '../state/schema.shared';
 import type { LayoutStore } from '../layouts/layout.shared';
 import type { Op } from '../state/schema.shared';
@@ -18,6 +18,9 @@ export interface CodeProvider {
   /** Declarations across the repository at the range's head, ranked: changed, then documented by the review, then within
    *  two calls of those, then the rest. Optional: without it the palette has no symbol mode. */
   symbols?(query: string, opts: { range: DiffRange; limit?: number; signal?: AbortSignal }): Promise<SymbolSearch>;
+  /** The call graph around a declaration at the range's head, marked against its base. Optional: without it there is
+   *  no call graph. */
+  calls?(query: CallQuery, opts: { range: DiffRange; signal?: AbortSignal }): Promise<CallGraph>;
   /** All file paths at a revision (for browsing outside the diff). */
   tree?(rev: Rev): Promise<string[]>;
 }

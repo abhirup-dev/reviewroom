@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, mock, spyOn, test } from 'bun:test';
-import type { ChangedFile, Commit, ReviewMeta, SearchHit, SymbolSearch } from '../kernel/state/model.shared';
+import type { CallGraph, CallQuery, ChangedFile, Commit, ReviewMeta, SearchHit, SymbolSearch } from '../kernel/state/model.shared';
 import type { CodeProvider } from '../kernel/providers/contracts';
 import { createCodeService } from './code-service';
 
 function fixture() {
   const data = {
-    provider: { read: mock(async (_path: string, _rev: string): Promise<string | null> => null) } as Pick<CodeProvider, 'read' | 'search' | 'symbols'>,
+    provider: { read: mock(async (_path: string, _rev: string): Promise<string | null> => null) } as Pick<CodeProvider, 'read' | 'search' | 'symbols' | 'calls'>,
     range: { base: 'base-1', head: 'head-1', label: 'Current', key: 'current' },
     meta: { base: 'root', head: 'tip' } as Pick<ReviewMeta, 'base' | 'head'>,
     commits: [] as Commit[],
@@ -147,5 +147,17 @@ describe('symbol search', () => {
     const signal = new AbortController().signal;
     expect(await code.symbols('', { limit: 50, signal })).toBe(result);
     expect(symbols).toHaveBeenCalledWith('', { range: data.range, limit: 50, signal });
+  });
+
+  test('call graphs: over the live range, none without an index', async () => {
+    const { data, code } = fixture();
+    expect(code.hasCalls()).toBe(false);
+    expect(await code.calls({ id: 'a' })).toBeNull();
+    const graph: CallGraph = { root: null, callers: { nodes: [] }, callees: { nodes: [] }, up: 5, down: 5 };
+    const calls = mock(async (_q: CallQuery, _o: unknown) => graph);
+    data.provider = { read: async () => null, calls };
+    expect(code.hasCalls()).toBe(true);
+    expect(await code.calls({ path: 'a.go', line: 3, up: 0 })).toBe(graph);
+    expect(calls).toHaveBeenCalledWith({ path: 'a.go', line: 3, up: 0 }, { range: data.range });
   });
 });

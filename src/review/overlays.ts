@@ -7,6 +7,7 @@ import { keyLabel } from '../kernel/commands';
 import { plainExcerpt } from '../kernel/markdown';
 import type { ReviewApp } from '../app';
 import { renderPreview } from './previews';
+import { callsFooter } from './calls';
 import { defaultSide } from './files.shared';
 import { formatRef, parseRef } from '../kernel/refs/refs.shared';
 import { menuItem, popMenu } from '../kernel/menus';
@@ -342,6 +343,8 @@ export function mountHoverCards(app: ReviewApp) {
     const body = await renderPreview(app, ref, { compact: true });
     if (current !== t) return;
     card.lastElementChild!.replaceWith(h('div', { class: 'rr-hovercard__body' }, body));
+    const foot = r.type === 'sym' ? callsFooter(app, r.name, hide) : null;
+    if (foot) card.append(foot);
     wrapBtn.hidden = !(body.matches('.rr-snippet') || body.querySelector('.rr-snippet'));
     place(t);
   };

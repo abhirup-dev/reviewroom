@@ -3,7 +3,7 @@ import { WALKTHROUGH_FILE, REPORT_FILE } from '../src/kernel/state/files.shared.
 import { beforeAll, describe, expect, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { SearchHit, SymbolSearch } from '../src/kernel/state/model.shared.ts';
+import type { CallGraph, SearchHit, SymbolSearch } from '../src/kernel/state/model.shared.ts';
 import { expectClientHeaders, setup } from './fixture.ts';
 
 describe('api', () => {
@@ -28,6 +28,17 @@ describe('api', () => {
     const take: SymbolSearch = await (await fetch(url + 'api/symbols?q=Take')).json();
     expect(take.error).toBeUndefined();
     expect(take.symbols[0]).toMatchObject({ name: 'Take', container: 'Uploads', path: 'internal/limit/bucket.go', tier: 'changed' });
+  });
+  test('a call graph comes from the sem index, marked against the base, and goes on from any node', async () => {
+    const g: CallGraph = await (await fetch(url + 'api/calls?path=internal/limit/bucket.go&line=31')).json();
+    expect(g.error).toBeUndefined();
+    expect(g.root).toMatchObject({ name: 'Take', container: 'Uploads', changed: true });
+    const handler = g.callers.nodes.find((n) => n.name === 'ServeHTTP')!;
+    expect(handler).toMatchObject({ container: 'Handler', path: 'internal/upload/handler.go', link: 'proven' });
+    const next: CallGraph = await (await fetch(url + 'api/calls?' + new URLSearchParams({ id: handler.id, up: '0', down: '1' }))).json();
+    expect(next.root?.name).toBe('ServeHTTP');
+    expect(next.callees.nodes.map((n) => n.name)).toContain('Take');
+    expect(next.callers.nodes).toEqual([]);
   });
   test('a running server is listed in the per-user session registry', () =>
     expect(sessions().some((s) => s.url === url && s.repo === fs.realpathSync(repo) && s.dir === dir)).toBe(true));

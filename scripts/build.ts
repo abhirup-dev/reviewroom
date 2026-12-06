@@ -60,6 +60,7 @@ const overlaysStyles = [
   'src/review/styles/palette.css',
   'src/kernel/styles/menus.css',
   'src/review/styles/hover.css',
+  'src/review/styles/calls.css',
   'src/kernel/styles/toasts.css',
   'src/kernel/styles/tooltips.css',
   'src/threads/styles/composer-editor.css',

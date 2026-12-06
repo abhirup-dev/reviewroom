@@ -1,0 +1,219 @@
+/* the Calls panel: a declaration's callers and callees as two trees */
+.rr-calls__head .rr-side-head__row {
+  min-width: 0;
+}
+.rr-calls__root {
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--rr-ink);
+  font: 600 var(--rr-text) var(--rr-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.rr-calls__root:hover {
+  text-decoration: underline;
+}
+.rr-calls {
+  padding: var(--rr-space-4) var(--rr-space-6) var(--rr-space-12);
+}
+.rr-calls__label {
+  display: flex;
+  align-items: baseline;
+  gap: var(--rr-space-8);
+  padding: var(--rr-space-12) var(--rr-space-6) var(--rr-space-4);
+}
+.rr-calls__hops {
+  color: var(--rr-faint);
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+}
+/* each row indents by its hop; the line before its mark is how it links to the row above */
+.rr-calls__row {
+  display: flex;
+  align-items: center;
+  gap: var(--rr-space-6);
+  height: var(--rr-control-sm);
+  padding: 0 var(--rr-space-6) 0 calc(var(--depth) * 1.4em + var(--rr-space-4));
+  border-radius: var(--rr-radius);
+  cursor: pointer;
+}
+.rr-calls__row:hover {
+  background: var(--rr-hover);
+}
+.rr-calls__toggle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.2em;
+  height: 1.2em;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--rr-muted);
+  cursor: pointer;
+}
+.rr-calls__edge {
+  flex: none;
+  width: 1em;
+  border-top: 2px solid var(--rr-line-strong);
+}
+.rr-calls__row.is-possible .rr-calls__edge {
+  border-top-style: dashed;
+}
+.rr-calls__row.is-added .rr-calls__edge {
+  border-color: var(--rr-add);
+}
+.rr-calls__row.is-removed .rr-calls__edge {
+  border-color: var(--rr-del);
+}
+.rr-calls__kind {
+  flex: none;
+  width: 1.4em;
+  text-align: center;
+  font: 600 var(--rr-text-sm) / 1 var(--rr-mono);
+}
+.rr-calls__kind--fn {
+  color: var(--rr-sym-fn);
+}
+.rr-calls__kind--type {
+  color: var(--rr-sym-type);
+}
+.rr-calls__kind--value {
+  color: var(--rr-sym-value);
+}
+.rr-calls__name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--rr-ink);
+  font: var(--rr-text-sm) var(--rr-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rr-calls__row.is-possible .rr-calls__name {
+  color: var(--rr-muted);
+}
+.rr-calls__row.is-removed .rr-calls__name {
+  color: var(--rr-muted);
+  text-decoration: line-through;
+}
+.rr-calls__tag {
+  flex: none;
+  color: var(--rr-faint);
+  font: var(--rr-text-2xs) var(--rr-font);
+  white-space: nowrap;
+}
+.rr-calls__tag--changed {
+  color: var(--rr-warn);
+}
+.rr-calls__tag--added {
+  color: var(--rr-add);
+}
+.rr-calls__tag--removed {
+  color: var(--rr-del);
+}
+.rr-calls__where {
+  flex: 0 100 auto; /* the file gives way before the name */
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--rr-faint);
+  font: var(--rr-text-xs) var(--rr-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rr-calls__where--head {
+  flex: 1;
+  text-align: right;
+}
+/* five more hops past a node at the edge */
+.rr-calls__more {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rr-space-2);
+  height: 1.6em;
+  padding: 0 var(--rr-space-6);
+  border: 1px solid var(--rr-line);
+  border-radius: var(--rr-radius);
+  background: var(--rr-panel);
+  color: var(--rr-muted);
+  font: var(--rr-text-2xs) var(--rr-font);
+  cursor: pointer;
+}
+.rr-calls__more:hover {
+  border-color: var(--rr-accent);
+  color: var(--rr-ink);
+}
+.rr-calls__more.is-busy {
+  opacity: 0.5;
+  cursor: progress;
+}
+/* what isn't listed, and why a caller set may be incomplete */
+.rr-calls__note {
+  padding: var(--rr-space-2) var(--rr-space-6) var(--rr-space-2) calc(var(--depth) * 1.4em + 3.4em);
+  color: var(--rr-faint);
+  font-size: var(--rr-text-xs);
+}
+.rr-calls__note--unproven {
+  color: var(--rr-muted);
+  font-style: italic;
+}
+/* further in, one line: the reasons are in its title */
+.rr-calls__note--unproven.is-nested {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rr-calls__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rr-space-12);
+  margin-top: var(--rr-space-12);
+  padding: var(--rr-space-8) var(--rr-space-6) 0;
+  border-top: 1px solid var(--rr-line);
+  color: var(--rr-faint);
+  font-size: var(--rr-text-xs);
+}
+.rr-calls__legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rr-space-6);
+}
+.rr-calls__swatch {
+  width: 1.4em;
+  border-top: 2px solid var(--rr-line-strong);
+}
+.rr-calls__swatch.is-possible {
+  border-top-style: dashed;
+}
+.rr-calls__swatch.is-added {
+  border-color: var(--rr-add);
+}
+.rr-calls__swatch.is-removed {
+  border-color: var(--rr-del);
+}
+/* a symbol preview's footer: its call counts and the button to the panel */
+.rr-hovercard__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--rr-space-10);
+  padding: var(--rr-space-6) var(--rr-space-6) var(--rr-space-6) var(--rr-space-10);
+  border-top: 1px solid var(--rr-line);
+  background: var(--rr-panel-2);
+}
+.rr-calls__counts {
+  flex: 1;
+  display: flex;
+  gap: var(--rr-space-10);
+  color: var(--rr-muted);
+  font-size: var(--rr-text-sm);
+}
+.rr-calls__faint {
+  color: var(--rr-faint);
+}

@@ -20,6 +20,7 @@ import { makeGitHub } from './github.ts';
 import { checkLinks, extractLinks, problems, report, uncomment } from './links.ts';
 import { reviewSymbols } from './symbols.ts';
 import { entityGraph } from './source/entities.ts';
+import { reviewCalls } from './calls/index.ts';
 import { exportWalkthrough } from './walkthrough-export.ts';
 import { tourText } from './slides-file.ts';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
@@ -174,6 +175,19 @@ function symbolRoute(app: Hono, repo: string, prov: Provider, dir: string) {
   app.get('/api/symbols', async (c) => {
     const q = c.req.query();
     return c.json(await symbols(q.q ?? '', q.base || prov.base, q.head || prov.head, Math.min(Math.max(+q.limit || 100, 1), 500)));
+  });
+  callsRoute(app, repo, prov); // the same index
+}
+
+function callsRoute(app: Hono, repo: string, prov: Provider) {
+  const calls = reviewCalls({
+    repo, patch: (b, h) => prov.patch(b, h, false),
+    added: (b, h) => prov.files(b, h).filter((f) => f.status === 'added').map((f) => f.path),
+    resolve: (rev) => (rev === WORKTREE ? rev : git(['rev-parse', checkRev(rev)], repo).trim()),
+  });
+  app.get('/api/calls', async (c) => {
+    const q = c.req.query(), n = (v: string | undefined) => (v === undefined || v === '' ? undefined : Number(v));
+    return c.json(await calls({ id: q.id || undefined, name: q.name || undefined, path: q.path || undefined, line: n(q.line), up: n(q.up), down: n(q.down) }, q.base || prov.base, q.head || prov.head));
   });
 }
 

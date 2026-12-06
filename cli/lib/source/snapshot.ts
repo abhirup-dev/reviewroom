@@ -36,10 +36,17 @@ function commit(s: Snapshot, save: Save) {
   }
 }
 
-/** Capture exact bytes without checking out a revision or applying archive export-ignore/export-subst attributes. */
-export async function withSnapshot<T>(repo: string, revision: string, use: (s: Snapshot) => Promise<T>): Promise<T> {
+// held snapshots' directories: removed on release, or when the process exits (a signal exits through process.exit)
+const held = new Set<string>();
+const remove = (dir: string) => { held.delete(dir); fs.rmSync(dir, { recursive: true, force: true }); };
+process.on('exit', () => { for (const dir of held) remove(dir); });
+
+/** Capture exact bytes without checking out a revision or applying archive export-ignore/export-subst attributes. The
+ *  copy lives until `release()`: for a tool that answers from its files later. */
+export function holdSnapshot(repo: string, revision: string): { snapshot: Snapshot; release: () => void } {
   const real = fs.realpathSync(repo), rev = revision === WORKTREE ? WORKTREE : git(['rev-parse', checkRev(revision)], real).trim();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rr-source-'));
+  held.add(dir);
   const root = path.join(dir, 'tree');
   fs.mkdirSync(root);
   const snapshot: Snapshot = { root, repo: real, revision: rev, files: [], excluded: [], skipped: [] };
@@ -53,6 +60,17 @@ export async function withSnapshot<T>(repo: string, revision: string, use: (s: S
   try {
     if (rev === WORKTREE) worktree(snapshot, save);
     else commit(snapshot, save);
+  } catch (e) {
+    remove(dir);
+    throw e;
+  }
+  return { snapshot, release: () => remove(dir) };
+}
+
+/** A snapshot for the length of `use`. */
+export async function withSnapshot<T>(repo: string, revision: string, use: (s: Snapshot) => Promise<T>): Promise<T> {
+  const { snapshot, release } = holdSnapshot(repo, revision);
+  try {
     return await use(snapshot);
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  } finally { release(); }
 }

@@ -86,6 +86,71 @@ export interface SymbolSearch {
   error?: string;
 }
 
+// ---------------------------------------------------------------- call graph
+
+/** Where a call graph is rooted: an entity's id (from an earlier answer), an `rr:sym` name (the declaration the diff
+ *  touches when several share it), or the declaration around a head line. How far it reaches each way: 0 for none. */
+export interface CallQuery {
+  id?: string;
+  name?: string;
+  path?: string;
+  line?: number;
+  up?: number;
+  down?: number;
+}
+
+/** Why sem could not prove a caller set complete, as its reason code (`untyped_member_calls`, `value_refs`,
+ *  `string_keys`, `unresolved_calls`, ...) and how many uses it counted. */
+export interface CallReason {
+  code: string;
+  count: number;
+}
+
+/** What hangs off one side of a declaration: its callers (outwards) or its callees. */
+export interface CallSide {
+  nodes: CallNode[];
+  /** Links not listed (each side lists a few). */
+  hidden?: number;
+  /** Callers only: callers the index could not resolve, beyond those listed. `reasons` is empty when it could not tell
+   *  which declaration this is. */
+  unproven?: { reasons: CallReason[]; possible: number };
+}
+
+/** One declaration in a call graph, and what hangs off it further out (`side`: its callers, or its callees). */
+export interface CallNode {
+  /** The indexer's id at the head (at the base for a removed call): the root of a further query. */
+  id: string;
+  name: string;
+  kind: string;
+  path: string;
+  line: number;
+  container?: string;
+  /** The diff touches it. */
+  changed?: boolean;
+  /** How it links to the node it hangs from: a call the index resolved, or a use it could not (never walked past). */
+  link: 'proven' | 'possible';
+  /** For a possible link: how the name is used there (`call`, `member_call`, `value_ref`, ...). */
+  sites?: string[];
+  /** The diff added this call, or removed it (a removed one is at the base, and not walked past). */
+  change?: 'added' | 'removed';
+  side: CallSide;
+  /** The graph goes on past this node: ask again rooted at its id. */
+  more?: boolean;
+  /** It is already further in on this branch (recursion): not walked again. */
+  cycle?: boolean;
+}
+
+/** A call graph around one declaration: who calls it, outwards, and what it calls. A syntax index, no type checking:
+ *  `proven` links are calls it resolved by name and scope. `error`: no graph (the sides are then empty). */
+export interface CallGraph {
+  root: Omit<CallNode, 'side' | 'link'> | null;
+  callers: CallSide;
+  callees: CallSide;
+  up: number;
+  down: number;
+  error?: string;
+}
+
 // ---------------------------------------------------------------- anchors
 
 /** A stored message, or (author 'github') a comment on the PR on GitHub; those are never stored in state.json. */

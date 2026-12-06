@@ -73,6 +73,12 @@ function named(graph: EntityGraph, byName: Map<string, CodeEntity[]>, name: stri
     (!owner || (e.parent && graph.entities.get(e.parent)?.name === owner) || e.path.split('/').includes(owner)));
 }
 
+/** The declarations an `rr:sym` name (`Name`, `Owner.Name`, `path:Name`) names. */
+export function declarationsNamed(graph: EntityGraph, name: string): CodeEntity[] {
+  const { word } = symbolQuery(name);
+  return named(graph, new Map([[word, [...graph.entities.values()].filter((e) => e.name === word)]]), name);
+}
+
 /** Each entity's tier. `refs`: the review's rr: links; a line range counts only when it is at the indexed head. */
 export function tierSymbols(graph: EntityGraph, changed: Spans, refs: readonly string[], atHead: (rev: string) => boolean): Map<string, SymbolTier> {
   const byPath = new Map<string, CodeEntity[]>(), byName = new Map<string, CodeEntity[]>();
