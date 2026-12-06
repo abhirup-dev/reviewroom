@@ -164,8 +164,29 @@
   color: var(--_tone);
   font-size: var(--rr-text-sm);
 }
-.rr-hb-banner a {
-  color: inherit;
+.rr-hb-status:is(.is-warn, .is-risk) { /* a steady tint and glow by the worst problem, no pulse */
+  display: inline-flex;
+  gap: var(--rr-space-4);
+  width: auto;
+  padding: 0 var(--rr-space-6);
+  background: var(--_soft);
+  color: var(--_tone);
+  box-shadow: 0 0 0 var(--rr-space-2) color-mix(in srgb, var(--_tone) var(--rr-mix-md), transparent);
+}
+.rr-hb .rr-hb-statuslist {
+  display: grid;
+  outline: none; /* focus lands on the list itself when it opens */
+  gap: var(--rr-space-8);
+  max-width: min(420px, 92vw);
+  padding: var(--rr-space-12);
+  font-size: var(--rr-text-sm);
+}
+.rr-hb-toasts { /* in the corner, above the page; kernel toasts.css draws them */
+  position: fixed;
+  z-index: 3;
+  inset: auto var(--rr-space-16) var(--rr-space-16) auto;
+  align-items: flex-end;
+  transform: none;
 }
 
 /* ------------------------------------------------------------ shared pieces */

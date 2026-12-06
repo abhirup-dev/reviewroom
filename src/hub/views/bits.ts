@@ -4,7 +4,8 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 import { avatarUrl, copyText, icon, plural, relTime } from '../../kernel/dom';
 import { WAITING } from '../reviews.model';
-import type { Sort } from '../store';
+import type { Sort, State } from '../store';
+import { status, type StatusItem } from '../status';
 import { jobRunning, type PrReview, type ReviewJob, type TrackedPr, type Tracking } from '../tracker.shared';
 import type { Actions } from '../app';
 
@@ -100,6 +101,10 @@ export const command = (cmd: string) =>
     ><code>${cmd}</code
     ><button class="rr-icon-btn" type="button" title="Copy the command" aria-label="Copy the command" @click=${copyOnClick(cmd)}>${icon('copy', 14)}</button></span
   >`;
+
+/** A problem (status.ts) and its fix; those breaking the current view, one line each. */
+export const statusText = (i: StatusItem) => html`${i.text}${i.fix ? html` <span class="rr-hb-dim">${i.fix}</span>` : nothing}${i.cmd ? command(i.cmd) : nothing}`;
+export const inlineStatus = (s: State) => status(s).inline.map((i) => banner(statusText(i), i.tone));
 
 export const banner = (text: unknown, tone: 'risk' | 'warn' | 'info' = 'info', role: 'alert' | 'status' = tone === 'risk' ? 'alert' : 'status') =>
   html`<div class=${`rr-hb-banner is-${tone}`} role=${role}>${text}</div>`;

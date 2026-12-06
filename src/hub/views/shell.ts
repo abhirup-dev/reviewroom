@@ -1,5 +1,5 @@
-// The page frame: header (mark, name, the two lists, sync state, the two settings pages), the error banner, and the
-// current view. Routes are links, not tabs: each is a place with its own URL (#prs, #reviews, #track, #settings).
+// The page frame: header (mark, name, the two lists, the status bar, the two settings pages), the current view, and
+// the toasts (what a click did, or that the hub isn't answering). Routes are links, not tabs: each is a place with its own URL (#prs, #reviews, #track, #settings).
 // The header is the same on every route: only aria-current moves, so nothing in it shifts when the route changes.
 import { html, nothing } from 'lit-html';
 import type { Actions } from '../app';
@@ -8,8 +8,10 @@ import { inbox } from './inbox';
 import { reviews } from './reviews';
 import { settings } from './settings';
 import { track } from './track';
-import { plural } from '../../kernel/dom';
-import { ago, banner } from './bits';
+import { icon, plural } from '../../kernel/dom';
+import { status, type StatusItem } from '../status';
+import { jobRunning } from '../tracker.shared';
+import { ago, statusText } from './bits';
 import { installButton } from '../../kernel/install';
 
 /** Hidden unless the browser can install the page as an app (kernel/install.ts); one node, kept across renders. */
@@ -28,17 +30,33 @@ const SETUP: Nav[] = [
 
 const VIEWS: Record<Route, (s: State, a: Actions) => unknown> = { reviews, prs: inbox, track, settings };
 
-/** The same line on every route: reviews running here, and when GitHub was last asked. */
+/** The same line on every route: reviews running here, a review being set up from Open PRs, when GitHub was last asked. */
 function meta(s: State) {
   const t = s.tracker;
   const running = s.sessions?.sessions.filter((x) => !x.stopped && (s.reviews.allTools || x.tool === 'reviewroom')).length;
+  const jobs = t?.jobs.filter(jobRunning) ?? [];
   return [
     running === undefined ? null : `${running} running`,
+    jobs.length > 1 ? `setting up ${jobs.length} reviews` : jobs[0] ? `${jobs[0].step} ${jobs[0].url.split('/').slice(-3).join(' ').replace(' pull ', '#')}` : null,
     !t ? null : t.syncing ? 'syncing…' : t.syncedAt ? `synced ${ago(t.syncedAt)}` : 'not synced yet',
   ]
     .filter(Boolean)
     .join(' · ');
 }
+
+/** The status bar's icon, tinted by the worst background problem, with their count; it opens their list. */
+function statusButton(items: StatusItem[]) {
+  const tone = items.some((i) => i.tone === 'risk') ? 'risk' : items.length ? 'warn' : 'calm';
+  const title = items.length ? `${plural(items.length, 'problem')} in the background: click to see` : 'Nothing is wrong in the background';
+  return html`<ui-popover><ui-popover-trigger><button class=${`rr-icon-btn rr-hb-status is-${tone}`} type="button" title=${title} aria-label=${title}>${icon('info', 14)}${items.length || nothing}</button></ui-popover-trigger>
+    <ui-popover-content class="rr-menu rr-hb-statuslist" side="bottom" align="end"><ui-popover-title class="rr-hb-h2">Status</ui-popover-title>
+      ${items.length ? items.map((i) => html`<p class=${`rr-hb-tone is-${i.tone}`}>${statusText(i)}</p>`) : html`<p class="rr-hb-dim">Nothing is wrong: GitHub, finding reviews and the review tools all answer.</p>`}
+    </ui-popover-content></ui-popover>`;
+}
+
+/** A toast: the hub not answering (until it does), what a click did (4 s), or why it failed (until closed). */
+const toast = (text: unknown, risk = false, close?: () => void) =>
+  html`<div class=${risk ? 'rr-toast rr-toast--error' : 'rr-toast'} role=${risk ? 'alert' : 'status'}>${text}${close ? html`<button class="rr-toast__action" type="button" title="Close this message" @click=${close}>Close</button>` : nothing}</div>`;
 
 function counts(s: State): Partial<Record<Route, [n: number, title: string]>> {
   const prs = s.tracker?.rows.length;
@@ -50,12 +68,12 @@ function counts(s: State): Partial<Record<Route, [n: number, title: string]>> {
 }
 
 export function shell(s: State, a: Actions) {
-  const t = s.tracker;
-  const n = counts(s);
+  const c = counts(s);
+  const n = s.notice;
   const link = (x: Nav) => {
-    const c = n[x.route];
+    const k = c[x.route];
     return html`<a class="rr-hbtn rr-hb-nav__link" href="#${x.route}" title=${x.title} aria-current=${s.route === x.route ? 'page' : 'false'}
-      >${x.label}${c ? html`<span class="rr-hb-dim" title=${c[1]}>${c[0]}</span>` : nothing}</a
+      >${x.label}${k ? html`<span class="rr-hb-dim" title=${k[1]}>${k[0]}</span>` : nothing}</a
     >`;
   };
   const page = s.route === 'settings';
@@ -67,15 +85,11 @@ export function shell(s: State, a: Actions) {
       </div>
       <nav class="rr-header__actions" aria-label="Lists">${LISTS.map(link)}</nav>
       <div class="rr-hb-dim rr-hb-header__meta">${meta(s)}</div>
+      ${statusButton(status(s).panel)}
       <nav class="rr-header__actions" aria-label="Setup">${SETUP.map(link)}</nav>
       ${install}
     </header>
-    ${s.error ? banner(s.error, 'risk') : nothing}
-    ${s.notice ? banner(html`${s.notice.text}${s.notice.link ? html` <a href=${s.notice.link} target="_blank" rel="noopener">open it</a>` : nothing}`, s.notice.risk ? 'risk' : 'info') : nothing}
-    ${t?.configError && s.route !== 'reviews' ? banner(html`tracker.json can’t be read, so the hub won’t change it: ${t.configError}`, 'risk') : nothing}
-    ${t?.identity?.error && s.route !== 'reviews'
-      ? banner(html`GitHub: ${t.identity.error}. The tracker uses the GitHub CLI’s login: run <code>gh auth login</code>.`, 'risk')
-      : nothing}
     <main class="rr-hb-main">${page ? html`<div class="rr-hb-scroll rr-hb-pagewrap">${VIEWS[s.route](s, a)}</div>` : VIEWS[s.route](s, a)}</main>
+    <div class="rr-toasts rr-hb-toasts">${s.error && s.error !== n?.text ? toast(s.error, true) : nothing}${n ? toast(html`${n.text}${n.link ? html`<a class="rr-toast__action" href=${n.link} target="_blank" rel="noopener">open it</a>` : nothing}`, n.risk, n.risk ? a.dismiss : undefined) : nothing}</div>
   `;
 }

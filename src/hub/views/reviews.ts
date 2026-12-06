@@ -14,7 +14,7 @@ import type { SessionInfo } from '../model.shared';
 import { CRIT_LOGO, PLANNOTATOR_LOGO } from '../logos';
 import { activity, facetCounts, facetOf, filterSessions, groupTotals, haystack, prettyKind, stateText, subject, tabs, TILES, TOOLS, type ReviewsFacet, type ReviewsGroup } from '../reviews.model';
 import { toggled } from '../tracker.shared';
-import { ago, avatar, banner, diff, segmented, toggle } from './bits';
+import { ago, avatar, diff, segmented, toggle } from './bits';
 import { confirmClose, confirmRemove, ownAgent } from './dialogs';
 import { findInput, listTable, rail, railItem, railSection, tiles, type ListColumn } from './list';
 // the agents' own marks (LobeHub icons, MIT), bundled as text: trusted, ours, never from a review
@@ -230,12 +230,10 @@ function bar(st: State, a: Actions, rows: SessionInfo[], all: SessionInfo[]) {
 export function reviews(st: State, a: Actions) {
   const r = st.reviews;
   const all = st.sessions?.sessions.filter((s) => r.allTools || s.tool === 'reviewroom');
-  const warnings = st.warnings.map((w) => banner(w, 'warn'));
-  if (!all) return html`${top(st, a)}${warnings}<div class="rr-empty">Looking for reviews…</div>`;
+  if (!all) return html`${top(st, a)}<div class="rr-empty">Looking for reviews…</div>`;
   const rows = table.rows(filterSessions(all, r.tile, r.facet), r.sort, r.query);
   return html`
     ${top(st, a)}
-    ${warnings}
     ${tiles(
       'Snapshot',
       TILES.map((t) => ({

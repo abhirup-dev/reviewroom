@@ -11,7 +11,7 @@ import type { State } from '../store';
 import { rowsTable } from '../table';
 import { filterRows, githubSearch, groupKey, idleDays, openRoute, railRepos, railTeams, tileSub, type InboxGroup } from '../inbox.model';
 import { BUCKETS, jobFor, jobRunning, toggled, type Bucket, type InboxRow, type ReviewMode } from '../tracker.shared';
-import { ago, approvalsText, avatar, banner, checksText, diff, reviewButton, reviewState, segmented, trackingChip } from './bits';
+import { ago, approvalsText, avatar, checksText, inlineStatus, diff, reviewButton, reviewState, segmented, trackingChip } from './bits';
 import { drawer } from './drawer';
 import { findInput, listTable, rail, railItem, railSection, tiles, type ListColumn } from './list';
 
@@ -187,6 +187,7 @@ export function inbox(s: State, a: Actions) {
   const rows = table.rows(filterRows(t.rows, f), f.sort, f.query);
   const open = s.drawer ? t.rows.find((r) => r.pr.url === s.drawer) : undefined;
   return html`
+    ${inlineStatus(s)}
     ${tiles(
       'Buckets',
       BUCKETS.map((b) => ({
@@ -198,7 +199,6 @@ export function inbox(s: State, a: Actions) {
         pick: () => a.inbox({ bucket: b, collapsed: [] }),
       })),
     )}
-    ${t.errors.map((e) => banner(`${e.source === 'github' ? 'GitHub' : e.source}: ${e.message}`, 'warn'))}
     <div class=${open ? 'rr-hb-body has-drawer' : 'rr-hb-body'}>
       ${inboxRail(s, a)}
       ${listTable({

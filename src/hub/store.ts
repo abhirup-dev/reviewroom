@@ -5,6 +5,7 @@ import type { HubSnapshot } from './model.shared';
 import type { RepoList, TrackerSnapshot } from './tracker.shared';
 import type { InboxFilter, InboxGroup } from './inbox.model';
 import type { ReviewsFacet, ReviewsGroup } from './reviews.model';
+import type { StatusItem } from './status';
 
 export type Route = 'prs' | 'reviews' | 'track' | 'settings';
 export const ROUTES: readonly Route[] = ['prs', 'reviews', 'track', 'settings'];
@@ -20,13 +21,13 @@ export interface State {
   sessions: HubSnapshot | null;
   /** GET api/tracker: the Open PRs tab, Track repos, Identity & teams. */
   tracker: TrackerSnapshot | null;
-  /** The last poll that failed, shown as a banner until the next one succeeds. */
+  /** The last poll that failed, a toast until the next one succeeds. */
   error: string | null;
   /** Active reviews: filter, sort, grouping, the tile and facets chosen, selection, folded groups. */
   reviews: ReviewsView;
-  /** GET api/health: tools whose installed version the hub wasn't checked against. */
-  warnings: string[];
-  /** What the last action did or why it failed, until the next action or a change of tab. */
+  /** GET api/health: tools whose installed version the hub wasn't checked against (the status panel). */
+  warnings: StatusItem[];
+  /** What the last action did (a toast for 4 s) or why it failed (until closed, the next action or a change of tab). */
   notice: Notice | null;
   /** The Open PRs tab: bucket, text, sort, grouping, the rail's filters, folded groups. */
   inbox: InboxFilter & { query: string; sort: Sort; group: InboxGroup; collapsed: string[]; allRepos: boolean };

@@ -14,7 +14,7 @@ import { sameName, type ReviewMode, type TrackerConfig } from './tracker.shared'
 
 const SESSIONS_MS = 2000;
 const TRACKER_MS = 5000;
-
+const NOTICE_MS = 4000;
 
 type ConfigPatch = Partial<TrackerConfig> | ((config: TrackerConfig) => Partial<TrackerConfig>);
 
@@ -24,6 +24,7 @@ export interface Actions {
   inbox(patch: Partial<State['inbox']>): void;
   reviews(patch: Partial<State['reviews']>): void;
   repos(patch: Partial<State['repos']>): void;
+  dismiss: () => void; // close the notice's toast
   /** Ask the server to fetch from GitHub now (at most every 10 s). */
   refresh(): Promise<void>;
   /** Open a PR's drawer (fetching its description once), or close it with null. */
@@ -48,6 +49,9 @@ const liveFacets = (facet: State['reviews']['facet'], all: SessionInfo[]) =>
   Object.fromEntries(Object.entries(facet).filter(([k, v]) => all.some((s) => facetOf[k as ReviewsFacet](s) === v)));
 const routeOf = (hash: string): Route => ((ROUTES as readonly string[]).includes(hash.slice(1)) ? (hash.slice(1) as Route) : ROUTES[0]);
 
+/** Why a request failed; fetch's own TypeError (Failed to fetch, Load failed) means the hub didn't answer. */
+const failure = (e: unknown) => (e instanceof TypeError ? 'The hub isn’t reachable (is `reviewroom hub` running?)' : errorText(e));
+
 type Compat = Record<string, { installed: string | null; verifiedAgainst: string; status: string }>;
 
 export function startApp(root: HTMLElement) {
@@ -59,11 +63,11 @@ export function startApp(root: HTMLElement) {
       if (remote) for (const s of sessions.sessions) [s.url, s.urlNote] = s.routeId && !s.stopped ? [`r/${s.routeId}/`, null] : [null, 'only reachable on the machine itself'];
       const compat = Object.entries((health?.compatibility ?? {}) as Compat)
         .filter(([tool, c]) => c.status === 'unverified' || (c.status === 'unavailable' && sessions.sessions.some((s) => s.tool === tool)))
-        .map(([tool, c]) => `${TOOLS[tool] ?? tool} ${c.installed ?? '(version unknown)'} is not the version the hub was checked against (${c.verifiedAgainst}); its sessions may show less.`);
+        .map(([tool, c]) => ({ text: `${TOOLS[tool] ?? tool} ${c.installed ?? '(version unknown)'} is not the version the hub was checked against (${c.verifiedAgainst}); its sessions may show less.`, tone: 'warn' as const, fix: `Install ${TOOLS[tool] ?? tool} ${c.verifiedAgainst}, or a reviewroom checked against yours.` }));
       const ids = new Set(sessions.sessions.map((s) => s.id));
-      store.update((st) => ({ sessions, warnings: [sessions.lastError, ...compat].filter((w): w is string => !!w), error: null, reviews: { ...st.reviews, selected: st.reviews.selected.filter((id) => ids.has(id)), facet: liveFacets(st.reviews.facet, sessions.sessions) } }));
+      store.update((st) => ({ sessions, warnings: compat, error: null, reviews: { ...st.reviews, selected: st.reviews.selected.filter((id) => ids.has(id)), facet: liveFacets(st.reviews.facet, sessions.sessions) } }));
     } catch (e) {
-      store.update({ error: `The hub is not answering (${errorText(e)}). Start it again with \`reviewroom hub\`.` });
+      store.update({ error: failure(e) });
     }
   };
   let first = true;
@@ -73,22 +77,26 @@ export function startApp(root: HTMLElement) {
       // first run: no tracker.json yet, so Open PRs sends the reviewer to pick teams first
       if (first && tracker.configVersion === null && store.get().route === 'prs') actions.go('settings');
       first = false;
-    }, (e: unknown) => store.update({ error: errorText(e) }));
+    }, (e: unknown) => store.update({ error: failure(e) }));
   const poll = () => (store.get().route === 'reviews' ? pollSessions() : pollTracker());
   /** Track repos' list, read when the page opens (the server keeps it as long as the inbox's fetch). */
   const loadRepos = () =>
-    store.get().route === 'track' && api.repos().then((repoList) => store.update({ repoList }), (e: unknown) => store.update({ repoList: { repos: [], error: errorText(e) } }));
+    store.get().route === 'track' && api.repos().then((repoList) => store.update({ repoList }), (e: unknown) => store.update({ repoList: { repos: [], error: failure(e) } }));
 
   const detail = (url: string) => {
     if (store.get().details[url]) return;
     // the markdown renderer (marked, DOMPurify, GitHub's emoji) loads with the first drawer, not with the page
     Promise.all([api.prDetail(url), import('../kernel/markdown')]).then(
       ([d, { renderMarkdown }]) => store.update((st) => ({ details: { ...st.details, [url]: { html: renderMarkdown(d.body.trim() || '_No description._') } } })),
-      (e: unknown) => store.update((st) => ({ details: { ...st.details, [url]: { error: errorText(e) } } })),
+      (e: unknown) => store.update((st) => ({ details: { ...st.details, [url]: { error: failure(e) } } })),
     );
   };
 
-  const say = (notice: Notice | null) => store.update({ notice });
+  /** A notice's toast; one that isn't a failure goes after NOTICE_MS unless another replaced it. */
+  const say = (notice: Notice | null) => {
+    store.update({ notice });
+    if (notice && !notice.risk) setTimeout(() => store.get().notice === notice && store.update({ notice: null }), NOTICE_MS);
+  };
   /** Run an action's request, then poll at once; true when it worked. Its failure is the notice, which polls leave
    *  alone (their own failures are State.error, cleared by the next poll that works). */
   const run = async (fn: () => Promise<unknown>) => {
@@ -98,7 +106,7 @@ export function startApp(root: HTMLElement) {
       await fn();
     } catch (e) {
       ok = false;
-      say({ text: errorText(e), risk: true });
+      say({ text: failure(e), risk: true });
     }
     await poll();
     return ok;
@@ -126,6 +134,7 @@ export function startApp(root: HTMLElement) {
     inbox: (patch) => store.update((st) => ({ inbox: { ...st.inbox, ...patch } })),
     reviews: (patch) => store.update((st) => ({ reviews: { ...st.reviews, ...patch } })),
     repos: (patch) => store.update((st) => ({ repos: { ...st.repos, ...patch } })),
+    dismiss: () => say(null),
     refresh: () => pollTracker(true),
     openDrawer: (url) => {
       store.update({ drawer: url });
@@ -142,7 +151,7 @@ export function startApp(root: HTMLElement) {
         const { repo } = await api.checkRepo(text);
         await writeConfig((c) => ({ repos: [...c.repos.filter((r) => !sameName(r.repo, repo)), { repo, show: 'all' }] }));
       } catch (e) {
-        error = errorText(e);
+        error = failure(e);
       }
       store.update({ repoForm: { busy: false, error } });
       await pollTracker();
@@ -156,7 +165,7 @@ export function startApp(root: HTMLElement) {
         say({ text: r.running ? 'This review is already running.' : 'Added. Play it to start its review.' });
         return true;
       } catch (e) {
-        say({ text: errorText(e), risk: true });
+        say({ text: failure(e), risk: true });
         return false;
       } finally {
         actions.reviews({ adding: false });
@@ -176,7 +185,7 @@ export function startApp(root: HTMLElement) {
         else if (!inApp) notice = { ...notice, text: `${notice.text} Your browser blocked the new tab:`, link: url };
         say(notice);
       } catch (e) {
-        say({ text: errorText(e) || 'The review did not start.', risk: true });
+        say({ text: failure(e) || 'The review did not start.', risk: true });
       }
       await poll();
     },
@@ -185,14 +194,14 @@ export function startApp(root: HTMLElement) {
         await api.remove(s.routeId ?? '', confirmed);
         say({ text: 'Removed the review.' });
       } catch (e) {
-        say({ text: errorText(e), risk: true });
+        say({ text: failure(e), risk: true });
       }
       actions.reviews({ selected: store.get().reviews.selected.filter((id) => id !== s.id) });
       await pollSessions();
     },
     close: async (ids) => {
       const closed = new Set<string>();
-      for (const id of ids) await api.close(id).then(() => closed.add(id), (e: unknown) => say({ text: errorText(e), risk: true }));
+      for (const id of ids) await api.close(id).then(() => closed.add(id), (e: unknown) => say({ text: failure(e), risk: true }));
       actions.reviews({ selected: store.get().reviews.selected.filter((id) => !closed.has(id)) });
       setTimeout(() => void pollSessions(), 250);
     },

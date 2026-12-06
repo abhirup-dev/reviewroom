@@ -7,7 +7,7 @@ import type { Actions } from '../app';
 import type { State } from '../store';
 import { rowsTable } from '../table';
 import { sameName, type RepoInfo, type RepoShow } from '../tracker.shared';
-import { ago, banner, segmented } from './bits';
+import { ago, banner, inlineStatus, segmented } from './bits';
 import { findInput, listTable, type ListColumn } from './list';
 
 const SHOWS: { value: RepoShow; label: string; title: string }[] = [
@@ -60,7 +60,7 @@ export function track(s: State, a: Actions) {
       </form>
     </div>
     ${s.repoForm.error ? banner(s.repoForm.error, 'warn') : nothing}
-    ${s.repoList?.error ? banner(`GitHub: ${s.repoList.error}`, 'warn') : nothing}
+    ${inlineStatus(s)}
     ${listTable({
       label: 'Repositories',
       cls: 'rr-hb-repolist',
