@@ -147,6 +147,16 @@ export interface TrackerSnapshot {
   configVersion: number | null;
 }
 
+// ------------------------------------------------------------ clones
+/** A tracked repository's local clone (cli/lib/repos.ts), where every review of its PRs reads the code. `cloning` and
+ *  `failed` are the hub's own operations; the rest is read from the folder. */
+export type CloneState =
+  | { state: 'missing'; path: string }
+  | { state: 'cloning'; path: string; phase: string; percent: number | null }
+  | { state: 'ready'; path: string; fetchedAt: string }
+  | { state: 'failed'; path: string; error: string }
+  | { state: 'broken'; path: string; error: string };
+
 // ------------------------------------------------------------ the Review button
 export type ReviewMode = 'walkthrough' | 'setup';
 export type JobStep = 'fetching' | 'starting' | 'generating' | 'ready' | 'failed';

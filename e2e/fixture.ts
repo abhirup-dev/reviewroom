@@ -113,6 +113,7 @@ export function setup({ env: extraEnv = {}, assistant = false, repo: kind = 'dem
       await git('init', '--bare', bare);
       await git('remote', 'add', 'origin', bare);
       await git('push', 'origin', `feat/upload-rate-limit:refs/pull/${number}/head`, 'main:refs/heads/main');
+      Object.assign(env, { REVIEWROOM_TEST_CLONE_ROOT: tmp }); // pr clones <tmp>/demo/project.git (repos.ts), never the checkout
       return { id: `${repository}#${number}`, dir: path.join(home, 'reviews', 'demo_project', 'pulls', number) };
     },
     mockPullRepository: async () => {

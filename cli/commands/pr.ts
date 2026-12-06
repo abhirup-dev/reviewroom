@@ -10,6 +10,7 @@ import { git, fetchRef, hasRef, defaultBase, isFullSha, remoteDefaultBranch, mak
 import { DEFAULT_PROFILE, profileSections, scaffold } from '../lib/scaffold.ts';
 import { type ReviewConfig, resolveReview, reviewArgs, loadConfig, readConfig } from '../lib/config.ts';
 import { formatReviewId, formatReviewRepository, parseReviewId, type ReviewId } from '../lib/review-id.ts';
+import { cloneFix, cloneState, ensureClone, reclone } from '../lib/repos.ts';
 import { fetchPr } from '../lib/github.ts';
 import { reviewStore } from '../lib/review-store.ts';
 import { pickBlock } from '../lib/slides-file.ts';
@@ -30,7 +31,7 @@ function prMetadata(repo: string, remote: string, pr: ReviewId) {
   return info;
 }
 
-export type PrOpts = StartOpts & { base?: string; head?: string; title?: string; remote?: string; force?: boolean; profile?: string; agent?: boolean; serve?: boolean; assistant?: boolean };
+export type PrOpts = StartOpts & { base?: string; head?: string; title?: string; remote?: string; force?: boolean; profile?: string; agent?: boolean; serve?: boolean; assistant?: boolean; reclone?: boolean };
 /** `pr <n>`: fetch the PR head and its recorded base, keeping the fetched PR ref for offline use. */
 function prNumberConfig(repo: string, o: PrOpts, remote: string, pr: ReviewId, saved: ReturnType<typeof readConfig>): ReviewConfig {
   const n = String(pr.number);
@@ -57,6 +58,24 @@ function prNumberConfig(repo: string, o: PrOpts, remote: string, pr: ReviewId, s
     if (!base) fail(`base ref ${baseLabel} not found locally or on ${remote} (pass --base <ref>)`);
   }
   return { base, head, title: o.title ?? info?.title, author: info?.author?.login, baseLabel, headLabel: info?.headRefName || saved.headLabel || `PR #${n}` };
+}
+
+/** The PR's repository clone (repos.ts): made on first use, never the reviewer's checkout. `--reclone` replaces it. */
+async function cloneFor(pr: ReviewId, selected: string | null, o: PrOpts, arg?: string) {
+  // the URL's host, else the selected checkout's
+  const host = (arg && URL.parse(arg)?.hostname) || (selected && remoteHost(selected, o.remote ?? 'origin')) || 'github.com';
+  const again = !!o.reclone;
+  const s = cloneState(pr.owner, pr.repo);
+  const name = formatReviewRepository(pr);
+  if (s.state === 'broken' && !again) fail(cloneFix(s, name, { clone: '', reclone: 'Run again with --reclone to replace it.' }));
+  if (s.state === 'ready' && !again) return;
+  console.error(`reviewroom: cloning ${name} into ${s.path} (a full clone, once: later runs fetch)...`);
+  let shown = '';
+  const onProgress = (p: { phase: string; percent: number }) => {
+    const t = `${p.phase} ${Math.floor(p.percent / 25) * 25}%`;
+    if (t !== shown) console.error(`reviewroom: ${(shown = t)}`);
+  };
+  await (again ? reclone : ensureClone)(host, pr.owner, pr.repo, { onProgress }).catch((e: Error) => fail(e.message));
 }
 
 /** `pr <branch>`: a local branch, or one fetched from the remote, against --base or the default branch. */
@@ -113,7 +132,8 @@ export async function cmdPr(selected: string | null, o: PrOpts, arg?: string) {
     printSummary(summary(repo, dir));
     return hint(`Run \`reviewroom wait ${args}\` (${WAIT_HOW}): it exits with the reviewer's next round`, `To pick up new commits: \`reviewroom stop ${args}\`, then \`reviewroom pr ${args}\``);
   }
-  const remote = o.remote ?? saved.remote ?? 'origin';
+  if (pr) await cloneFor(pr, selected, o, arg);
+  const remote = pr ? 'origin' : (o.remote ?? saved.remote ?? 'origin'); // a clone's origin is the PR's repository
   const found = pr ? prNumberConfig(repo, o, remote, pr, saved) : isPath ? loadConfig(dir, repo, o) : branchConfig(repo, o, arg!, remote);
   const id = pr ? formatReviewId(pr) : undefined;
   // what this run found wins over config.json; what it did not find (undefined) keeps the file's value

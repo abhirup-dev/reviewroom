@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fail } from '../lib/args.ts';
-import { DIST, PKG, hubFile, hubLog, settingsFile } from '../lib/paths.ts';
+import { DIST, PKG, hubFile, hubLog, readSettings, saveSetting, settingsFile } from '../lib/paths.ts';
 import { ensureHub, liveHub, type ServerRecord } from '../lib/registry.ts';
 import { listen, openBrowser } from '../lib/server.ts';
 import { Hub } from '../hub/hub.ts';
@@ -9,13 +9,6 @@ import { hubApp } from '../hub/server.ts';
 
 export type HubOpts = { port?: string; open: boolean; detach?: boolean; stop?: boolean; publicOrigin?: string };
 
-const readSettings = (): Record<string, unknown> => {
-  try {
-    return JSON.parse(fs.readFileSync(settingsFile(), 'utf8'));
-  } catch {
-    return {};
-  }
-};
 /** An http(s) origin and nothing else (no path, query or credentials), or null. */
 export function parseOrigin(v: unknown): string | null {
   try {
@@ -29,9 +22,7 @@ export function parseOrigin(v: unknown): string | null {
 function savePublicOrigin(v: string) {
   const origin = v === 'none' ? null : parseOrigin(v);
   if (v !== 'none' && !origin) fail(`--public-origin wants an origin like https://mac.tailnet.ts.net (or none), not ${v}`);
-  const { publicOrigin: _, ...rest } = readSettings();
-  fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
-  fs.writeFileSync(settingsFile(), JSON.stringify(origin ? { ...rest, publicOrigin: origin } : rest, null, 2) + '\n');
+  saveSetting('publicOrigin', origin);
   console.error(origin ? `reviewroom: public origin ${origin} saved in ${settingsFile()}` : 'reviewroom: public origin cleared');
 }
 
