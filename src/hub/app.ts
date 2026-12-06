@@ -7,6 +7,7 @@ import { errorText } from '../kernel/errors.shared';
 import { api, ApiError } from './api';
 import { createStore, initialState, ROUTES, type Notice, type Route, type State } from './store';
 import { shell } from './views/shell';
+import { confirmUntrack } from './views/dialogs';
 import { inApp, remote } from './where';
 import type { SessionInfo } from './model.shared';
 import { facetOf, type ReviewsFacet, TILES, TOOLS } from './reviews.model';
@@ -38,6 +39,12 @@ export interface Actions {
   setConfig(patch: ConfigPatch): Promise<boolean>;
   /** Track a typed owner/repo (or its GitHub URL) once GitHub says it exists; true when it was. */
   trackRepo(text: string): Promise<boolean>;
+  /** Untrack a repository, asking first whether to keep its clone (when it has one). */
+  untrack(repo: string): Promise<void>;
+  /** Clone (missing, failed) or Reclone (broken) a tracked repository's clone. */
+  cloneAction(repo: string, action: 'clone' | 'reclone'): Promise<boolean>;
+  /** Where clones live ('' for the default); true when it was saved. */
+  setReposDir(dir: string): Promise<boolean>;
   // Active reviews
   addReview(url: string): Promise<boolean>;
   /** Start a stopped review and open it. */
@@ -171,6 +178,17 @@ export function startApp(root: HTMLElement) {
       await pollTracker();
       return !error;
     },
+    untrack: async (repo) => {
+      const drop = () => writeConfig((c) => ({ repos: c.repos.filter((r) => !sameName(r.repo, repo)) }));
+      const { bytes } = await api.cloneSize(repo).catch(() => ({ bytes: null }));
+      if (bytes === null) return void (await run(drop));
+      confirmUntrack(repo, bytes, (del) => void run(async () => {
+        await drop();
+        if (del) await api.cloneAction(repo, 'delete');
+      }));
+    },
+    cloneAction: (repo, action) => run(() => api.cloneAction(repo, action)),
+    setReposDir: (dir) => run(() => api.setReposDir(dir)),
     addReview: async (url) => {
       say({ text: `Adding ${url}: cloning or fetching, then setting up the review…` });
       actions.reviews({ adding: true });

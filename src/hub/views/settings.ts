@@ -1,6 +1,7 @@
 // Identity & teams: who the tracker is on GitHub (gh's user, no login of our own), what keeps it from
 // seeing everything (no read:org, orgs behind SAML single sign-on) with the command that fixes each, and which of your
-// teams count as "mine", saved in tracker.json (the first tick writes it; agents may edit it too).
+// teams count as "mine", saved in tracker.json (the first tick writes it; agents may edit it too). Below, Storage: where
+// tracked repositories' clones live (reposDir in config.json).
 import { html, nothing } from 'lit-html';
 import type { Actions } from '../app';
 import type { State } from '../store';
@@ -62,6 +63,21 @@ export function settings(s: State, a: Actions) {
         : html`<p class="rr-hb-dim">${id.readOrg === false ? 'Teams need read:org (above).' : 'GitHub lists no teams for you.'}</p>`}
       <p class="rr-hb-dim">A ticked team gets its own bucket, chip and rail entry. Unticked teams still count for GitHub’s own “review requested”.</p>
       <p class="rr-hb-dim">${t.configVersion === null ? 'Will be saved in' : 'Saved in'} <code class="rr-hb-mono rr-hb-path">${t.configPath}</code>; agents may edit it too.</p>
+    </div>
+    <div class="rr-hb-box">
+      <h2 class="rr-hb-h2">Storage</h2>
+      <p>Each tracked repository has a full clone in <code class="rr-hb-mono rr-hb-path">${t.reposDir}</code>; every review of its pull requests reads the code there.</p>
+      <details>
+        <summary class="rr-btn rr-btn--small" title="Choose another folder for clones">Edit</summary>
+        <form class="rr-hb-form" @submit=${(e: SubmitEvent) => {
+          e.preventDefault();
+          void a.setReposDir(((e.target as HTMLFormElement).elements.namedItem('dir') as HTMLInputElement).value);
+        }}>
+          <input class="rr-input rr-hb-mono" name="dir" .value=${t.reposDir} placeholder="Empty: the default folder" aria-label="Folder for clones" />
+          <button class="rr-btn rr-btn--small rr-btn--primary" type="submit">Save</button>
+        </form>
+      </details>
+      <p class="rr-hb-dim">An absolute path, outside any git checkout. Changing it moves no clone: the repositories show “Not cloned” until you clone them again. Saved as <code>reposDir</code> in config.json.</p>
     </div>
   </section>`;
 }

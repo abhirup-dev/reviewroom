@@ -33,6 +33,9 @@ export const api = {
   startReview: (url: string, mode: ReviewMode) => post<ReviewJob>('api/tracker/review', { url, mode }, HUB_ACTIONS.review),
   stopReview: (url: string) => post<{ ok: true }>('api/tracker/review/stop', { url }, HUB_ACTIONS.stop),
   prDetail: (url: string) => call<PrDetail>(`api/tracker/pr?${new URLSearchParams({ url })}`),
+  cloneAction: (repo: string, action: 'clone' | 'reclone' | 'delete') => post<{ ok: true }>('api/tracker/clone', { repo, action }, HUB_ACTIONS.clone),
+  cloneSize: (repo: string) => call<{ bytes: number | null }>(`api/tracker/clone/size?${new URLSearchParams({ repo })}`),
+  setReposDir: (dir: string) => call<{ ok: true }>('api/tracker/repos-dir', { method: 'PUT', body: JSON.stringify({ dir }) }, HUB_ACTIONS.reposDir),
   // Active reviews
   health: () => call<{ compatibility?: Record<string, unknown> }>('api/health'),
   addReview: (url: string) => post<{ ok: true; routeId: string; running: boolean }>('api/reviews', { url }, HUB_ACTIONS.add),

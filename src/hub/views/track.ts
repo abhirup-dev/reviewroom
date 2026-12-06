@@ -24,7 +24,23 @@ function trackCell({ repo, show }: Row, { a }: Ctx) {
   if (!show) return html`<button class="rr-btn rr-btn--small" type="button" title=${`List ${repo}’s open pull requests in Open PRs`} @click=${() => void a.trackRepo(repo)}>Track</button>`;
   const setShow = (next: RepoShow) => void a.setConfig((c) => ({ repos: c.repos.map((r) => (sameName(r.repo, repo) ? { ...r, show: next } : r)) }));
   return html`${segmented(`Which pull requests of ${repo} to show`, SHOWS, show, setShow)}
-    <button class="rr-btn rr-btn--small rr-btn--ghost" type="button" title=${`Stop tracking ${repo}`} @click=${() => void a.setConfig((c) => ({ repos: c.repos.filter((r) => !sameName(r.repo, repo)) }))}>Untrack</button>`;
+    <button class="rr-btn rr-btn--small rr-btn--ghost" type="button" title=${`Stop tracking ${repo}`} @click=${() => void a.untrack(repo)}>Untrack</button>`;
+}
+
+/** A tracked repository's clone: its state, and Clone, Retry or Reclone when it isn't ready. */
+function cloneCell({ repo, show }: Row, { s, a }: Ctx) {
+  const c = show ? s.tracker!.clones[repo] : undefined;
+  if (!c) return nothing;
+  const button = (label: string, action: 'clone' | 'reclone', title: string) =>
+    html`<button class="rr-btn rr-btn--small" type="button" title=${title} @click=${() => void a.cloneAction(repo, action)}>${label}</button>`;
+  switch (c.state) {
+    case 'ready': return html`<span class="rr-hb-dim" title=${c.path}>Ready · updated ${ago(c.fetchedAt)}</span>`;
+    case 'cloning': return html`<span class="rr-hb-clone" title=${c.path}>${c.percent === null ? (c.phase === 'Waiting' ? 'Waiting to clone…' : 'Cloning…') : `${c.phase} ${c.percent}%`}
+      <progress max="100" .value=${c.percent ?? 0} aria-label=${`Cloning ${repo}`}></progress></span>`;
+    case 'missing': return html`<span class="rr-hb-dim" title=${c.path}>Not cloned</span> ${button('Clone', 'clone', `Clone ${repo} into ${c.path}`)}`;
+    case 'failed': return html`<span class="rr-hb-clone is-risk">Failed: ${c.error}</span> ${button('Retry', 'clone', `Clone ${repo} again`)}`;
+    case 'broken': return html`<span class="rr-hb-clone is-risk">${c.error}</span> ${button('Reclone', 'reclone', `Delete ${c.path} and clone ${repo} again`)}`;
+  }
 }
 
 const COLUMNS: ListColumn<Row, Ctx>[] = [
@@ -33,6 +49,7 @@ const COLUMNS: ListColumn<Row, Ctx>[] = [
       ${r.info?.private ? html`<span class="rr-pill">private</span>` : nothing}` },
   { id: 'prs', label: 'Open PRs', cls: 'c-size', first: 'desc', value: (r) => r.info?.openPrs ?? null, cell: (r) => r.info?.openPrs ?? html`<span class="rr-hb-dim">–</span>` },
   { id: 'pushed', label: 'Pushed', cls: 'c-updated', first: 'desc', value: (r) => (r.info?.pushedAt ? Date.parse(r.info.pushedAt) : null), cell: (r) => html`<span class="rr-hb-dim">${r.info?.pushedAt ? ago(r.info.pushedAt) : '–'}</span>` },
+  { id: 'clone', label: 'Local clone', cls: 'c-clone', tip: 'Each tracked repository has a full clone on this machine: every review of its pull requests reads the code there', value: (r) => (r.show ? 0 : 1), cell: cloneCell },
   { id: 'track', label: 'Tracking', cls: 'c-rr', tip: 'Track it to list its open pull requests in Open PRs, by a rule: all of them, only those asking you or your teams, or only yours', value: (r) => (r.show ? 0 : 1), cell: trackCell },
 ];
 const table = rowsTable(COLUMNS, (r) => r.repo.toLowerCase());

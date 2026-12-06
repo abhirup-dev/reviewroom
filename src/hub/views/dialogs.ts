@@ -1,5 +1,5 @@
-// Active reviews' confirmations on the kernel's dialog (kernel/dialog.ts): Close sessions, Remove a review with work
-// in it, and Use my own agent's prompt to copy.
+// Confirmations on the kernel's dialog (kernel/dialog.ts): Close sessions, Remove a review with work in it, Untrack a
+// repository with a clone, and Use my own agent's prompt to copy.
 import { noteDialog } from '../../kernel/dialog';
 import { h } from '../../kernel/dom';
 import type { SessionInfo } from '../model.shared';
@@ -38,6 +38,25 @@ export const confirmRemove = (s: SessionInfo, remove: () => void) =>
     'Remove review',
     remove,
   );
+
+/** Untrack asks each time what becomes of the repository's clone: `go(true)` deletes it. */
+export function confirmUntrack(repo: string, bytes: number, go: (del: boolean) => void) {
+  const size = bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`;
+  const keep = h('button', { class: 'rr-btn', type: 'button' }, 'Keep clone');
+  const del = h('button', { class: 'rr-btn rr-btn--primary', type: 'button' }, 'Delete clone');
+  const choose = (d: boolean) => async () => {
+    go(d);
+    return true;
+  };
+  noteDialog(`Untrack ${repo}`, `Untrack ${repo}`, keep, (act, close) => {
+    keep.onclick = act(choose(false));
+    del.onclick = act(choose(true));
+    return [
+      [h('p', null, `Keep its local clone (${size}) or delete it?`), h('p', { class: 'rr-muted' }, 'Reviews of its pull requests read the clone; after a delete, the next one clones it again.')],
+      [spacer(), h('button', { class: 'rr-btn', type: 'button', onclick: close }, 'Cancel'), keep, del],
+    ];
+  });
+}
 
 /** The prompt that has the reviewer's own agent write the review instead of the built-in assistant. */
 export function ownAgent(s: SessionInfo) {

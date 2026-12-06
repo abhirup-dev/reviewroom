@@ -696,6 +696,19 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* Track repos: a tracked repository's clone */
+.rr-hb-clone {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rr-space-8);
+}
+.rr-hb-clone.is-risk {
+  color: var(--rr-risk);
+}
+.rr-hb-clone progress {
+  inline-size: 6em;
+  accent-color: var(--rr-accent);
+}
 /* a box on the page: the drawer's progress, a settings column, a tracked repo */
 .rr-hb-box {
   gap: var(--rr-space-12);
