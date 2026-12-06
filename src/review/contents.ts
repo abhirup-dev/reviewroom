@@ -37,13 +37,9 @@ class TocPanel implements PanelInstance {
   element: HTMLElement;
   private body: HTMLElement;
   private offs: (() => void)[] = [];
-  private active = '';
-  private activeDoc = '';
   /** Manual chevron overrides (true = peeked open, false = collapsed); cleared when active-doc changes. */
   private peek = new Map<string, boolean>();
   constructor(private app: ReviewApp) {
-    this.active = app.activeSection;
-    this.activeDoc = app.activeDoc;
     this.body = h('div', { class: 'rr-scroll rr-toc' });
     this.element = h('div', { class: 'rr-side' }, this.body);
     const r = () => this.render();
@@ -51,22 +47,18 @@ class TocPanel implements PanelInstance {
       app.bus.on('state', r),
       app.bus.on('prefs', r),
       app.bus.on('doc-ready', r),
-      app.bus.on('active-doc', (docId) => {
-        this.activeDoc = docId;
+      app.bus.on('active-doc', () => {
         this.peek.clear();
         this.syncGroups();
       }),
-      app.bus.on('active-section', (id) => {
-        this.active = id;
-        this.mark();
-      }),
+      app.bus.on('active-section', () => this.mark()),
     );
     this.render();
   }
 
   private isExpanded(docId: string, groupCount: number) {
     if (this.peek.has(docId)) return this.peek.get(docId)!;
-    return groupCount === 1 || docId === this.activeDoc;
+    return groupCount === 1 || docId === this.app.activeDoc;
   }
 
   private render() {
@@ -77,7 +69,7 @@ class TocPanel implements PanelInstance {
     const sections = doc.querySelectorAll('section[id], [data-rr-section][id]');
     const openReportThreads = app.state.threads
       .filter((t) => t.anchor.kind === 'doc' && t.status === 'open' && t.anchor.target !== PR_DESCRIPTION)
-      .map((t) => ({ t, target: t.anchor.kind === 'doc' && t.anchor.target ? doc.querySelector(`#${CSS.escape(t.anchor.target)}`) : null }));
+      .map((t) => ({ t, target: t.anchor.kind === 'doc' && t.anchor.target ? app.docElement(t.anchor.target) : null }));
     sections.forEach((s) => {
       if (s.parentElement?.closest('section[id]')) return; // nested handled below
       const title = app.docTitle(s.id) ?? s.id;
@@ -127,31 +119,11 @@ class TocPanel implements PanelInstance {
       const path = cssPathWithin(app.descDoc, el);
       const key = `${PR_DESCRIPTION}:${path}`;
       const title = el.textContent?.trim() || 'Heading';
-      let cls = 'rr-toc-item';
-      let trail: string[];
-      if (/^H[12]$/.test(el.tagName)) {
-        descTop = key;
-        descMid = '';
-        trail = [key];
-      } else if (el.tagName === 'H3') {
-        if (descTop) {
-          cls += ' rr-toc-item--sub';
-          descMid = key;
-          trail = [descTop, key];
-        } else {
-          descTop = key;
-          descMid = '';
-          trail = [key];
-        }
-      } else if (descMid) {
-        cls += ' rr-toc-item--sub rr-toc-item--deep';
-        trail = [descTop, descMid, key];
-      } else if (descTop) {
-        cls += ' rr-toc-item--sub';
-        trail = [descTop, key];
-      } else {
-        trail = [key];
-      }
+      const depth = /^H[12]$/.test(el.tagName) ? 0 : el.tagName === 'H3' ? (descTop ? 1 : 0) : descMid ? 2 : descTop ? 1 : 0;
+      if (depth === 0) { descTop = key; descMid = ''; }
+      else if (depth === 1) descMid = el.tagName === 'H3' ? key : '';
+      const trail = depth === 0 ? [key] : depth === 1 ? [descTop, key] : [descTop, descMid, key];
+      const cls = 'rr-toc-item' + (depth >= 1 ? ' rr-toc-item--sub' : '') + (depth === 2 ? ' rr-toc-item--deep' : '');
       return tocItem(app, { id: PR_DESCRIPTION, path }, title, {
         class: cls,
         'data-id': key,
@@ -208,10 +180,8 @@ class TocPanel implements PanelInstance {
           title: `Switch to ${g.title}`,
           onclick: () => {
             this.peek.clear();
-            this.activeDoc = g.id;
             ensurePanel(app, g.panel);
             app.bus.emit('active-doc', g.id);
-            this.syncGroups();
           },
         },
         h('span', { class: 'rr-toc-group__name' }, g.title),
@@ -222,7 +192,7 @@ class TocPanel implements PanelInstance {
       return h(
         'div',
         { class: 'rr-toc-group', 'data-doc': g.id },
-        h('div', { class: 'rr-toc-group__head' }, toggle, titleBtn),
+        h('div', { class: 'rr-toc-group__head' }, titleBtn, toggle),
         h('div', { class: 'rr-toc-group__body' }, ...g.items),
       );
     });
@@ -250,7 +220,7 @@ class TocPanel implements PanelInstance {
       const docId = g.dataset.doc ?? '';
       const open = this.isExpanded(docId, groups.length);
       g.classList.toggle('is-folded', !open);
-      g.classList.toggle('is-current', docId === this.activeDoc);
+      g.classList.toggle('is-current', docId === this.app.activeDoc);
       const toggle = g.querySelector<HTMLButtonElement>('.rr-toc-group__toggle');
       if (toggle) {
         toggle.setAttribute('aria-expanded', String(open));
@@ -262,11 +232,12 @@ class TocPanel implements PanelInstance {
   /** Where the reader is: the leaf underlined, it and the headings above it bold, and the guides of its section (and of
    *  its h3, for an h4) firmer (toc.css). */
   private mark() {
+    const active = this.app.activeSection;
     const rows = [...this.body.querySelectorAll<HTMLElement>('.rr-toc-item[data-trail]')];
-    const trail = rows.find((r) => r.dataset.id === this.active)?.dataset.trail?.split(' ') ?? [];
+    const trail = rows.find((r) => r.dataset.id === active)?.dataset.trail?.split(' ') ?? [];
     for (const r of rows) {
       const t = r.dataset.trail!.split(' ');
-      r.classList.toggle('is-active', r.dataset.id === this.active);
+      r.classList.toggle('is-active', r.dataset.id === active);
       r.classList.toggle('is-trail', trail.includes(r.dataset.id!));
       r.classList.toggle('is-in', t.length > 1 && t[0] === trail[0]);
       r.classList.toggle('is-in-deep', t.length > 2 && t[1] === trail[1]);
