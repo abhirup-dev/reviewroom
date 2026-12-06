@@ -1,8 +1,8 @@
 // Runs the tracker's documents (queries.ts) and flattens GitHub's PR shape into TrackedPr. One alias failing (an org
 // behind SSO, a team that was renamed) leaves the others' data: GraphQL answers with partial `data` plus `errors`
 // whose `path` names the alias, and each becomes a SourceError instead of blanking the inbox.
-import type { CheckState, SourceError, TrackedPr } from '../../../src/hub/tracker.shared.ts';
-import { REPO_PR_CAP, repoDocuments, repoPageDocument, searchDocument, type Search } from './queries.ts';
+import type { CheckState, RepoList, SourceError, TrackedPr } from '../../../src/hub/tracker.shared.ts';
+import { REPO_LIST, REPO_PR_CAP, repoDocuments, repoPageDocument, searchDocument, type Search } from './queries.ts';
 
 /** The slice of Octokit the tracker uses, so tests pass a fake. */
 export interface GitHubApi {
@@ -154,4 +154,16 @@ export async function fetchAll(gh: GitHubApi, list: Search[], repos: readonly st
   });
   await Promise.all(more);
   return out;
+}
+
+type RepoNode = { nameWithOwner: string; pushedAt: string | null; isPrivate: boolean; pullRequests: { totalCount: number } } | null;
+
+/** Track repos' list (REPO_LIST): what GitHub answered, and its first error (a whole failure, or an org behind SSO). */
+export async function fetchRepoList(gh: GitHubApi): Promise<RepoList> {
+  const { data, errors, error } = await runGraphql<{ viewer: { repositories: { nodes: RepoNode[] } } }>(gh, REPO_LIST, {}).then((r) => ({ ...r, error: null }), failed);
+  const nodes = (data.viewer as { repositories?: { nodes: RepoNode[] } } | undefined)?.repositories?.nodes ?? [];
+  return {
+    repos: nodes.filter((n) => n !== null).map((n) => ({ repo: n.nameWithOwner, pushedAt: n.pushedAt, private: n.isPrivate, openPrs: n.pullRequests.totalCount })),
+    error: error ?? errors[0]?.message ?? null,
+  };
 }

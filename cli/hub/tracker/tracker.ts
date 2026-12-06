@@ -6,7 +6,7 @@
 //   classify   rows, buckets, reasons; joined with the reviews on this machine (by Review ID)
 //   jobs       the Review button: addPr, then play for a walkthrough; in memory (a hub restart forgets the steps,
 //              not the review)
-import { jobRunning, type InboxRow, type Identity, type PrDetail, type PrReview, type ReviewJob, type ReviewMode, type TrackedPr, type TrackerConfig, type TrackerSnapshot } from '../../../src/hub/tracker.shared.ts';
+import { jobRunning, type InboxRow, type Identity, type PrDetail, type PrReview, type RepoList, type ReviewJob, type ReviewMode, type TrackedPr, type TrackerConfig, type TrackerSnapshot } from '../../../src/hub/tracker.shared.ts';
 import type { SessionInfo } from '../../../src/hub/model.shared.ts';
 import type { GenerateResult } from '../reviews.ts';
 import { ReviewroomError } from '../../../src/kernel/state/ops.shared.ts';
@@ -14,7 +14,7 @@ import { readProgress } from '../../lib/progress.ts';
 import { trackerFile } from '../../lib/paths.ts';
 import { reviewStore } from '../../lib/review-store.ts';
 import { classify } from './classify.ts';
-import { fetchAll, type Fetched, type GitHubApi } from './fetch.ts';
+import { fetchAll, fetchRepoList, type Fetched, type GitHubApi } from './fetch.ts';
 import { readConfig, writeConfig, type ConfigRead } from './files.ts';
 import { readIdentity } from './identity.ts';
 import { searches } from './queries.ts';
@@ -58,6 +58,7 @@ export class Tracker {
   private renew = false;
   private identity: { at: number; value: Identity } | null = null;
   private fetchError: string | null = null;
+  private repoList: { at: number; value: RepoList } | null = null;
   private readonly jobs = new Map<string, ReviewJob>();
   private readonly now: () => number;
   private readonly deps: TrackerDeps;
@@ -181,6 +182,14 @@ export class Tracker {
   async prDetail(url: string): Promise<PrDetail> {
     const data = await (await this.gh()).graphql<{ resource: { body?: string } | null }>(PR_DETAIL, { pr: url }); // not `url`: Octokit reserves it
     return { body: data.resource?.body ?? '' };
+  }
+
+  /** Track repos' list of the viewer's repositories, read again once older than REFRESH_MS (a failed read is not kept). */
+  async repos(): Promise<RepoList> {
+    if (this.repoList && this.now() - this.repoList.at <= REFRESH_MS) return this.repoList.value;
+    const value = await fetchRepoList(await this.gh());
+    if (!value.error) this.repoList = { at: this.now(), value };
+    return value;
   }
 
   /** The repo `owner/name` as GitHub spells it (one REST call); a 404 ReviewroomError when the token sees none. */

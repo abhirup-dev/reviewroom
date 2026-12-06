@@ -23,6 +23,7 @@ export interface Actions {
   /** Merge into one tab's slice of State. */
   inbox(patch: Partial<State['inbox']>): void;
   reviews(patch: Partial<State['reviews']>): void;
+  repos(patch: Partial<State['repos']>): void;
   /** Ask the server to fetch from GitHub now (at most every 10 s). */
   refresh(): Promise<void>;
   /** Open a PR's drawer (fetching its description once), or close it with null. */
@@ -74,6 +75,9 @@ export function startApp(root: HTMLElement) {
       first = false;
     }, (e: unknown) => store.update({ error: errorText(e) }));
   const poll = () => (store.get().route === 'reviews' ? pollSessions() : pollTracker());
+  /** Track repos' list, read when the page opens (the server keeps it as long as the inbox's fetch). */
+  const loadRepos = () =>
+    store.get().route === 'track' && api.repos().then((repoList) => store.update({ repoList }), (e: unknown) => store.update({ repoList: { repos: [], error: errorText(e) } }));
 
   const detail = (url: string) => {
     if (store.get().details[url]) return;
@@ -121,6 +125,7 @@ export function startApp(root: HTMLElement) {
     },
     inbox: (patch) => store.update((st) => ({ inbox: { ...st.inbox, ...patch } })),
     reviews: (patch) => store.update((st) => ({ reviews: { ...st.reviews, ...patch } })),
+    repos: (patch) => store.update((st) => ({ repos: { ...st.repos, ...patch } })),
     refresh: () => pollTracker(true),
     openDrawer: (url) => {
       store.update({ drawer: url });
@@ -196,6 +201,7 @@ export function startApp(root: HTMLElement) {
   addEventListener('hashchange', () => {
     store.update({ route: routeOf(location.hash), drawer: null, notice: null });
     void poll();
+    void loadRepos();
   });
   store.subscribe((s: State) => render(shell(s, actions), root));
 
@@ -205,6 +211,7 @@ export function startApp(root: HTMLElement) {
   document.addEventListener('visibilitychange', () => !document.hidden && void poll());
   void pollSessions();
   void pollTracker();
+  void loadRepos();
   store.update({}); // first render
   return { store, actions };
 }

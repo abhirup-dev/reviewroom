@@ -1,7 +1,7 @@
 // The hub server's API as the page calls it (cli/hub/server.ts, cli/hub/tracker/routes.ts). Paths are relative so
 // the page works wherever the hub serves it. Every write names its action (a header a cross-site form cannot send).
 import { HUB_ACTIONS, type HubSnapshot } from './model.shared';
-import type { PrDetail, ReviewJob, ReviewMode, TrackerConfig, TrackerSnapshot } from './tracker.shared';
+import type { PrDetail, RepoList, ReviewJob, ReviewMode, TrackerConfig, TrackerSnapshot } from './tracker.shared';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -28,6 +28,7 @@ export const api = {
   setConfig: (patch: Partial<TrackerConfig>, version: number | null) =>
     call<{ config: TrackerConfig; configVersion: number | null }>('api/tracker/config', { method: 'PUT', body: JSON.stringify({ patch, version }) }, HUB_ACTIONS.config),
   /** The repo `text` names (owner/repo or its GitHub URL), as GitHub spells it; 404 when there is none the token sees. */
+  repos: () => call<RepoList>('api/tracker/repos'),
   checkRepo: (text: string) => call<{ repo: string }>(`api/tracker/repo?${new URLSearchParams({ name: text })}`),
   startReview: (url: string, mode: ReviewMode) => post<ReviewJob>('api/tracker/review', { url, mode }, HUB_ACTIONS.review),
   stopReview: (url: string) => post<{ ok: true }>('api/tracker/review/stop', { url }, HUB_ACTIONS.stop),

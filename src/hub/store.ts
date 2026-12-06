@@ -2,7 +2,7 @@
 // `update` replaces state and schedules one render per frame. lit-html patches the DOM in place (keyed rows through
 // `repeat`), so focus, selection and open popups survive the 2 s polls.
 import type { HubSnapshot } from './model.shared';
-import type { TrackerSnapshot } from './tracker.shared';
+import type { RepoList, TrackerSnapshot } from './tracker.shared';
 import type { InboxFilter, InboxGroup } from './inbox.model';
 import type { ReviewsFacet, ReviewsGroup } from './reviews.model';
 
@@ -35,6 +35,9 @@ export interface State {
   details: Record<string, { html: string } | { error: string }>;
   /** Track repos: a typed repo being checked, or why the last one wasn't tracked. */
   repoForm: { busy: boolean; error: string | null };
+  /** Track repos: the list's text filter, sort and folded owners; the viewer's repositories once fetched. */
+  repos: { query: string; sort: Sort; collapsed: string[] };
+  repoList: RepoList | null;
 }
 
 interface ReviewsView {
@@ -65,6 +68,8 @@ export const initialState = (route: Route): State => ({
   drawer: null,
   details: {},
   repoForm: { busy: false, error: null },
+  repos: { query: '', sort: { column: 'track', dir: 'asc' }, collapsed: [] },
+  repoList: null,
 });
 
 export interface Store {

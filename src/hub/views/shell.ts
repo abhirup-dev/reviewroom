@@ -58,7 +58,7 @@ export function shell(s: State, a: Actions) {
       >${x.label}${c ? html`<span class="rr-hb-dim" title=${c[1]}>${c[0]}</span>` : nothing}</a
     >`;
   };
-  const page = s.route === 'track' || s.route === 'settings';
+  const page = s.route === 'settings';
   return html`
     <header class="rr-header">
       <div class="rr-header__id">

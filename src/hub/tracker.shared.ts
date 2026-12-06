@@ -172,6 +172,19 @@ export const jobRunning = (j: ReviewJob | undefined): j is ReviewJob => !!j && j
 
 // ------------------------------------------------------------ the PR drawer
 /** What the drawer fetches when it opens (GET api/tracker/pr): the PR's description, as its author wrote it (markdown). */
+/** A repository the viewer can see, as Track repos lists it. */
+export interface RepoInfo {
+  repo: string;
+  pushedAt: string | null;
+  private: boolean;
+  openPrs: number;
+}
+/** GET api/tracker/repos: the viewer's most recently pushed repositories, or why GitHub didn't list them. */
+export interface RepoList {
+  repos: RepoInfo[];
+  error: string | null;
+}
+
 export interface PrDetail {
   body: string;
 }

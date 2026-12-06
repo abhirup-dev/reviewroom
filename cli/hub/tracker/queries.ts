@@ -98,3 +98,11 @@ export function repoPageDocument(repo: string, cursor: string) {
   const [owner, name] = repo.split('/');
   return { query: `query($o0: String!, $n0: String!, $cursor: String!) {\n  r0: repository(owner: $o0, name: $n0) { ${pulls(', after: $cursor')} }\n}\n${PR_FRAGMENT}`, variables: { o0: owner, n0: name, cursor } };
 }
+
+/** Track repos' list: the viewer's REPO_LIST_SIZE most recently pushed repositories, archived ones left out. */
+export const REPO_LIST_SIZE = 100;
+export const REPO_LIST = `query {
+  viewer { repositories(first: ${REPO_LIST_SIZE}, ownerAffiliations: [OWNER, COLLABORATOR, ORGANIZATION_MEMBER], isArchived: false, orderBy: { field: PUSHED_AT, direction: DESC }) {
+    nodes { nameWithOwner pushedAt isPrivate pullRequests(states: OPEN) { totalCount } }
+  } }
+}`;

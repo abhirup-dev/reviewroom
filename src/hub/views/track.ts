@@ -1,12 +1,14 @@
-// Track repos: add one by typing owner/repo (or pasting its GitHub URL; the hub checks it exists first), and the
-// tracked list. Each tracked repo carries its rule (`show`): all its open PRs, only those asking you or your teams, or
-// only yours, so noisy repos stay quiet.
+// Track repos: the viewer's most recently pushed repositories and the tracked ones, in one table grouped by owner,
+// each with Track, or its rule (`show`: all its open PRs, only those asking you or your teams, or only yours) and
+// Untrack; and a form that tracks any other by owner/repo or its GitHub URL (the hub checks it exists first).
 import { html, nothing } from 'lit-html';
-import { repeat } from 'lit-html/directives/repeat.js';
+import { plural } from '../../kernel/dom';
 import type { Actions } from '../app';
 import type { State } from '../store';
-import { sameName, type RepoShow } from '../tracker.shared';
-import { banner, segmented } from './bits';
+import { rowsTable } from '../table';
+import { sameName, type RepoInfo, type RepoShow } from '../tracker.shared';
+import { ago, banner, segmented } from './bits';
+import { findInput, listTable, type ListColumn } from './list';
 
 const SHOWS: { value: RepoShow; label: string; title: string }[] = [
   { value: 'all', label: 'All', title: 'Every open pull request' },
@@ -14,38 +16,68 @@ const SHOWS: { value: RepoShow; label: string; title: string }[] = [
   { value: 'mine', label: 'Mine', title: 'Only pull requests that ask for your review, or that you opened' },
 ];
 
-function card(repo: string, show: RepoShow, s: State, a: Actions) {
-  const t = s.tracker!;
-  const asks = t.rows.filter((r) => sameName(r.pr.repo, repo) && r.tracking.some((w) => w.kind === 'me' || w.kind === 'team' || w.kind === 'via-team')).length;
+/** A repository: what GitHub said of it (null for a tracked one it didn't list), and its rule when tracked. */
+type Row = { repo: string; info: RepoInfo | null; show: RepoShow | null };
+type Ctx = { s: State; a: Actions };
+
+function trackCell({ repo, show }: Row, { a }: Ctx) {
+  if (!show) return html`<button class="rr-btn rr-btn--small" type="button" title=${`List ${repo}’s open pull requests in Open PRs`} @click=${() => void a.setConfig((c) => ({ repos: [...c.repos.filter((r) => !sameName(r.repo, repo)), { repo, show: 'all' }] }))}>Track</button>`;
   const setShow = (next: RepoShow) => void a.setConfig((c) => ({ repos: c.repos.map((r) => (sameName(r.repo, repo) ? { ...r, show: next } : r)) }));
-  return html`<li class="rr-hb-box rr-hb-repo">
-    <div class="rr-hb-repo__head">
-      <a class="rr-hb-repo__name" href="https://${t.config.host}/${repo}/pulls" target="_blank" rel="noopener" title=${`${repo}: its pull requests on GitHub`}>${repo}</a>
-      ${asks ? html`<span class="rr-hb-chip is-accent" title="Open pull requests asking for review from you or a team you are in">${asks} ${asks === 1 ? 'asks' : 'ask'} you or your teams</span>` : nothing}
-      <button class="rr-btn rr-btn--small" type="button" title=${`Stop tracking ${repo}`} @click=${() => void a.setConfig((c) => ({ repos: c.repos.filter((r) => !sameName(r.repo, repo)) }))}>Untrack</button>
-    </div>
-    <div class="rr-hb-repo__rule"><span class="rr-hb-dim">Show</span>${segmented(`Which pull requests of ${repo} to show`, SHOWS, show, setShow)}</div>
-  </li>`;
+  return html`${segmented(`Which pull requests of ${repo} to show`, SHOWS, show, setShow)}
+    <button class="rr-btn rr-btn--small rr-btn--ghost" type="button" title=${`Stop tracking ${repo}`} @click=${() => void a.setConfig((c) => ({ repos: c.repos.filter((r) => !sameName(r.repo, repo)) }))}>Untrack</button>`;
 }
+
+const COLUMNS: ListColumn<Row, Ctx>[] = [
+  { id: 'repo', label: 'Repository', cls: 'c-repo', value: (r) => r.repo, text: (r) => r.repo,
+    cell: (r, { s }) => html`<a class="rr-hb-title rr-hb-mono" href="https://${s.tracker!.config.host}/${r.repo}/pulls" target="_blank" rel="noopener" title=${`${r.repo}: its pull requests on GitHub`}>${r.repo.split('/')[1]}</a>
+      ${r.info?.private ? html`<span class="rr-hb-chip">private</span>` : nothing}` },
+  { id: 'prs', label: 'Open PRs', cls: 'c-size', first: 'desc', value: (r) => r.info?.openPrs ?? null, cell: (r) => r.info?.openPrs ?? html`<span class="rr-hb-dim">–</span>` },
+  { id: 'pushed', label: 'Pushed', cls: 'c-updated', first: 'desc', value: (r) => (r.info?.pushedAt ? Date.parse(r.info.pushedAt) : null), cell: (r) => html`<span class="rr-hb-dim">${r.info?.pushedAt ? ago(r.info.pushedAt) : '–'}</span>` },
+  { id: 'track', label: 'Tracking', cls: 'c-rr', tip: 'Track it to list its open pull requests in Open PRs, by a rule: all of them, only those asking you or your teams, or only yours', value: (r) => (r.show ? 0 : 1), cell: trackCell },
+];
+const table = rowsTable(COLUMNS, (r) => r.repo.toLowerCase());
 
 export function track(s: State, a: Actions) {
   const t = s.tracker;
   if (!t) return html`<div class="rr-empty">Loading…</div>`;
+  const v = s.repos;
+  const listed = s.repoList?.repos ?? [];
+  // the fetched ones (most recently pushed first), then tracked ones GitHub didn't list
+  const all: Row[] = [
+    ...listed.map((info) => ({ repo: info.repo, info, show: t.config.repos.find((r) => sameName(r.repo, info.repo))?.show ?? null })),
+    ...t.config.repos.filter((r) => !listed.some((i) => sameName(i.repo, r.repo))).map((r) => ({ repo: r.repo, info: null, show: r.show })),
+  ];
+  const rows = table.rows(all, v.sort, v.query);
   const add = async (e: SubmitEvent) => {
     e.preventDefault();
     const form = e.target as HTMLFormElement;
     if (await a.trackRepo((form.elements.namedItem('repo') as HTMLInputElement).value)) form.reset();
   };
-  return html`<section class="rr-hb-page">
-    <p class="rr-hb-lede">Track a repository to list its open pull requests in the Open PRs tab, by a rule: all of them, only those asking you or your teams, or only yours.</p>
-    <form class="rr-hb-form" @submit=${add}>
-      <input class="rr-input" name="repo" required placeholder="owner/repo, or its GitHub URL" aria-label="Repository to track" ?disabled=${s.repoForm.busy} />
-      <button class="rr-btn rr-btn--primary" type="submit" ?disabled=${s.repoForm.busy}>${s.repoForm.busy ? 'Checking…' : 'Track'}</button>
-    </form>
+  return html`<div class="rr-hb-top">
+      <form class="rr-hb-form" @submit=${add}>
+        <input class="rr-input" name="repo" required placeholder="owner/repo, or its GitHub URL" aria-label="Repository to track" ?disabled=${s.repoForm.busy} />
+        <button class="rr-btn rr-btn--small rr-btn--primary" type="submit" ?disabled=${s.repoForm.busy}>${s.repoForm.busy ? 'Checking…' : 'Track'}</button>
+      </form>
+    </div>
     ${s.repoForm.error ? banner(s.repoForm.error, 'warn') : nothing}
-    <h2 class="rr-hb-h2">Tracked <span class="rr-hb-dim">· ${t.config.repos.length}</span></h2>
-    ${t.config.repos.length
-      ? html`<ul class="rr-hb-repos">${repeat(t.config.repos, (r) => r.repo, (r) => card(r.repo, r.show, s, a))}</ul>`
-      : html`<p class="rr-hb-dim">None yet. Add one above, or add <code>repos</code> to tracker.json.</p>`}
-  </section>`;
+    ${s.repoList?.error ? banner(`GitHub: ${s.repoList.error}`, 'warn') : nothing}
+    ${listTable({
+      label: 'Repositories',
+      cls: 'rr-hb-repolist',
+      bar: html`<span class="rr-hb-bar__count">${plural(t.config.repos.length, 'tracked repo')}</span>
+        <span class="rr-hb-dim">Your 100 most recently pushed repositories and the ones you track; the form above tracks any other.</span>
+        <span class="rr-toolbar__spacer"></span>
+        ${findInput('Filter by name…', 'Show only repositories whose name contains this text', v.query, (query) => a.repos({ query }))}`,
+      columns: COLUMNS,
+      ctx: { s, a },
+      rows,
+      rowId: (r) => r.repo.toLowerCase(),
+      sort: v.sort,
+      setSort: (sort) => a.repos({ sort }),
+      group: (r) => r.repo.split('/')[0],
+      groupHead: (name, list) => ({ name, mono: true, meta: `${plural(list.length, 'repo')}${list.some((r) => r.show) ? ` · ${list.filter((r) => r.show).length} tracked` : ''}` }),
+      collapsed: v.collapsed,
+      setCollapsed: (collapsed) => a.repos({ collapsed }),
+      empty: s.repoList ? 'No repositories match.' : 'Asking GitHub for your repositories…',
+    })}`;
 }

@@ -1,6 +1,7 @@
 // The tracker's API on the hub server (behind hubAccess, like the rest). Writes need their x-reviewroom-action header.
 //   GET  /api/tracker               TrackerSnapshot; ?refresh=1 forces a fetch (at most every 10 s)
 //   PUT  /api/tracker/config        { patch, version }: tracker.json; 409 when it changed since `version` (tracker-config)
+//   GET  /api/tracker/repos         RepoList: Track repos' list of the viewer's repositories
 //   GET  /api/tracker/repo          ?name=: Track repos' check that owner/repo (or its URL) exists, as GitHub spells it
 //   POST /api/tracker/review        { url, mode }: start a review job (tracker-review)
 //   POST /api/tracker/review/stop   { url }: stop that job's generation; the review keeps running (tracker-stop)
@@ -37,6 +38,8 @@ export function trackerRoutes(app: Hono, tracker: Tracker) {
       throw e;
     }
   });
+
+  app.get('/api/tracker/repos', async (c) => c.json(await tracker.repos()));
 
   app.get('/api/tracker/repo', async (c) => {
     const typed = c.req.query('name') ?? '';

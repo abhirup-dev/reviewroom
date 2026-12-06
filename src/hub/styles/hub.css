@@ -81,8 +81,6 @@
 .rr-hb-rail__check,
 .rr-hb-drawer__head,
 .rr-hb-drawer__actions,
-.rr-hb-repo__head,
-.rr-hb-repo__rule,
 .rr-hb-teams li,
 .rr-hb-teams label {
   display: flex;
@@ -115,8 +113,7 @@
 .rr-hb-tile__sub,
 .rr-hb-rail__name,
 .rr-hb-title,
-.rr-hb-pr__repo,
-.rr-hb-repo__name {
+.rr-hb-pr__repo {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -504,7 +501,8 @@
 /* the lists' columns: the first takes what the others leave; with the drawer open, the inbox keeps only PR, tracking,
    updated, reviewroom. Several teams' chips wrap rather than widen the table */
 .rr-hb-inbox .c-pr,
-.rr-hb-reviews .c-review {
+.rr-hb-reviews .c-review,
+.rr-hb-repolist .c-repo {
   width: 100%;
   max-width: 0;
   min-width: 16em;
@@ -831,22 +829,6 @@
 }
 .rr-hb-path {
   overflow-wrap: anywhere;
-}
-.rr-hb-repos {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: var(--rr-space-10);
-}
-.rr-hb-repo {
-  gap: var(--rr-space-6);
-}
-.rr-hb-repo__name {
-  flex: 1;
-  color: var(--rr-ink);
-  font-family: var(--rr-mono);
-  font-size: var(--rr-text-sm);
-  font-weight: 600;
-  text-decoration: none;
 }
 
 /* the drawer needs the room: below a wide screen the rail gives way to it, and below a laptop's it is gone */

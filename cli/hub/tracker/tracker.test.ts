@@ -5,7 +5,7 @@ import path from 'node:path';
 import { Hono } from 'hono';
 import type { SessionInfo } from '../../../src/hub/model.shared.ts';
 import { HUB_ACTIONS } from '../../../src/hub/model.shared.ts';
-import type { TrackerSnapshot } from '../../../src/hub/tracker.shared.ts';
+import type { RepoList, TrackerSnapshot } from '../../../src/hub/tracker.shared.ts';
 import { fakeGitHub, searchAnswer } from './testing.ts';
 import { trackerRoutes } from './routes.ts';
 import { FORCE_MIN_MS, REFRESH_MS, Tracker } from './tracker.ts';
@@ -23,10 +23,14 @@ function setup({ track = true, generate = { ok: true, started: true }, gate }: {
   if (track) fs.writeFileSync(path.join(dir, 'tracker.json'), JSON.stringify({ repos: [{ repo: 'acme/api', show: 'mine' }] }));
   let now = 1_000_000;
   const auth = { ok: true };
-  const calls = { forget: 0, graphql: 0, addPr: [] as string[], play: [] as string[], stop: [] as string[], detail: [] as string[], repoDocs: [] as unknown[] };
+  const calls = { forget: 0, graphql: 0, repoList: 0, addPr: [] as string[], play: [] as string[], stop: [] as string[], detail: [] as string[], repoDocs: [] as unknown[] };
   const gh = fakeGitHub({
-    graphql: async (_query, vars) => {
+    graphql: async (query, vars) => {
       if (!auth.ok) throw Object.assign(new Error('Bad credentials'), { status: 401 });
+      if (query.includes('repositories(')) {
+        calls.repoList++; // an org behind SSO answers null for its repos
+        return { viewer: { repositories: { nodes: [{ nameWithOwner: 'acme/api', pushedAt: '2026-12-04T10:00:00Z', isPrivate: true, pullRequests: { totalCount: 3 } }, null] } } } as never;
+      }
       if (vars && 'o0' in vars) {
         calls.repoDocs.push(vars.n0);
         await gate;
@@ -216,4 +220,15 @@ test('Track repos checks a typed repo (or its URL) exists, and answers its name 
   expect(await (await check('https://github.com/Acme/API/pulls')).json()).toEqual({ repo: 'acme/api' });
   expect((await check('acme/nope')).status).toBe(404);
   expect((await check('not a repo')).status).toBe(400);
+});
+
+test("Track repos' list: the viewer's repositories, read again only once the inbox's would be", async () => {
+  const t = setup();
+  const list = async () => (await (await t.req('/api/tracker/repos')).json()) as RepoList;
+  expect(await list()).toEqual({ repos: [{ repo: 'acme/api', pushedAt: '2026-12-04T10:00:00Z', private: true, openPrs: 3 }], error: null });
+  await list();
+  expect(t.calls.repoList).toBe(1);
+  t.advance(REFRESH_MS + 1);
+  await list();
+  expect(t.calls.repoList).toBe(2);
 });
