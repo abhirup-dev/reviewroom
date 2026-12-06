@@ -9,6 +9,7 @@
 import { generateOffered, reportWaiting, stageIn } from './generation.machine';
 import { avatarUrl, h, icon, copyText, debounce, relTime, threadBadge } from '../kernel/dom';
 import { PR_DESCRIPTION, parseRef } from '../kernel/refs/refs.shared';
+import { cssPathWithin } from '../kernel/refs/browser';
 import { linkedSymbol } from './symbols';
 import { plainExcerpt } from '../kernel/markdown';
 import { resolveWalkthroughBlock, resolveWalkthroughQuote } from './walkthrough-blocks';
@@ -148,14 +149,19 @@ class WalkthroughPanel implements PanelInstance {
 
     this.ro = new ResizeObserver(debounce(() => { this.tools.dismiss(); this.layoutRail(); }, 60));
     this.ro.observe(this.current);
+    this.scroller.addEventListener('pointerdown', () => this.activate());
     this.offs.push(
       app.bus.on('picker', () => this.tools.dismiss()),
-      app.bus.on('state', () => { this.renderHead(); this.decorate(); }),
+      app.bus.on('state', () => {
+        this.renderHead();
+        this.decorate();
+        if (this.isDesc) this.setupSpy();
+      }),
       app.bus.on('reveal-doc', (t) => (t.id === PR_DESCRIPTION) === isDesc && this.reveal(t.id, t.path, t.threadId)),
     );
+    this.setupSpy();
     if (!isDesc) {
       this.offs.push(app.bus.on('round-view', (n) => this.showRound(n)), app.bus.on('doc-ready', () => this.ready()));
-      this.setupSpy();
       void this.markSymbols(this.current);
     }
     queueMicrotask(() => { this.renderHead(); this.decorate(); });
@@ -210,28 +216,45 @@ class WalkthroughPanel implements PanelInstance {
   }
 
   // ------------------------------------------------------------ scroll spy / reveal
-  private setupSpy() {
-    // what the reader is in: the last top-level section whose top has crossed 25% of the viewport, then inside it the
-    // last sub-section, h3 or h4 to have crossed it (at the very end, the last one on screen): Contents follows the leaf
-    const run = () => {
+  private spyTick(activate = false) {
+    if (!this.scroller.isConnected || this.scroller.clientHeight === 0) return;
+    if (activate && this.app.activeDoc !== this.rootId) this.app.bus.emit('active-doc', this.rootId);
+    const box = this.scroller.getBoundingClientRect();
+    const atEnd = this.scroller.scrollTop + this.scroller.clientHeight >= this.scroller.scrollHeight - 4;
+    const line = atEnd ? box.bottom : box.top + this.scroller.clientHeight * 0.25;
+    let cur: string | undefined;
+    if (this.isDesc) {
+      const heads = [...this.doc.querySelectorAll('h1, h2, h3, h4')];
+      let head = heads[0];
+      for (const hEl of heads) if (atEnd || hEl.getBoundingClientRect().top <= line) head = hEl;
+      if (head) cur = `${PR_DESCRIPTION}:${cssPathWithin(this.doc, head)}`;
+    } else {
       const secs = [...this.doc.querySelectorAll('section[id], [data-rr-section][id]')].filter((s) => !s.parentElement?.closest('section[id]'));
-      const box = this.scroller.getBoundingClientRect();
-      const atEnd = this.scroller.scrollTop + this.scroller.clientHeight >= this.scroller.scrollHeight - 4;
-      const line = atEnd ? box.bottom : box.top + this.scroller.clientHeight * 0.25;
       let sec = secs[0];
       for (const s of secs) if (atEnd || s.getBoundingClientRect().top <= line) sec = s;
-      let cur = sec?.id;
+      cur = sec?.id;
       for (const sub of sec?.querySelectorAll(':scope section[id], :scope h3[id], :scope h4[id]') ?? []) if (sub.getBoundingClientRect().top <= line) cur = sub.id;
-      if (cur && cur !== this.activeId) {
-        this.activeId = cur;
-        this.app.bus.emit('active-section', cur);
-      }
-    };
+    }
+    if (cur && cur !== this.activeId) {
+      this.activeId = cur;
+      if (this.app.activeDoc === this.rootId) this.app.bus.emit('active-section', cur);
+    }
+  }
+
+  private activate() {
+    if (this.app.activeDoc !== this.rootId) this.app.bus.emit('active-doc', this.rootId);
+    if (this.activeId) this.app.bus.emit('active-section', this.activeId);
+    else requestAnimationFrame(() => this.spyTick());
+  }
+
+  private setupSpy() {
+    // what the reader is in: the last top-level section/heading whose top has crossed 25% of the viewport, then inside it
+    // the last sub-section, h3 or h4 to have crossed it (at the very end, the last one on screen): Contents follows the leaf
     if (!this.spyBound) {
       this.spyBound = true;
-      this.scroller.addEventListener('scroll', () => requestAnimationFrame(run), { passive: true });
+      this.scroller.addEventListener('scroll', () => requestAnimationFrame(() => this.spyTick(true)), { passive: true });
     }
-    requestAnimationFrame(run);
+    requestAnimationFrame(() => this.spyTick());
   }
   private activeId = '';
   private spyBound = false;
@@ -240,6 +263,7 @@ class WalkthroughPanel implements PanelInstance {
   private reveal(id: string, path?: string, threadId?: string) {
     if (this.historic) void this.showRound(0);
     this.app.showPanel(this.isDesc ? 'description' : 'narrative');
+    this.app.bus.emit('active-doc', this.rootId);
     const el = this.app.docElement(id, path);
     if (!el) return this.app.toast(this.isDesc ? 'That part of the PR description is gone' : `“${id}” is not in the report`, 'error');
     if (el instanceof HTMLDetailsElement) el.open = true;
@@ -249,6 +273,7 @@ class WalkthroughPanel implements PanelInstance {
       this.scroller.scrollTo({ top: Math.max(0, top - 56) }); // instant: the flash below shows where you landed
     };
     place();
+    requestAnimationFrame(() => this.spyTick());
     // a panel that was just floated is still taking its size, which moves the section: keep it in place while it does
     this.settle?.disconnect();
     const settle = (this.settle = new ResizeObserver(place));
@@ -415,6 +440,7 @@ class WalkthroughPanel implements PanelInstance {
 
   onShow() {
     this.layoutRail();
+    this.activate();
   }
   dispose() {
     this.tools.dispose();

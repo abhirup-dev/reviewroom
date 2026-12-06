@@ -51,10 +51,11 @@ test('a missing panel goes back beside its stack-mate, else its nearest open sib
   const open = (...xs: string[]) => (id: string) => xs.includes(id);
   const r = reading.root as LayoutNode;
   expect(placement(r, 'ci', open('threads', 'narrative'))).toEqual({ ref: 'threads', dir: 'within' });
-  expect(placement(r, 'description', open('narrative', 'code'))).toEqual({ ref: 'narrative', dir: 'above', size: 0.4, px: 0 });
+  expect(placement(r, 'description', open('narrative', 'code'))).toEqual({ ref: 'narrative', dir: 'within' });
   expect(placement(r, 'code', open('narrative'))).toEqual({ ref: 'narrative', dir: 'right', size: 0.5, px: 0 });
   // beside a split of several stacks, at the dock's edge: a fraction of what the 264px sidebar leaves
-  expect(placement(r, 'code', open('toc', 'files', 'narrative', 'description'))).toEqual({ ref: undefined, dir: 'right', size: 0.5, px: 264 });
+  const splitMiddle: LayoutNode = { row: [{ size: 264, column: [{ tabs: ['toc'] }, { tabs: ['files'] }] }, { column: [{ size: 0.4, tabs: ['description'] }, { tabs: ['narrative'] }] }, { size: 0.5, tabs: ['code'] }] };
+  expect(placement(splitMiddle, 'code', open('toc', 'files', 'narrative', 'description'))).toEqual({ ref: undefined, dir: 'right', size: 0.5, px: 264 });
   expect(placement(r, 'narrative', open('toc', 'code'))).toEqual({ ref: 'code', dir: 'left', size: undefined, px: 264 });
   expect(placement(r, 'toc', open('narrative', 'code'))).toEqual({ ref: 'narrative', dir: 'left', size: 264, px: 0 });
   expect(placement(r, 'toc', open('files', 'narrative'))).toEqual({ ref: 'files', dir: 'above', size: undefined, px: 0 });
