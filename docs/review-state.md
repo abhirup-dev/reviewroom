@@ -72,6 +72,8 @@ only the review's own URL, never through the hub (ADR 0001).
   checkout: `reviewroom pr` clones on first use, the hub when a repo is tracked (and, on its first fetch, any tracked
   repo without one), one clone at a time; each tracker fetch and each Add fetches. A clone is marked
   (`git config reviewroom.clone true`); Reclone and Delete remove only marked folders or ones under the default root.
+  Git LFS files are never downloaded (`GIT_LFS_SKIP_SMUDGE`, and the clone's LFS filter set to `--skip`): reviews see
+  their pointers.
   A folder that isn't a git repository with the expected origin is broken: reported with its path, never used.
   `.tmp/` holds clones in progress. Changing `reposDir` moves nothing: repos there show as not cloned. Local reviews
   (branches, uncommitted work) stay in the reviewer's checkout.

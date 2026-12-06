@@ -11,6 +11,8 @@ import { git, remoteName } from './git.ts';
 import { homeDir, readSettings, saveSetting } from './paths.ts';
 
 const run = promisify(execFile);
+// Git LFS files are never downloaded: a review reads their pointers (a big repository's LFS can be gigabytes)
+const GIT_ENV = { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_LFS_SKIP_SMUDGE: '1' };
 
 // The hub is one process, so an in-memory queue per key is the lock: Add, Play, close and re-add of one review (keyed by
 // its folder) run one at a time, as do clones and fetches of one repository (keyed by its clone path).
@@ -128,7 +130,7 @@ function cloneLocked(host: string, owner: string, repo: string, dest: string, o:
       ops.set(dest, { state: 'cloning', path: dest, phase: 'Starting', percent: null });
       const [cmd, args] = source ? ['git', ['clone', '--progress', source, tmp]] : ['gh', ['repo', 'clone', `${host}/${owner}/${repo}`, tmp, '--', '--progress']];
       await new Promise<void>((resolve, reject) => {
-        const p = spawn(cmd, args, { stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
+        const p = spawn(cmd, args, { stdio: ['ignore', 'ignore', 'pipe'], env: GIT_ENV });
         let err = '';
         p.stderr.setEncoding('utf8').on('data', (d: string) => {
           err = (err + d).slice(-4000);
@@ -140,7 +142,8 @@ function cloneLocked(host: string, owner: string, repo: string, dest: string, o:
         const said = () => err.split(/[\r\n]/).filter((l) => l.trim() && !parseProgress(l)).join('\n');
         p.on('error', reject).on('close', (code) => (code ? reject(new Error(said() || `${cmd} exited ${code}`)) : resolve()));
       });
-      await run('git', ['-C', tmp, 'config', 'reviewroom.clone', 'true']);
+      // marked as ours; and LFS skipped for good, so a later checkout in it downloads nothing either
+      for (const [k, v] of [['reviewroom.clone', 'true'], ['filter.lfs.smudge', 'git-lfs smudge --skip -- %f'], ['filter.lfs.process', 'git-lfs filter-process --skip']]) await run('git', ['-C', tmp, 'config', k, v]);
       fs.mkdirSync(path.dirname(dest), { recursive: true });
       // another process (a terminal's `reviewroom pr`) may have cloned it meanwhile: use that one
       if (!(fs.existsSync(dest) && !problem(dest, owner, repo))) fs.renameSync(tmp, dest);
@@ -184,7 +187,7 @@ export function fetchClone(owner: string, repo: string) {
     const s = cloneState(owner, repo);
     if (s.state !== 'ready') throw new Error(cloneFix(s, `${owner}/${repo}`, { clone: '', reclone: '' }).trim());
     try {
-      await run('git', ['-C', dest, 'fetch', '--prune', '--quiet', 'origin'], { env: { ...process.env, GIT_TERMINAL_PROMPT: '0' }, timeout: 10 * 60_000 });
+      await run('git', ['-C', dest, 'fetch', '--prune', '--quiet', 'origin'], { env: GIT_ENV, timeout: 10 * 60_000 });
     } catch (e) {
       throw new Error(`Could not fetch ${owner}/${repo} in ${dest}: ${why(e) ?? 'git is not installed.'}`, { cause: e });
     }

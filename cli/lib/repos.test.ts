@@ -52,6 +52,8 @@ test('cloneState: missing, then cloning while it runs, then ready; a delete make
   await Promise.resolve();
   expect(cloneState('acme', 'demo').state).toBe('cloning');
   expect(await running).toBe(clonePath('acme', 'demo'));
+  // Git LFS files stay pointers, in this checkout and any later one
+  expect(execFileSync('git', ['config', 'filter.lfs.process'], { cwd: clonePath('acme', 'demo'), encoding: 'utf8' }).trim()).toBe('git-lfs filter-process --skip');
   expect(cloneState('acme', 'demo')).toMatchObject({ state: 'ready', fetchedAt: expect.any(String) });
   await deleteClone('acme', 'demo');
   expect(cloneState('acme', 'demo').state).toBe('missing');
