@@ -1,4 +1,4 @@
-// Track repos: the viewer's most recently pushed repositories and the tracked ones, in one table grouped by owner,
+// Track repos: the viewer's repositories (contributed to, most recently pushed) and the tracked ones, in one table grouped by owner,
 // each with Track, or its rule (`show`: all its open PRs, only those asking you or your teams, or only yours) and
 // Untrack; and a form that tracks any other by owner/repo or its GitHub URL (the hub checks it exists first).
 import { html, nothing } from 'lit-html';
@@ -65,7 +65,7 @@ export function track(s: State, a: Actions) {
       label: 'Repositories',
       cls: 'rr-hb-repolist',
       bar: html`<span class="rr-hb-bar__count">${plural(t.config.repos.length, 'tracked repo')}</span>
-        <span class="rr-hb-dim">Your 100 most recently pushed repositories and the ones you track; the form above tracks any other.</span>
+        <span class="rr-hb-dim">Repositories you contributed to this year, your 100 most recently pushed, and the ones you track; the form above tracks any other.</span>
         <span class="rr-toolbar__spacer"></span>
         ${findInput('Filter by name…', 'Show only repositories whose name contains this text', v.query, (query) => a.repos({ query }))}`,
       columns: COLUMNS,

@@ -99,10 +99,14 @@ export function repoPageDocument(repo: string, cursor: string) {
   return { query: `query($o0: String!, $n0: String!, $cursor: String!) {\n  r0: repository(owner: $o0, name: $n0) { ${pulls(', after: $cursor')} }\n}\n${PR_FRAGMENT}`, variables: { o0: owner, n0: name, cursor } };
 }
 
-/** Track repos' list: the viewer's REPO_LIST_SIZE most recently pushed repositories, archived ones left out. */
+/** Track repos' list: the repositories the viewer contributed to in the last year (the only listing that has an org's
+ *  private repos reached through its teams), and the viewer's REPO_LIST_SIZE most recently pushed (their own, and
+ *  their orgs' public ones). */
 export const REPO_LIST_SIZE = 100;
+const REPO_FIELDS = 'nodes { nameWithOwner pushedAt isPrivate isArchived pullRequests(states: OPEN) { totalCount } }';
 export const REPO_LIST = `query {
-  viewer { repositories(first: ${REPO_LIST_SIZE}, ownerAffiliations: [OWNER, COLLABORATOR, ORGANIZATION_MEMBER], isArchived: false, orderBy: { field: PUSHED_AT, direction: DESC }) {
-    nodes { nameWithOwner pushedAt isPrivate pullRequests(states: OPEN) { totalCount } }
-  } }
+  viewer {
+    contributed: repositoriesContributedTo(first: ${REPO_LIST_SIZE}, includeUserRepositories: true, contributionTypes: [COMMIT, PULL_REQUEST, PULL_REQUEST_REVIEW, REPOSITORY], orderBy: { field: PUSHED_AT, direction: DESC }) { ${REPO_FIELDS} }
+    repositories(first: ${REPO_LIST_SIZE}, ownerAffiliations: [OWNER, COLLABORATOR, ORGANIZATION_MEMBER], isArchived: false, orderBy: { field: PUSHED_AT, direction: DESC }) { ${REPO_FIELDS} }
+  }
 }`;

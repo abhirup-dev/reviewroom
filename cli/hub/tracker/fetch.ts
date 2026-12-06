@@ -1,7 +1,7 @@
 // Runs the tracker's documents (queries.ts) and flattens GitHub's PR shape into TrackedPr. One alias failing (an org
 // behind SSO, a team that was renamed) leaves the others' data: GraphQL answers with partial `data` plus `errors`
 // whose `path` names the alias, and each becomes a SourceError instead of blanking the inbox.
-import type { CheckState, RepoList, SourceError, TrackedPr } from '../../../src/hub/tracker.shared.ts';
+import type { CheckState, RepoInfo, RepoList, SourceError, TrackedPr } from '../../../src/hub/tracker.shared.ts';
 import { REPO_LIST, REPO_PR_CAP, repoDocuments, repoPageDocument, searchDocument, type Search } from './queries.ts';
 
 /** The slice of Octokit the tracker uses, so tests pass a fake. */
@@ -156,14 +156,18 @@ export async function fetchAll(gh: GitHubApi, list: Search[], repos: readonly st
   return out;
 }
 
-type RepoNode = { nameWithOwner: string; pushedAt: string | null; isPrivate: boolean; pullRequests: { totalCount: number } } | null;
+type RepoNode = { nameWithOwner: string; pushedAt: string | null; isPrivate: boolean; isArchived: boolean; pullRequests: { totalCount: number } } | null;
+type RepoNodes = { nodes: RepoNode[] } | null | undefined;
 
-/** Track repos' list (REPO_LIST): what GitHub answered, and its first error (a whole failure, or an org behind SSO). */
+/** Track repos' list (REPO_LIST): both listings merged, each repo once, archived ones left out, most recently pushed
+ *  first; and GitHub's first error (a whole failure, or an org behind SSO). */
 export async function fetchRepoList(gh: GitHubApi): Promise<RepoList> {
-  const { data, errors, error } = await runGraphql<{ viewer: { repositories: { nodes: RepoNode[] } } }>(gh, REPO_LIST, {}).then((r) => ({ ...r, error: null }), failed);
-  const nodes = (data.viewer as { repositories?: { nodes: RepoNode[] } } | undefined)?.repositories?.nodes ?? [];
-  return {
-    repos: nodes.filter((n) => n !== null).map((n) => ({ repo: n.nameWithOwner, pushedAt: n.pushedAt, private: n.isPrivate, openPrs: n.pullRequests.totalCount })),
-    error: error ?? errors[0]?.message ?? null,
-  };
+  const { data, errors, error } = await runGraphql<{ viewer: { contributed: RepoNodes; repositories: RepoNodes } }>(gh, REPO_LIST, {}).then((r) => ({ ...r, error: null }), failed);
+  const viewer = data.viewer as { contributed?: RepoNodes; repositories?: RepoNodes } | undefined;
+  const seen = new Map<string, RepoInfo>();
+  for (const n of [...(viewer?.contributed?.nodes ?? []), ...(viewer?.repositories?.nodes ?? [])]) {
+    const key = n?.nameWithOwner.toLowerCase();
+    if (n && key && !n.isArchived && !seen.has(key)) seen.set(key, { repo: n.nameWithOwner, pushedAt: n.pushedAt, private: n.isPrivate, openPrs: n.pullRequests.totalCount });
+  }
+  return { repos: [...seen.values()].sort((a, b) => (b.pushedAt ?? '').localeCompare(a.pushedAt ?? '')), error: error ?? errors[0]?.message ?? null };
 }

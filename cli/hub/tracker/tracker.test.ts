@@ -29,7 +29,9 @@ function setup({ track = true, generate = { ok: true, started: true }, gate }: {
       if (!auth.ok) throw Object.assign(new Error('Bad credentials'), { status: 401 });
       if (query.includes('repositories(')) {
         calls.repoList++; // an org behind SSO answers null for its repos
-        return { viewer: { repositories: { nodes: [{ nameWithOwner: 'acme/api', pushedAt: '2026-12-04T10:00:00Z', isPrivate: true, pullRequests: { totalCount: 3 } }, null] } } } as never;
+        const repo = (name: string, pushedAt: string, more = {}) => ({ nameWithOwner: name, pushedAt, isPrivate: true, isArchived: false, pullRequests: { totalCount: 3 }, ...more });
+        const contributed = [repo('acme/api', '2026-12-01T10:00:00Z'), repo('acme/old', '2026-12-05T10:00:00Z', { isArchived: true })];
+        return { viewer: { contributed: { nodes: contributed }, repositories: { nodes: [repo('ACME/api', '2026-12-01T10:00:00Z'), repo('me/dots', '2026-12-03T10:00:00Z', { isPrivate: false }), null] } } } as never;
       }
       if (vars && 'o0' in vars) {
         calls.repoDocs.push(vars.n0);
@@ -225,7 +227,10 @@ test('Track repos checks a typed repo (or its URL) exists, and answers its name 
 test("Track repos' list: the viewer's repositories, read again only once the inbox's would be", async () => {
   const t = setup();
   const list = async () => (await (await t.req('/api/tracker/repos')).json()) as RepoList;
-  expect(await list()).toEqual({ repos: [{ repo: 'acme/api', pushedAt: '2026-12-04T10:00:00Z', private: true, openPrs: 3 }], error: null });
+  expect(await list()).toEqual({ // both listings, each repo once, newest push first, no archived ones
+    repos: [{ repo: 'me/dots', pushedAt: '2026-12-03T10:00:00Z', private: false, openPrs: 3 }, { repo: 'acme/api', pushedAt: '2026-12-01T10:00:00Z', private: true, openPrs: 3 }],
+    error: null,
+  });
   await list();
   expect(t.calls.repoList).toBe(1);
   t.advance(REFRESH_MS + 1);
