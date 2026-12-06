@@ -50,12 +50,26 @@ test.skipIf(!browser)('the export plays from disk with bundled code and no netwo
     const layer = '.rr-tour__layer:not(.is-leaving)';
     await until(() => page.evaluate(`!!document.querySelector('${layer} diffs-container')?.shadowRoot?.querySelector('[data-line] span[style]')`));
     expect(await page.evaluate(`document.querySelector('${layer} .rr-file__path').textContent`)).toContain('handler.go');
+    // the bundle carries the slide footer (unfolded here if the slide is long); with no agent its questions are read-only
+    const unfold = () => page.evaluate(`document.querySelectorAll('.rr-tour__ctx-toggle:not([hidden])[aria-expanded="false"]').forEach((b) => b.click())`);
+    await unfold();
+    expect(await page.evaluate(`[document.querySelectorAll('.rr-tour__prereq.is-readonly').length, document.querySelectorAll('.rr-tour__prereq-ask').length]`)).toEqual([2, 0]);
 
     await click('.rr-tour__step a[href="rr:tour/bucket/s2"]');
     expect(await hash()).toBe('#bucket/s2');
     await click('button[aria-label="Skip chapter intro"]');
     await next();
     expect(await hash()).toBe('#enforce/s1');
+    // a Covered slide link jumps and Return comes back
+    await unfold();
+    await click('.rr-tour__covered-row:first-child .rr-tour__covered-btn');
+    expect(await hash()).toBe('#bucket/s1');
+    await click('.rr-tour__return-btn');
+    expect(await hash()).toBe('#enforce/s1');
+    // the export has no report: a Covered report link is plain text
+    await next();
+    await unfold();
+    expect(await page.evaluate(`document.querySelector('.rr-tour__covered-btn.is-static')?.tagName`)).toBe('SPAN');
     await click('.rr-export-tick[data-chapter="risks"][data-step="s2"]');
     await next();
     expect(await hash()).toBe('#end');

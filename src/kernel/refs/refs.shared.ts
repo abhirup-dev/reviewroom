@@ -20,6 +20,8 @@ import type { Anchor } from '../state/schema.shared';
 //   rr:round/<n>                a review round
 //   rr:tour/<chapter>/<step>    a step of the walkthrough (walkthrough.json ids)
 
+export const REF_TYPES = ['doc', 'code', 'file', 'sym', 'thread', 'round', 'tour'] as const;
+
 export type Ref =
   | { type: 'doc'; id: string; path?: string }
   | { type: 'code'; path: string; rev: string; start?: number; end?: number }

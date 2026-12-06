@@ -8,6 +8,32 @@ const w = typeof window === 'undefined'
   ? new JSDOM('', { url: 'http://localhost/', pretendToBeVisual: true }).window
   : window as unknown as JSDOM['window'];
 
+// Minimal Popover API shim for JSDOM so popMenu(), tooltips, and hover cards work identically in unit tests.
+const openPopovers = new WeakSet<Element>();
+const proto = w.HTMLElement.prototype as HTMLElement & { showPopover?: () => void; hidePopover?: () => void };
+if (typeof proto.showPopover !== 'function') {
+  const fireToggle = (el: HTMLElement, oldState: 'open' | 'closed', newState: 'open' | 'closed') => {
+    const ev = new w.Event('toggle');
+    Object.assign(ev, { oldState, newState });
+    el.dispatchEvent(ev);
+  };
+  proto.showPopover = function showPopover(this: HTMLElement) {
+    if (openPopovers.has(this)) return;
+    openPopovers.add(this);
+    fireToggle(this, 'closed', 'open');
+  };
+  proto.hidePopover = function hidePopover(this: HTMLElement) {
+    if (!openPopovers.has(this)) return;
+    openPopovers.delete(this);
+    fireToggle(this, 'open', 'closed');
+  };
+  const origMatches = Reflect.get(w.Element.prototype, 'matches') as (this: Element, selector: string) => boolean;
+  w.Element.prototype.matches = (function matches(this: Element, selector: string) {
+    if (selector === ':popover-open') return openPopovers.has(this);
+    return origMatches.call(this, selector);
+  }) as typeof w.Element.prototype.matches;
+}
+
 export function installDOM() {
   const values = {
     window: w, Window: w.Window, document: w.document, navigator: w.navigator,

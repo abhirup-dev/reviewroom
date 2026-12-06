@@ -14,6 +14,7 @@ import type { WalkthroughExtension } from './review/walkthrough';
 import { mountQuoteComment, type PaletteHost, type PaletteVariant } from './review/overlays';
 import { mountDesktopPalette } from './review/palette.desktop';
 import type { PlayerFormFactory } from './slides/player';
+import { summarizePrereqPrompt } from './slides/prerequisites.shared';
 import type { ReviewApp } from './app';
 import { registerAssistant } from './assistant/panel';
 
@@ -60,7 +61,7 @@ export const desktop: PresentationModule = {
   mountSurface: (app, host, { lastLayout }) => {
     if (app.meta.assistant) {
       // before the layout restores: a saved layout may show it; the loading screen's window shows the same conversation
-      provideLiveChat(app, registerAssistant(app));
+      provideLiveChat(app, registerAssistant(app, { promptSummary: summarizePrereqPrompt }));
     }
     app.layout.mount(host, lastLayout, { dock, panelAvailability: githubPanelAvailability(app) });
   },

@@ -73,7 +73,7 @@ class FilesPanel implements PanelInstance {
     return h(
       'button',
       {
-        class: 'rr-file-row' + (viewed ? ' is-viewed' : '') + (f.status === 'added' || f.status === 'deleted' ? ' is-' + f.status : '') + (f.path === app.activeFile ? ' is-active' : ''),
+        class: 'rr-file-row' + (viewed ? ' is-viewed' : '') + (f.status === 'deleted' ? ' is-deleted' : '') + (f.path === app.activeFile ? ' is-active' : ''),
         role: 'treeitem',
         'data-path': f.path,
         style: `--_depth:${depth}`,

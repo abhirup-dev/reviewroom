@@ -4,7 +4,7 @@ import { fail } from './args.ts';
 import { openPage, vpName, withPage, type Viewport } from './render.ts';
 import type { Finding, Measured } from './slide-lint.ts';
 
-export type AuditSlide = { chapter: string; step: string; ownRef: boolean };
+export type AuditSlide = { chapter: string; step: string; ownRef: boolean; solo?: boolean };
 type Item = AuditSlide & { index: number };
 type Batch = { viewport: Viewport; slides: Item[] };
 type Options = { viewports: Viewport[]; slides: AuditSlide[]; jobs: number; native?: boolean };

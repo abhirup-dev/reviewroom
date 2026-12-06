@@ -40,6 +40,7 @@ import { mountHoverCards, mountPalette, mountSelectionRelease } from './review/o
 import { mountToasts } from './kernel/toasts';
 import { mountTooltips, tip } from './kernel/tooltip';
 import { codeAt, mountWalkthrough, renderWalkthroughPreview } from './slides/player';
+import { assistantPrereqControls } from './slides/prerequisites';
 import { renderPreview, registerPreviewExtensions } from './review/previews';
 import { provideFocusCode } from './review/focus';
 import { openInNewPanel } from './review/code';
@@ -234,6 +235,7 @@ export async function boot(root: HTMLElement | null = document.querySelector('rr
       onSlide: (chapter, step) => app.state.threads.flatMap((t) => t.status === 'open' && t.anchor.kind === 'tour' && t.anchor.chapter === chapter && t.anchor.step === step ? [t.id] : []),
       open: (id) => app.bus.emit('open-thread', { id }),
     },
+    prerequisites: assistantPrereqControls(app),
   });
   ui.mountSurface(app, dockHost, { lastLayout });
   watchShell(app);

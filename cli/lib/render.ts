@@ -32,7 +32,7 @@ export async function pngSize(blob: Blob) {
 }
 export const vpName = (v: Viewport) => `${v.width}x${v.height}`;
 export function parseViewports(s: string): Viewport[] {
-  return s.split(',').map((v) => {
+  return [...new Set(s.split(',').map((v) => v.trim()))].map((v) => {
     const m = /^(\d{3,4})x(\d{3,4})$/.exec(v.trim());
     if (!m) fail(`--viewport: "${v}" is not WIDTHxHEIGHT (like 1280x800)`, 2);
     return { width: +m[1], height: +m[2] };

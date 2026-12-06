@@ -14,7 +14,7 @@ export const TURN_HEADER = 'x-reviewroom-turn';
 export const AskContext = z.object({
   text: z.string().max(MAX_EXCERPT),
   messageId: z.string().max(200),
-  ref: z.string().max(1000).refine((r) => ['code', 'doc'].includes(parseRef(r)?.type ?? ''), 'not a code or walkthrough link'),
+  ref: z.string().max(1000).refine((r) => ['code', 'doc', 'tour'].includes(parseRef(r)?.type ?? ''), 'not a code, report or walkthrough link'),
   label: z.string().max(300),
 });
 export type AskContext = z.infer<typeof AskContext>;
@@ -23,8 +23,9 @@ export type AskContext = z.infer<typeof AskContext>;
 export const AskMetadata = z.looseObject({ custom: z.looseObject({ quote: AskContext.optional() }).optional() }).optional();
 
 /** Pin the displayed revision when attaching code, even if the reader switches ranges before sending. */
-export function askRef(anchor: Extract<Anchor, { kind: 'code' | 'doc' }>, range: { key: string; base: string; head: string }) {
+export function askRef(anchor: Extract<Anchor, { kind: 'code' | 'doc' | 'tour' }>, range: { key: string; base: string; head: string }) {
   if (anchor.kind === 'doc') return formatRef({ type: 'doc', id: anchor.target, path: anchor.path });
+  if (anchor.kind === 'tour') return formatRef({ type: 'tour', chapter: anchor.chapter, step: anchor.step });
   const rev = range[anchor.rev];
   return formatRef({ type: 'code', path: anchor.path, rev, start: anchor.start, end: anchor.end });
 }

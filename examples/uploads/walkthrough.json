@@ -11,7 +11,11 @@
         {
           "id": "s1",
           "text": "<p>The service stores authenticated uploads immediately. <a href=\"rr:code/internal/upload/handler.go\">The handler</a> is the centre of this diff: it will join account identity, the bucket and the HTTP response.</p>",
-          "ref": "rr:code/internal/upload/handler.go@base#L10-19"
+          "ref": "rr:code/internal/upload/handler.go@base#L10-19",
+          "prerequisites": [
+            "How does authentication middleware attach an Account to the request context?",
+            "What contract does the upload.Store interface define between handler and storage?"
+          ]
         },
         {
           "id": "s2",
@@ -27,7 +31,16 @@
         {
           "id": "s1",
           "text": "<p><a href=\"rr:sym/Take\">Take</a> refills the account’s bucket before it spends: the tokens grow with the seconds since the last call, times the plan’s rate, and stop at the plan’s burst.</p><p>A new account starts full; after its first burst, uploads pass at the plan’s steady rate: one a second on Free, five on Pro.</p><p>When less than one token is left, Take refuses and returns the wait until the next token. The handler turns that into a Retry-After header in whole seconds.</p><p>A plan without a rate is never limited: <code>UploadsPerSec &lt;= 0</code> returns true before any bucket is made.</p><p>Worth checking: rates below one a second, and what a clock that moves backwards does to <code>elapsed</code>.</p>",
-          "ref": "rr:code/internal/limit/bucket.go#L37-51"
+          "ref": "rr:code/internal/limit/bucket.go#L37-51",
+          "prerequisites": [
+            "Where is the in-memory limiter instantiated and shared across incoming requests?"
+          ],
+          "covered": [
+            {
+              "label": "Account identity & plans",
+              "ref": "rr:tour/why/s2"
+            }
+          ]
         },
         {
           "id": "s2",
@@ -44,7 +57,20 @@
         {
           "id": "s1",
           "text": "<p>The handler asks Take before storing a body. A rejected request receives 429 and a Retry-After value rounded up to whole seconds.</p>",
-          "ref": "rr:code/internal/upload/handler.go#L19-25"
+          "ref": "rr:code/internal/upload/handler.go#L19-25",
+          "prerequisites": [
+            "What rate-limit response contract do upload clients expect from this service?"
+          ],
+          "covered": [
+            {
+              "label": "Token bucket refill & wait math",
+              "ref": "rr:tour/bucket/s1"
+            },
+            {
+              "label": "Plan rates & burst config",
+              "ref": "rr:tour/bucket/s2"
+            }
+          ]
         },
         {
           "id": "s2",
@@ -52,6 +78,16 @@
           "ref": [
             "rr:code/internal/upload/handler.go#L22",
             "rr:code/client/upload.go#L17-23"
+          ],
+          "covered": [
+            {
+              "label": "Handler 429 & Retry-After",
+              "ref": "rr:tour/enforce/s1"
+            },
+            {
+              "label": "Retry finding in report",
+              "ref": "rr:doc/finding-retry"
+            }
           ]
         },
         {
@@ -127,7 +163,21 @@
         {
           "id": "s1",
           "text": "<p><a href=\"rr:doc/finding-team\">High: Team uploads bypass the limit.</a></p>",
-          "ref": "rr:code/config/limits.json#L4"
+          "ref": "rr:code/config/limits.json#L4",
+          "covered": [
+            {
+              "label": "Non-positive rate bypass in Take",
+              "ref": "rr:tour/bucket/s1"
+            },
+            {
+              "label": "Plan config for Free, Pro & Team",
+              "ref": "rr:tour/bucket/s2"
+            },
+            {
+              "label": "Full finding in report",
+              "ref": "rr:doc/finding-team"
+            }
+          ]
         },
         {
           "id": "s2",

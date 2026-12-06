@@ -34,6 +34,9 @@ export const diagramLabels = (html: string): string[] =>
 const MAX_STEPS = 6; // per chapter
 const MAX_TOTAL = 25;
 const MAX_WORDS = 120; // a step's text; past this it rarely fits next to the code (an estimate: `lint` measures)
+const MAX_PREREQ_CHARS = 95; // concise single-line question in the quiet footer
+const MAX_COVERED_LABEL = 60; // concise concept label in the quiet footer
+const PREREQ_QUESTION = /^(How|When|Where|What)\b/;
 // highlighted lines that fit per ref at 1280x800, by how many refs the step stacks (an estimate: `lint` measures)
 const MAX_LINES = { 1: 25, 2: 10 } as const;
 const SMALL = 10; // changed lines below which an unshown file is only mentioned
@@ -77,6 +80,25 @@ export function lintTour(w: Walkthrough, changed: ChangedFile[], symPath: (name:
         const gone = s.focus.filter((l) => !labels.includes(nodeLabel(l)));
         if (gone.length) out.push({ check: 'unknown-focus', level: 'warn', where, message: `focus names no diagram node: ${gone.join(', ')}`, fix: 'Use a Mermaid node label from the chapter lead or this slide, exactly as written.' });
       }
+      if (s.prerequisites?.length) {
+        for (const raw of s.prerequisites) {
+          const q = raw.trim();
+          if (!PREREQ_QUESTION.test(q) || !q.endsWith('?'))
+            out.push({ check: 'prerequisite-phrasing', level: 'warn', where, message: `prerequisite is not framed as a How/When/Where/What question: "${q}"`, fix: 'Phrase each prerequisite as a concise question starting with How, When, Where, or What and ending with "?".' });
+          if (q.length > MAX_PREREQ_CHARS)
+            out.push({ check: 'prerequisite-length', level: 'warn', where, message: `prerequisite is ${q.length} characters ("${q.slice(0, 40)}...")`, fix: `Keep each prerequisite to one concise line (at most ${MAX_PREREQ_CHARS} characters).` });
+        }
+      }
+      if (s.covered?.length) {
+        for (const item of s.covered) {
+          const label = item.label.trim();
+          if (label.length > MAX_COVERED_LABEL)
+            out.push({ check: 'covered-label', level: 'warn', where, message: `covered label is ${label.length} characters ("${label.slice(0, 35)}...")`, fix: `Keep each covered label concise (at most ${MAX_COVERED_LABEL} characters).` });
+          const r = parseRef(item.ref);
+          if (r?.type === 'tour' && r.chapter === c.id && r.step === s.id)
+            out.push({ check: 'covered-self', level: 'warn', where, message: `covered ref "${item.ref}" points to this slide itself`, fix: 'Point covered links at another slide or a report section.' });
+        }
+      }
       if (!estimates) return;
       const words = plain(s.text).split(' ').filter(Boolean).length;
       if (words > MAX_WORDS) out.push({ check: 'long-text', level: 'warn', where, message: `${words} words; likely needs scrolling`, fix: `Split the slide, or move the detail to the report (${REPORT_FILE}) and link it. \`reviewroom slide-lint\` measures it.` });
@@ -94,11 +116,17 @@ export function lintTour(w: Walkthrough, changed: ChangedFile[], symPath: (name:
 }
 
 const MIN_VISIBLE = 8; // code lines a stacked chunk should show at once
+// sparse prose-only slides (warn): one of a pair is past SPARSE_ONE empty and the two together past SPARSE_PAIR
+const SPARSE_ONE = 0.6;
+const SPARSE_PAIR = 0.5;
 const LEAD_SHARE = 0.4; // of the narration's height, past which the lead is named as the cause of an overflow
 
-/** One step measured at one viewport (`slide-lint`). */
-export const Measured = z.object({ viewport: z.string(), chapter: z.string(), step: z.string(), audit: StepAudit, errors: z.array(z.string()), ownRef: z.boolean().optional() });
+/** One step measured at one viewport (`slide-lint`). `solo`: prose only, the code pane empty and the narration full
+ *  width (`target()` is `empty`). */
+export const Measured = z.object({ viewport: z.string(), chapter: z.string(), step: z.string(), audit: StepAudit, errors: z.array(z.string()), ownRef: z.boolean().optional(), solo: z.boolean().optional() });
 export type Measured = z.infer<typeof Measured>;
+
+const overflowOf = (a: StepAudit) => a.left.content - (a.left.context ?? 0) - a.left.visible;
 
 /** The rendered checks: what each step looks like on screen. The same problem at several viewports is one finding. */
 export function judge(ms: Measured[]): Finding[] {
@@ -111,7 +139,7 @@ export function judge(ms: Measured[]): Finding[] {
   };
   for (const { viewport, chapter, step, audit: a, errors, ownRef = true } of ms) {
     const where = `${chapter}/${step}`;
-    const over = a.left.content - a.left.visible;
+    const over = overflowOf(a);
     if (over > 2) {
       const lead = a.left.lead / a.left.visible > LEAD_SHARE ? ` The chapter lead takes ${Math.round((a.left.lead / a.left.visible) * 100)}% of it: shorten the lead, or fold its diagram into the slides that need it.` : '';
       add({ check: 'overflow', level: 'warn', where, message: 'the narration needs scrolling', fix: `Shorten or split the slide; move detail to the walkthrough (${REPORT_FILE}) and link it.${lead}` }, viewport, `${over}px more than the ${a.left.visible}px it has`);
@@ -135,6 +163,18 @@ export function judge(ms: Measured[]): Finding[] {
     for (const e of errors) add({ check: 'page-error', level: 'warn', where, message: e.slice(0, 200), fix: 'An error on the page while this slide showed: check its HTML.' }, viewport, 'console');
     if (!a.settled) add({ check: 'unsettled', level: 'warn', where, message: 'the page was still changing when measured', fix: 'The numbers for this slide may be off; measure it again.' }, viewport, 'timed out');
   }
+  // Adjacent prose-only slides of one chapter, pair by pair: one mostly empty and the two together over half empty
+  // would fit in the room one slide gives its prose. Measurements come in walkthrough order per viewport; a lone sparse
+  // slide is fine.
+  const empty = (m: Measured) => Math.max(0, 1 - m.audit.left.used / (m.audit.left.room || 1));
+  ms.forEach((b, i) => {
+    const a = ms[i - 1];
+    if (!a?.solo || !b.solo || a.viewport !== b.viewport || a.chapter !== b.chapter || !a.audit.settled || !b.audit.settled) return;
+    const together = 1 - (a.audit.left.used + b.audit.left.used) / (a.audit.left.room + b.audit.left.room || 1);
+    if (Math.max(empty(a), empty(b)) <= SPARSE_ONE || together <= SPARSE_PAIR) return;
+    const pct = (x: number) => `${Math.round(x * 100)}%`;
+    add({ check: 'sparse', level: 'warn', where: `${a.chapter}/${a.step}`, message: `this slide and ${b.chapter}/${b.step} are mostly empty`, fix: 'Consider merging them into one slide.' }, a.viewport, `${pct(empty(a))} and ${pct(empty(b))} empty`);
+  });
   return [...found.values()].map(({ at, ...f }) => ({ ...f, message: `${f.message} (${at.join('; ')})` }));
 }
 

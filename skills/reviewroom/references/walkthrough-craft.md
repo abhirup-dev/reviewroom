@@ -9,12 +9,18 @@ comprehension: the reader should come out knowing what changed, what it touches 
 to hold it in their head while they review. Keep the story factual. The final **Risks** chapter
 summarises the main risks; the findings and their evidence belong in the report.
 
+**The walkthrough stands alone.** Assume the reviewer has read nothing: not the PR description, not
+the issue, not the report. No forward references to things only the description or report explain;
+link the report for depth, never require it.
+
 **Shape.** Introduce, develop, turn, reconcile (kishōtenketsu: contrast, not conflict). Chapters in
 this order; how many slides each gets is your call, scaled to the diff. A config change needs a
 sentence of context; a new subsystem needs a chapter.
 
-1. **Context.** Bring the reader onto your page before any diff code: what exists today, what the
-   PR is for, the threads it will follow and where they meet. Name the critical file here, in one
+1. **Context.** Bring the reader onto your page before any diff code. Cover what the PR description
+   would: the problem or motivation, what exists today, what changes at a high level, the terms the
+   rest uses (defined once, in the reviewer's words, attributed where they come from the
+   description), the threads it will follow and where they meet. Name the critical file here, in one
    sentence. The pane shows only code: code as it was (`@base`), or nothing; a flow of the
    surrounding system goes in the lead.
 2. **Threads.** One chapter per independent change (usually two to four), in the order data or
@@ -31,12 +37,14 @@ sentence of context; a new subsystem needs a chapter.
    Keep the explanation, evidence and suggested direction in that finding. If there are no findings,
    say no material risks were found; do not invent one to fill the chapter.
 
-**Evidence.** The diff and the PR description are the only evidence. Numbers, screenshots and
-rationale from the description may be used, attributed on the slide ("the description reports 3×
-fewer writes"). What you learned anywhere else (review threads, commits, linked PRs, an earlier run of
-your own) is never assumed known. It can be background in the context chapter, in your own words,
-attributed and linked; it is never evidence for a claim about this PR. Otherwise leave it out. Never
-"as we saw", "the earlier version", "the fix", "a future integration".
+**Evidence.** The diff and the PR description are the only evidence. Never assume the reviewer read
+the PR description: numbers, screenshots, rationale and domain terms from it may be used, explained
+in your own words and attributed on the slide ("the description reports 3× fewer writes"). What you
+learned anywhere else (review threads, commits, linked PRs, an earlier run of your own) is never
+assumed known. It can be background in the context chapter, in your own words, attributed and
+linked; it is never evidence for a claim about this PR. Otherwise leave it out. Never "as
+described", "as mentioned in the PR", "as we saw", "the earlier version", "the fix", "a future
+integration".
 
 **Every slide about code.** First sentence the claim, second the evidence on screen, an optional
 third the "therefore" or "but" into the next slide. Every noun is on screen now or was set up by an earlier
@@ -45,10 +53,55 @@ question waits: "<a href="rr:tour/convergence/s1">chapter 3</a> shows why this c
 as subject, verbs that move data or control (reads, writes, calls, guards, drops), not "updates",
 "refactors", "improves". Introduce a file by its role, then its name, once.
 
+**Worked examples.** When a core part of the diff reshapes data, changes a validation, routing or
+decision rule, or alters behavior or call flow (for example RPC coalescing, caching, concurrency or
+request/response flow), show a concrete input → output or before/after instead of only describing
+the mechanics. Place a small, visual example **early** — in Context or the first story chapter —
+leading with a before/after diagram or compact input → output without forcing dense test code into
+the code pane upfront (link the test optionally, or show it later when verifying); add an example
+slide right after a later claim when a separate rule or flow needs proof. Link to `rr:doc/examples`
+for the full cases, and follow the form, shared-input continuity and evidence rules in
+`report-craft.md` ("Worked examples").
+
+**Prerequisites and covered concepts.** Never stuff "Prerequisite:" or "Covered:" callouts into
+`step.text` HTML — use each step's first-class context fields instead:
+
+- `prerequisites`: at most 2 concise single-line questions starting with **How**, **When**,
+  **Where**, or **What** (ending with `?`, keep under 95 chars). Rendered under **Clarify** with an
+  **Ask** menu (**Explain in the report** and **Add to the walkthrough**) when the built-in
+  assistant is active.
+  - **When to include:** Actively check each chapter for slides that rely on **structural, off-diff
+    codebase context** — architecture and request/data flow, API or interface contracts, wire/storage
+    schemas and config ownership, module layering, or external dependencies/downstream readers.
+    Ask: *would an engineer who knows the language but is new to this codebase need this explained to
+    see how this slide fits into the system?* Most slides need 0, but a non-trivial walkthrough
+    typically has a handful of slides with genuine off-diff assumptions — surface them here instead
+    of leaving the reader guessing or burning a slide on untouched files.
+  - **Exclude:** Language or standard-library mechanics, textbook concepts, micro-implementation
+    details (timeouts, TTLs, buffer sizes, lock choices), edge cases (put real risks in **Risks** /
+    the report), or anything already visible in the diff on screen.
+  - **Good:** `"How does authentication middleware attach caller identity to requests?"`,
+    `"What contract does the storage interface expect from request handlers?"`,
+    `"How do downstream consumers decode the event envelope schema?"`
+  - **Bad:** `"What happens to a bytes.Reader across retries if not reset?"`,
+    `"What goes wrong when defer f.Close() ignores an error?"`,
+    `"What retry timeout or cache TTL does the worker use?"`
+- `covered`: at most 3 `{ "label": "…", "ref": "rr:tour/<chapter>/<step>" | "rr:doc/<id>" }`
+  links (keep labels under 60 chars) pointing to concepts this slide builds on that are explained
+  elsewhere in the walkthrough or in the report. Use it on later chapters (especially convergence
+  and **Risks**) when a slide depends on another slide's contract or mechanism. Rendered under
+  **Also in the walkthrough** as clickable jump links with a `← Return` crumb.
+
 **Dependency files never get a slide.** `go.mod`, `go.sum`, `package.json`, lockfiles, `requirements.txt`,
 `pyproject.toml`, `Cargo.toml`, `pom.xml` and their kin are not part of the story: don't point a `ref` at
 them or give them a chapter. A thread that needs a new library says so in a sentence on the slide that
 uses it. The one exception is a PR that is only a dependency change.
+
+**Auto-generated files stay out of the walkthrough.** Codegen and compiler outputs (protobuf stubs,
+generated schemas, clients, types, snapshots, compiled artifacts and the like) are not part of the
+story when the PR is about consumer logic: don't give them a slide — point at the hand-written
+source instead. This exclusion does not apply when the PR is about the generation process itself
+(changes to a generator, template or generator config where the generated diff is the evidence).
 
 **Pictures.** A slide is a picture with a caption, and the picture is often not code. The context
 chapter's lead is a diagram of the surrounding system with the threads marked; the convergence
@@ -85,6 +138,7 @@ findings, evidence, flagged questions and later answers. They need not share sec
   "Answer each thread" in `review-rounds.md`). Regenerate it when the reviewed code moves.
 - Each slide fits the screen ([Validation and audit](validation-and-audit.md) measures it). Split a slide
   rather than squeeze it.
+- Slides are full but not overflowing. Use one diagram per idea rather than several that show the same thing.
 
 If the PR ships a walkthrough pulled by `reviewroom pr`, use it as is. Do not replace it to
 match this shape. Write the report for the reviewer alongside it.

@@ -10,6 +10,7 @@ import { pendingArtifact } from '../../src/kernel/state/progress.shared.ts';
 import { report } from '../lib/links.ts';
 import { readWalkthrough } from '../lib/state.ts';
 import { findingReport, judge, type Finding } from '../lib/slide-lint.ts';
+import { target } from '../../src/slides/model.shared.ts';
 import { parseViewports, pngSize, vpName, withPage, withServer } from '../lib/render.ts';
 import { auditJobs, auditSlides } from '../lib/slide-render.ts';
 import { runCheck, schemaReport } from './check.ts';
@@ -27,8 +28,10 @@ export async function cmdSlideLint(repo: string | null, dir: string, o: SlideOpt
   const partial = selection.scope.kind !== 'all';
   const viewports = parseViewports(o.viewport ?? '1280x800,1440x900');
   const slides = selection.slides.map((at) => {
-    const st = tour.chapters.find((ch) => ch.id === at.chapter)!.steps.find((s) => s.id === at.step)!;
-    return { ...at, ownRef: partial || st.ref !== undefined };
+    const chapter = tour.chapters.findIndex((ch) => ch.id === at.chapter);
+    const step = tour.chapters[chapter].steps.findIndex((s) => s.id === at.step);
+    const solo = target({ doc: tour, chapter, step }).kind === 'empty'; // prose only, full width
+    return { ...at, ownRef: partial || tour.chapters[chapter].steps[step].ref !== undefined, solo };
   });
   const rendered = await withServer(repo, dir, (url) => auditSlides(url, { viewports, slides, jobs, native: o.native }));
   const { engine, boot, measurements: ms } = rendered;

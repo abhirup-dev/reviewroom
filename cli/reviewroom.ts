@@ -213,7 +213,7 @@ cli
 
 // What an agent needs beyond the flags, shown under the command's --help.
 const notes: Record<string, string> = {
-  'slide-lint': `  Read-only: schema, links, focus, overflow, code visibility, sanitization.
+  'slide-lint': `  Read-only: schema, links, focus, overflow, sparse prose-only slides, code visibility, sanitization.
   Warnings exit 1; findings identify slides and fixes.
   Selectors use IDs; --slide also accepts rr:tour/<chapter>/<step>.
   Partial checks retain leads and inherited targets.
