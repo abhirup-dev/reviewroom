@@ -6,7 +6,7 @@ import { plural } from '../../kernel/dom';
 import type { Actions } from '../app';
 import type { State } from '../store';
 import { rowsTable } from '../table';
-import { sameName, type RepoInfo, type RepoShow } from '../tracker.shared';
+import { sameName, type CloneState, type RepoInfo, type RepoShow } from '../tracker.shared';
 import { ago, banner, inlineStatus, segmented } from './bits';
 import { findInput, listTable, type ListColumn } from './list';
 
@@ -17,7 +17,7 @@ const SHOWS: { value: RepoShow; label: string; title: string }[] = [
 ];
 
 /** A repository: what GitHub said of it (null for a tracked one it didn't list), and its rule when tracked. */
-type Row = { repo: string; info: RepoInfo | null; show: RepoShow | null };
+type Row = { repo: string; info: RepoInfo | null; show: RepoShow | null; clone?: CloneState };
 type Ctx = { s: State; a: Actions };
 
 function trackCell({ repo, show }: Row, { a }: Ctx) {
@@ -28,8 +28,7 @@ function trackCell({ repo, show }: Row, { a }: Ctx) {
 }
 
 /** A tracked repository's clone: its state, and Clone, Retry or Reclone when it isn't ready. */
-function cloneCell({ repo, show }: Row, { s, a }: Ctx) {
-  const c = show ? s.tracker!.clones[repo] : undefined;
+function cloneCell({ repo, clone: c }: Row, { a }: Ctx) {
   if (!c) return nothing;
   const button = (label: string, action: 'clone' | 'reclone', title: string) =>
     html`<button class="rr-btn rr-btn--small" type="button" title=${title} @click=${() => void a.cloneAction(repo, action)}>${label}</button>`;
@@ -49,7 +48,7 @@ const COLUMNS: ListColumn<Row, Ctx>[] = [
       ${r.info?.private ? html`<span class="rr-pill">private</span>` : nothing}` },
   { id: 'prs', label: 'Open PRs', cls: 'c-size', first: 'desc', value: (r) => r.info?.openPrs ?? null, cell: (r) => r.info?.openPrs ?? html`<span class="rr-hb-dim">–</span>` },
   { id: 'pushed', label: 'Pushed', cls: 'c-updated', first: 'desc', value: (r) => (r.info?.pushedAt ? Date.parse(r.info.pushedAt) : null), cell: (r) => html`<span class="rr-hb-dim">${r.info?.pushedAt ? ago(r.info.pushedAt) : '–'}</span>` },
-  { id: 'clone', label: 'Local clone', cls: 'c-clone', tip: 'Each tracked repository has a full clone on this machine: every review of its pull requests reads the code there', value: (r) => (r.show ? 0 : 1), cell: cloneCell },
+  { id: 'clone', label: 'Local clone', cls: 'c-clone', tip: 'Each tracked repository has a full clone on this machine: every review of its pull requests reads the code there', value: (r) => r.clone?.state ?? null, cell: cloneCell },
   { id: 'track', label: 'Tracking', cls: 'c-rr', tip: 'Track it to list its open pull requests in Open PRs, by a rule: all of them, only those asking you or your teams, or only yours', value: (r) => (r.show ? 0 : 1), cell: trackCell },
 ];
 const table = rowsTable(COLUMNS, (r) => r.repo.toLowerCase());
@@ -60,10 +59,12 @@ export function track(s: State, a: Actions) {
   const v = s.repos;
   const listed = s.repoList?.repos ?? [];
   // the fetched ones (most recently pushed first), then tracked ones GitHub didn't list
+  // a tracked one's clone, whatever case tracker.json spells it in
+  const clone = (repo: string) => Object.entries(t.clones).find(([k]) => sameName(k, repo))?.[1];
   const all: Row[] = [
     ...listed.map((info) => ({ repo: info.repo, info, show: t.config.repos.find((r) => sameName(r.repo, info.repo))?.show ?? null })),
     ...t.config.repos.filter((r) => !listed.some((i) => sameName(i.repo, r.repo))).map((r) => ({ repo: r.repo, info: null, show: r.show })),
-  ];
+  ].map((r) => ({ ...r, clone: r.show ? clone(r.repo) : undefined }));
   const rows = table.rows(all, v.sort, v.query);
   const done = s.repoForm.done;
   const n = done ? listed.find((i) => sameName(i.repo, done))?.openPrs : undefined;

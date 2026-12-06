@@ -8,7 +8,9 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import type { CloneState } from '../../src/hub/tracker.shared.ts';
 import { git, remoteName } from './git.ts';
-import { homeDir, readSettings, saveSetting } from './paths.ts';
+import { homeDir, readSettings, reviewsDir, saveSetting } from './paths.ts';
+import { parseReviewRepository } from './review-id.ts';
+import { ReviewroomError } from '../../src/kernel/state/ops.shared.ts';
 
 const run = promisify(execFile);
 // Git LFS files are never downloaded: a review reads their pointers (a big repository's LFS can be gigabytes)
@@ -35,18 +37,19 @@ export function reposDir() {
   return typeof v === 'string' && v.trim() ? expandDir(v.trim()) : defaultDir();
 }
 
-/** `<reposDir>/<owner>/<repo>`, lowercased (GitHub names ignore case, as macOS does: one clone, one queue key). */
-export function clonePath(owner: string, repo: string) {
-  const root = reposDir();
-  const dest = path.resolve(root, owner.toLowerCase(), repo.toLowerCase());
-  if (!dest.startsWith(root + path.sep) || owner.startsWith('.') || repo.startsWith('.')) throw new Error(`not a repository path: ${owner}/${repo}`);
-  return dest;
+/** `owner/repo` lowercased; a 400 when GitHub wouldn't allow the name. */
+function named(name: string): [string, string] {
+  const r = parseReviewRepository(name);
+  if (!r) throw new ReviewroomError(`not a GitHub repository name: ${name}`, 400);
+  return [r.owner, r.repo];
 }
+/** `<reposDir>/<owner>/<repo>`, lowercased (GitHub names ignore case, as macOS does: one clone, one queue key). */
+export const clonePath = (owner: string, repo: string) => path.join(reposDir(), ...named(`${owner}/${repo}`));
 
 /** Why `dir` (an absolute reposDir chosen in the hub) can't hold clones, or null. The default is never refused. */
 function reposDirProblem(dir: string) {
   if (dir === defaultDir()) return null;
-  const reviews = path.resolve(homeDir(), 'reviews');
+  const reviews = path.resolve(reviewsDir());
   if (dir === reviews || dir.startsWith(reviews + path.sep)) return 'That is inside the reviews folder.';
   let probe = dir;
   while (!fs.existsSync(probe)) probe = path.dirname(probe);
@@ -111,9 +114,11 @@ export const cloneFix = (s: CloneState, repo: string, how: { clone: string; recl
 /** Folders reviewroom may delete: ones it marked when it cloned them, and anything under the default root (older clones). */
 const ours = (dest: string) => dest.startsWith(defaultDir() + path.sep)
   || git(['config', '--file', path.join(dest, '.git', 'config'), '--get', 'reviewroom.clone'], dest, { soft: true })?.trim() === 'true';
+/** Why the folder may not be deleted or replaced, or null. */
+const notOurs = (dest: string) => (fs.existsSync(dest) && !ours(dest) ? `${dest} is not a clone reviewroom made, so it was left alone: move or delete it yourself.` : null);
 function remove(dest: string) {
-  if (!fs.existsSync(dest)) return;
-  if (!ours(dest)) throw new Error(`${dest} is not a clone reviewroom made, so it was left alone: move or delete it yourself.`);
+  const no = notOurs(dest);
+  if (no) throw new Error(no);
   fs.rmSync(dest, { recursive: true, force: true });
 }
 
@@ -212,8 +217,9 @@ async function cloneSize(owner: string, repo: string) {
 }
 
 /** The same, by `owner/name` (the tracker's names; cli/hub/tracker). */
-const split = (name: string) => name.split('/', 2) as [string, string];
+const split = named;
 export const clonesByName = {
+  notOurs: (name: string) => notOurs(clonePath(...split(name))),
   state: (name: string) => cloneState(...split(name)),
   ensure: (host: string, name: string) => ensureClone(host, ...split(name)),
   fetch: (name: string) => fetchClone(...split(name)),

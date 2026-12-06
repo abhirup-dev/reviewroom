@@ -182,9 +182,10 @@ export function startApp(root: HTMLElement) {
       const drop = () => writeConfig((c) => ({ repos: c.repos.filter((r) => !sameName(r.repo, repo)) }));
       const { bytes } = await api.cloneSize(repo).catch(() => ({ bytes: null }));
       if (bytes === null) return void (await run(drop));
+      // the clone first: a refused delete (a review of it runs) leaves the repository tracked
       confirmUntrack(repo, bytes, (del) => void run(async () => {
-        await drop();
         if (del) await api.cloneAction(repo, 'delete');
+        await drop();
       }));
     },
     cloneAction: (repo, action) => run(() => api.cloneAction(repo, action)),

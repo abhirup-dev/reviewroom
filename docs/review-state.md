@@ -70,7 +70,7 @@ only the review's own URL, never through the hub (ADR 0001).
   wherever `reposDir` points (`~` expanded; the hub's Identity & teams page edits it, refusing a folder inside a git
   checkout or `reviews/`). Every PR review reads its code in its repository's full clone, never the reviewer's
   checkout: `reviewroom pr` clones on first use, the hub when a repo is tracked (and, on its first fetch, any tracked
-  repo without one), one clone at a time; each tracker fetch and each Add fetches. A clone is marked
+  repo without one), one clone at a time; each tracker fetch fetches the ready clones, and `pr` (so each Add) fetches the PR's head and base. A clone is marked
   (`git config reviewroom.clone true`); Reclone and Delete remove only marked folders or ones under the default root.
   Git LFS files are never downloaded (`GIT_LFS_SKIP_SMUDGE`, and the clone's LFS filter set to `--skip`): reviews see
   their pointers.

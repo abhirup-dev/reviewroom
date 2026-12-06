@@ -12,6 +12,7 @@ import { jobRunning, type CloneState, type InboxRow, type Identity, type PrDetai
 import type { SessionInfo } from '../../../src/hub/model.shared.ts';
 import type { GenerateResult } from '../reviews.ts';
 import type { Clones } from '../../lib/repos.ts';
+import { formatReviewRepository, parseReviewId } from '../../lib/review-id.ts';
 import { ReviewroomError } from '../../../src/kernel/state/ops.shared.ts';
 import { readProgress } from '../../lib/progress.ts';
 import { trackerFile } from '../../lib/paths.ts';
@@ -199,7 +200,7 @@ export class Tracker {
       configPath: this.deps.configFile ?? trackerFile(),
       configVersion,
       clones: Object.fromEntries(config.repos.map((r) => [r.repo, this.clone(r.repo)])),
-      reposDir: this.deps.clones.dir(),
+      reposDir: safe(() => this.deps.clones.dir()) ?? '', // a broken config.json: each clone's state says so
     };
   }
 
@@ -243,16 +244,21 @@ export class Tracker {
   }
 
   /** Track repos' Clone (missing or failed), Reclone (broken) and Delete of a repository's clone. Clones run in the
-   *  background (the snapshot shows them); a delete is refused while a review of the repository runs. */
+   *  background (the snapshot shows them); Reclone and Delete are refused while a review of the repository runs, or
+   *  for a folder reviewroom didn't make. */
   async cloneAction(repo: string, action: 'clone' | 'reclone' | 'delete'): Promise<Done> {
     const c = this.deps.clones;
-    if (action !== 'delete') {
-      void (action === 'clone' ? c.ensure(this.host(), repo) : c.reclone(this.host(), repo)).catch(() => {});
+    if (action === 'clone') {
+      void c.ensure(this.host(), repo).catch(() => {});
       return { ok: true };
     }
     const running = (await this.deps.sessions()).find((s) => s.tool === 'reviewroom' && !s.stopped && s.reviewId?.toLowerCase().startsWith(`${repo.toLowerCase()}#`));
-    if (running) return { ok: false, error: `A review of ${repo} is running (${running.reviewId}): close it, then delete the clone.` };
-    return c.remove(repo).then(() => ({ ok: true }) as const, (e: Error) => ({ ok: false, error: e.message }) as const);
+    if (running) return { ok: false, error: `A review of ${repo} is running (${running.reviewId}): close it first.` };
+    const no = c.notOurs(repo);
+    if (no) return { ok: false, error: no };
+    if (action === 'delete') return c.remove(repo).then(() => ({ ok: true }) as const, (e: Error) => ({ ok: false, error: e.message }) as const);
+    void c.reclone(this.host(), repo).catch(() => {});
+    return { ok: true };
   }
 
   /** The clone's size on disk, for Untrack's question. */
@@ -279,7 +285,7 @@ export class Tracker {
 
   private async runJob(job: ReviewJob) {
     const fail = (error: string) => Object.assign(job, { step: 'failed', error });
-    const repo = new URL(job.url).pathname.split('/').slice(1, 3).join('/');
+    const repo = formatReviewRepository(parseReviewId(job.url));
     if (this.clone(repo).state === 'cloning') {
       job.cloning = true; // Add would wait for it too: say so
       await this.deps.clones.ensure(this.host(), repo).catch(() => {}); // a failure is Add's to report

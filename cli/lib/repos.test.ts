@@ -37,7 +37,13 @@ test('reposDir: <home>/repos unless config.json names one (~ and relative paths 
   expect(reposDir()).toBe(path.join(home, 'elsewhere'));
   saveSetting('reposDir', '/abs/clones');
   expect(clonePath('ACME', 'Demo')).toBe('/abs/clones/acme/demo'); // one clone, and one queue key, whatever the case
-  for (const [o, r] of [['..', 'x'], ['acme', '..'], ['acme', '../../etc'], ['', ''], ['.tmp', 'x']]) expect(() => clonePath(o, r)).toThrow();
+  expect(clonePath('acme', '.github')).toBe('/abs/clones/acme/.github');
+  for (const [o, r] of [['..', 'x'], ['acme', '..'], ['acme', '../../etc'], ['acme', 'a/b'], ['', ''], ['.tmp', 'x']]) expect(() => clonePath(o, r)).toThrow('not a GitHub repository name');
+  // a broken config.json is reported, never overwritten
+  fs.writeFileSync(path.join(home, 'config.json'), '{"reposDir": ');
+  expect(() => reposDir()).toThrow('config.json is not valid JSON');
+  expect(() => saveSetting('reposDir', '/x')).toThrow('config.json');
+  expect(fs.readFileSync(path.join(home, 'config.json'), 'utf8')).toBe('{"reposDir": ');
 });
 
 test('parseProgress: the last percentage git printed, across \\r updates', () => {

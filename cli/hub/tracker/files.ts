@@ -7,10 +7,11 @@ import { errorText } from '../../../src/kernel/errors.shared.ts';
 import { REPO_SHOWS, type TrackerConfig as Config } from '../../../src/hub/tracker.shared.ts';
 import { trackerFile } from '../../lib/paths.ts';
 import { json, jsonFile } from '../../lib/review-store.ts';
+import { parseReviewRepository } from '../../lib/review-id.ts';
 
 export const RepoShow = z.enum(REPO_SHOWS);
 /** `owner/name`, as GitHub spells it; `org/team-slug`, the form `team-review-requested:` takes. */
-export const Pair = z.string().regex(/^[\w.-]+\/[\w.-]+$/);
+export const Pair = z.string().refine((s) => parseReviewRepository(s) !== null, 'expected owner/name as GitHub allows it');
 
 // hand-edited: a field of the wrong type falls back to its default; unknown keys survive a rewrite
 export const TrackerConfig = z.looseObject({

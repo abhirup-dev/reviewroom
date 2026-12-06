@@ -1,8 +1,9 @@
 // Where reviewroom's own files live: the package (templates, built client) and the per-user home.
-import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { z } from 'zod';
+import { json, jsonFile } from './review-store.ts';
 
 export const PKG = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const DIST = path.join(PKG, 'dist');
@@ -14,19 +15,13 @@ export const hubFile = () => path.join(homeDir(), 'hub.json');
 export const hubLog = () => path.join(homeDir(), 'hub.log');
 /** The reviewer's settings for this machine: publicOrigin (ADR 0001), assistant defaults, reviewAgentPromptFile, reposDir. */
 export const settingsFile = () => path.join(homeDir(), 'config.json');
-/** config.json as written ({} when there is none or it doesn't parse). */
-export const readSettings = (): Record<string, unknown> => {
-  try {
-    return JSON.parse(fs.readFileSync(settingsFile(), 'utf8'));
-  } catch {
-    return {};
-  }
-};
-/** Sets one key of config.json (null removes it), keeping the others. */
+const settings = () => jsonFile(homeDir(), json('config.json', z.looseObject({}), { bad: 'throw', mode: 0o600 }));
+/** config.json as written ({} when there is none); a broken one throws, so it is reported, never overwritten. */
+export const readSettings = (): Record<string, unknown> => settings().read() ?? {};
+/** Sets one key of config.json (null removes it), keeping the others; written atomically. */
 export function saveSetting(key: string, value: unknown) {
   const { [key]: _, ...rest } = readSettings();
-  fs.mkdirSync(path.dirname(settingsFile()), { recursive: true });
-  fs.writeFileSync(settingsFile(), JSON.stringify(value === null ? rest : { ...rest, [key]: value }, null, 2) + '\n');
+  settings().write(value === null ? rest : { ...rest, [key]: value });
 }
 /** Root for both PR and local review folders. */
 export const reviewsDir = () => path.join(homeDir(), 'reviews');

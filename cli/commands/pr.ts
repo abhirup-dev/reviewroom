@@ -128,7 +128,7 @@ export async function cmdPr(selected: string | null, o: PrOpts, arg?: string) {
   const live = await runningServer(dir);
   if (live) {
     const args = reviewArgs(repo, dir, saved);
-    if (o.force) fail(`review is running; stop it first: reviewroom stop ${args}`);
+    if (o.force || o.reclone) fail(`review is running; stop it first: reviewroom stop ${args}`);
     printSummary(summary(repo, dir));
     return hint(`Run \`reviewroom wait ${args}\` (${WAIT_HOW}): it exits with the reviewer's next round`, `To pick up new commits: \`reviewroom stop ${args}\`, then \`reviewroom pr ${args}\``);
   }

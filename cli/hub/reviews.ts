@@ -12,7 +12,7 @@ import { readConfig } from '../lib/config.ts';
 import { reviewStore } from '../lib/review-store.ts';
 import { reviewSummary, type ReviewSummary } from '../lib/review-summary.ts';
 import { allReviewFolders, formatReviewId, parseReviewId, reviewFolder, type ReviewId } from '../lib/review-id.ts';
-import { ensureClone, fetchClone, serialized, why } from '../lib/repos.ts';
+import { ensureClone, serialized, why } from '../lib/repos.ts';
 import { routeId, runningServer, startDetached, type ServerRecord } from '../lib/registry.ts';
 
 const run = promisify(execFile);
@@ -55,8 +55,7 @@ export async function addPr(url: string, entry = process.argv[1], host = 'github
     return { ok: false, error: `That is not a GitHub pull request URL (https://${host}/<owner>/<repo>/pull/<number>).` };
   }
   try {
-    await ensureClone(host, pr.owner, pr.repo);
-    await fetchClone(pr.owner, pr.repo);
+    await ensureClone(host, pr.owner, pr.repo); // pr then fetches the PR's head and base
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }

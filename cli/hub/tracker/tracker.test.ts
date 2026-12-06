@@ -263,7 +263,7 @@ test('tracking a repository clones it; Reclone replaces a broken clone; Untrack\
     await cloned();
 
     t.sessions.push({ tool: 'reviewroom', reviewId: 'acme/web#3', stopped: false });
-    expect(await (await act('delete')).json()).toEqual({ error: expect.stringContaining('A review of acme/web is running') });
+    for (const action of ['delete', 'reclone']) expect(await (await act(action)).json()).toEqual({ error: expect.stringContaining('A review of acme/web is running') });
     t.sessions.length = 0;
     expect((await (await t.req('/api/tracker/clone/size?repo=acme/web')).json()).bytes).toBeGreaterThan(0);
     expect((await act('delete')).status).toBe(200);
