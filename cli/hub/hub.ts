@@ -17,6 +17,7 @@ import type { HubSnapshot, SessionInfo, ToolName } from '../../src/hub/model.sha
 import { alive } from '../lib/lock.ts';
 import { routeId, stopServer, unregister } from '../lib/registry.ts';
 import { registryDir } from '../lib/paths.ts';
+import { parseReviewId } from '../lib/review-id.ts';
 
 export interface HubOptions {
   /** How often the page refreshes (ms). */
@@ -32,6 +33,8 @@ export interface HubOptions {
 
 const CRIT_MODES = new Set(['review', 'live', 'preview', 'plan']);
 const basename = (p: string | null) => (p ? path.basename(p.replace(/\/+$/, '')) || p : null);
+/** A review's project: a PR's repository name (its worktree folder is just the PR number), else its checkout's folder. */
+const projectOf = (repo: string | null, reviewId?: string) => (reviewId && parseReviewId(reviewId).repo) || basename(repo);
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 /** A reviewroom row's status, read from its folder the same way whether its server runs or not. */
@@ -226,7 +229,7 @@ export class Hub {
 
     for (const r of read('reviewroom sessions', readReviewroom)) {
       const info = session(`reviewroom:${r.pid}`, 'reviewroom', now, {
-        pid: r.pid, port: r.port, url: r.url, cwd: r.repo, author: r.author ?? null, label: r.title, project: basename(r.repo), reviewPath: r.dir, routeId: routeId(r.dir), reviewId: r.reviewId,
+        pid: r.pid, port: r.port, url: r.url, cwd: r.repo, author: r.author ?? null, label: r.title, project: projectOf(r.repo, r.reviewId), reviewPath: r.dir, routeId: routeId(r.dir), reviewId: r.reviewId,
         startedAt: r.startedAt || null, updatedAt: r.registryUpdatedAt,
       });
       withSummary(info, summaryOf(r.dir));
@@ -267,8 +270,8 @@ export class Hub {
     for (const d of read('reviews on disk', diskReviews)) {
       if ([...next.values()].some((s) => s.tool === 'reviewroom' && s.reviewPath === d.dir)) continue;
       const info = session(`review:${d.routeId}`, 'reviewroom', now, {
-        cwd: d.repo || null, label: d.title, project: basename(d.repo), reviewPath: d.dir, routeId: d.routeId, reviewId: d.reviewId, branch: d.branch,
-        repository: basename(d.repo), repoRoot: d.repo || null, stopped: true, hasWork: d.summary.hasWork,
+        cwd: d.repo || null, label: d.title, project: projectOf(d.repo, d.reviewId), reviewPath: d.dir, routeId: d.routeId, reviewId: d.reviewId, branch: d.branch,
+        repository: projectOf(d.repo, d.reviewId), repoRoot: d.repo || null, stopped: true, hasWork: d.summary.hasWork,
       });
       withSummary(info, d.summary);
       withClassification(info, classifySession({ tool: 'reviewroom', reviewId: d.reviewId, head: d.branch }));
