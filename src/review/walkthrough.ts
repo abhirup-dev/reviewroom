@@ -220,7 +220,7 @@ class WalkthroughPanel implements PanelInstance {
     if (!this.scroller.isConnected || this.scroller.clientHeight === 0) return;
     if (activate && this.app.activeDoc !== this.rootId) this.app.bus.emit('active-doc', this.rootId);
     const box = this.scroller.getBoundingClientRect();
-    const atEnd = this.scroller.scrollTop + this.scroller.clientHeight >= this.scroller.scrollHeight - 4;
+    const atEnd = this.scroller.scrollTop > 0 && this.scroller.scrollTop + this.scroller.clientHeight >= this.scroller.scrollHeight - 4;
     const line = atEnd ? box.bottom : box.top + this.scroller.clientHeight * 0.25;
     let cur: string | undefined;
     if (this.isDesc) {
