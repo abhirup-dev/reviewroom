@@ -72,7 +72,7 @@ Desktop keeps 2px. The phone breaks the square rule on purpose: thumbs need soft
   DESIGN.md uppercase label style. Opens with a container transform from the search icon (standard spatial spring).
 - **Drawer** (modal navigation drawer): 300px max, large trailing corners, header with title and facts, 56px items,
   selected item would use a full-pill accent-soft indicator, theme as a segmented button (full pill outer, 3 segments).
-- **Hub** (All reviews, `src/hub/styles/hub.phone.css`): an M3 list, not cards or a table. The page scrolls as one:
+- **Hub** (not built: the hub page, `src/hub/`, has no phone layout yet; this is the spec for when it gets one): an M3 list, not cards or a table. The page scrolls as one:
   app bar, a 56px full-pill search bar, the Add PR field at touch height, the snapshot counts as 48px tabs in one
   sideways row (the chosen one underlined in accent), filters folded to a 48px row that opens to chips. The "N
   reviews" line shows only while a filter narrows the list. Groups are sticky 48px subheaders (14/500, name and open

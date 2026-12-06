@@ -43,6 +43,8 @@ colors:
   risk-soft: "#fdecea"
   sym-fn: "#7347c4"
   sym-type: "#0f7a6b"
+  me: "#7347c4"
+  team: "#0f7a6b"
   sym-value: "#9a6200"
   dark-chrome: "#07080a"
   dark-surface-nav: "#111317"
@@ -293,6 +295,9 @@ A warm neutral palette with one conversational colour (orange) and a handful of 
 - **Diff** (`add`, `del`): added and removed code, its washes and changed words.
 - **State** (`ok`, `warn`, `risk` with `-soft` fills): approved, caution, failure. `risk` also marks unread replies.
 - **Symbol kinds** (`sym-fn`, `sym-type`, `sym-value`): the kind badge on links that name a function, type or value.
+- **Who review is asked of** (`me`, `team`): the hub's Open PRs tab, on the chips saying why a PR is listed (asked of me
+  directly, or of one of my teams) and the counts of their buckets. Their fills are the colour faded (`--rr-mix-sm`), not
+  tokens of their own.
 
 **Derived colours.** Every colour the CSS derives from a token goes through one mix scale, so a wash, tint or rule has
 the same strength everywhere: `--rr-mix-xs` 6% (row washes, selections), `-sm` 12% (tints, badges, shadows, hover of
@@ -357,9 +362,10 @@ Trees indent 14px per level.
 **The walkthrough** is a two-column player on one sheet: narration and code both on `surface-doc` (no well, card
 edges or band fill), the code full height under one white file band (path, Diff/Before/After, size, Auto/Split/Unified and Viewed).
 Each chapter takes
-a shape from its longest slide (`src/slides/fit.ts`), so nothing moves between its slides: short slides with no intro
-read at the lede size (`text-xl`) a third of the way down beside a 28% narration, long ones (over 150 words) get 50%,
-the rest 36%. Narrow code widens it, up to half: the code keeps only the room the chapter's longest changed line needs
+a shape from its longest slide (`src/slides/fit.ts`), so its text keeps one size: short slides with no intro
+read at the lede size (`text-xl`) beside a 28% narration, long ones (over 150 words) get 50%,
+the rest 36%. Each slide's text sits centred on the code pane (`player.ts`), lifted a little over its prerequisites and
+covered; under an intro it stays at the top. Narrow code widens it, up to half: the code keeps only the room the chapter's longest changed line needs
 (`codeWidth`, never less than the file band). A dragged width wins. The chapter title wraps under its arrows and
 position. Long titles use the 19px headline and wrap in balanced lines. Ref chips wrap and the bottom bar is ticks only. Slides with `covered` or `prerequisites` show them as two quiet sections under the prose ("Also in the walkthrough", then "Clarify"), using Margin Orange (`--rr-comment`) only for a queued agent action and fading row actions in on hover without shifting layout; crowded desktop slides fold them behind toggles in the actions row, while the phone shows them open.
 The player stops growing at `tour-width` and sits centred,

@@ -60,7 +60,8 @@ cli
   .option('--base <ref>', 'Base: PR base or default branch')
   .option('--head <ref>', 'Head revision; worktree includes uncommitted changes')
   .option('--title <text>', 'Review title')
-  .option('--remote <name>', 'Git remote (default: the saved PR remote or origin)')
+  .option('--remote <name>', 'Git remote for a branch, or a bare PR number (default: origin)')
+  .option('--reclone', 'Delete the PR repository\'s clone and clone it again')
   .option('--force', `Replace ${REPORT_FILE} and PR walkthrough`)
   .option('--profile <name>', 'Report profile: the report\'s sections and guide (default: explainer)')
   .option('--no-agent', 'Request no walkthrough or report; generation stays idle')
@@ -320,6 +321,10 @@ cli.help((sections) => {
         '  ~/.reviewroom/reviews/; REVIEWROOM_HOME overrides the root.',
         "  Every review command requires a target: 'owner/repo#n', PR URL, branch, or existing /absolute or ./relative review folder.",
         '  IDs and URLs work anywhere. Branches require their repository or --repo.',
+        '  A PR is read in its repository\'s clone, never your checkout: <reposDir>/<owner>/<repo>, a full clone made by',
+        '  the first pr of the repository (minutes for a big one; later runs fetch) or by tracking it in the hub.',
+        '  reposDir in ~/.reviewroom/config.json (default ~/.reviewroom/repos). Changing it moves no clone: each is cloned again.',
+        '  Branches and uncommitted work stay in your checkout.',
         '  Only pr accepts a bare PR number, from its repository. Quote targets containing #.',
         `  Author ${REPORT_FILE}, ${WALKTHROUGH_FILE}, and adjacent assets.`,
         '  Change state, config, layouts, and rounds through CLI commands.',

@@ -128,6 +128,42 @@ The one HTTPS address the reviewer configures at which something outside reviewr
 phone.
 _Avoid_: remote URL, tunnel URL
 
+### The PR tracker
+
+**PR tracker**:
+The hub's Open PRs tab: open PRs in the reviewer's tracked repos, each a step away from its review. Nothing outside a
+tracked repo is listed, whatever it asks of the reviewer. It reads GitHub as the GitHub CLI's user and keeps what it
+watches in `tracker.json`.
+_Avoid_: inbox (in prose), notifications
+
+**Bucket**:
+One of the tracker's fixed lists over the tracked repos' PRs: needs my review, my teams, returned to me, tracked
+repos, mine. A PR is in every bucket it matches.
+_Avoid_: tab, folder, filter
+
+**My teams**:
+The reviewer's GitHub teams they ticked as their own: PRs whose review is asked of one get its chip and the my teams
+bucket. Unticked teams still count for GitHub's "review requested" of the reviewer.
+
+**Tracked repo**:
+A repository the tracker lists PRs from: only tracked repos' PRs are listed. Its rule says which of them fill the
+tracked repos bucket: all, those asking the reviewer or their teams, or only the reviewer's. Tracking it clones it.
+_Avoid_: watched repo, subscribed repo
+
+**Clone**:
+reviewroom's own full clone of a GitHub repository, in `reposDir`: every review of the repository's PRs reads its code
+there, never the reviewer's checkout. Local work (a branch, uncommitted changes) is reviewed in the checkout.
+_Avoid_: mirror, cache, internal checkout
+
+**Returned**:
+A PR the reviewer reviewed whose author has pushed since: it is back with the reviewer.
+_Avoid_: re-requested, updated
+
+**Tracking**:
+What tracks a PR, shown as chips: asked of the reviewer, of one of their teams (or of a team they are in through a
+nested one, when GitHub doesn't say which), returned, or theirs; with none, only its repo's rule.
+_Avoid_: why, reason, source
+
 ### Outside reviewroom
 
 **CI checks**:

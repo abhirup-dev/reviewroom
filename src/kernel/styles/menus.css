@@ -25,7 +25,8 @@
   cursor: pointer;
 }
 .rr-menu__item:hover,
-.rr-menu__item:focus-visible {
+.rr-menu__item:focus-visible,
+.rr-menu__item[data-highlighted] {
   background: var(--rr-hover);
   outline: none;
 }

@@ -54,8 +54,8 @@ const floating = (a = app!) => (a.dock!.toJSON().floatingGroups ?? []).map((f) =
 // dockview reports layout changes asynchronously; the save machine reads the dock 250 ms after the last one
 const settled = () => tick(300);
 
-const READING = [['toc', 'files,threads,ci'], ['description', 'narrative,agent-chart'], 'code'];
-const CODE_FOCUS = ['files,toc', 'code', ['description', 'narrative,agent-chart', 'threads,ci']];
+const READING = [['toc', 'files,threads,ci'], 'narrative,description,agent-chart', 'code'];
+const CODE_FOCUS = ['files,toc', 'code', ['narrative,description,agent-chart', 'threads,ci']];
 
 test('a review starts in its default layout, else its layout attribute, else Reading', async () => {
   expect(docked(mount().app)).toEqual(READING);
@@ -93,7 +93,7 @@ test('undo goes back through layout changes, and brings back the layout they wer
   // a closed panel comes back where Reading (the layout undone to) puts it, not where Code focus did
   dock.closePanel(app, 'files');
   app.layout.ensurePanel('files');
-  expect(docked(app)).toEqual([['toc', 'threads,ci,files'], ['description', 'narrative,agent-chart'], 'code']);
+  expect(docked(app)).toEqual([['toc', 'threads,ci,files'], 'narrative,description,agent-chart', 'code']);
 });
 
 test('a saved dock comes back as it was, with its layout; a broken one falls back to the starting layout', () => {
@@ -111,7 +111,7 @@ test('a saved dock comes back as it was, with its layout; a broken one falls bac
   })();
   const { app } = mount({ saved });
   expect(app.dock!.getPanel('assistant')).toBeUndefined();
-  expect(docked(app)).toEqual(['files', 'code', ['description', 'narrative,agent-chart', 'threads,ci']]);
+  expect(docked(app)).toEqual(['files', 'code', ['narrative,description,agent-chart', 'threads,ci']]);
   dock.closePanel(app, 'code');
   app.layout.ensurePanel('code'); // where the restored layout puts it
   expect(docked(app)[1]).toBe('code');

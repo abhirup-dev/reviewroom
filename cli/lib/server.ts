@@ -145,6 +145,19 @@ export const guarded = (ok: (c: Context) => boolean): MiddlewareHandler => async
 };
 export const localOnly = guarded(allowed);
 
+/** A JSON body checked against `schema`: bodies are untrusted, and a bad one is a 400 shaped like an OpError's. */
+export const jsonBody = <T extends z.ZodType>(schema: T) =>
+  zValidator('json', schema, (r, c) => {
+    if (!r.success) return c.json({ error: issueText(r.error), code: 'bad_op' }, 400);
+  });
+
+/** A write names its action in x-reviewroom-action: a header a cross-site form cannot send (nor a cross-site fetch
+ *  without a preflight we never allow). */
+export const requireAction = (name: string): MiddlewareHandler => async (c, next) => {
+  if (c.req.header('x-reviewroom-action') !== name) return c.json({ error: 'missing action confirmation header' }, 403);
+  await next();
+};
+
 /** A round's saved report, served as a page like the live one (the client reads its <rr-review>); 404 when there is none. */
 const roundPage = (c: Context, file: string) => (fs.existsSync(file) ? c.html(reportPage(fs.readFileSync(file, 'utf8'))) : c.notFound());
 
@@ -214,11 +227,6 @@ export function startServer({ repo, dir, cfg, onClient, readOnly }: ServerOpts) 
     const actual = readConfig(dir).id;
     if (actual !== cfg.id) throw new ReviewroomError(`review ID changed in ${dir}: expected ${cfg.id ?? 'no PR ID'}, found ${actual ?? 'no PR ID'}`, 409);
   };
-  // request bodies are untrusted: a bad one is a 400 shaped like an OpError's
-  const body = <T extends z.ZodType>(schema: T) =>
-    zValidator('json', schema, (r, c) => {
-      if (!r.success) return json(c, { error: issueText(r.error), code: 'bad_op' }, 400);
-    });
   // Synchronous read-apply-write: requests can't interleave inside it. All-or-nothing per batch.
   const commit = (ops: Op[]) => {
     let s = readState(dir);
@@ -329,7 +337,7 @@ export function startServer({ repo, dir, cfg, onClient, readOnly }: ServerOpts) 
   // Counts only, no thread text: for local tools that list running reviews (agent-annotation-hub).
   app.get('/api/summary', (c) => json(c, { ...diffSize(), ...reviewSummary(dir), reviewId: cfg.id, browserClients: clients.size }));
   // each op is checked by applyOp, which also tells the client which one failed (index)
-  app.post('/api/ops', body(z.object({ ops: z.array(z.unknown()) })), (c) => {
+  app.post('/api/ops', jsonBody(z.object({ ops: z.array(z.unknown()) })), (c) => {
     const ops = c.req.valid('json').ops as Op[];
     if (ops.some((o) => o?.op === 'finishRound')) throw new OpError('bad_op', 'finish a round with POST /api/finish');
     return json(c, { rev: commit(ops).rev });
@@ -347,7 +355,7 @@ export function startServer({ repo, dir, cfg, onClient, readOnly }: ServerOpts) 
   // this review's dock as the reviewer left it (dockview JSON, kept whole) and the PR panels already offered
   const lastLayout = reviewStore(dir).layout;
   app.get('/api/layout', (c) => json(c, lastLayout.read()));
-  app.put('/api/layout', body(LastLayout), (c) => {
+  app.put('/api/layout', jsonBody(LastLayout), (c) => {
     lastLayout.write(c.req.valid('json'));
     return json(c, { ok: true });
   });
@@ -376,7 +384,7 @@ export function startServer({ repo, dir, cfg, onClient, readOnly }: ServerOpts) 
     }));
     return json(c, { layouts, default: defaultLayout() });
   });
-  app.put('/api/default-layout', body(z.object({ layout: LayoutId.nullable() })), (c) => {
+  app.put('/api/default-layout', jsonBody(z.object({ layout: LayoutId.nullable() })), (c) => {
     fs.mkdirSync(path.dirname(defaultLayoutFile()), { recursive: true });
     setDefault(c.req.valid('json').layout);
     return json(c, { ok: true });
@@ -385,7 +393,7 @@ export function startServer({ repo, dir, cfg, onClient, readOnly }: ServerOpts) 
     if (!r.success) return json(c, { error: 'layout names are lowercase letters, digits and dashes', code: 'bad_op' }, 400);
   });
   // saving never replaces a layout: a shipped one's name or one already saved is taken
-  app.put('/api/layouts/:id', layoutId, body(Layout), (c) => {
+  app.put('/api/layouts/:id', layoutId, jsonBody(Layout), (c) => {
     const { id } = c.req.valid('param');
     const file = path.join(layoutsDir(), id + '.json');
     if (id in builtinLayouts || fs.existsSync(file)) return json(c, { error: `a layout named ${id} already exists`, code: 'taken' }, 409);
@@ -400,7 +408,7 @@ export function startServer({ repo, dir, cfg, onClient, readOnly }: ServerOpts) 
     return json(c, { ok: true });
   });
   app.get('/api/github', async (c) => json(c, readOnly ? (github.cached() ?? { ok: false, threads: [], error: 'not fetched (read-only server)' }) : await (c.req.query('refresh') ? github.refresh() : github.snapshot())));
-  app.post('/api/github', body(GitHubAction), async (c) => json(c, await github.act(c.req.valid('json'))));
+  app.post('/api/github', jsonBody(GitHubAction), async (c) => json(c, await github.act(c.req.valid('json'))));
   app.get('/api/events', (c) =>
     // Hono answers HEAD with the GET handler and drops the body without aborting it: no stream for HEAD
     c.req.method === 'HEAD' ? c.body(null, 200, { 'content-type': 'text/event-stream' }) : streamSSE(c, async (stream) => {
@@ -420,7 +428,7 @@ export function startServer({ repo, dir, cfg, onClient, readOnly }: ServerOpts) 
       }
     }),
   );
-  app.post('/api/finish', body(FinishRound.omit({ op: true, at: true })), (c) => {
+  app.post('/api/finish', jsonBody(FinishRound.omit({ op: true, at: true })), (c) => {
     const { kind, note, round } = c.req.valid('json');
     const prev = readState(dir);
     const n = prev.round;

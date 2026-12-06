@@ -22,12 +22,12 @@ export function summary(repo: string | null, dir: string) {
   } catch {}
   const cfg = readConfig(dir);
   const role = process.env.REVIEWROOM_ASSISTANT_DIR && path.resolve(process.env.REVIEWROOM_ASSISTANT_DIR) === dir ? 'assistant' : 'external';
-  return { ...s, id: cfg.id, dir, role, review: reviewStore(dir).report.file, profile: cfg.profile, url: liveServer(dir)?.url ?? null, base, head };
+  return { ...s, id: cfg.id, repo, dir, role, review: reviewStore(dir).report.file, profile: cfg.profile, url: liveServer(dir)?.url ?? null, base, head };
 }
 
 export function printSummary(x: ReturnType<typeof summary>) {
   console.log([
-    ...(x.id ? [`review: ${shellArg(x.id)}`] : []), `url: ${x.url ?? 'not running'}`, `dir: ${x.dir}`, `report: ${x.review} (profile ${x.profile ?? 'explainer'})`,
+    ...(x.id ? [`review: ${shellArg(x.id)}`] : []), `url: ${x.url ?? 'not running'}`, ...(x.repo ? [`repo: ${x.repo}`] : []), `dir: ${x.dir}`, `report: ${x.review} (profile ${x.profile ?? 'explainer'})`,
     `base: ${x.base ?? '?'}  head: ${x.head ?? '?'}`, `round: ${x.round} (${x.roundStatus})  role: ${x.role}`,
     `threads: ${x.open} open, ${x.awaitingAgent} awaiting your reply`,
     ...(x.unread.length ? [`feedback: round ${x.unread.join(', ')} sent and not read yet`] : []),

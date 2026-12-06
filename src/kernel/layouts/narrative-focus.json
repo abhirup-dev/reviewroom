@@ -1,10 +1,10 @@
 {
   "title": "Report focus",
-  "hint": "Just the report; code opens on demand",
+  "hint": "Just the report and description; code opens on demand",
   "root": {
     "row": [
       { "size": 264, "tabs": ["toc", "threads", "files", "ci"], "active": "toc" },
-      { "column": [{ "size": 0.4, "tabs": ["description"] }, { "tabs": ["narrative", "code"], "active": "narrative" }] }
+      { "tabs": ["narrative", "description", "code"], "active": "narrative" }
     ]
   }
 }

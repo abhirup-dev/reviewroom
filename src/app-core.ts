@@ -17,7 +17,7 @@ import type { CodeProvider, Connection, StateBackend } from './kernel/providers/
 import type { createReviewServices, ReviewServices } from './services';
 import type { Walkthrough } from './slides/model.shared';
 import type { Presentation } from './kernel/presentation';
-import { showPanel, type PanelSurface } from './kernel/dock';
+import { ensurePanel, showPanel, type PanelSurface } from './kernel/dock';
 import type { CodeTarget, Selection } from './review/navigation.shared';
 import { fileType, isTestFile, reviewOrder } from './review/files.shared';
 import type { Anchor, Op } from './kernel/state/schema.shared';
@@ -94,8 +94,10 @@ export interface AppEvents extends Record<string, unknown> {
   'doc-ready': HTMLElement;
   /** app.meta changed in place: a report taken in place brought a new #rr-meta (main.ts) */
   meta: ReviewMeta;
-  /** What the reader is in: the deepest section or h3/h4 heading (by id) whose top has passed the reading line. */
+  /** What the reader is in: the deepest section or h3/h4 heading (by id, or `${PR_DESCRIPTION}:${path}`) whose top has passed the reading line. */
   'active-section': string;
+  /** Which reading document is currently in front ('' for the default report, PR_DESCRIPTION for the PR description). */
+  'active-doc': string;
   'active-file': string;
   'round-view': number;
   /** generation progress changed (progress.jsonl) */
@@ -172,6 +174,10 @@ export class ReviewApp {
   /** Esc handlers for open overlays, newest last; each returns true if it closed something. */
   private escapers: (() => boolean)[] = [];
   activeFile = '';
+  /** Reading document currently in front ('' for the default report, PR_DESCRIPTION for the PR description). */
+  activeDoc = '';
+  /** Last active section or heading key emitted by scroll-spy, so a newly opened Contents starts synced. */
+  activeSection = '';
   /** Set when the palette overlay mounts. */
   openPalette!: (initial?: string) => void;
   /** Set when the palette overlay mounts: what to type first for each of its modes (the desktop's `#` is threads and
@@ -229,6 +235,8 @@ export class ReviewApp {
   ) {
     this.presentation = presentation;
     this.prefsKey = presentation.prefs.key;
+    this.bus.on('active-doc', (id) => { this.activeDoc = id; });
+    this.bus.on('active-section', (id) => { this.activeSection = id; });
     this.prefs = loadLocal(this.prefsKey, { ...defaultPrefs, ...presentation.prefs.defaults });
     const services = createServices({
       github: {
@@ -309,6 +317,7 @@ export class ReviewApp {
     if (!r) return this.toast(`Unknown link: ${ref as string}`, 'error'); // a Ref always resolves
     switch (r.type) {
       case 'doc':
+        ensurePanel(this, r.id === PR_DESCRIPTION ? 'description' : 'narrative');
         this.bus.emit('reveal-doc', { id: r.id, path: r.path });
         break;
       case 'code': {

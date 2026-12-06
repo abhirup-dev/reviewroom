@@ -74,7 +74,7 @@ const styles = [
   overlaysStyles,
   ['src/slides/styles/slides.css'],
   ['src/review/styles/generation.css'],
-  ['src/review/styles/content.css'],
+  ['src/review/styles/content.css', 'src/kernel/styles/prose.css'],
   ['src/review/styles/diagrams.css'],
   ['src/kernel/styles/dockview.css'],
   // The phone shell, then each feature's phone rules (they override the shell's and their desktop rules).
@@ -91,7 +91,7 @@ const hubStyles = [
   ['src/kernel/styles/tokens.css', 'src/kernel/styles/tokens.phone.css'],
   shellStyles,
   overlaysStyles,
-  ['src/hub/styles/hub.css', 'src/hub/styles/hub.phone.css'],
+  ['src/kernel/styles/prose.css', 'src/hub/styles/hub.css'],
 ];
 
 const dockviewCss = () => readFileSync(at('node_modules/dockview/dist/styles/dockview.css'), 'utf8');
@@ -118,6 +118,14 @@ const sheets = (groups: string[][]) => groups.map((group) => group.map(sheet).jo
 
 /** The hub's page (src/hub/): the shared tokens and controls, without the review's panels. */
 const hubCss = () => [fontFaces((_pkg, file) => `./fonts/${file}`), sheets(hubStyles)].join('\n');
+// lit-html's production files, not the dev-mode ones Bun's "development" export condition picks (it drops that
+// condition only when NODE_ENV=production at startup, which would change every bundle)
+const litProduction: import('bun').BunPlugin = {
+  name: 'lit-html-production',
+  setup(build) {
+    build.onResolve({ filter: /^lit-html(\/.*)?$/ }, (args) => ({ path: at(`node_modules/lit-html/${args.path.slice('lit-html/'.length) || 'lit-html.js'}`) }));
+  },
+};
 
 /** All client CSS. `fontSrc(pkg, file)` says where each font is served from. */
 export const clientCss = (fontSrc: FontSrc) => [fontFaces(fontSrc), dockviewCss(), sheets(styles)].join('\n');
@@ -198,7 +206,8 @@ async function build() {
     naming: { entry: 'reviewroom.[ext]', chunk: 'chunks/[name]-[hash].[ext]' },
   });
   writeFileSync(at('dist/hub.css'), hubCss());
-  const hub = await Bun.build({ entrypoints: [at('src/hub/index.ts')], format: 'esm', target: 'browser', minify: true, define: { __RR_BUILD__: JSON.stringify(BUILD_PLACEHOLDER) }, outdir: at('dist'), naming: 'hub.[ext]' });
+  // split: ui-sdk loads as a chunk after the first paint (src/hub/ui.ts); chunks are hashed, so cached for good.
+  const hub = await Bun.build({ entrypoints: [at('src/hub/main.ts')], format: 'esm', target: 'browser', minify: true, splitting: true, plugins: [litProduction], define: { __RR_BUILD__: JSON.stringify(BUILD_PLACEHOLDER) }, outdir: at('dist'), naming: { entry: 'hub.[ext]', chunk: 'chunks/hub-[name]-[hash].[ext]' } });
   // dist/cli/ sits as deep as cli/lib/, so the CLI's `../..` package-root lookup holds in both
   // the experimental assistant's packages (cli/lib/assistant.ts) load from node_modules: the harness reads its bridge
   // files beside its own module, which bundling breaks

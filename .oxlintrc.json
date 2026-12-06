@@ -92,7 +92,6 @@
         "cli/lib/github.ts",
         "cli/lib/links.ts",
         "cli/lib/slide-lint.ts",
-        "src/hub/index.ts",
         "src/kernel/commands.ts",
         "src/kernel/state/ops.shared.ts",
         "src/main.ts",

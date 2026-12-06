@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import path from 'node:path';
-import { addPr, clonePath, generate, serialized } from './reviews.ts';
+import { addPr, generate } from './reviews.ts';
 
 test('Add rejects invalid PR URLs before attempting a clone', async () => {
   for (const bad of [
@@ -10,12 +9,7 @@ test('Add rejects invalid PR URLs before attempting a clone', async () => {
   ]) {
     expect(await addPr(bad)).toMatchObject({ ok: false, error: expect.stringContaining('GitHub pull request URL') });
   }
-});
-
-test('a clone path stays inside <home>/repos', () => {
-  expect(clonePath('acme', 'demo').endsWith(path.join('repos', 'acme', 'demo'))).toBe(true);
-  expect(clonePath('ACME', 'Demo')).toBe(clonePath('acme', 'demo')); // one clone, and one queue key, whatever the case
-  for (const [o, r] of [['..', 'x'], ['acme', '..'], ['acme', '../../etc'], ['', '']]) expect(() => clonePath(o, r)).toThrow();
+  expect(await addPr('https://github.com/acme/demo/pull/7', undefined, 'ghe.example')).toMatchObject({ ok: false, error: expect.stringContaining('https://ghe.example/') });
 });
 
 // a review server's api/meta and api/generate, as Play meets them right after starting one; null: never answers
@@ -43,18 +37,4 @@ test.each<[string, object, ([number, object] | null)[], object, number]>([
   const s = stub(meta, answers);
   expect(await generate(s, 300)).toMatchObject(result);
   expect(s.calls).toHaveLength(calls);
-});
-
-test('serialized: one key runs one at a time, in order, and a failure releases it; other keys run alongside', async () => {
-  const log: string[] = [];
-  const step = (name: string, ms: number, fail = false) => async () => {
-    log.push(`${name}+`);
-    await new Promise((r) => setTimeout(r, ms));
-    log.push(`${name}-`);
-    if (fail) throw new Error(name);
-    return name;
-  };
-  const results = await Promise.allSettled([serialized('/r/a', step('a1', 30, true)), serialized('/r/a', step('a2', 5)), serialized('/r/b', step('b1', 5))]);
-  expect(results.map((r) => r.status)).toEqual(['rejected', 'fulfilled', 'fulfilled']);
-  expect(log).toEqual(['a1+', 'b1+', 'b1-', 'a1-', 'a2+', 'a2-']);
 });

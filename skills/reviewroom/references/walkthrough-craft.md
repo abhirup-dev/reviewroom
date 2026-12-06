@@ -121,6 +121,10 @@ among several. The reader can fold a tall lead away. When the map would crowd ev
 same diagram in each slide's text instead; the same rule lights it there. This is the chapter's
 picture, so give each node the name the slides use.
 
+**An intro says the slides belong together.** Under an intro each slide's text stays at the top while ← → step
+through; without one, each slide's text sits centred beside its code. Give a chapter an intro when its slides build on
+one picture or idea.
+
 **Anti-patterns**, all from one real walkthrough: story chapters named after review categories (Why,
 Validation, Failure modes, Tests) instead of parts of the change (the final Risks chapter is deliberate);
 slides about what the PR is *not*;

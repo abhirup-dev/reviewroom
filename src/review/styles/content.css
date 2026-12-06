@@ -17,15 +17,7 @@ rr-mermaid { display: block; min-width: 0; margin: var(--rr-space-12) 0 var(--rr
 .rr-mermaid-max .rr-mermaid__diagram svg { width: auto; max-height: 100%; } /* auto: the width attribute is only the size it asks for */
 .rr-mermaid-max .rr-mermaid__source { display: none; }
 
-/* Default typography for the walkthrough and for markdown in threads.
-   Authors can override anything: these are low-specificity element styles under .rr-prose. */
-.rr-prose {
-  font: var(--rr-text-prose) / var(--rr-leading-prose) var(--rr-font-read);
-  font-optical-sizing: auto;
-  font-variant-numeric: oldstyle-nums proportional-nums;
-  color: var(--rr-ink);
-  overflow-wrap: break-word;
-}
+/* The walkthrough's and threads' variants of kernel/styles/prose.css. */
 .rr-embed__doc.rr-prose {
   font-size: var(--rr-text-md);
   line-height: 1.5;
@@ -44,62 +36,6 @@ rr-mermaid { display: block; min-width: 0; margin: var(--rr-space-12) 0 var(--rr
   font-size: 1.05em;
   margin: var(--rr-space-12) 0 var(--rr-space-4);
   letter-spacing: 0;
-}
-.rr-prose > :first-child {
-  margin-top: 0;
-}
-.rr-prose :where(h1, h2, h3, h4) {
-  color: var(--rr-ink);
-  font-family: var(--rr-font-display);
-  font-weight: 600;
-  line-height: 1.25;
-  letter-spacing: var(--rr-tracking-tight);
-  text-wrap: balance;
-  scroll-margin-top: 24px;
-}
-.rr-prose :where(h1, h2) {
-  padding-bottom: var(--rr-heading-rule-gap);
-  border-bottom: var(--rr-heading-rule);
-}
-.rr-prose :where(h1) {
-  font-size: var(--rr-text-3xl);
-  line-height: 1.15;
-  margin: 0 0 var(--rr-space-16);
-  letter-spacing: var(--rr-tracking-tight);
-}
-.rr-prose :where(h2) {
-  font-size: var(--rr-text-2xl);
-  margin: var(--rr-space-48) 0 var(--rr-space-10);
-}
-.rr-prose :where(h3) {
-  font-size: var(--rr-text-xl);
-  margin: var(--rr-space-24) 0 var(--rr-space-6);
-}
-.rr-prose :where(h4) {
-  font-size: var(--rr-text-lg);
-  margin: var(--rr-space-24) 0 var(--rr-space-4);
-}
-.rr-prose :where(p, ul, ol, dl, table, figure, pre, blockquote, details) {
-  margin: 0 0 var(--rr-space-16);
-}
-.rr-prose :where(ul, ol) {
-  padding-left: var(--rr-space-24);
-}
-.rr-prose :where(li) {
-  margin: var(--rr-space-4) 0;
-}
-/* one link treatment everywhere: the text's own ink at medium weight over a thick, faint underline that firms up on
-   hover. No colour: nothing in the walkthrough is blue. */
-.rr-prose :where(a[href]) {
-  color: inherit;
-  font-weight: 500;
-  text-decoration-line: underline;
-  text-decoration-thickness: 2px;
-  text-decoration-color: color-mix(in srgb, currentColor var(--rr-mix-md), transparent);
-  text-underline-offset: 4px;
-}
-.rr-prose :where(a[href]:hover) {
-  text-decoration-color: currentColor;
 }
 /* links that name a symbol (data-rr-symbol, set by the walkthrough panel): the code's own vocabulary,
    in mono with a kind badge — ƒ function, m method, S struct, C class, I interface, T type, E enum, v value */
@@ -159,69 +95,6 @@ rr-mermaid { display: block; min-width: 0; margin: var(--rr-space-12) 0 var(--rr
 .rr-prose a[data-rr-symbol='const'] {
   --_sym: var(--rr-sym-value);
   --_glyph: 'v';
-}
-.rr-prose :where(code, kbd, samp) {
-  font: 0.84em var(--rr-mono);
-  padding: 1px var(--rr-space-6);
-  border-radius: var(--rr-radius);
-  background: var(--rr-hover);
-}
-.rr-prose :where(pre) {
-  padding: var(--rr-space-12) var(--rr-space-16);
-  border-radius: var(--rr-radius);
-  background: var(--rr-panel-2);
-  border: 1px solid var(--rr-line);
-  overflow: auto;
-  font: var(--rr-text-sm)/1.6 var(--rr-mono);
-}
-.rr-prose :where(pre code) {
-  padding: 0;
-  background: none;
-  font-size: inherit;
-}
-.rr-prose :where(blockquote) {
-  padding: var(--rr-space-2) var(--rr-space-16);
-  border-left: 3px solid var(--rr-line-strong);
-  color: var(--rr-ink-2);
-}
-.rr-prose :where(table) {
-  border-collapse: collapse;
-  width: 100%;
-  font-size: var(--rr-text-md);
-  font-variant-numeric: lining-nums tabular-nums;
-  display: block;
-  overflow-x: auto;
-}
-.rr-prose :where(th, td) {
-  padding: var(--rr-space-6) var(--rr-space-10);
-  border-bottom: 1px solid var(--rr-line);
-  text-align: left;
-  vertical-align: top;
-}
-.rr-prose :where(th) {
-  font: 600 var(--rr-text-sm)/1.4 var(--rr-font);
-  color: var(--rr-muted);
-  border-bottom-color: var(--rr-line-strong);
-}
-.rr-prose :where(figure) {
-  margin-inline: 0;
-}
-.rr-prose :where(figcaption) {
-  margin-top: var(--rr-space-6);
-  font-size: var(--rr-text-md);
-  color: var(--rr-muted);
-}
-.rr-prose :where(img, svg, canvas, video) {
-  max-width: 100%;
-}
-.rr-prose :where(hr) {
-  border: 0;
-  border-top: 1px solid var(--rr-line);
-  margin: var(--rr-space-24) 0;
-}
-.rr-prose :where(summary) {
-  cursor: pointer;
-  font-weight: 500;
 }
 .rr-doc .rr-lede {
   font-size: var(--rr-text-xl);

@@ -105,6 +105,15 @@
 .rr-toolbar__spacer {
   flex: 1;
 }
+/* for screen readers only: what the page shows another way */
+.rr-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 /* install controls show only while installing is possible (src/kernel/install.ts) */
 :root:not([data-rr-installable]) .rr-install-btn {
   display: none;

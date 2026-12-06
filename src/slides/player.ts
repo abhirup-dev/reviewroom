@@ -259,6 +259,7 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     views.slice(0, -1).forEach((v, i) => v.el.append(grip(v.el, views[i + 1].el)));
     // no code: the narration takes the whole player, centred
     split.classList.toggle('is-solo', s.kind === 'empty');
+    align();
   };
   const pane$ = paneMachine.provide({
     // Parallel pages can queue code reads behind other startup requests. Audits wait for the real render;
@@ -369,7 +370,14 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     returnTo: (dest) => actor.send({ type: 'open', chapter: dest.chapter, step: dest.step }),
     collapsible: () => form.foldsContext !== false,
     scroller: () => left,
-    overflows: () => left.scrollHeight > left.clientHeight + 1,
+    // not counting the text fading out over the new one (an audit leaves it out altogether: prose, below)
+    overflows: () => {
+      const leaving = [...stepText.querySelectorAll<HTMLElement>(':scope > .is-leaving')];
+      leaving.forEach((el) => (el.hidden = true));
+      const over = left.scrollHeight > left.clientHeight + 1;
+      leaving.forEach((el) => (el.hidden = false));
+      return over;
+    },
     afterLayout: (run) => requestAnimationFrame(run),
     prerequisites: prereqs
       ? {
@@ -501,6 +509,8 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
 
   // ------------------------------------------------------------ render the player's snapshot
   let last = { chapter: -1, step: -1, doc: null as Walkthrough | null };
+  const textY = () => left.offsetTop + stepText.offsetTop - left.scrollTop; // in the player, as shown
+  let dropped = 0; // the text's drop (align)
   // Each slide's text (and chapter intro) is rendered once and kept, its diagrams drawn: a slide change swaps it in
   // whole, nothing re-renders. The rest render in the background, nearest first, in a hidden stash beside the player
   // (in the page: a diagram moved out of it stays drawn)
@@ -522,15 +532,15 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     return el;
   };
   // a change crossfades: the old text stays where it was, fading out over the new one fading in (no blank frame)
-  const leave = (el: Element) => { el.classList.remove('is-leaving'); stash.append(el); };
+  const leave = (el: HTMLElement) => { el.classList.remove('is-leaving'); el.style.removeProperty('--_shift'); stash.append(el); };
   const prose = (box: HTMLElement, key: string, html: string) => {
     const el = proseFor(key, html);
-    box.querySelectorAll(':scope > .is-leaving').forEach(leave);
+    box.querySelectorAll<HTMLElement>(':scope > .is-leaving').forEach(leave);
     const old = box.firstElementChild;
     if (old === el) return;
     // an audit measures the new text alone: the old one fading over it would count as overflow
-    if (old && audits) leave(old);
-    else if (old) {
+    if (old instanceof HTMLElement && audits) leave(old);
+    else if (old instanceof HTMLElement) {
       old.classList.add('is-leaving');
       // only while it is still fading out here: going back to it within the second puts it on screen again
       const gone = () => old.parentElement === box && old.classList.contains('is-leaving') && leave(old);
@@ -628,6 +638,8 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
   const paint = (prior: typeof last) => {
     const { chapter, step, doc: d } = ctx();
     if (!d) return;
+    const was = textY(); // the text leaving, before anything moves it
+    if (root.dataset.form === 'desktop') left.scrollTop = 0;
     const cur = current(ctx());
     const ch = cur.chapter;
     if (chapter !== prior.chapter || d !== prior.doc) {
@@ -669,7 +681,35 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
       ),
     );
     paintThreads();
+    if (left.offsetWidth > 0) slideContext.syncOverflow(); // fold before placing the text, not a frame later
+    align(was);
   };
+  // A slide's text sits centred on the code pane (where placement.ts centres its focus), or on the narration with no code;
+  // lifted by a quarter of the prerequisites and covered under it, at most 48px. Under an intro, the slides walk one
+  // context: the text stays at the top. The drop gives way before the text would scroll (slides.css). Offsets, not
+  // boxes: the player's scale as it opens doesn't count.
+  function align(was = textY()) {
+    const text = stepText.querySelector<HTMLElement>(':scope > .rr-tour__prose:not(.is-leaving)');
+    const spacer = getComputedStyle(left, '::before');
+    const beside = right.offsetHeight > 0 && right.offsetLeft >= left.offsetLeft + left.offsetWidth - 1;
+    let drop = 0;
+    if (ctx().doc && text && spacer.display !== 'none' && (beside || split.classList.contains('is-solo')) && !current(ctx()).chapter.lead) {
+      const band = parseFloat(getComputedStyle(right).getPropertyValue('--rr-band-h')) || 0;
+      const middle = beside ? right.offsetTop + (right.offsetHeight + band) / 2 - left.offsetTop : left.clientHeight / 2;
+      const top = stepText.offsetTop - (parseFloat(spacer.height) || 0); // the text's top with no drop
+      const c = slideContext.contextEl;
+      const lift = c.hidden ? 0 : Math.min(48, Math.round((c.offsetHeight + (parseFloat(getComputedStyle(c).marginTop) || 0)) / 4));
+      drop = Math.max(0, Math.round(middle - top - text.offsetHeight / 2 - lift));
+    }
+    if (drop !== dropped) left.style.setProperty('--_drop', `${(dropped = drop)}px`);
+    const moved = was - textY(); // the text fading out stays where it was
+    if (moved) stepText.querySelectorAll<HTMLElement>(':scope > .is-leaving').forEach((el) => el.style.setProperty('--_shift', `${(parseFloat(el.style.getPropertyValue('--_shift')) || 0) + moved}px`));
+  }
+  if (root.dataset.form === 'desktop') {
+    const sized = new ResizeObserver(() => align());
+    [left, right, stepText, slideContext.contextEl, slideContext.returnBar].forEach((el) => sized.observe(el));
+    app.onDispose(() => sized.disconnect());
+  }
   app.bus.on('state', paintThreads);
   app.bus.on('code-landed', ({ panel }) => views.some((v) => v.id === panel) && actor.send({ type: 'landed' }));
 
@@ -800,6 +840,7 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
       const settled = (await settle(left)) && !late;
       paintFocus(); // settle may have refreshed and replaced Pele nodes
       slideContext.syncOverflow();
+      align(); // measured now, not on the observer's next frame
       const { chapter: ch, step: st } = current(ctx());
       return measure({ left, lead, text: stepText, context: slideContext.contextEl, pane: layer }, proseAudit ? null : shown, { lead: proseRemoved(ch.lead ?? ''), text: proseRemoved(st.text) }, settled);
     } finally {
