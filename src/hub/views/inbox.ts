@@ -41,12 +41,12 @@ const CHECK_ORDER = { failure: 0, pending: 1, none: 2, success: 3 } as const;
 const prCell = ({ pr: p }: InboxRow, { s, a }: Ctx) => html`<div class="rr-hb-pr">
   <span class="rr-hb-dim rr-hb-mono">#${p.number}</span>
   <button class="rr-hb-title" type="button" data-pr=${p.url} title=${`${p.title}: show its details`} @click=${() => a.openDrawer(p.url)}>${p.title}</button>
-  ${p.isDraft ? html`<span class="rr-hb-chip">draft</span>` : nothing}
+  ${p.isDraft ? html`<span class="rr-pill rr-pill--draft">draft</span>` : nothing}
   ${s.inbox.group !== 'repo' ? html`<span class="rr-hb-dim rr-hb-mono rr-hb-pr__repo">${p.repo.split('/')[1]}</span>` : nothing}
 </div>`;
 const updatedCell = (r: InboxRow, { now }: Ctx, idle = idleDays(r, now)) =>
   html`<span class="rr-hb-dim">${ago(r.pr.updatedAt)}</span>
-    ${idle !== null ? html`<span class="rr-hb-chip is-warn" title=${`Open ${idle} days with no approving or changes-requested review`}>${idle}d idle</span>` : nothing}`;
+    ${idle !== null ? html`<span class="rr-pill is-warn" title=${`Open ${idle} days with no approving or changes-requested review`}>${idle}d idle</span>` : nothing}`;
 
 const COLUMNS: ListColumn<InboxRow, Ctx>[] = [
   { id: 'title', label: 'Pull request', cls: 'c-pr', value: (r) => r.pr.title, cell: prCell,
@@ -168,7 +168,7 @@ function bar(s: State, a: Actions, count: number) {
   const f = s.inbox;
   const search = githubSearch(f, t.config);
   const chip = (text: string, clear: () => void, cls = '') =>
-    html`<span class=${`rr-hb-chip ${cls}`}>${text}<button type="button" class="rr-hb-chip__x" aria-label=${`Remove the filter ${text}`} title="Remove this filter" @click=${clear}>${icon('close', 10)}</button></span>`;
+    html`<span class=${`rr-pill ${cls}`}>${text}<button type="button" class="rr-hb-pill__x" aria-label=${`Remove the filter ${text}`} title="Remove this filter" @click=${clear}>${icon('close', 10)}</button></span>`;
   return html`<span class="rr-hb-bar__count">${plural(count, 'pull request')}</span>
     <span class="rr-hb-dim">Showing: <b>${TILES[f.bucket].label}</b></span>
     ${f.team ? chip(`team: ${f.team.split('/')[1]}`, () => a.inbox({ team: null }), 'is-team') : nothing}

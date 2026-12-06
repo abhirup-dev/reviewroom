@@ -50,7 +50,7 @@ const focusOnOpen = (el?: Element) => el instanceof HTMLElement && el.focus({ pr
 /** Who opened it, who is asked, what tracks it, the branch, checks, its review. */
 function facts(r: InboxRow) {
   const p = r.pr;
-  const asked = [...p.requested.teams.map((t) => html`<span class="rr-hb-chip is-team" title=${t.name}>@${t.slug}</span>`), ...p.requested.users.map((u) => html`<span class="rr-hb-chip">@${u}</span>`)];
+  const asked = [...p.requested.teams.map((t) => html`<span class="rr-pill is-team" title=${t.name}>@${t.slug}</span>`), ...p.requested.users.map((u) => html`<span class="rr-pill">@${u}</span>`)];
   const team = r.tracking.find((w) => w.kind === 'team');
   return html`<dl class="rr-hb-facts">
       <dt>Author</dt><dd>${avatar(p.author?.login, p.author?.avatarUrl)} <span class="rr-hb-dim">· opened ${ago(p.createdAt)}</span></dd>
@@ -61,7 +61,7 @@ function facts(r: InboxRow) {
         ${team?.kind === 'team' && !r.tracking.some((w) => w.kind === 'me') ? html`<div class="rr-hb-dim">You’re in <b>${team.name}</b>; review is asked of the team.</div>` : nothing}
       </dd>
       <dt>Branch</dt><dd class="rr-hb-mono">${p.headRef} → ${p.baseRef}</dd>
-      <dt>Checks</dt><dd>${checksText(p)} <span class="rr-hb-dim">·</span> ${approvalsText(p)}${p.isDraft ? html` <span class="rr-hb-chip">draft</span>` : nothing}</dd>
+      <dt>Checks</dt><dd>${checksText(p)} <span class="rr-hb-dim">·</span> ${approvalsText(p)}${p.isDraft ? html` <span class="rr-pill rr-pill--draft">draft</span>` : nothing}</dd>
       ${r.review ? html`<dt>reviewroom</dt><dd>${reviewState(r.review)}</dd>` : nothing}
     </dl>`;
 }

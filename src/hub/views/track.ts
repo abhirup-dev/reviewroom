@@ -30,7 +30,7 @@ function trackCell({ repo, show }: Row, { a }: Ctx) {
 const COLUMNS: ListColumn<Row, Ctx>[] = [
   { id: 'repo', label: 'Repository', cls: 'c-repo', value: (r) => r.repo, text: (r) => r.repo,
     cell: (r, { s }) => html`<a class="rr-hb-title rr-hb-mono" href="https://${s.tracker!.config.host}/${r.repo}/pulls" target="_blank" rel="noopener" title=${`${r.repo}: its pull requests on GitHub`}>${r.repo.split('/')[1]}</a>
-      ${r.info?.private ? html`<span class="rr-hb-chip">private</span>` : nothing}` },
+      ${r.info?.private ? html`<span class="rr-pill">private</span>` : nothing}` },
   { id: 'prs', label: 'Open PRs', cls: 'c-size', first: 'desc', value: (r) => r.info?.openPrs ?? null, cell: (r) => r.info?.openPrs ?? html`<span class="rr-hb-dim">–</span>` },
   { id: 'pushed', label: 'Pushed', cls: 'c-updated', first: 'desc', value: (r) => (r.info?.pushedAt ? Date.parse(r.info.pushedAt) : null), cell: (r) => html`<span class="rr-hb-dim">${r.info?.pushedAt ? ago(r.info.pushedAt) : '–'}</span>` },
   { id: 'track', label: 'Tracking', cls: 'c-rr', tip: 'Track it to list its open pull requests in Open PRs, by a rule: all of them, only those asking you or your teams, or only yours', value: (r) => (r.show ? 0 : 1), cell: trackCell },

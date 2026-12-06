@@ -281,8 +281,8 @@ export function reviews(st: State, a: Actions) {
             mono: r.group === 'repo',
             meta: `${plural(list.length, 'review')}${latest ? ` · active ${ago(latest)}` : ''}`,
             extra: html`<span class="rr-toolbar__spacer"></span>
-              ${open ? html`<span class="rr-hb-chip is-comment">${plural(open, 'open thread')}</span>` : nothing}
-              ${down ? html`<span class="rr-hb-chip is-risk">${down} unreachable</span>` : nothing}`,
+              ${open ? html`<span class="rr-pill is-comment">${plural(open, 'open thread')}</span>` : nothing}
+              ${down ? html`<span class="rr-pill is-risk">${down} unreachable</span>` : nothing}`,
           };
         },
         collapsed: r.collapsed,

@@ -46,7 +46,7 @@
   list-style: none;
 }
 /* buttons and links drawn as text */
-:where(.rr-hb-sort, .rr-hb-group__fold, .rr-hb-title, .rr-hb-review, .rr-hb-tile, .rr-hb-rail__item, .rr-hb-chip__x) {
+:where(.rr-hb-sort, .rr-hb-group__fold, .rr-hb-title, .rr-hb-review, .rr-hb-tile, .rr-hb-rail__item, .rr-hb-pill__x) {
   padding: 0;
   border: 0;
   background: none;
@@ -105,7 +105,7 @@
 .rr-hb-tool,
 .rr-hb-agent__mark,
 .rr-hb-split,
-.rr-hb-chip__x {
+.rr-hb-pill__x {
   display: inline-flex;
 }
 /* one line that gives way */
@@ -119,7 +119,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.rr-hb-chip__x:hover,
+.rr-hb-pill__x:hover,
 .rr-hb-tile:hover,
 .rr-hb-rail__item:hover {
   background: var(--rr-hover);
@@ -181,30 +181,24 @@
   padding: var(--rr-space-12);
   font-size: var(--rr-text-sm);
 }
-.rr-hb-toasts { /* in the corner, above the page; kernel toasts.css draws them */
-  position: fixed;
-  z-index: 3;
+.rr-hb-toasts { /* kernel toasts.css, in the corner */
   inset: auto var(--rr-space-16) var(--rr-space-16) auto;
   align-items: flex-end;
   transform: none;
 }
 
 /* ------------------------------------------------------------ shared pieces */
-.rr-hb-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--rr-space-2);
-  margin-right: var(--rr-space-4);
-  padding: 0 var(--rr-space-6);
-  border-radius: var(--rr-radius);
-  background: var(--_soft, var(--rr-surface-doc-2));
-  color: var(--_tone, var(--rr-ink-2));
-  font-size: var(--rr-text-xs);
-  font-weight: 500;
-  white-space: nowrap;
+/* kernel pills, in a tone when they carry one; side by side with a little air */
+.rr-hb .rr-pill:is(.is-ok, .is-warn, .is-risk, .is-accent, .is-comment, .is-me, .is-team) {
+  border-color: transparent;
+  background: var(--_soft);
+  color: var(--_tone);
 }
-.rr-hb-chip__x {
-  margin-right: calc(-1 * var(--rr-space-4));
+.rr-hb .rr-pill + .rr-pill {
+  margin-left: var(--rr-space-4);
+}
+.rr-hb-pill__x {
+  margin: 0 calc(-1 * var(--rr-space-4)) 0 var(--rr-space-2);
   padding: var(--rr-space-2);
   border-radius: var(--rr-radius);
 }

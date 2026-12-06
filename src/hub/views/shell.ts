@@ -2,6 +2,8 @@
 // the toasts (what a click did, or that the hub isn't answering). Routes are links, not tabs: each is a place with its own URL (#prs, #reviews, #track, #settings).
 // The header is the same on every route: only aria-current moves, so nothing in it shifts when the route changes.
 import { html, nothing } from 'lit-html';
+import { keyed } from 'lit-html/directives/keyed.js';
+import { ref } from 'lit-html/directives/ref.js';
 import type { Actions } from '../app';
 import type { Route, State } from '../store';
 import { inbox } from './inbox';
@@ -54,6 +56,10 @@ function statusButton(items: StatusItem[]) {
     </ui-popover-content></ui-popover>`;
 }
 
+/** Into the top layer, over any modal dialog open: lit sets the ref before the node is in the page. Each new toast is a
+ *  new element (keyed), so it shows over a dialog opened since, as kernel/toasts.ts does. */
+const raise = (el?: Element) => el instanceof HTMLElement && queueMicrotask(() => el.isConnected && el.showPopover());
+
 /** A toast: the hub not answering (until it does), what a click did (4 s), or why it failed (until closed). */
 const toast = (text: unknown, risk = false, close?: () => void) =>
   html`<div class=${risk ? 'rr-toast rr-toast--error' : 'rr-toast'} role=${risk ? 'alert' : 'status'}>${text}${close ? html`<button class="rr-toast__action" type="button" title="Close this message" @click=${close}>Close</button>` : nothing}</div>`;
@@ -70,6 +76,7 @@ function counts(s: State): Partial<Record<Route, [n: number, title: string]>> {
 export function shell(s: State, a: Actions) {
   const c = counts(s);
   const n = s.notice;
+  const err = s.error && s.error !== n?.text ? s.error : null; // a poll failing, unless the notice says the same
   const link = (x: Nav) => {
     const k = c[x.route];
     return html`<a class="rr-hbtn rr-hb-nav__link" href="#${x.route}" title=${x.title} aria-current=${s.route === x.route ? 'page' : 'false'}
@@ -90,6 +97,10 @@ export function shell(s: State, a: Actions) {
       ${install}
     </header>
     <main class="rr-hb-main">${page ? html`<div class="rr-hb-scroll rr-hb-pagewrap">${VIEWS[s.route](s, a)}</div>` : VIEWS[s.route](s, a)}</main>
-    <div class="rr-toasts rr-hb-toasts">${s.error && s.error !== n?.text ? toast(s.error, true) : nothing}${n ? toast(html`${n.text}${n.link ? html`<a class="rr-toast__action" href=${n.link} target="_blank" rel="noopener">open it</a>` : nothing}`, n.risk, n.risk ? a.dismiss : undefined) : nothing}</div>
+    ${err || n
+      ? keyed(`${err}|${n?.text}`, html`<div class="rr-toasts rr-hb-toasts" popover="manual" ${ref(raise)}>${err ? toast(err, true) : nothing}${n
+          ? toast(html`${n.text}${n.link ? html`<a class="rr-toast__action" href=${n.link} target="_blank" rel="noopener">open it</a>` : nothing}`, n.risk, n.risk ? a.dismiss : undefined)
+          : nothing}</div>`)
+      : nothing}
   `;
 }
