@@ -1,4 +1,4 @@
-// Walkthrough contents, description headings, and pins.
+// Report contents, description headings, and pins.
 import { h, icon, threadCounts } from '../kernel/dom';
 import { cssPathWithin } from '../kernel/refs/browser';
 import { PR_DESCRIPTION } from '../kernel/refs/refs.shared';
@@ -6,29 +6,11 @@ import { openCentered } from './focus';
 import { definePanel, ensurePanel, type PanelInstance } from '../kernel/dock';
 import type { ReviewApp } from '../app';
 
-interface DocGroup {
-  id: string;
-  panel: string;
-  title: string;
-  items: HTMLElement[];
-  counts: Node[];
-  /** Report sections carry per-section thread chips; only show the roll-up chip while folded. */
-  countsWhenFolded?: boolean;
-}
-
-// ======================================================================= Contents
 /** A Contents entry: a click opens its doc and scrolls to `at`, a double-click opens it big. */
 const tocItem = (app: ReviewApp, at: { id: string; path?: string }, title: string, attrs: Record<string, string>, ...extra: (Node | null)[]) =>
   h(
     'button',
-    {
-      ...attrs,
-      onclick: () => {
-        ensurePanel(app, at.id === PR_DESCRIPTION ? 'description' : 'narrative');
-        app.bus.emit('reveal-doc', at);
-      },
-      ondblclick: () => openCentered(app, { type: 'doc', ...at }),
-    },
+    { ...attrs, onclick: () => void app.open({ type: 'doc', ...at }), ondblclick: () => openCentered(app, { type: 'doc', ...at }) },
     h('span', { class: 'rr-toc-item__title' }, title),
     ...extra,
   );
@@ -47,42 +29,36 @@ class TocPanel implements PanelInstance {
       app.bus.on('state', r),
       app.bus.on('prefs', r),
       app.bus.on('doc-ready', r),
-      app.bus.on('active-doc', () => {
-        this.peek.clear();
-        this.syncGroups();
-      }),
+      app.bus.on('active-doc', () => { this.peek.clear(); this.syncGroups(); }),
       app.bus.on('active-section', () => this.mark()),
     );
     this.render();
   }
 
   private isExpanded(docId: string, groupCount: number) {
-    if (this.peek.has(docId)) return this.peek.get(docId)!;
-    return groupCount === 1 || docId === this.app.activeDoc;
+    return this.peek.get(docId) ?? (groupCount === 1 || docId === this.app.activeDoc);
   }
 
   private render() {
-    const app = this.app;
+    const { app } = this;
     const doc = app.doc;
     if (!doc) return;
-    const reportItems: HTMLElement[] = [];
-    const sections = doc.querySelectorAll('section[id], [data-rr-section][id]');
+
     const openReportThreads = app.state.threads
       .filter((t) => t.anchor.kind === 'doc' && t.status === 'open' && t.anchor.target !== PR_DESCRIPTION)
       .map((t) => ({ t, target: t.anchor.kind === 'doc' && t.anchor.target ? app.docElement(t.anchor.target) : null }));
-    sections.forEach((s) => {
-      if (s.parentElement?.closest('section[id]')) return; // nested handled below
-      const title = app.docTitle(s.id) ?? s.id;
-      const round = s.getAttribute('data-round');
+
+    const reportItems: HTMLElement[] = [];
+    for (const s of doc.querySelectorAll('section[id], [data-rr-section][id]')) {
+      if (s.parentElement?.closest('section[id]')) continue; // nested handled below
       const subs = [...s.querySelectorAll(':scope section[id], :scope h3[id], :scope h4[id]')];
-      // Place each thread on the deepest Contents entry that contains its anchor, so sub-sections own their own count.
-      const own = new Map<Element, typeof app.state.threads>([[s, []]]);
-      for (const sub of subs) own.set(sub, []);
+      const own = new Map<Element, typeof app.state.threads>([s, ...subs].map((el) => [el, []]));
       for (const { t, target } of openReportThreads) {
         if (!target || (s !== target && !s.contains(target))) continue;
-        const owner = [...subs].reverse().find((sub) => sub === target || sub.contains(target)) ?? s;
-        own.get(owner)!.push(t);
+        own.get([...subs].reverse().find((sub) => sub === target || sub.contains(target)) ?? s)!.push(t);
       }
+      const title = app.docTitle(s.id) ?? s.id;
+      const round = s.getAttribute('data-round');
       reportItems.push(
         tocItem(
           app,
@@ -93,9 +69,8 @@ class TocPanel implements PanelInstance {
           ...threadCounts(own.get(s)!, 'in this section'),
         ),
       );
-      // sub-sections and h3s one level in, h4s a level further, each with its trail: the ids from the section down to it
       let parent = '';
-      subs.forEach((sub) => {
+      for (const sub of subs) {
         const deep = sub.tagName === 'H4';
         if (!deep) parent = sub.id;
         const trail = [s.id, deep && parent ? parent : '', sub.id].filter(Boolean).join(' ');
@@ -108,13 +83,12 @@ class TocPanel implements PanelInstance {
             ...threadCounts(own.get(sub)!, 'in this section'),
           ),
         );
-      });
-    });
+      }
+    }
     if (!reportItems.length) reportItems.push(h('div', { class: 'rr-empty' }, 'This report has no sections.'));
 
     // the PR description's own headings (its ids are stripped, so they are addressed by path)
-    let descTop = '';
-    let descMid = '';
+    let descTop = '', descMid = '';
     const descHeads = [...app.descDoc.querySelectorAll('h1, h2, h3, h4')].map((el) => {
       const path = cssPathWithin(app.descDoc, el);
       const key = `${PR_DESCRIPTION}:${path}`;
@@ -124,91 +98,46 @@ class TocPanel implements PanelInstance {
       else if (depth === 1) descMid = el.tagName === 'H3' ? key : '';
       const trail = depth === 0 ? [key] : depth === 1 ? [descTop, key] : [descTop, descMid, key];
       const cls = 'rr-toc-item' + (depth >= 1 ? ' rr-toc-item--sub' : '') + (depth === 2 ? ' rr-toc-item--deep' : '');
-      return tocItem(app, { id: PR_DESCRIPTION, path }, title, {
-        class: cls,
-        'data-id': key,
-        'data-trail': trail.join(' '),
-        title: `Jump to “${title}” in the PR description (double-click to open it big)`,
-      });
+      return tocItem(app, { id: PR_DESCRIPTION, path }, title, { class: cls, 'data-id': key, 'data-trail': trail.join(' '), title: `Jump to “${title}” in the PR description (double-click to open it big)` });
     });
 
-    const descThreads = app.state.threads.filter((t) => t.status === 'open' && t.anchor.kind === 'doc' && t.anchor.target === PR_DESCRIPTION);
-    const reportThreads = app.state.threads.filter((t) => t.status === 'open' && t.anchor.kind === 'doc' && t.anchor.target !== PR_DESCRIPTION);
-
-    const countNodes = (ts: typeof app.state.threads, where: string) =>
-      threadCounts(ts, where).filter((x): x is HTMLSpanElement => !!x);
-
-    const groups: DocGroup[] = [];
-    if (app.github?.description || descHeads.length || descThreads.length) {
-      groups.push({
-        id: PR_DESCRIPTION,
-        panel: 'description',
-        title: 'Description',
-        items: descHeads.length ? descHeads : [h('div', { class: 'rr-empty' }, 'No headings in the description.')],
-        counts: countNodes(descThreads, 'in the PR description'),
-      });
-    }
-    groups.push({
-      id: '',
-      panel: 'narrative',
-      title: 'Report',
-      items: reportItems,
-      counts: countNodes(reportThreads, 'in the report'),
-      countsWhenFolded: true,
-    });
-
-    const pins = app.state.pins;
-    const groupNodes = groups.map((g) => {
-      const toggle = h(
-        'button',
-        {
-          type: 'button',
-          class: 'rr-toc-group__toggle',
-          'aria-label': `Toggle ${g.title} outline`,
-          onclick: () => {
-            this.peek.set(g.id, !this.isExpanded(g.id, groups.length));
-            this.syncGroups();
-          },
-        },
-        icon('chevron', 12),
-      );
-      const titleBtn = h(
-        'button',
-        {
-          type: 'button',
-          class: 'rr-toc-group__title',
-          title: `Switch to ${g.title}`,
-          onclick: () => {
-            this.peek.clear();
-            ensurePanel(app, g.panel);
-            app.bus.emit('active-doc', g.id);
-          },
-        },
-        h('span', { class: 'rr-toc-group__name' }, g.title),
-        g.counts.length
-          ? h('span', { class: 'rr-toc-group__counts' + (g.countsWhenFolded ? ' rr-toc-group__counts--folded' : '') }, ...g.counts)
-          : null,
-      );
-      return h(
-        'div',
-        { class: 'rr-toc-group', 'data-doc': g.id },
-        h('div', { class: 'rr-toc-group__head' }, titleBtn, toggle),
-        h('div', { class: 'rr-toc-group__body' }, ...g.items),
-      );
-    });
+    const groups = [
+      ...(app.github?.description || descHeads.length
+        ? [{ id: PR_DESCRIPTION, panel: 'description', title: 'Description', items: descHeads.length ? descHeads : [h('div', { class: 'rr-empty' }, 'No headings in the description.')] }]
+        : []),
+      { id: '', panel: 'narrative', title: 'Report', items: reportItems },
+    ];
 
     this.body.replaceChildren(
-      // pinned first, at the top without a heading: what the reviewer chose to keep at hand
-      ...pins.map((ref) =>
+      ...app.state.pins.map((ref) =>
         h(
           'div',
           { class: 'rr-toc-item rr-toc-item--pin' },
-          // unpins on a double-click (one stray click shouldn't), or Enter/Space from the keyboard (detail 0)
           h('button', { class: 'rr-pin-btn', 'aria-label': 'Unpin', title: 'Double-click to unpin', onclick: (e: MouseEvent) => e.detail === 0 && app.togglePin(ref), ondblclick: () => app.togglePin(ref) }, icon('pin', 12)),
           h('button', { class: 'rr-toc-item__title', title: 'Open (double-click to open it big)', onclick: () => app.open(ref), ondblclick: () => openCentered(app, ref) }, app.label(ref)),
         ),
       ),
-      ...groupNodes,
+      ...groups.map((g) =>
+        h(
+          'div',
+          { class: 'rr-toc-group', 'data-doc': g.id },
+          h(
+            'div',
+            { class: 'rr-toc-group__head' },
+            h(
+              'button',
+              { type: 'button', class: 'rr-toc-group__title', title: `Switch to ${g.title}`, onclick: () => { this.peek.clear(); ensurePanel(app, g.panel); app.bus.emit('active-doc', g.id); } },
+              g.title,
+            ),
+            h(
+              'button',
+              { type: 'button', class: 'rr-toc-group__toggle', 'aria-label': `Toggle ${g.title} outline`, onclick: () => { this.peek.set(g.id, !this.isExpanded(g.id, groups.length)); this.syncGroups(); } },
+              icon('chevron', 12),
+            ),
+          ),
+          h('div', { class: 'rr-toc-group__body' }, ...g.items),
+        ),
+      ),
     );
     this.syncGroups();
     this.mark();
@@ -229,8 +158,6 @@ class TocPanel implements PanelInstance {
     }
   }
 
-  /** Where the reader is: the leaf underlined, it and the headings above it bold, and the guides of its section (and of
-   *  its h3, for an h4) firmer (toc.css). */
   private mark() {
     const active = this.app.activeSection;
     const rows = [...this.body.querySelectorAll<HTMLElement>('.rr-toc-item[data-trail]')];
@@ -243,6 +170,7 @@ class TocPanel implements PanelInstance {
       r.classList.toggle('is-in-deep', t.length > 2 && t[1] === trail[1]);
     }
   }
+
   dispose() {
     this.offs.forEach((f) => f());
   }

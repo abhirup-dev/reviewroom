@@ -17,7 +17,7 @@ import type { CodeProvider, Connection, StateBackend } from './kernel/providers/
 import type { createReviewServices, ReviewServices } from './services';
 import type { Walkthrough } from './slides/model.shared';
 import type { Presentation } from './kernel/presentation';
-import { showPanel, type PanelSurface } from './kernel/dock';
+import { ensurePanel, showPanel, type PanelSurface } from './kernel/dock';
 import type { CodeTarget, Selection } from './review/navigation.shared';
 import { fileType, isTestFile, reviewOrder } from './review/files.shared';
 import type { Anchor, Op } from './kernel/state/schema.shared';
@@ -314,6 +314,7 @@ export class ReviewApp {
     if (!r) return this.toast(`Unknown link: ${ref as string}`, 'error'); // a Ref always resolves
     switch (r.type) {
       case 'doc':
+        ensurePanel(this, r.id === PR_DESCRIPTION ? 'description' : 'narrative');
         this.bus.emit('reveal-doc', { id: r.id, path: r.path });
         break;
       case 'code': {

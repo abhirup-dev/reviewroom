@@ -1,6 +1,6 @@
-/* contents: foldable document groups (Description, Report, and future reports) laid out like the report's own headings.
-   The active document expands automatically while inactive ones fold to a compact row; the chevron peeks without leaving
-   the current document. Section titles wrap to two lines instead of truncating, sub-sections hang off a guide line. */
+/* contents: foldable document groups (Description, Report, and future reports) separated by hairlines.
+   The active document expands automatically while inactive ones fold; the right-hand chevron peeks without leaving
+   the current document. Group titles, section titles and sub-section guides share the same left edge. */
 .rr-toc {
   padding-top: var(--rr-space-8);
 }
@@ -19,6 +19,30 @@
   align-items: center;
   gap: var(--rr-space-2);
   padding: 0 var(--rr-space-4) 0 0;
+}
+.rr-toc-group__title {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--rr-control-sm);
+  padding: var(--rr-space-4) var(--rr-space-6) var(--rr-space-4) var(--rr-space-12);
+  border: 0;
+  border-radius: var(--rr-radius);
+  background: transparent;
+  font: 600 var(--rr-text) / 1.4 var(--rr-font);
+  color: var(--rr-muted);
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.rr-toc-group__title:hover {
+  background: var(--rr-hover);
+  color: var(--rr-ink);
+}
+.rr-toc-group.is-current .rr-toc-group__title,
+.rr-toc-group:not(.is-folded) .rr-toc-group__title {
+  color: var(--rr-ink);
 }
 .rr-toc-group__toggle {
   display: inline-flex;
@@ -44,47 +68,6 @@
 }
 .rr-toc-group.is-folded .rr-toc-group__toggle .rr-icon {
   transform: none;
-}
-.rr-toc-group__title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--rr-space-6);
-  flex: 1;
-  min-width: 0;
-  min-height: var(--rr-control-sm);
-  padding: var(--rr-space-4) var(--rr-space-6) var(--rr-space-4) var(--rr-space-12);
-  border: 0;
-  border-radius: var(--rr-radius);
-  background: transparent;
-  font: 600 var(--rr-text-sm) / 1 var(--rr-font);
-  color: var(--rr-muted);
-  text-align: left;
-  cursor: pointer;
-}
-.rr-toc-group__title:hover {
-  background: var(--rr-hover);
-  color: var(--rr-ink);
-}
-.rr-toc-group.is-current .rr-toc-group__title,
-.rr-toc-group:not(.is-folded) .rr-toc-group__title {
-  color: var(--rr-ink);
-}
-.rr-toc-group__name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.rr-toc-group__counts {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--rr-space-4);
-  flex: none;
-}
-.rr-toc-group:not(.is-folded) .rr-toc-group__counts--folded {
-  display: none;
 }
 .rr-toc-group__body {
   padding-top: var(--rr-space-2);
