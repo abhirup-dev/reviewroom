@@ -22,7 +22,7 @@ Review folders live outside the checkout; PR reviews at `<home>/reviews/<owner>_
 
 | File | Written by | Holds |
 | --- | --- | --- |
-| `config.json` | `reviewroom pr` | Repo, base, head, PR metadata, report profile. `reportScaffoldHash`: the untouched scaffold (Remove asks before losing edits). `assistant: true`: the built-in assistant runs this review (hub Play, `pr --assistant`). |
+| `config.json` | `reviewroom pr` | Repo (a PR's clone, else the checkout), base, head, PR metadata, report profile. `reportScaffoldHash`: the untouched scaffold (Remove asks before losing edits). `assistant: true`: the built-in assistant runs this review (hub Play, `pr --assistant`). |
 | `state.json` | the CLI and the server | Threads, rounds, viewed files, sign-offs. Schema in `src/kernel/state/schema.shared.ts`; `bun run schema` regenerates `schema/state.schema.json`. |
 | `state.lock` | the CLI and the server | `{pid, port}`. A running server holds it; otherwise the CLI holds it for one write. While a server holds it, the CLI sends writes to the server. |
 | `server.json`, `server.log` | the review server | The running server; its output. |
@@ -65,8 +65,16 @@ only the review's own URL, never through the hub (ADR 0001).
   running hub.
 - `layouts/<name>.json`: saved layouts (`src/kernel/layouts/layout.shared.ts`); `default-layout.json` names the default.
 - `config.json`: the reviewer's settings: `publicOrigin`, `defaultAgentHarness`, `defaultReviewModel`,
-  `defaultReviewEffort`, `reviewAgentPromptFile`, `claudeExecutable`.
-- `repos/<owner>/<repo>/`: clones made by the hub's Add.
+  `defaultReviewEffort`, `reviewAgentPromptFile`, `claudeExecutable`, `reposDir`.
+- `repos/<owner>/<repo>/`: the repository clones (`cli/lib/repos.ts`, the only code that builds their paths), or
+  wherever `reposDir` points (`~` expanded; the hub's Identity & teams page edits it, refusing a folder inside a git
+  checkout or `reviews/`). Every PR review reads its code in its repository's full clone, never the reviewer's
+  checkout: `reviewroom pr` clones on first use, the hub when a repo is tracked (and, on its first fetch, any tracked
+  repo without one), one clone at a time; each tracker fetch and each Add fetches. A clone is marked
+  (`git config reviewroom.clone true`); Reclone and Delete remove only marked folders or ones under the default root.
+  A folder that isn't a git repository with the expected origin is broken: reported with its path, never used.
+  `.tmp/` holds clones in progress. Changing `reposDir` moves nothing: repos there show as not cloned. Local reviews
+  (branches, uncommitted work) stay in the reviewer's checkout.
 - `tracker.json`: what the hub's Open PRs tab watches (`TrackerConfig`, `src/hub/tracker.shared.ts`): `host`,
   `teams` (`org/slug`), `repos` (`{ repo, show }`). The reviewer, the agent and the hub's settings views edit it; a
   broken file is reported, never overwritten, and a write refuses when the file changed since it was read.

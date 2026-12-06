@@ -147,8 +147,13 @@ bucket. Unticked teams still count for GitHub's "review requested" of the review
 
 **Tracked repo**:
 A repository the tracker lists PRs from: only tracked repos' PRs are listed. Its rule says which of them fill the
-tracked repos bucket: all, those asking the reviewer or their teams, or only the reviewer's.
+tracked repos bucket: all, those asking the reviewer or their teams, or only the reviewer's. Tracking it clones it.
 _Avoid_: watched repo, subscribed repo
+
+**Clone**:
+reviewroom's own full clone of a GitHub repository, in `reposDir`: every review of the repository's PRs reads its code
+there, never the reviewer's checkout. Local work (a branch, uncommitted changes) is reviewed in the checkout.
+_Avoid_: mirror, cache, internal checkout
 
 **Returned**:
 A PR the reviewer reviewed whose author has pushed since: it is back with the reviewer.

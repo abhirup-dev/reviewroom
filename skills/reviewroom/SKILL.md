@@ -44,7 +44,9 @@ continuing across rounds. Both routes use the same authoring rules and validatio
 ## Steps 1–2: Start the review and relay the URL
 
 Run `reviewroom pr 'acme/api#31'` (a PR's quoted Review ID or URL, or a branch; `--head worktree` for
-uncommitted work), from the checkout or with `--repo <path>`. Run `reviewroom` alone to see reviews
+uncommitted work), from the checkout or with `--repo <path>`. A PR is reviewed in reviewroom's own full clone of
+its repository, from anywhere: the first `pr` of a repository clones it (minutes for a big one), later ones fetch; if
+it reports a broken clone, rerun with `--reclone`. Run `reviewroom` alone to see reviews
 already running. Do what its `help:` lines say: start `wait` (as a background task if your shell reports
 when such tasks exit; otherwise in the foreground once you finish writing, never with `&`: see
 `references/review-rounds.md`, "How to run `wait`"), and tell the reviewer
@@ -54,9 +56,9 @@ Stop a review only when the reviewer explicitly asks.
 
 ## Step 3: Understand the diff
 
-Read `git diff <base>...<head> --stat`, then the files. Use the `base` and `head` that `pr` and
-`status` print, not your checkout: every line number you link is the head sha's, so read files with
-`git show <head>:<path>`. For uncommitted work (`--head worktree`) the head is the literal `worktree`:
+Read `git -C <repo> diff <base>...<head> --stat`, then the files, in the `repo` that `pr` and `status` print (a PR's
+clone; your checkout for local work). Use the `base` and `head` they print, not your checkout's: every line
+number you link is the head sha's, so read files with `git -C <repo> show <head>:<path>`. For uncommitted work (`--head worktree`) the head is the literal `worktree`:
 run `git diff <base> --stat`, read files from disk, and add untracked files
 (`git ls-files --others --exclude-standard`), which `git diff` leaves out. Find the entry point, the new pieces,
 storage / proto / config changes, failure paths and what the tests cover. Read the PR description
