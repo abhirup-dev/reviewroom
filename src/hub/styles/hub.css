@@ -644,23 +644,17 @@
 .rr-hb-actions .is-play {
   color: var(--rr-ok);
 }
-/* the prompt for your own agent (a dialog), tracker.json (Identity & teams) */
-.rr-hb-prompt,
-.rr-hb-file {
+/* the prompt for your own agent (a dialog) */
+.rr-hb-prompt {
   padding: var(--rr-space-8);
   border-radius: var(--rr-radius);
   font-family: var(--rr-mono);
   font-size: var(--rr-text-xs);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-.rr-hb-prompt {
   margin: var(--rr-space-8) 0 0;
   background: var(--rr-surface-bar);
   user-select: all;
-}
-.rr-hb-file {
-  background: var(--rr-surface-doc);
 }
 
 /* ------------------------------------------------------------ the drawer */
@@ -787,11 +781,6 @@
   max-width: 1200px;
   padding: var(--rr-space-16) var(--rr-space-24) var(--rr-space-48);
 }
-.rr-hb-page--split {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  align-items: start;
-}
 .rr-hb-teams li {
   padding: var(--rr-space-6) 0;
   border-bottom: 1px solid var(--rr-line);
@@ -813,8 +802,5 @@
 @media (max-width: 1099px) {
   .rr-hb-rail {
     display: none;
-  }
-  .rr-hb-page--split {
-    grid-template-columns: minmax(0, 1fr);
   }
 }

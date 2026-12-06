@@ -1,18 +1,15 @@
 // Identity & teams: who the tracker is on GitHub (gh's user, no login of our own), what keeps it from
 // seeing everything (no read:org, orgs behind SAML single sign-on) with the command that fixes each, and which of your
-// teams count as "mine". Beside it, tracker.json as it stands: the file the agent may edit too. The first change writes it.
+// teams count as "mine", saved in tracker.json (the first tick writes it; agents may edit it too).
 import { html, nothing } from 'lit-html';
 import type { Actions } from '../app';
 import type { State } from '../store';
-import { identityFixes, sameName, teamName, toggled, type Team, type TrackerConfig } from '../tracker.shared';
+import { identityFixes, sameName, teamName, toggled, type Team } from '../tracker.shared';
 import { plural } from '../../kernel/dom';
 import { command } from './bits';
 
 const check = (tone: 'ok' | 'warn' | 'risk', body: unknown) =>
   html`<li class=${`is-${tone}`}><span class="rr-hb-checks__mark" aria-hidden="true">${tone === 'ok' ? '✓' : '!'}</span><div>${body}</div></li>`;
-
-/** The file's contents as the hub would write them: what it watches, and any keys it doesn't know. */
-const fileText = (c: TrackerConfig) => JSON.stringify(c, null, 2);
 
 export function settings(s: State, a: Actions) {
   const t = s.tracker;
@@ -25,7 +22,7 @@ export function settings(s: State, a: Actions) {
   const nameOf = (slug: string | null) => (slug ? teamName(id.teams, slug) : null);
   // recomputed from the file as it is when sent, so a change made elsewhere meanwhile isn't lost (app.ts retries on 409)
   const toggle = (slug: string, on: boolean) => void a.setConfig((c) => ({ teams: toggled(c.teams, slug, on) }));
-  return html`<section class="rr-hb-page rr-hb-page--split">
+  return html`<section class="rr-hb-page">
     <div class="rr-hb-box">
       <h2 class="rr-hb-h2">Who you are on GitHub</h2>
       <ul class="rr-hb-checks">
@@ -64,11 +61,7 @@ export function settings(s: State, a: Actions) {
           )
         : html`<p class="rr-hb-dim">${id.readOrg === false ? 'Teams need read:org (above).' : 'GitHub lists no teams for you.'}</p>`}
       <p class="rr-hb-dim">A ticked team gets its own bucket, chip and rail entry. Unticked teams still count for GitHub’s own “review requested”.</p>
-    </div>
-    <div class="rr-hb-box">
-      <h2 class="rr-hb-h2">tracker.json</h2>
-      <p class="rr-hb-dim">${t.configVersion === null ? 'Will be saved as' : 'Saved as'} <code class="rr-hb-mono rr-hb-path">${t.configPath}</code>. What the Open PRs tab watches. The agent may edit it too; the hub keeps keys it doesn’t know, and never overwrites a file it can’t read.</p>
-      <pre class="rr-hb-file">${fileText(t.config)}</pre>
+      <p class="rr-hb-dim">${t.configVersion === null ? 'Will be saved in' : 'Saved in'} <code class="rr-hb-mono rr-hb-path">${t.configPath}</code>; agents may edit it too.</p>
     </div>
   </section>`;
 }
