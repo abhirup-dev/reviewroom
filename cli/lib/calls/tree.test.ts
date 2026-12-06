@@ -38,6 +38,11 @@ test('walk: hops each way, a few links per node, recursion cut, more past the la
   expect(lines(walk(head, take, 'callees', 3, { limit: 2 }).side)).toEqual(['handle [more]', 'refill [more]']);
 });
 
+test('walk: tests come last, even the ones the diff adds', () => {
+  const g = graphOf([[F('x'), 1, 2], ['a_test.go::function::TestX', 4, 5], [F('old'), 7, 8]], [['a_test.go::function::TestX', F('x')], [F('old'), F('x')]]);
+  expect(lines(walk(g, g.entities.get(F('x'))!, 'callers', 1, { changed: (e) => e.name === 'TestX' }).side)).toEqual(['old', 'TestX [changed]']);
+});
+
 test('walk against the base: new calls, removed calls (not walked), ids that moved stay the same', () => {
   const base = graphOf([[F('take'), 31, 35], [F('old'), 90, 95], ['a.ts::function::refill@L50', 50, 55], [F('handle'), 21, 25]],
     [[F('take'), F('old')], [F('take'), 'a.ts::function::refill@L50'], [F('handle'), F('take')]]);

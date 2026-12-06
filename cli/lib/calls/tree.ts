@@ -3,6 +3,7 @@
 // only the graph, so it stands even when the evidence (sem find) fails. Possible links are shown, never walked past.
 import type { CallNode, CallSide } from '../../../src/kernel/state/model.shared.ts';
 import type { CallerEvidence, CodeEntity, EntityGraph } from '../source/entities.ts';
+import { isTestFile } from '../../../src/review/files.shared.ts';
 
 export type Direction = 'callers' | 'callees';
 export interface WalkOptions {
@@ -65,7 +66,8 @@ function linksOf(graph: EntityGraph, id: string, dir: Direction, o: WalkOptions,
     for (const l of out) if (!then.has(stableId(l.e.id))) l.change = 'added';
     for (const x of was) if (!now.has(stableId(x))) out.push({ e: base.entities.get(x)!, change: 'removed' });
   }
-  const weight = (l: Link) => (l.change || o.changed?.(l.e) ? 0 : 1);
+  // tests last (a change adds many), then what the diff touches first
+  const weight = (l: Link) => (isTestFile(l.e.path) ? 2 : 0) + (l.change || o.changed?.(l.e) ? 0 : 1);
   return out.sort((a, b) => weight(a) - weight(b) || a.e.name.localeCompare(b.e.name));
 }
 
