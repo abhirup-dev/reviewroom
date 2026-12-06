@@ -1,8 +1,8 @@
 // The hub's PR tracker (the Open PRs tab): what the reviewer watches on GitHub, the PRs it finds in tracked repos, and
 // what tracks each (Tracking). cli/hub/tracker/ fetches and classifies; the page (src/hub/) shows. What to watch is
 // ~/.reviewroom/tracker.json, which the reviewer, the agent and the hub's settings views edit (TrackerConfig).
-// Types and constants only, so the page bundles no schema library: the zod schemas that check the files and the
-// request bodies live with the server (cli/hub/tracker/schema.ts).
+// Types and constants only, so the page bundles no schema library: the zod schemas live with the server, tracker.json's
+// in cli/hub/tracker/files.ts and the request bodies' in cli/hub/tracker/routes.ts.
 
 // ------------------------------------------------------------ tracker.json
 /** Which of a tracked repo's open PRs the inbox lists. */
@@ -11,7 +11,7 @@ export type RepoShow = (typeof REPO_SHOWS)[number];
 
 export interface TrackerConfig {
   host: string;
-  /** `org/team-slug`s that count as "mine": each gets its own search and its rows the team chip. */
+  /** `org/team-slug`s that count as "mine": a PR asking one of them is in My teams, with that team's chip. */
   teams: string[];
   /** `owner/name`s, each with which of its open PRs the inbox lists. */
   repos: { repo: string; show: RepoShow }[];
@@ -109,7 +109,6 @@ export interface Identity {
   /** The token's scopes include read:org (needed for teams). Null when GitHub didn't say (fine-grained tokens). */
   readOrg: boolean | null;
   teams: Team[];
-  orgs: string[];
   /** Orgs whose SAML single sign-on hides their data until the token is authorized for them. */
   ssoOrgs: { org: string; url: string | null }[];
   /** Why identity couldn't be read at all (gh not installed or not logged in), else null. */
@@ -170,8 +169,7 @@ export interface ReviewJob {
 export const jobFor = (t: Pick<TrackerSnapshot, 'jobs'> | null, url: string) => t?.jobs.findLast((j) => j.url === url);
 export const jobRunning = (j: ReviewJob | undefined): j is ReviewJob => !!j && j.step !== 'ready' && j.step !== 'failed';
 
-// ------------------------------------------------------------ the PR drawer
-/** What the drawer fetches when it opens (GET api/tracker/pr): the PR's description, as its author wrote it (markdown). */
+// ------------------------------------------------------------ Track repos
 /** A repository the viewer can see, as Track repos lists it. */
 export interface RepoInfo {
   repo: string;
@@ -185,6 +183,8 @@ export interface RepoList {
   error: string | null;
 }
 
+// ------------------------------------------------------------ the PR drawer
+/** What the drawer fetches when it opens (GET api/tracker/pr): the PR's description, as its author wrote it (markdown). */
 export interface PrDetail {
   body: string;
 }

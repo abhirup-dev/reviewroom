@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { TrackerConfig as Config } from '../../../src/hub/tracker.shared.ts';
-import { TrackerConfig } from './schema.ts';
+import { TrackerConfig } from './files.ts';
 import { classify } from './classify.ts';
 import { trackedPr } from '../../../src/hub/tracker.fixtures.shared.ts';
 import { fetchAll, toTrackedPr, type Fetched } from './fetch.ts';
@@ -182,7 +182,7 @@ describe('files', () => {
 
   test('missing file: defaults; a write keeps unknown keys and refuses a stale version', () => {
     const file = tmp();
-    expect(readConfig(file)).toMatchObject({ exists: false, error: null, config: { host: 'github.com', teams: [], repos: [] } });
+    expect(readConfig(file)).toMatchObject({ version: null, error: null, config: { host: 'github.com', teams: [], repos: [] } });
     writeConfig({ teams: ['acme/feed'] }, null, file);
     const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
     fs.writeFileSync(file, JSON.stringify({ ...raw, note: 'mine' }));

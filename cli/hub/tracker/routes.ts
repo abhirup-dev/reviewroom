@@ -8,13 +8,28 @@
 //   GET  /api/tracker/pr            ?url=: the drawer's detail of one PR (its description)
 import type { Context, Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { z } from 'zod';
 import { HUB_ACTIONS } from '../../../src/hub/model.shared.ts';
 import { errorText } from '../../../src/kernel/errors.shared.ts';
 import { ReviewroomError } from '../../../src/kernel/state/ops.shared.ts';
+import type { ReviewMode } from '../../../src/hub/tracker.shared.ts';
 import { jsonBody, requireAction } from '../../lib/server.ts';
-import { ConfigConflict } from './files.ts';
-import { ConfigBody, PrUrl, repoName, StartReview } from './schema.ts';
+import { ConfigConflict, Pair, RepoShow } from './files.ts';
 import type { Tracker } from './tracker.ts';
+
+// the request bodies, and Track repos' typed name
+const ConfigBody = z.object({
+  patch: z.object({ host: z.string(), teams: z.array(Pair), repos: z.array(z.object({ repo: Pair, show: RepoShow })) }).partial(),
+  version: z.number().nullable(),
+});
+/** `owner/repo`, or a URL of it or anything under it (`https://github.com/owner/repo/pulls`); null when it is neither. */
+function repoName(text: string): { owner: string; name: string } | null {
+  const m = /^(?:https?:\/\/[^/]+\/)?([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:[/?#].*)?$/.exec(text.trim());
+  return m ? { owner: m[1], name: m[2] } : null;
+}
+const prUrl = z.string().url().regex(/^https:\/\/[^/]+\/[\w.-]+\/[\w.-]+\/pull\/\d+$/);
+const PrUrl = z.object({ url: prUrl });
+const StartReview = z.object({ url: prUrl, mode: z.enum(['walkthrough', 'setup'] satisfies ReviewMode[]).default('walkthrough') });
 
 /** A read from GitHub: its answer, or its failure as a 502 (a ReviewroomError's own status). */
 async function fromGitHub(c: Context, read: () => Promise<object>) {

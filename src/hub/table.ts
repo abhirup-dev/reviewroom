@@ -76,10 +76,11 @@ export function rowsTable<T extends RowData>(columns: readonly Column<T>[], rowI
   };
 }
 
-/** `rows` in groups by `key`, in the order of each group's first row (so the sort decides which leads); one unnamed
- *  group when there is no key. */
 /** Why a filtered list is empty: each filter that is on, with the patch that clears it, and a tile that has rows. */
 export type WhyEmpty<P, T> = { on: { label: string; patch: P }[]; elsewhere: { tile: T; n: number } | null };
+
+/** `rows` in groups by `key`, in the order of each group's first row (so the sort decides which leads); one unnamed
+ *  group when there is no key. */
 
 export function groupBy<T>(rows: readonly T[], key: ((row: T) => string) | null): [string, T[]][] {
   if (!key) return [['', [...rows]]];

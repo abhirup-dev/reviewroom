@@ -28,9 +28,9 @@ export function parseSso(headers: Headers): { url: string | null; orgIds: string
 type ApiTeam = { slug: string; name: string; members_count?: number; organization: { login: string; id?: number }; parent?: { slug: string } | null };
 type ApiOrg = { login: string; id: number };
 
-/** The viewer, their teams and orgs, and what's hidden. Never throws: a failure is `error` (and an empty team list). */
+/** The viewer, their teams, and what's hidden (orgs behind single sign-on). Never throws: a failure is `error` (and an empty team list). */
 export async function readIdentity(gh: GitHubApi, host: string): Promise<Identity> {
-  const id: Identity = { host, login: null, readOrg: null, teams: [], orgs: [], ssoOrgs: [], error: null };
+  const id: Identity = { host, login: null, readOrg: null, teams: [], ssoOrgs: [], error: null };
   try {
     const user = await gh.request('GET /user');
     id.login = (user.data as { login: string }).login;
@@ -50,7 +50,6 @@ export async function readIdentity(gh: GitHubApi, host: string): Promise<Identit
   try {
     const orgs = await gh.request('GET /user/orgs', { per_page: 100 });
     for (const o of orgs.data as ApiOrg[]) orgIdToLogin.set(String(o.id), o.login);
-    id.orgs = [...orgIdToLogin.values()];
     noteSso(orgs.headers);
   } catch {} // teams still tell most orgs
   if (id.readOrg === false) return id;
@@ -61,7 +60,6 @@ export async function readIdentity(gh: GitHubApi, host: string): Promise<Identit
       slug: `${t.organization.login}/${t.slug}`, name: t.name, org: t.organization.login,
       members: t.members_count ?? null, parent: t.parent ? `${t.organization.login}/${t.parent.slug}` : null,
     }));
-    for (const t of id.teams) if (!id.orgs.includes(t.org)) id.orgs.push(t.org);
     noteSso(res.headers);
   } catch (e) {
     const status = (e as { status?: number }).status;
