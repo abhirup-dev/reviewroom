@@ -36,7 +36,7 @@ function cloneCell({ repo, show }: Row, { s, a }: Ctx) {
   switch (c.state) {
     case 'ready': return html`<span class="rr-hb-dim" title=${c.path}>Ready · updated ${ago(c.fetchedAt)}</span>`;
     case 'cloning': return html`<span class="rr-hb-clone" title=${c.path}>${c.percent === null ? (c.phase === 'Waiting' ? 'Waiting to clone…' : 'Cloning…') : `${c.phase} ${c.percent}%`}
-      <progress max="100" .value=${c.percent ?? 0} aria-label=${`Cloning ${repo}`}></progress></span>`;
+      ${c.percent === null ? nothing : html`<progress max="100" .value=${c.percent} aria-label=${`Cloning ${repo}`}></progress>`}</span>`;
     case 'missing': return html`<span class="rr-hb-dim" title=${c.path}>Not cloned</span> ${button('Clone', 'clone', `Clone ${repo} into ${c.path}`)}`;
     case 'failed': return html`<span class="rr-hb-clone is-risk">Failed: ${c.error}</span> ${button('Retry', 'clone', `Clone ${repo} again`)}`;
     case 'broken': return html`<span class="rr-hb-clone is-risk">${c.error}</span> ${button('Reclone', 'reclone', `Delete ${c.path} and clone ${repo} again`)}`;
