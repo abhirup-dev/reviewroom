@@ -129,3 +129,24 @@ test('Contents omits Description when there is no PR description and shows threa
   f.app.bus.emit('state', f.app.state);
   expect(group('')!.querySelector('.rr-toc-group__counts--folded')).not.toBeNull();
 });
+
+test('Contents places a sub-section thread badge on that sub-section rather than its parent section', async () => {
+  const { f, toc } = await setupToc(
+    '<section id="summary"><h2>Summary</h2><section id="request-path"><h3>Request path</h3></section></section>',
+  );
+  f.app.state = {
+    ...f.app.state,
+    threads: [
+      {
+        id: 't_sub',
+        status: 'open',
+        createdRound: 1,
+        anchor: { kind: 'doc', target: 'request-path' },
+        messages: [{ id: 'm1', author: 'you', body: 'Question', at: '2026-12-01T00:00:00Z', round: 1 }],
+      },
+    ],
+  };
+  f.app.bus.emit('state', f.app.state);
+  expect(toc.element.querySelector('.rr-toc-item[data-id="summary"] .rr-count-chip')).toBeNull();
+  expect(toc.element.querySelector('.rr-toc-item[data-id="request-path"] .rr-count-chip')?.textContent?.trim()).toBe('1');
+});

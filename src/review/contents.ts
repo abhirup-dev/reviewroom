@@ -75,18 +75,22 @@ class TocPanel implements PanelInstance {
     if (!doc) return;
     const reportItems: HTMLElement[] = [];
     const sections = doc.querySelectorAll('section[id], [data-rr-section][id]');
-    const threadsIn = (el: Element) =>
-      app.state.threads.filter((t) => {
-        if (t.anchor.kind !== 'doc' || t.status !== 'open') return false;
-        const a = t.anchor;
-        const target = a.target ? doc.querySelector(`#${CSS.escape(a.target)}`) : null;
-        return target ? el === target || el.contains(target) : false;
-      });
+    const openReportThreads = app.state.threads
+      .filter((t) => t.anchor.kind === 'doc' && t.status === 'open' && t.anchor.target !== PR_DESCRIPTION)
+      .map((t) => ({ t, target: t.anchor.kind === 'doc' && t.anchor.target ? doc.querySelector(`#${CSS.escape(t.anchor.target)}`) : null }));
     sections.forEach((s) => {
       if (s.parentElement?.closest('section[id]')) return; // nested handled below
       const title = app.docTitle(s.id) ?? s.id;
       const round = s.getAttribute('data-round');
-      const n = threadsIn(s);
+      const subs = [...s.querySelectorAll(':scope section[id], :scope h3[id], :scope h4[id]')];
+      // Place each thread on the deepest Contents entry that contains its anchor, so sub-sections own their own count.
+      const own = new Map<Element, typeof app.state.threads>([[s, []]]);
+      for (const sub of subs) own.set(sub, []);
+      for (const { t, target } of openReportThreads) {
+        if (!target || (s !== target && !s.contains(target))) continue;
+        const owner = [...subs].reverse().find((sub) => sub === target || sub.contains(target)) ?? s;
+        own.get(owner)!.push(t);
+      }
       reportItems.push(
         tocItem(
           app,
@@ -94,16 +98,24 @@ class TocPanel implements PanelInstance {
           title,
           { class: 'rr-toc-item', 'data-id': s.id, 'data-trail': s.id, title: `Jump to “${title}” (double-click to open it big)`, 'data-keys': 'n,p' },
           round && round !== '1' ? h('span', { class: 'rr-round-badge', title: `Added or changed in round ${round}` }, 'R' + round) : null,
-          ...threadCounts(n, 'in this section'),
+          ...threadCounts(own.get(s)!, 'in this section'),
         ),
       );
       // sub-sections and h3s one level in, h4s a level further, each with its trail: the ids from the section down to it
       let parent = '';
-      s.querySelectorAll(':scope section[id], :scope h3[id], :scope h4[id]').forEach((sub) => {
+      subs.forEach((sub) => {
         const deep = sub.tagName === 'H4';
         if (!deep) parent = sub.id;
         const trail = [s.id, deep && parent ? parent : '', sub.id].filter(Boolean).join(' ');
-        reportItems.push(tocItem(app, { id: sub.id }, app.docTitle(sub.id) ?? sub.id, { class: 'rr-toc-item rr-toc-item--sub' + (deep ? ' rr-toc-item--deep' : ''), 'data-id': sub.id, 'data-trail': trail }));
+        reportItems.push(
+          tocItem(
+            app,
+            { id: sub.id },
+            app.docTitle(sub.id) ?? sub.id,
+            { class: 'rr-toc-item rr-toc-item--sub' + (deep ? ' rr-toc-item--deep' : ''), 'data-id': sub.id, 'data-trail': trail },
+            ...threadCounts(own.get(sub)!, 'in this section'),
+          ),
+        );
       });
     });
     if (!reportItems.length) reportItems.push(h('div', { class: 'rr-empty' }, 'This report has no sections.'));
