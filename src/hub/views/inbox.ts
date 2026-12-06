@@ -81,17 +81,12 @@ function reviewCell(r: InboxRow, s: State, a: Actions) {
   return html`<span class="rr-hb-split">
     ${reviewButton(r.pr.url, job, a, 'rr-btn--small rr-hb-split__main')}
     <ui-menu
-      @action=${(e: CustomEvent<{ value: string }>) => {
-        const v = e.detail.value;
-        if (v === 'walkthrough' || v === 'setup') start(v);
-        if (v === 'details') a.openDrawer(r.pr.url);
-      }}
+      @action=${(e: CustomEvent<{ value: string }>) => (e.detail.value === 'walkthrough' || e.detail.value === 'setup') && start(e.detail.value)}
     >
       <ui-menu-trigger><button class="rr-btn rr-btn--small rr-btn--primary rr-hb-split__more" type="button" aria-label="More ways to review" title="More ways to review">${icon('chevronDown', 12)}</button></ui-menu-trigger>
       <ui-menu-content class="rr-menu" side="bottom" align="end">
         <ui-menu-item class="rr-menu__item" value="walkthrough">Review with walkthrough</ui-menu-item>
         <ui-menu-item class="rr-menu__item" value="setup">Set up only (check out, no agent)</ui-menu-item>
-        <ui-menu-item class="rr-menu__item" value="details">Show details</ui-menu-item>
       </ui-menu-content>
     </ui-menu>
   </span>`;
