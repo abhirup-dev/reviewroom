@@ -5,7 +5,6 @@ import { h, icon } from '../kernel/dom';
 import { addPanelAt, definePanel, setPanelTitle, showPanel, type PanelInstance } from '../kernel/dock';
 import type { CallGraph, CallNode, CallQuery, CallReason, CallSide } from '../kernel/state/model.shared';
 import type { ReviewApp } from '../app';
-import { symbolGlyph } from './palette';
 
 const PANEL = 'calls';
 /** Hops a first look and each further step go. */
@@ -36,6 +35,25 @@ export function graft(node: CallNode, side: CallSide) {
 }
 
 const label = (n: Pick<CallNode, 'name' | 'container'>) => (n.container ? `${n.container}.${n.name}` : n.name);
+const touched = (n: Pick<CallNode, 'changed' | 'change'>) => !!(n.changed || n.change);
+/** Possible callers found beyond those listed. */
+const morePossible = (s: CallSide) => (s.unproven ? s.unproven.possible - s.nodes.filter((n) => n.link === 'possible').length : 0);
+const reasonsTitle = (u: NonNullable<CallSide['unproven']>) =>
+  [unprovenText(u), ...u.reasons.map((r) => `${r.count} × ${REASONS[r.code] ?? r.code}`)].join('\n');
+
+/** The diff gutter: + a call the diff adds, - one it removes, ± a declaration it changes. */
+function diffMark(n: Pick<CallNode, 'changed' | 'change'>) {
+  const [ch, cls, title] = n.change === 'added' ? ['+', 'is-added', 'The diff adds this call'] : n.change === 'removed' ? ['\u2212', 'is-removed', 'The diff removes this call'] : n.changed ? ['±', 'is-changed', 'The diff changes this declaration'] : ['', '', ''];
+  return h('span', { class: `rr-calls__mark ${cls}`, ...(title && { title }) }, ch);
+}
+
+/** A quiet ? when callers may be missing and none are listed as possible. */
+function unknownMark(s: CallSide) {
+  return s.unproven && !s.unproven.possible ? h('span', { class: 'rr-calls__hint', title: reasonsTitle(s.unproven) }, '?') : null;
+}
+
+/** A muted line in the tree: what isn't listed, or that nothing is there. */
+const leaf = (depth: number, text: string, title: string) => h('div', { class: 'rr-calls__leaf', style: `--depth: ${depth}`, title }, text);
 
 class CallsPanel implements PanelInstance {
   element: HTMLElement;
@@ -88,43 +106,32 @@ class CallsPanel implements PanelInstance {
     this.app.bus.emit('reveal-code', { path: n.path, side, start: n.line, end: n.line, view });
   }
 
-  private mark(kind: string) {
-    const [g, fam] = symbolGlyph(kind);
-    return h('span', { class: `rr-calls__kind rr-calls__kind--${fam}`, title: kind }, g);
-  }
-
   private row(n: CallNode, depth: number, dir: 'callers' | 'callees'): HTMLElement[] {
-    const kids = n.side.nodes.length > 0 || !!n.side.hidden || !!n.side.unproven;
+    const kids = n.side.nodes.length > 0 || !!n.side.hidden || morePossible(n.side) > 0;
     const open = kids && !this.folded.has(n);
     const toggle = kids
       ? h('button', { class: 'rr-calls__toggle', 'aria-expanded': String(open), title: open ? 'Collapse' : 'Expand', onclick: (e: Event) => { e.stopPropagation(); if (open) this.folded.add(n); else this.folded.delete(n); this.render(); } }, icon(open ? 'chevronDown' : 'chevron', 10))
-      : h('span', { class: 'rr-calls__toggle' });
-    const tags = [
-      n.changed && h('span', { class: 'rr-calls__tag rr-calls__tag--changed' }, 'changed'),
-      n.change === 'added' && h('span', { class: 'rr-calls__tag rr-calls__tag--added', title: 'This change adds the call' }, 'new call'),
-      n.change === 'removed' && h('span', { class: 'rr-calls__tag rr-calls__tag--removed', title: 'This change removes the call' }, 'call removed'),
-      n.link === 'possible' && h('span', { class: 'rr-calls__tag', title: `The index could not resolve this use (${(n.sites ?? []).map((s) => SITES[s] ?? s).join(', ')}): shown, not followed` }, 'possible'),
-      n.cycle && h('span', { class: 'rr-calls__tag', title: 'Already further in on this branch: not followed again' }, '⇄ recursion'),
-    ].filter((x): x is HTMLElement => !!x);
+      : h('span', { class: 'rr-calls__toggle' + (n.link === 'possible' ? ' is-possible' : '') });
+    const why = n.link === 'possible' ? `possible: the index could not resolve this use (${(n.sites ?? []).map((s) => SITES[s] ?? s).join(', ')}), so it is not followed` : '';
     const more = n.more
-      ? h('button', { class: 'rr-calls__more', title: `${STEP} more hops past ${label(n)}`, onclick: (e: Event) => { e.stopPropagation(); void this.further(n, dir, e.currentTarget as HTMLButtonElement); } }, icon('plus', 10), String(STEP))
+      ? h('button', { class: 'rr-calls__more', title: `${STEP} more hops past ${label(n)}`, onclick: (e: Event) => { e.stopPropagation(); void this.further(n, dir, e.currentTarget as HTMLButtonElement); } }, `+${STEP}`)
       : null;
     const el = h(
       'div',
       {
-        class: `rr-calls__row is-${n.link}` + (n.change ? ` is-${n.change}` : ''),
+        class: `rr-calls__row is-${n.link}` + (touched(n) ? ' is-touched' : '') + (n.change ? ` is-${n.change}` : ''),
         style: `--depth: ${depth}`,
         role: 'treeitem',
         'aria-level': String(depth + 1),
         ...(kids && { 'aria-expanded': String(open) }),
-        title: `${n.path}:${n.line}`,
+        title: [`${n.kind} · ${n.path}:${n.line}`, why].filter(Boolean).join('\n'),
         onclick: () => this.reveal(n),
       },
+      diffMark(n),
       toggle,
-      h('span', { class: 'rr-calls__edge' }),
-      this.mark(n.kind),
       h('span', { class: 'rr-calls__name' }, label(n)),
-      ...tags,
+      n.cycle ? h('span', { class: 'rr-calls__hint', title: 'Recursion: already further in on this branch, not followed again' }, '⇄') : null,
+      unknownMark(n.side),
       h('span', { class: 'rr-calls__where' }, `${n.path.split('/').pop()}:${n.line}`),
       more,
     );
@@ -132,23 +139,21 @@ class CallsPanel implements PanelInstance {
   }
 
   private side(s: CallSide, depth: number, dir: 'callers' | 'callees'): HTMLElement[] {
+    const extra = morePossible(s);
     return [
       ...s.nodes.flatMap((n) => this.row(n, depth, dir)),
-      ...(s.hidden ? [h('div', { class: 'rr-calls__note', style: `--depth: ${depth}` }, `+${s.hidden} more not listed`)] : []),
-      ...(s.unproven
-        ? [h('div', { class: 'rr-calls__note rr-calls__note--unproven' + (depth ? ' is-nested' : ''), style: `--depth: ${depth}`, title: s.unproven.reasons.map((r) => `${r.count} × ${REASONS[r.code] ?? r.code}`).join('\n') },
-            (s.unproven.possible ? `${s.unproven.possible} possible · ` : '') + unprovenText(s.unproven))]
-        : []),
+      ...(s.hidden ? [leaf(depth, `${s.hidden} more`, 'Not listed: each node lists a few')] : []),
+      ...(extra && s.unproven ? [leaf(depth, `${extra} more possible`, reasonsTitle(s.unproven))] : []),
     ];
   }
 
-  private section(title: string, s: CallSide, dir: 'callers' | 'callees', hops: number) {
+  private section(title: string, s: CallSide, dir: 'callers' | 'callees') {
     const rows = this.side(s, 0, dir);
     return h(
       'section',
       { class: 'rr-calls__section' },
-      h('div', { class: 'rr-group-label rr-calls__label' }, title, h('span', { class: 'rr-calls__hops' }, `up to ${hops} hops`)),
-      h('div', { role: 'tree', 'aria-label': title }, ...(rows.length ? rows : [h('div', { class: 'rr-calls__note', style: '--depth: 0' }, dir === 'callers' ? 'Nothing in the repository calls it' : 'It calls nothing in the repository')])),
+      h('div', { class: 'rr-group-label rr-calls__label' }, title),
+      h('div', { role: 'tree', 'aria-label': title }, ...(rows.length ? rows : [leaf(0, 'None', dir === 'callers' ? 'Nothing in the repository calls it' : 'It calls nothing in the repository')])),
     );
   }
 
@@ -161,22 +166,13 @@ class CallsPanel implements PanelInstance {
     const r = g.root;
     this.head.replaceChildren(
       h('div', { class: 'rr-side-head__row' },
-        this.mark(r.kind),
-        h('button', { class: 'rr-calls__root', title: `Go to ${r.path}:${r.line}`, onclick: () => this.reveal(r) }, label(r)),
-        r.changed ? h('span', { class: 'rr-calls__tag rr-calls__tag--changed' }, 'changed') : null,
+        diffMark(r),
+        h('button', { class: 'rr-calls__root', title: `${r.kind} · go to ${r.path}:${r.line}`, onclick: () => this.reveal(r) }, label(r)),
+        unknownMark(g.callers),
         h('span', { class: 'rr-calls__where rr-calls__where--head', title: `${r.path}:${r.line}` }, `${r.path.split('/').pop()}:${r.line}`),
       ),
     );
-    this.body.replaceChildren(
-      this.section('Callers', g.callers, 'callers', g.up),
-      this.section('Callees', g.callees, 'callees', g.down),
-      h('div', { class: 'rr-calls__legend' },
-        h('span', null, h('i', { class: 'rr-calls__swatch' }), 'resolved call'),
-        h('span', null, h('i', { class: 'rr-calls__swatch is-possible' }), 'possible: not followed'),
-        h('span', null, h('i', { class: 'rr-calls__swatch is-added' }), 'added'),
-        h('span', null, h('i', { class: 'rr-calls__swatch is-removed' }), 'removed'),
-      ),
-    );
+    this.body.replaceChildren(this.section('Callers', g.callers, 'callers'), this.section('Callees', g.callees, 'callees'));
   }
 
   dispose() {
@@ -193,7 +189,7 @@ export function callsFooter(app: ReviewApp, name: string, done: () => void): HTM
   if (!app.services.code.hasCalls()) return null;
   let query: CallQuery | null = null;
   const counts = h('span', { class: 'rr-calls__counts' }, 'Counting calls…');
-  const btn = h('button', { class: 'rr-btn rr-btn--small', disabled: true, title: 'Who calls it and what it calls, five hops each way' }, 'Call graph');
+  const btn = h('button', { class: 'rr-btn rr-btn--ghost rr-btn--small', disabled: true, title: 'Open the call graph: who calls it and what it calls, five hops each way' }, 'Calls →');
   btn.onclick = () => {
     if (!query) return;
     done();
@@ -209,7 +205,11 @@ export function callsFooter(app: ReviewApp, name: string, done: () => void): HTM
       return `${k} ${one}${k === 1 ? '' : 's'}`;
     };
     const possible = g.callers.unproven?.possible ?? 0;
-    counts.replaceChildren(h('span', null, '↑ ' + n(g.callers, 'caller')), h('span', null, '↓ ' + n(g.callees, 'callee')), ...(possible ? [h('span', { class: 'rr-calls__faint' }, `${possible} possible`)] : []));
+    counts.replaceChildren(
+      '↑ ' + n(g.callers, 'caller'),
+      ...(possible ? [h('span', { class: 'rr-calls__faint', title: `${possible} possible callers the index could not resolve` }, ` (${possible}?)`)] : []),
+      ' · ↓ ' + n(g.callees, 'callee'),
+    );
   })();
   return h('div', { class: 'rr-hovercard__foot' }, counts, btn);
 }
