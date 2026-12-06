@@ -110,7 +110,7 @@
   min-height: 0;
   counter-reset: rr-toc;
 }
-.rr-toc-sheet .rr-group-label {
+.rr-toc-sheet .rr-toc-group {
   counter-reset: rr-toc;
 }
 .rr-toc-sheet .rr-toc .rr-toc-item--sub {
