@@ -44,8 +44,9 @@ function description(url: string, s: State) {
   </section>`;
 }
 
-/** Focus the drawer as it opens, so Escape reaches it (one function: lit calls it once per element). */
-const focusOnOpen = (el?: Element) => el instanceof HTMLElement && el.focus({ preventScroll: true });
+/** Focus the drawer as it opens, so Escape reaches it (one function: lit calls it once per element, before the node is in
+ *  the page). */
+const focusOnOpen = (el?: Element) => el instanceof HTMLElement && queueMicrotask(() => el.isConnected && el.focus({ preventScroll: true }));
 
 /** Who opened it, who is asked, what tracks it, the branch, checks, its review. */
 function facts(r: InboxRow) {
