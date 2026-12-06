@@ -134,5 +134,5 @@ export interface HubSnapshot {
 /** The x-reviewroom-action each of the hub's writes needs (a header a cross-site form cannot send). */
 export const HUB_ACTIONS = {
   close: 'close-session', add: 'add-review', play: 'play-review', remove: 'remove-review',
-  config: 'tracker-config', review: 'tracker-review', stop: 'tracker-stop',
+  config: 'tracker-config', review: 'tracker-review', stop: 'tracker-stop', clone: 'tracker-clone', reposDir: 'repos-dir',
 } as const;

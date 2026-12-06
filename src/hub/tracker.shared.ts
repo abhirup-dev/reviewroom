@@ -145,6 +145,10 @@ export interface TrackerSnapshot {
   configPath: string;
   /** tracker.json's mtime as read (null: no file yet, the first run); a write passes it back (409 when it changed). */
   configVersion: number | null;
+  /** Each tracked repository's clone, by its name in tracker.json. */
+  clones: Record<string, CloneState>;
+  /** Where clones live (config.json's reposDir, or the default). */
+  reposDir: string;
 }
 
 // ------------------------------------------------------------ clones
@@ -168,6 +172,8 @@ export interface ReviewJob {
   step: JobStep;
   /** Set once Add made the folder. */
   routeId: string | null;
+  /** It waits for its repository's clone, which is still running. */
+  cloning?: boolean;
   error: string | null;
   startedAt: string;
   /** While generating: saves of the walkthrough so far (each is checked), and its chapters in the latest one. */

@@ -8,7 +8,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import type { CloneState } from '../../src/hub/tracker.shared.ts';
 import { git, remoteName } from './git.ts';
-import { homeDir, readSettings } from './paths.ts';
+import { homeDir, readSettings, saveSetting } from './paths.ts';
 
 const run = promisify(execFile);
 
@@ -41,9 +41,8 @@ export function clonePath(owner: string, repo: string) {
   return dest;
 }
 
-/** Why `dir` (or the reposDir chosen in the hub) can't hold clones, or null. The default is never refused. */
-export function reposDirProblem(dir: string) {
-  if (!path.isAbsolute(dir)) return 'Give an absolute path (or one starting with ~).';
+/** Why `dir` (an absolute reposDir chosen in the hub) can't hold clones, or null. The default is never refused. */
+function reposDirProblem(dir: string) {
   if (dir === defaultDir()) return null;
   const reviews = path.resolve(homeDir(), 'reviews');
   if (dir === reviews || dir.startsWith(reviews + path.sep)) return 'That is inside the reviews folder.';
@@ -71,7 +70,7 @@ export const why = (e: unknown) => {
   return line.replace(/^(fatal|error|reviewroom):\s*/i, '');
 };
 
-/** The last progress line in git's stderr (lines end in \r while they update): "Receiving objects: 43% (…)". */
+/** The last progress line in git's stderr (lines end in \r while they update): "Receiving objects: 43% (3/8)". */
 export function parseProgress(text: string): { phase: string; percent: number } | null {
   const m = text.split(/[\r\n]/).map((l) => /^(?:remote: )?([A-Z][a-z]+(?: [a-z]+)*):\s+(\d+)%/.exec(l)).findLast(Boolean);
   return m ? { phase: m[1], percent: +m[2] } : null;
@@ -202,9 +201,30 @@ export function deleteClone(owner: string, repo: string) {
 }
 
 /** The clone's size on disk in bytes (du), or null. */
-export async function cloneSize(owner: string, repo: string) {
+async function cloneSize(owner: string, repo: string) {
   const dest = clonePath(owner, repo);
   if (!fs.existsSync(dest)) return null;
   const out = await run('du', ['-sk', dest]).then((r) => r.stdout, () => '');
   return /^\d+/.test(out) ? parseInt(out, 10) * 1024 : null;
 }
+
+/** The same, by `owner/name` (the tracker's names; cli/hub/tracker). */
+const split = (name: string) => name.split('/', 2) as [string, string];
+export const clonesByName = {
+  state: (name: string) => cloneState(...split(name)),
+  ensure: (host: string, name: string) => ensureClone(host, ...split(name)),
+  fetch: (name: string) => fetchClone(...split(name)),
+  reclone: (host: string, name: string) => reclone(host, ...split(name)),
+  remove: (name: string) => deleteClone(...split(name)),
+  size: (name: string) => cloneSize(...split(name)),
+  dir: reposDir,
+  /** Saves reposDir ('' for the default); why not, or null. Existing clones stay where they are. */
+  setDir(text: string): string | null {
+    const t = text.trim();
+    if (t && !/^[~/]/.test(t)) return 'Give an absolute path (or one starting with ~).';
+    const problem = t ? reposDirProblem(expandDir(t)) : null;
+    if (!problem) saveSetting('reposDir', t || null);
+    return problem;
+  },
+};
+export type Clones = typeof clonesByName;

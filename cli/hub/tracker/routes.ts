@@ -6,6 +6,9 @@
 //   POST /api/tracker/review        { url, mode }: start a review job (tracker-review)
 //   POST /api/tracker/review/stop   { url }: stop that job's generation; the review keeps running (tracker-stop)
 //   GET  /api/tracker/pr            ?url=: the drawer's detail of one PR (its description)
+//   POST /api/tracker/clone         { repo, action: clone | reclone | delete }: a tracked repository's clone (tracker-clone)
+//   GET  /api/tracker/clone/size    ?repo=: its size on disk in bytes, for Untrack's question
+//   PUT  /api/tracker/repos-dir     { dir }: where clones live ('' for the default); 422 with why not (repos-dir)
 import type { Context, Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { z } from 'zod';
@@ -29,6 +32,8 @@ function repoName(text: string): { owner: string; name: string } | null {
 }
 const prUrl = z.string().url().regex(/^https:\/\/[^/]+\/[\w.-]+\/[\w.-]+\/pull\/\d+$/);
 const PrUrl = z.object({ url: prUrl });
+const CloneBody = z.object({ repo: Pair, action: z.enum(['clone', 'reclone', 'delete']) });
+const ReposDir = z.object({ dir: z.string() });
 const StartReview = z.object({ url: prUrl, mode: z.enum(['walkthrough', 'setup'] satisfies ReviewMode[]).default('walkthrough') });
 
 /** A read from GitHub: its answer, or its failure as a 502 (a ReviewroomError's own status). */
@@ -71,6 +76,22 @@ export function trackerRoutes(app: Hono, tracker: Tracker) {
   app.post('/api/tracker/review/stop', requireAction(HUB_ACTIONS.stop), jsonBody(PrUrl), async (c) => {
     const r = await tracker.stopReview(c.req.valid('json').url);
     return r.ok ? c.json({ ok: true }) : c.json({ error: r.error }, 409);
+  });
+
+  app.post('/api/tracker/clone', requireAction(HUB_ACTIONS.clone), jsonBody(CloneBody), async (c) => {
+    const { repo, action } = c.req.valid('json');
+    const r = await tracker.cloneAction(repo, action);
+    return r.ok ? c.json({ ok: true }, action === 'delete' ? 200 : 202) : c.json({ error: r.error }, 409);
+  });
+
+  app.get('/api/tracker/clone/size', async (c) => {
+    const repo = Pair.safeParse(c.req.query('repo'));
+    return repo.success ? c.json({ bytes: await tracker.cloneSize(repo.data) }) : c.json({ error: 'expected ?repo=owner/name' }, 400);
+  });
+
+  app.put('/api/tracker/repos-dir', requireAction(HUB_ACTIONS.reposDir), jsonBody(ReposDir), (c) => {
+    const problem = tracker.setReposDir(c.req.valid('json').dir);
+    return problem ? c.json({ error: problem }, 422) : c.json({ ok: true });
   });
 
   app.get('/api/tracker/pr', async (c) => {

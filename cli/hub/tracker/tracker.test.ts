@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,12 +13,21 @@ import { FORCE_MIN_MS, REFRESH_MS, Tracker } from './tracker.ts';
 import type { GenerateResult } from '../reviews.ts';
 import { recordArtifact, requestGeneration } from '../../lib/progress.ts';
 import { WALKTHROUGH_FILE } from '../../../src/kernel/state/files.shared.ts';
+import { clonesByName, type Clones } from '../../lib/repos.ts';
+
+/** Every tracked repository already cloned (the clone test uses the real ones). */
+const readyClones: Clones = {
+  ...clonesByName,
+  state: (name) => ({ state: 'ready', path: `/clones/${name}`, fetchedAt: '2026-12-01T00:00:00Z' }),
+  ensure: async () => '',
+  fetch: async () => {},
+};
 
 const URL1 = 'https://github.com/acme/api/pull/7';
 const URL2 = 'https://github.com/acme/web/pull/8';
 const node = { url: URL1, number: 7, title: 'Shard reads', updatedAt: '2026-12-04T10:00:00Z', headRefOid: 'new', repository: { nameWithOwner: 'acme/api' }, reviewRequests: { nodes: [{ requestedReviewer: { __typename: 'User', login: 'me' } }] } };
 
-function setup({ track = true, generate = { ok: true, started: true }, gate }: { track?: boolean; generate?: GenerateResult | null; gate?: Promise<void> } = {}) {
+function setup({ track = true, generate = { ok: true, started: true }, gate, clones = readyClones }: { track?: boolean; generate?: GenerateResult | null; gate?: Promise<void>; clones?: Clones } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rr-tracker-'));
   // the inbox lists only tracked repos' PRs
   if (track) fs.writeFileSync(path.join(dir, 'tracker.json'), JSON.stringify({ repos: [{ repo: 'acme/api', show: 'mine' }] }));
@@ -70,6 +80,7 @@ function setup({ track = true, generate = { ok: true, started: true }, gate }: {
       calls.stop.push(id);
       return { ok: true };
     },
+    clones,
     now: () => now,
     configFile: path.join(dir, 'tracker.json'),
   });
@@ -221,4 +232,46 @@ test("Track repos' list: the viewer's repositories, read again only once the inb
   t.advance(REFRESH_MS + 1);
   await list();
   expect(t.calls.repoList).toBe(2);
+});
+
+test('tracking a repository clones it; Reclone replaces a broken clone; Untrack\'s delete waits for its reviews to close', async () => {
+  const t = setup({ clones: clonesByName });
+  const saved = { home: process.env.REVIEWROOM_HOME, root: process.env.REVIEWROOM_TEST_CLONE_ROOT };
+  // "GitHub": <root>/acme/web.git; acme/api (already tracked) has none, so its first-fetch clone fails
+  Object.assign(process.env, { REVIEWROOM_HOME: path.join(t.dir, 'home'), REVIEWROOM_TEST_CLONE_ROOT: path.join(t.dir, 'remote') });
+  try {
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: t.dir, stdio: 'ignore' });
+    git('init', '-q', '-b', 'main', 'work');
+    git('-C', 'work', '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'a');
+    git('clone', '-q', '--bare', 'work', path.join('remote', 'acme', 'web.git'));
+    await t.tracker.sync();
+    const web = async () => (await t.get()).clones['acme/web'];
+    const cloned = async () => {
+      for (let i = 0; i < 250 && (await web())?.state !== 'ready'; i++) await Bun.sleep(20);
+    };
+    const repos = [{ repo: 'acme/api', show: 'mine' }, { repo: 'acme/web', show: 'all' }];
+    const put = await t.req('/api/tracker/config', { method: 'PUT', body: JSON.stringify({ patch: { repos }, version: (await t.get()).configVersion }) }, HUB_ACTIONS.config);
+    expect(put.status).toBe(200);
+    await cloned();
+    const clone = (await web()).path;
+    expect((await t.get()).clones['acme/api']).toMatchObject({ state: 'failed' });
+
+    fs.rmSync(path.join(clone, '.git'), { recursive: true });
+    expect(await web()).toMatchObject({ state: 'broken', error: expect.stringContaining('not a git repository') });
+    const act = (action: string) => t.req('/api/tracker/clone', { method: 'POST', body: JSON.stringify({ repo: 'acme/web', action }) }, HUB_ACTIONS.clone);
+    expect((await act('reclone')).status).toBe(202);
+    await cloned();
+
+    t.sessions.push({ tool: 'reviewroom', reviewId: 'acme/web#3', stopped: false });
+    expect(await (await act('delete')).json()).toEqual({ error: expect.stringContaining('A review of acme/web is running') });
+    t.sessions.length = 0;
+    expect((await (await t.req('/api/tracker/clone/size?repo=acme/web')).json()).bytes).toBeGreaterThan(0);
+    expect((await act('delete')).status).toBe(200);
+    expect([fs.existsSync(clone), (await web()).state]).toEqual([false, 'missing']);
+  } finally {
+    for (const [k, v] of [['REVIEWROOM_HOME', saved.home], ['REVIEWROOM_TEST_CLONE_ROOT', saved.root]] as const) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
 });

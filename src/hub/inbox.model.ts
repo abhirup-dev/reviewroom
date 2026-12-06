@@ -166,12 +166,12 @@ export type StepState = 'done' | 'now' | 'failed' | 'todo';
 
 /** Each step of a job with its state. A failed job failed at the first step it hadn't finished: Add had made the
  *  folder (routeId) or not; once generating, it had drafts or reached that step. */
-export function jobSteps(job: Pick<ReviewJob, 'mode' | 'step' | 'routeId' | 'drafts'>): { label: string; state: StepState }[] {
+export function jobSteps(job: Pick<ReviewJob, 'mode' | 'step' | 'routeId' | 'drafts' | 'cloning'>): { label: string; state: StepState }[] {
   const steps = job.mode === 'setup' ? SETUP_STEPS : STEPS;
   const at = steps.findIndex((x) => x.steps.includes(job.step));
   const failedAt = job.step !== 'failed' ? -1 : !job.routeId ? 0 : job.mode === 'setup' ? 1 : job.drafts ? 2 : 1;
   return steps.map(({ label }, i) => ({
-    label,
+    label: i === 0 && job.cloning ? 'Waiting for the repository’s clone' : label,
     state: failedAt >= 0 ? (i < failedAt ? 'done' : i === failedAt ? 'failed' : 'todo') : job.step === 'ready' || i < at ? 'done' : i === at ? 'now' : 'todo',
   }));
 }

@@ -6,9 +6,12 @@
 //   classify   rows, buckets, reasons; joined with the reviews on this machine (by Review ID)
 //   jobs       the Review button: addPr, then play for a walkthrough; in memory (a hub restart forgets the steps,
 //              not the review)
-import { jobRunning, type InboxRow, type Identity, type PrDetail, type PrReview, type RepoList, type ReviewJob, type ReviewMode, type TrackedPr, type TrackerConfig, type TrackerSnapshot } from '../../../src/hub/tracker.shared.ts';
+//   clones     each tracked repository's clone (cli/lib/repos.ts): made when it is tracked, and on the first fetch for
+//              one that has none; each fetch also fetches the ready ones
+import { jobRunning, type CloneState, type InboxRow, type Identity, type PrDetail, type PrReview, type RepoList, type ReviewJob, type ReviewMode, type TrackedPr, type TrackerConfig, type TrackerSnapshot } from '../../../src/hub/tracker.shared.ts';
 import type { SessionInfo } from '../../../src/hub/model.shared.ts';
 import type { GenerateResult } from '../reviews.ts';
+import type { Clones } from '../../lib/repos.ts';
 import { ReviewroomError } from '../../../src/kernel/state/ops.shared.ts';
 import { readProgress } from '../../lib/progress.ts';
 import { trackerFile } from '../../lib/paths.ts';
@@ -41,6 +44,8 @@ export interface TrackerDeps {
   play(routeId: string): Promise<Played>;
   /** Stop the built-in assistant's running turn in a review (its own loopback api/assistant/stop). */
   stopGeneration(routeId: string): Promise<Done>;
+  /** Tracked repositories' clones (cli/lib/repos.ts clonesByName). */
+  clones: Clones;
   now?: () => number;
   /** Override tracker.json's path (tests). */
   configFile?: string;
@@ -60,6 +65,8 @@ export class Tracker {
   private fetchError: string | null = null;
   private repoList: { at: number; value: RepoList } | null = null;
   private readonly jobs = new Map<string, ReviewJob>();
+  /** The first fetch cloned what had no clone. */
+  private cloned = false;
   private readonly now: () => number;
   private readonly deps: TrackerDeps;
 
@@ -129,6 +136,7 @@ export class Tracker {
 
   /** One fetch for this read of tracker.json; false (and nothing kept) when the file changed while it ran. */
   private async fetch({ config, version }: ConfigRead): Promise<boolean> {
+    this.keepClones(config);
     try {
       const gh = await this.gh(config.host);
       if (!this.identity || this.identity.value.error || this.now() - this.identity.at > IDENTITY_MS) this.identity = { at: this.now(), value: await readIdentity(gh, config.host) };
@@ -143,6 +151,25 @@ export class Tracker {
     }
     this.syncedAt = this.now();
     return true;
+  }
+
+  /** A tracked repository's clone; a name repos.ts refuses reads as broken. */
+  private clone(repo: string): CloneState {
+    try {
+      return this.deps.clones.state(repo);
+    } catch (e) {
+      return { state: 'broken', path: '', error: (e as Error).message };
+    }
+  }
+
+  /** Fetches each ready clone; the first time, also clones each tracked repository that has none (one at a time). */
+  private keepClones(config: TrackerConfig) {
+    for (const { repo } of config.repos) {
+      const s = this.clone(repo).state;
+      if (s === 'ready') void this.deps.clones.fetch(repo).catch(() => {}); // a failed fetch shows as an older "updated"
+      else if (s === 'missing' && !this.cloned) void this.deps.clones.ensure(config.host, repo).catch(() => {}); // its state shows the failure
+    }
+    this.cloned = true;
   }
 
   private async view(): Promise<TrackerSnapshot> {
@@ -171,13 +198,20 @@ export class Tracker {
       jobs: this.jobList(sessions),
       configPath: this.deps.configFile ?? trackerFile(),
       configVersion,
+      clones: Object.fromEntries(config.repos.map((r) => [r.repo, this.clone(r.repo)])),
+      reposDir: this.deps.clones.dir(),
     };
   }
 
   // ------------------------------------------------------------ writes from the page
   /** tracker.json from the settings views; `version` is the mtime the page last read (refused when it changed). */
   async setConfig(patch: Partial<TrackerConfig>, version: number | null) {
+    const before = new Set(this.config().config.repos.map((r) => r.repo.toLowerCase()));
     const read = writeConfig(patch, version, this.deps.configFile);
+    // a newly tracked repository is cloned at once (untracking keeps its clone: the page asks, then deletes it)
+    for (const { repo } of read.config.repos) {
+      if (!before.has(repo.toLowerCase()) && this.clone(repo).state === 'missing') void this.deps.clones.ensure(read.config.host, repo).catch(() => {});
+    }
     this.identity = patch.host ? null : this.identity;
     await this.sync();
     return read;
@@ -208,6 +242,29 @@ export class Tracker {
     }
   }
 
+  /** Track repos' Clone (missing or failed), Reclone (broken) and Delete of a repository's clone. Clones run in the
+   *  background (the snapshot shows them); a delete is refused while a review of the repository runs. */
+  async cloneAction(repo: string, action: 'clone' | 'reclone' | 'delete'): Promise<Done> {
+    const c = this.deps.clones;
+    if (action !== 'delete') {
+      void (action === 'clone' ? c.ensure(this.host(), repo) : c.reclone(this.host(), repo)).catch(() => {});
+      return { ok: true };
+    }
+    const running = (await this.deps.sessions()).find((s) => s.tool === 'reviewroom' && !s.stopped && s.reviewId?.toLowerCase().startsWith(`${repo.toLowerCase()}#`));
+    if (running) return { ok: false, error: `A review of ${repo} is running (${running.reviewId}): close it, then delete the clone.` };
+    return c.remove(repo).then(() => ({ ok: true }) as const, (e: Error) => ({ ok: false, error: e.message }) as const);
+  }
+
+  /** The clone's size on disk, for Untrack's question. */
+  cloneSize(repo: string) {
+    return this.deps.clones.size(repo);
+  }
+
+  /** Saves where clones live; why not, or null. */
+  setReposDir(dir: string) {
+    return this.deps.clones.setDir(dir);
+  }
+
   // ------------------------------------------------------------ the Review button
   /** Start (or return the running) job for a PR url. */
   startReview(url: string, mode: ReviewMode): ReviewJob {
@@ -222,6 +279,12 @@ export class Tracker {
 
   private async runJob(job: ReviewJob) {
     const fail = (error: string) => Object.assign(job, { step: 'failed', error });
+    const repo = new URL(job.url).pathname.split('/').slice(1, 3).join('/');
+    if (this.clone(repo).state === 'cloning') {
+      job.cloning = true; // Add would wait for it too: say so
+      await this.deps.clones.ensure(this.host(), repo).catch(() => {}); // a failure is Add's to report
+      job.cloning = false;
+    }
     const added = await this.deps.addPr(job.url, this.host()).catch((e: Error) => ({ ok: false as const, error: e.message }));
     if (!added.ok) return fail(added.error);
     job.routeId = added.routeId;

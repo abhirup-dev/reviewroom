@@ -18,6 +18,7 @@ import { guarded, requireAction } from '../lib/server.ts';
 import { HUB_ACTIONS } from '../../src/hub/model.shared.ts';
 import { PWA_HEAD, serveClient } from '../lib/pwa.ts';
 import { serveProxy } from './proxy.ts';
+import { clonesByName } from '../lib/repos.ts';
 import { addPr, play, remove, stopGeneration } from './reviews.ts';
 import { forgetGithubClient, githubClient } from '../lib/github.ts';
 import { trackerRoutes } from './tracker/routes.ts';
@@ -47,6 +48,7 @@ export const hubTrackerDeps = (hub: Hub): TrackerDeps => ({
   addPr: (url, host) => addPr(url, hub.entry, host).finally(() => hub.invalidate()),
   play: (routeId) => play(routeId, hub.entry).finally(() => hub.invalidate()),
   stopGeneration: (routeId) => stopGeneration(routeId).finally(() => hub.invalidate()),
+  clones: clonesByName,
 });
 
 /** `publicOrigin`: the origin a front (tailscale serve, a tunnel) serves the hub at, from ~/.reviewroom/config.json. */
