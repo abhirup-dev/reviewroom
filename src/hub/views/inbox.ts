@@ -149,7 +149,7 @@ function emptyText(s: State, a: Actions) {
   const t = s.tracker!;
   const f = s.inbox;
   if (!t.syncedAt) return t.syncing ? 'Asking GitHub…' : 'Not synced with GitHub yet.';
-  if (!t.config.repos.length) return html`You track no repositories yet: only their pull requests are listed. <a href="#track">Track some</a>.`;
+  if (!t.config.repos.length) return html`You track no repositories yet: only their pull requests are listed. <a href="#track">Track some</a>, and <a href="#settings">pick the teams that count as yours</a>.`;
   if (f.bucket === 'my-teams' && !t.config.teams.length) return html`No teams ticked yet. <a href="#settings">Pick the teams that count as yours</a>.`;
   const why = whyEmpty(t.rows, f);
   if (!why) return 'Nothing here right now.';

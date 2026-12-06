@@ -44,7 +44,7 @@ export const hubTrackerDeps = (hub: Hub): TrackerDeps => ({
     await hub.fresh();
     return hub.snapshot().sessions;
   },
-  addPr: (url) => addPr(url, hub.entry).finally(() => hub.invalidate()),
+  addPr: (url, host) => addPr(url, hub.entry, host).finally(() => hub.invalidate()),
   play: (routeId) => play(routeId, hub.entry).finally(() => hub.invalidate()),
   stopGeneration: (routeId) => stopGeneration(routeId).finally(() => hub.invalidate()),
 });
@@ -88,7 +88,7 @@ export function hubApp(hub: Hub, publicOrigin: string | null = null, tracker: Tr
   });
   app.post('/api/reviews', requireAction(HUB_ACTIONS.add), async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { url?: unknown };
-    const r = await addPr(typeof body.url === 'string' ? body.url : '', hub.entry);
+    const r = await addPr(typeof body.url === 'string' ? body.url : '', hub.entry, tracker.host());
     hub.invalidate();
     return r.ok ? c.json({ ok: true, routeId: r.routeId, running: r.running }, 201) : c.json({ error: r.error }, 422);
   });

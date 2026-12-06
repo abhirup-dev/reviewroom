@@ -22,7 +22,6 @@ const TILES_KEY = 'reviewroom:hub:tiles';
 type ConfigPatch = Partial<TrackerConfig> | ((config: TrackerConfig) => Partial<TrackerConfig>);
 
 export interface Actions {
-  go(route: Route): void;
   /** Merge into one tab's slice of State. */
   inbox(patch: Partial<State['inbox']>): void;
   reviews(patch: Partial<State['reviews']>): void;
@@ -69,8 +68,9 @@ export function startApp(root: HTMLElement) {
 
   const pollSessions = async () => {
     try {
-      const [sessions, health] = await Promise.all([api.sessions(), api.health().catch(() => null)]);
-      if (remote) for (const s of sessions.sessions) [s.url, s.urlNote] = s.routeId && !s.stopped ? [`r/${s.routeId}/`, null] : [null, 'only reachable on the machine itself'];
+      const [raw, health] = await Promise.all([api.sessions(), api.health().catch(() => null)]);
+      const reach = (s: SessionInfo) => (s.routeId && !s.stopped ? { url: `r/${s.routeId}/`, urlNote: null } : { url: null, urlNote: 'only reachable on the machine itself' });
+      const sessions = remote ? { ...raw, sessions: raw.sessions.map((s) => ({ ...s, ...reach(s) })) } : raw;
       const compat = Object.entries((health?.compatibility ?? {}) as Compat)
         .filter(([tool, c]) => c.status === 'unverified' || (c.status === 'unavailable' && sessions.sessions.some((s) => s.tool === tool)))
         .map(([tool, c]) => ({ text: `${TOOLS[tool] ?? tool} ${c.installed ?? '(version unknown)'} is not the version the hub was checked against (${c.verifiedAgainst}); its sessions may show less.`, tone: 'warn' as const, fix: `Install ${TOOLS[tool] ?? tool} ${c.verifiedAgainst}, or a reviewroom checked against yours.` }));
@@ -84,10 +84,9 @@ export function startApp(root: HTMLElement) {
   const pollTracker = (refresh = false) =>
     api.tracker(refresh).then((tracker) => {
       store.update({ tracker, error: null });
-      // first run: no tracker.json yet, so Open PRs sends the reviewer to pick teams first
-      if (first && tracker.configVersion === null && store.get().route === 'prs') actions.go('settings');
-      if (first && !picked.prs && !tracker.totals['mine-to-review']) store.update((st) => ({ inbox: { ...st.inbox, bucket: 'tracked' } }));
+      if (!first || tracker.syncedAt === null) return; // the default tile waits for GitHub's first answer
       first = false;
+      if (!picked.prs && !tracker.totals['mine-to-review']) store.update((st) => ({ inbox: { ...st.inbox, bucket: 'tracked' } }));
     }, (e: unknown) => store.update({ error: failure(e) }));
   const poll = () => (store.get().route === 'reviews' ? pollSessions() : pollTracker());
   /** Track repos' list, read when the page opens (the server keeps it as long as the inbox's fetch). */
@@ -139,9 +138,6 @@ export function startApp(root: HTMLElement) {
   };
 
   const actions: Actions = {
-    go: (route) => {
-      if (location.hash !== `#${route}`) location.hash = route; // hashchange updates the store
-    },
     inbox: (patch) => {
       if (patch.bucket) pick({ prs: patch.bucket });
       store.update((st) => ({ inbox: { ...st.inbox, ...patch } }));
@@ -225,20 +221,30 @@ export function startApp(root: HTMLElement) {
     },
   };
 
-  addEventListener('hashchange', () => {
+  const onHash = () => {
     store.update({ route: routeOf(location.hash), drawer: null, notice: null, repoForm: { busy: false, error: null, done: null } });
     void poll();
     void loadRepos();
-  });
-  store.subscribe((s: State) => render(shell(s, actions), root));
+  };
+  const onVisible = () => !document.hidden && void poll();
+  addEventListener('hashchange', onHash);
+  const unsubscribe = store.subscribe((s: State) => render(shell(s, actions), root));
 
   // one timer per source, each skipping while the tab is hidden or the source isn't on screen
-  setInterval(() => !document.hidden && store.get().route === 'reviews' && void pollSessions(), SESSIONS_MS);
-  setInterval(() => !document.hidden && store.get().route !== 'reviews' && void pollTracker(), TRACKER_MS);
-  document.addEventListener('visibilitychange', () => !document.hidden && void poll());
+  const timers = [
+    setInterval(() => !document.hidden && store.get().route === 'reviews' && void pollSessions(), SESSIONS_MS),
+    setInterval(() => !document.hidden && store.get().route !== 'reviews' && void pollTracker(), TRACKER_MS),
+  ];
+  document.addEventListener('visibilitychange', onVisible);
   void pollSessions();
   void pollTracker();
   void loadRepos();
   store.update({}); // first render
-  return { store, actions };
+  const dispose = () => {
+    removeEventListener('hashchange', onHash);
+    document.removeEventListener('visibilitychange', onVisible);
+    timers.forEach(clearInterval);
+    unsubscribe();
+  };
+  return { store, actions, dispose };
 }

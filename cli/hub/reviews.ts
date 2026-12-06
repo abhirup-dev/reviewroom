@@ -75,16 +75,17 @@ const why = (e: unknown) => {
   return line.replace(/^(fatal|error|reviewroom):\s*/i, '');
 };
 
-/** Clones (or fetches) the PR's repository and sets its review up without a server or an agent. Returns the hub route ID. */
-export async function addPr(url: string, entry = process.argv[1]): Promise<{ ok: true; routeId: string; dir: string; running: boolean } | { ok: false; error: string }> {
+/** Clones (or fetches) the PR's repository and sets its review up without a server or an agent. Returns the hub route ID.
+ *  `host`: the GitHub the tracker is configured for (tracker.json), the only one a URL may name. */
+export async function addPr(url: string, entry = process.argv[1], host = 'github.com'): Promise<{ ok: true; routeId: string; dir: string; running: boolean } | { ok: false; error: string }> {
   const raw = url.trim();
   const page = URL.parse(raw);
   let pr: ReviewId;
   try {
-    if (page?.origin !== 'https://github.com' || page.username || page.password) throw new Error('not a GitHub URL');
+    if (page?.origin !== `https://${host}` || page.username || page.password) throw new Error('not a GitHub URL');
     pr = parseReviewId(raw);
   } catch {
-    return { ok: false, error: 'That is not a GitHub pull request URL (https://github.com/<owner>/<repo>/pull/<number>).' };
+    return { ok: false, error: `That is not a GitHub pull request URL (https://${host}/<owner>/<repo>/pull/<number>).` };
   }
   const dest = clonePath(pr.owner, pr.repo);
   const source = cloneSource(pr.owner, pr.repo);
@@ -97,7 +98,7 @@ export async function addPr(url: string, entry = process.argv[1]): Promise<{ ok:
       const tmp = fs.mkdtempSync(path.join(homeDir(), 'tmp', 'clone-'));
       try {
         if (source) await run('git', ['clone', '--quiet', source, tmp]);
-        else await run('gh', ['repo', 'clone', `${pr.owner}/${pr.repo}`, tmp, '--', '--quiet']);
+        else await run('gh', ['repo', 'clone', `${host}/${pr.owner}/${pr.repo}`, tmp, '--', '--quiet']);
         fs.mkdirSync(path.dirname(dest), { recursive: true });
         fs.renameSync(tmp, dest);
       } finally {

@@ -10,6 +10,7 @@ test('Add rejects invalid PR URLs before attempting a clone', async () => {
   ]) {
     expect(await addPr(bad)).toMatchObject({ ok: false, error: expect.stringContaining('GitHub pull request URL') });
   }
+  expect(await addPr('https://github.com/acme/demo/pull/7', undefined, 'ghe.example')).toMatchObject({ ok: false, error: expect.stringContaining('https://ghe.example/') });
 });
 
 test('a clone path stays inside <home>/repos', () => {

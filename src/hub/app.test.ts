@@ -3,9 +3,11 @@ import { installDOM } from '../testing/dom';
 import type { TrackerSnapshot } from './tracker.shared';
 
 // The page's actions against a fake hub: `fail` names the paths that answer 500.
-const real = { fetch: globalThis.fetch, setInterval: globalThis.setInterval };
+const real = { fetch: globalThis.fetch };
 let dom: ReturnType<typeof installDOM> | undefined;
+let app: { dispose(): void } | undefined;
 afterEach(() => {
+  app?.dispose();
   Object.assign(globalThis, real);
   Reflect.deleteProperty(globalThis, 'location');
   dom?.restore();
@@ -13,7 +15,7 @@ afterEach(() => {
 
 async function hub(fail: string[]) {
   dom = installDOM();
-  Object.assign(globalThis, { location: dom.window.location, setInterval: () => 0 });
+  Object.assign(globalThis, { location: dom.window.location });
   const tracker = { config: { repos: [], teams: [] }, configVersion: 1, rows: [], jobs: [], totals: {} } as unknown as TrackerSnapshot;
   globalThis.fetch = (async (path: string) => {
     const at = path.split('?')[0];
@@ -22,7 +24,7 @@ async function hub(fail: string[]) {
     return Response.json(at === 'api/tracker' ? tracker : { sessions: [] });
   }) as typeof fetch;
   const { startApp } = await import('./app'); // where.ts reads location at load
-  return startApp(dom.window.document.body);
+  return (app = startApp(dom.window.document.body));
 }
 
 test("an action's failure stays on screen after the poll that follows it works", async () => {

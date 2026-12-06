@@ -25,5 +25,6 @@ export function repoName(text: string): { owner: string; name: string } | null {
   const m = /^(?:https?:\/\/[^/]+\/)?([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:[/?#].*)?$/.exec(text.trim());
   return m ? { owner: m[1], name: m[2] } : null;
 }
-export const PrUrl = z.object({ url: z.string().url().regex(/^https:\/\/[^/]+\/[\w.-]+\/[\w.-]+\/pull\/\d+$/) });
-export const StartReview = z.object({ url: z.string().url(), mode: z.enum(['walkthrough', 'setup'] satisfies ReviewMode[]).default('walkthrough') });
+const prUrl = z.string().url().regex(/^https:\/\/[^/]+\/[\w.-]+\/[\w.-]+\/pull\/\d+$/);
+export const PrUrl = z.object({ url: prUrl });
+export const StartReview = z.object({ url: prUrl, mode: z.enum(['walkthrough', 'setup'] satisfies ReviewMode[]).default('walkthrough') });

@@ -851,9 +851,6 @@
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   align-items: start;
 }
-.rr-hb-lede {
-  color: var(--rr-ink-2);
-}
 .rr-hb-teams li {
   padding: var(--rr-space-6) 0;
   border-bottom: 1px solid var(--rr-line);

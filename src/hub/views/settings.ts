@@ -1,7 +1,6 @@
 // Identity & teams: who the tracker is on GitHub (gh's user, no login of our own), what keeps it from
 // seeing everything (no read:org, orgs behind SAML single sign-on) with the command that fixes each, and which of your
-// teams count as "mine". Beside it, tracker.json as it stands: the file the agent may edit too. On first run (no
-// tracker.json yet) the Open PRs tab sends the reviewer here, and Save writes the file.
+// teams count as "mine". Beside it, tracker.json as it stands: the file the agent may edit too. The first change writes it.
 import { html, nothing } from 'lit-html';
 import type { Actions } from '../app';
 import type { State } from '../store';
@@ -20,7 +19,6 @@ export function settings(s: State, a: Actions) {
   const id = t?.identity;
   if (!t || !id) return html`<div class="rr-empty">${t?.syncing || !t ? 'Asking GitHub who you are…' : 'Not synced with GitHub yet.'}</div>`;
   const fix = identityFixes(id);
-  const firstRun = t.configVersion === null;
   const ticked = (slug: string) => t.config.teams.some((x) => sameName(x, slug));
   const byOrg = new Map<string, Team[]>();
   for (const team of id.teams) byOrg.set(team.org, [...(byOrg.get(team.org) ?? []), team]);
@@ -29,9 +27,6 @@ export function settings(s: State, a: Actions) {
   const toggle = (slug: string, on: boolean) => void a.setConfig((c) => ({ teams: toggled(c.teams, slug, on) }));
   return html`<section class="rr-hb-page rr-hb-page--split">
     <div class="rr-hb-box">
-      ${firstRun
-        ? html`<p class="rr-hb-lede"><b>First run.</b> The Open PRs tab lists the open pull requests of the repositories you track, and what in them asks for you. Tick the teams that count as yours, then save.</p>`
-        : nothing}
       <h2 class="rr-hb-h2">Who you are on GitHub</h2>
       <ul class="rr-hb-checks">
         ${id.login
@@ -69,14 +64,10 @@ export function settings(s: State, a: Actions) {
           )
         : html`<p class="rr-hb-dim">${id.readOrg === false ? 'Teams need read:org (above).' : 'GitHub lists no teams for you.'}</p>`}
       <p class="rr-hb-dim">A ticked team gets its own bucket, chip and rail entry. Unticked teams still count for GitHub’s own “review requested”.</p>
-      ${firstRun
-        ? html`<p><button class="rr-btn rr-btn--primary" type="button" title="Write tracker.json and show your pull requests"
-            @click=${async () => (await a.setConfig((c) => ({ teams: c.teams }))) && a.go('prs')}>Save and show my pull requests</button></p>`
-        : nothing}
     </div>
     <div class="rr-hb-box">
       <h2 class="rr-hb-h2">tracker.json</h2>
-      <p class="rr-hb-dim">${firstRun ? 'Will be saved as' : 'Saved as'} <code class="rr-hb-mono rr-hb-path">${t.configPath}</code>. What the Open PRs tab watches. The agent may edit it too; the hub keeps keys it doesn’t know, and never overwrites a file it can’t read.</p>
+      <p class="rr-hb-dim">${t.configVersion === null ? 'Will be saved as' : 'Saved as'} <code class="rr-hb-mono rr-hb-path">${t.configPath}</code>. What the Open PRs tab watches. The agent may edit it too; the hub keeps keys it doesn’t know, and never overwrites a file it can’t read.</p>
       <pre class="rr-hb-file">${fileText(t.config)}</pre>
     </div>
   </section>`;

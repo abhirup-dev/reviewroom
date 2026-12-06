@@ -1,7 +1,9 @@
 // The PR drawer: the side panel for one inbox row, enough to decide whether to review it (who asked,
 // what tracks it, the branch, checks and approvals, its description), then the Review job's progress (stage and drafts so far)
-// and the hand-off to the review. Escape closes it and focus goes back to the row's title.
+// and the hand-off to the review. It takes focus as it opens; Escape closes it and focus goes back to the row's title.
 import { html, nothing } from 'lit-html';
+import { keyed } from 'lit-html/directives/keyed.js';
+import { ref } from 'lit-html/directives/ref.js';
 import { unsafeHTML } from 'lit-html/directives/unsafe-html.js';
 import { icon, plural } from '../../kernel/dom';
 import type { Actions } from '../app';
@@ -41,6 +43,9 @@ function description(url: string, s: State) {
         : html`<div class="rr-hb-md">${unsafeHTML(d.html)}</div>`}
   </section>`;
 }
+
+/** Focus the drawer as it opens, so Escape reaches it (one function: lit calls it once per element). */
+const focusOnOpen = (el?: Element) => el instanceof HTMLElement && el.focus({ preventScroll: true });
 
 /** Who opened it, who is asked, what tracks it, the branch, checks, its review. */
 function facts(r: InboxRow) {
@@ -88,7 +93,8 @@ export function drawer(r: InboxRow, s: State, a: Actions) {
     // back to the row it came from, once the drawer is gone
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`.rr-hb-title[data-pr="${CSS.escape(p.url)}"]`)?.focus());
   };
-  return html`<aside class="rr-hb-drawer" aria-label="Pull request details" tabindex="-1"
+  // keyed: another PR's drawer is a new element, so it takes focus too
+  return keyed(p.url, html`<aside class="rr-hb-drawer" aria-label="Pull request details" tabindex="-1" ${ref(focusOnOpen)}
     @keydown=${(e: KeyboardEvent) => e.key === 'Escape' && !e.defaultPrevented && close()}>
     <div class="rr-hb-drawer__head">
       <span class="rr-hb-mono rr-hb-dim">${p.repo} #${p.number}</span>
@@ -99,5 +105,5 @@ export function drawer(r: InboxRow, s: State, a: Actions) {
     ${job ? progress(job) : nothing}
     ${actions(r, job, a)}
     ${description(p.url, s)}
-  </aside>`;
+  </aside>`);
 }

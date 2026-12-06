@@ -37,7 +37,7 @@ export interface TrackerDeps {
   /** The hub's sessions, polled when stale (Hub.fresh()): reviews on this machine, running or stopped. */
   sessions(): Promise<SessionInfo[]>;
   /** The hub's Add a PR and Play (cli/hub/reviews.ts). */
-  addPr(url: string): Promise<AddResult>;
+  addPr(url: string, host: string): Promise<AddResult>;
   play(routeId: string): Promise<Played>;
   /** Stop the built-in assistant's running turn in a review (its own loopback api/assistant/stop). */
   stopGeneration(routeId: string): Promise<Done>;
@@ -70,6 +70,11 @@ export class Tracker {
 
   private config(): ConfigRead {
     return readConfig(this.deps.configFile);
+  }
+
+  /** The GitHub tracker.json names: the only one a PR URL may be on. */
+  host(): string {
+    return this.config().config.host;
   }
 
   /** gh's user's API; a 401 (the token was revoked or rotated) renews the client and who you are for the next request. */
@@ -217,7 +222,7 @@ export class Tracker {
 
   private async runJob(job: ReviewJob) {
     const fail = (error: string) => Object.assign(job, { step: 'failed', error });
-    const added = await this.deps.addPr(job.url).catch((e: Error) => ({ ok: false as const, error: e.message }));
+    const added = await this.deps.addPr(job.url, this.host()).catch((e: Error) => ({ ok: false as const, error: e.message }));
     if (!added.ok) return fail(added.error);
     job.routeId = added.routeId;
     if (job.mode === 'setup') return void (job.step = 'ready');
