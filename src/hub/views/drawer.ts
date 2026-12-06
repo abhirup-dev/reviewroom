@@ -40,7 +40,7 @@ function description(url: string, s: State) {
       ? html`<p class="rr-hb-dim">Loading the description…</p>`
       : 'error' in d
         ? html`<p class="rr-hb-dim">Could not load the description: ${d.error}</p>`
-        : html`<div class="rr-hb-md">${unsafeHTML(d.html)}</div>`}
+        : html`<div class="rr-prose">${unsafeHTML(d.html)}</div>`}
   </section>`;
 }
 

@@ -73,7 +73,7 @@ const styles = [
   overlaysStyles,
   ['src/slides/styles/slides.css'],
   ['src/review/styles/generation.css'],
-  ['src/review/styles/content.css'],
+  ['src/review/styles/content.css', 'src/kernel/styles/prose.css'],
   ['src/review/styles/diagrams.css'],
   ['src/kernel/styles/dockview.css'],
   // The phone shell, then each feature's phone rules (they override the shell's and their desktop rules).
@@ -90,7 +90,7 @@ const hubStyles = [
   ['src/kernel/styles/tokens.css', 'src/kernel/styles/tokens.phone.css'],
   shellStyles,
   overlaysStyles,
-  ['src/hub/styles/hub.css'],
+  ['src/kernel/styles/prose.css', 'src/hub/styles/hub.css'],
 ];
 
 const dockviewCss = () => readFileSync(at('node_modules/dockview/dist/styles/dockview.css'), 'utf8');
