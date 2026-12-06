@@ -5,6 +5,7 @@ import { snapshot as fuzzySnapshot, go, type SnapshotKeys } from 'fuzzysort';
 import { parseRef, symbolQuery } from '../../src/kernel/refs/refs.shared.ts';
 import type { CodeSymbol, SymbolSearch, SymbolTier } from '../../src/kernel/state/model.shared.ts';
 import type { CodeEntity, EntityGraph } from './source/entities.ts';
+import type { CallSource } from './calls/index.ts';
 
 type Spans = Map<string, [start: number, end: number][]>;
 const HOPS = 2;
@@ -132,12 +133,8 @@ export function symbolIndex(graph: EntityGraph, tiers: ReadonlyMap<string, Symbo
   };
 }
 
-type Source = {
-  repo: string; resolve: (rev: string) => string; refs: () => readonly string[];
-  patch: (base: string, head: string) => string;
-  /** Files the range adds, untracked ones included (a working tree's diff leaves those out). */
-  added: (base: string, head: string) => string[];
-};
+/** The review's code (cli/lib/calls), and what its report and walkthrough link. */
+type Source = CallSource & { refs: () => readonly string[] };
 
 /** The review's symbol search: resolves the range (a bad revision throws), builds or reuses the head's index and
  *  tiers, then queries. An index that can't be built is reported in `error`. */

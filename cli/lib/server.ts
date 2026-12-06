@@ -20,7 +20,7 @@ import { makeGitHub } from './github.ts';
 import { checkLinks, extractLinks, problems, report, uncomment } from './links.ts';
 import { reviewSymbols } from './symbols.ts';
 import { entityGraph } from './source/entities.ts';
-import { reviewCalls } from './calls/index.ts';
+import { type CallSource, reviewCalls } from './calls/index.ts';
 import { exportWalkthrough } from './walkthrough-export.ts';
 import { LastLayout, REVIEW_FILES, isPrivatePath, reviewStore } from './review-store.ts';
 import { reviewSummary } from './review-summary.ts';
@@ -166,14 +166,17 @@ async function downloadWalkthrough(c: Context, repo: string, dir: string) {
   return c.html(html, 200, { 'content-disposition': `attachment; filename="${filename}"` });
 }
 
-/** `GET /api/symbols`: the head's declarations, ranked by the diff and by what the report and walkthrough link
- *  (cli/lib/symbols.ts). */
-function symbolRoute(app: Hono, repo: string, prov: Provider, dir: string) {
+/** The head's declarations and their calls, from one sem index per revision: `GET /api/symbols` ranks them by the diff
+ *  and by what the report and walkthrough link (cli/lib/symbols.ts); `GET /api/calls` walks the calls out from one. */
+function codeRoutes(app: Hono, repo: string, prov: Provider, dir: string) {
   const reviewFile = path.join(dir, REPORT_FILE);
-  const symbols = reviewSymbols({
+  const src: CallSource = {
     repo, patch: (b, h) => prov.patch(b, h, false),
     added: (b, h) => prov.files(b, h).filter((f) => f.status === 'added').map((f) => f.path),
     resolve: (rev) => (rev === WORKTREE ? rev : git(['rev-parse', checkRev(rev)], repo).trim()),
+  };
+  const symbols = reviewSymbols({
+    ...src,
     refs: () => {
       const w = readWalkthrough(dir), html = fs.existsSync(reviewFile) ? fs.readFileSync(reviewFile, 'utf8') : '';
       return extractLinks(uncomment(html) + '\n' + (w?.ok ? tourText(w.value) : ''));
@@ -183,22 +186,13 @@ function symbolRoute(app: Hono, repo: string, prov: Provider, dir: string) {
     const q = c.req.query();
     return c.json(await symbols(q.q ?? '', q.base || prov.base, q.head || prov.head, Math.min(Math.max(+q.limit || 100, 1), 500)));
   });
-  callsRoute(app, repo, prov); // the same index
-}
-
-function callsRoute(app: Hono, repo: string, prov: Provider) {
-  const calls = reviewCalls({
-    repo, patch: (b, h) => prov.patch(b, h, false),
-    added: (b, h) => prov.files(b, h).filter((f) => f.status === 'added').map((f) => f.path),
-    resolve: (rev) => (rev === WORKTREE ? rev : git(['rev-parse', checkRev(rev)], repo).trim()),
-  });
+  const calls = reviewCalls(src);
   app.get('/api/calls', async (c) => {
     const q = c.req.query(), n = (v: string | undefined) => (v === undefined || v === '' ? undefined : Number(v));
     return c.json(await calls({ id: q.id || undefined, name: q.name || undefined, path: q.path || undefined, line: n(q.line), up: n(q.up), down: n(q.down) }, q.base || prov.base, q.head || prov.head));
   });
 }
 
-/** `readOnly`: a server that only shows the review (`slide-lint`): no writes, no GitHub calls; it holds no lock. */
 type ServerOpts = { repo: string; dir: string; cfg: ReviewConfig; onClient?: () => void; readOnly?: boolean };
 export function startServer({ repo, dir, cfg, onClient, readOnly }: ServerOpts) {
   const prov = makeProvider(repo, cfg);
@@ -328,7 +322,7 @@ export function startServer({ repo, dir, cfg, onClient, readOnly }: ServerOpts) 
     const q = c.req.query();
     return json(c, prov.search(q.q, q.rev || prov.head, !!q.symbol, +q.limit || 60));
   });
-  symbolRoute(app, repo, prov, dir);
+  codeRoutes(app, repo, prov, dir);
   app.get('/api/tree', (c) => json(c, prov.tree(c.req.query('rev') || prov.head)));
   // A headless audit reads incomplete artifacts on purpose; generation must not cover its player.
   app.get('/api/progress', (c) => json(c, readOnly ? { walkthrough: { state: 'idle' }, report: { state: 'idle' } } : progress()));

@@ -22,7 +22,7 @@ Review folders live outside the checkout; PR reviews at `<home>/reviews/<owner>_
 
 | File | Written by | Holds |
 | --- | --- | --- |
-| `config.json` | `reviewroom pr` | Repo (a PR's clone, else the checkout), base, head, PR metadata, report profile. `reportScaffoldHash`: the untouched scaffold (Remove asks before losing edits). `assistant: true`: the built-in assistant runs this review (hub Play, `pr --assistant`). |
+| `config.json` | `reviewroom pr` | Repo (a local review's checkout; a PR review records its clone but always reads `reposDir`'s, and without one asks for `reviewroom pr`), base, head, PR metadata, report profile. `reportScaffoldHash`: the untouched scaffold (Remove asks before losing edits). `assistant: true`: the built-in assistant runs this review (hub Play, `pr --assistant`). |
 | `state.json` | the CLI and the server | Threads, rounds, viewed files, sign-offs. Schema in `src/kernel/state/schema.shared.ts`; `bun run schema` regenerates `schema/state.schema.json`. |
 | `state.lock` | the CLI and the server | `{pid, port}`. A running server holds it; otherwise the CLI holds it for one write. While a server holds it, the CLI sends writes to the server. |
 | `server.json`, `server.log` | the review server | The running server; its output. |
