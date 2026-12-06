@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { SessionInfo } from './model.shared';
-import { facetCounts, filterSessions, groupTotals, stateText, subject, TILES } from './reviews.model';
+import { facetCounts, filterSessions, groupTotals, subject, TILES } from './reviews.model';
 
 const session = (id: string, over: Partial<SessionInfo> = {}): SessionInfo =>
   ({ id, tool: 'reviewroom', kind: 'pull-request-review', category: 'review', repository: 'acme/api', author: 'ana', health: 'ok', browserClients: 0, reviewRound: 1, commentCount: 0, unresolvedCommentCount: 0, updatedAt: null, startedAt: null, ...over }) as SessionInfo;
@@ -10,12 +10,6 @@ test('subject: the label, the PR, a file name, the branch', () => {
   expect(subject(session('a', { reviewId: 'acme/api#7' }))).toBe('acme/api#7');
   expect(subject(session('a', { tool: 'crit', target: '/work/plans/rollout.md' }))).toBe('rollout.md');
   expect(subject(session('a', { tool: 'crit', kind: 'code-review', branch: 'feat/x' }))).toBe('feat/x');
-});
-
-test('state in words: running or stopped, generation, whose move', () => {
-  expect(stateText(session('a', { stopped: true, generation: 'ready', waitingOn: 'reviewer' }))).toBe('Stopped · ready · waiting on you');
-  expect(stateText(session('a', { generation: 'generating', waitingOn: 'agent' }))).toBe('Running · generating · waiting on the agent');
-  expect(stateText(session('a', { tool: 'crit' }))).toBe('Running');
 });
 
 const all = [

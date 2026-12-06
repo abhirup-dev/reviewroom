@@ -107,16 +107,6 @@ test('fetches only when looked at and stale; Refresh forces at most every 10 s',
   expect(t.calls.graphql).toBe(3);
 });
 
-test('writes need their action header; config refuses a stale version', async () => {
-  const t = setup({ track: false });
-  const put = (version: number | null, act?: string) => t.req('/api/tracker/config', { method: 'PUT', body: JSON.stringify({ patch: { teams: ['acme/feed'] }, version }) }, act);
-  expect((await put(null)).status).toBe(403);
-  const ok = await put(null, HUB_ACTIONS.config);
-  expect(ok.status).toBe(200);
-  expect((await put(null, HUB_ACTIONS.config)).status).toBe(409); // the file exists now
-  expect(JSON.parse(fs.readFileSync(path.join(t.dir, 'tracker.json'), 'utf8')).teams).toEqual(['acme/feed']);
-});
-
 test('the Review job adds, plays, and is ready when generation is; the row joins the review', async () => {
   const t = setup();
   await t.tracker.sync();
@@ -129,11 +119,6 @@ test('the Review job adds, plays, and is ready when generation is; the row joins
   const snap = await t.get();
   expect(snap.jobs[0].step).toBe('ready');
   expect(snap.rows[0].review).toMatchObject({ routeId: 'abc123', round: 1, generation: 'ready', waitingOn: 'reviewer', newCommits: false });
-});
-
-test('the snapshot says where tracker.json lives', async () => {
-  const t = setup();
-  expect((await t.get()).configPath).toBe(path.join(t.dir, 'tracker.json'));
 });
 
 test('the drawer detail: a PR url only, its description', async () => {

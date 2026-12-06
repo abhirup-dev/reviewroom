@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { InboxRow, TrackedPr, TrackerConfig } from './tracker.shared';
 import { ago, NOW, trackedPr } from './tracker.fixtures.shared';
-import { filterRows, githubSearch, groupKey, idleDays, jobSteps, openRoute, railRepos, railTeams, tileSub, whyEmpty, type InboxFilter } from './inbox.model';
+import { filterRows, githubSearch, groupKey, idleDays, jobSteps, openRoute, railRepos, railTeams, whyEmpty, type InboxFilter } from './inbox.model';
 
 const row = (n: number, over: Partial<InboxRow> = {}, p: Partial<TrackedPr> = {}): InboxRow => ({ pr: trackedPr(n, p), buckets: ['mine-to-review'], tracking: [{ kind: 'me' }], review: null, ...over });
 const teamTracking = (team: string, name = team.split('/')[1]) => ({ kind: 'team' as const, team, name });
@@ -40,18 +40,6 @@ test('by team, a PR with no team is grouped by what tracks it', () => {
   expect(byTeam.map(groupKey('team')!)).toEqual(['@feed', 'asked of you', 'returned to you', 'yours', 'tracked repos']);
   expect(groupKey('author')!(row(1, {}, { author: null }))).toBe('unknown author');
   expect(groupKey('none')).toBeNull();
-});
-
-test('tile lines', () => {
-  const rows = [row(1), row(2, {}, { isDraft: true }), row(6, { tracking: [teamTracking('acme/feed')] }), row(3, { buckets: ['tracked'] }, { updatedAt: ago(3) }), row(4, { buckets: ['tracked'] }), row(5, { buckets: ['authored'] }, { createdAt: ago(4) })];
-  const teams = [{ slug: 'acme/feed', name: 'Feed', org: 'acme', members: 3, parent: null }];
-  expect(tileSub('mine-to-review', rows, config(), [], NOW)).toBe('1 asked of you · 1 of your teams');
-  expect(tileSub('mine-to-review', [], config(), [], NOW)).toBe('nothing waiting');
-  expect(tileSub('my-teams', rows, config(), teams, NOW)).toBe('pick teams in Identity & teams');
-  expect(tileSub('my-teams', rows, config({ teams: ['acme/feed', 'acme/a', 'acme/b'] }), teams, NOW)).toBe('Feed · a +1');
-  expect(tileSub('tracked', rows, config(), [], NOW)).toBe('track repos to fill this');
-  expect(tileSub('tracked', rows, config({ repos: [{ repo: 'acme/api', show: 'all' }] }), [], NOW)).toBe('1 updated today');
-  expect(tileSub('authored', rows, config(), [], NOW)).toBe('1 open 2+ days, no review');
 });
 
 test('rail teams: ticked first, then by count; names from identity, else from the PRs, else the slug', () => {

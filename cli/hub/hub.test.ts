@@ -171,6 +171,7 @@ describe('server', () => {
     const put = (headers: Record<string, string>) => fetch(`${base}/api/tracker/config`, { method: 'PUT', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify({ patch: { teams: ['acme/feed'] }, version: null }) });
     expect((await put({ 'x-reviewroom-action': HUB_ACTIONS.config, origin: 'http://evil.example' })).status).toBe(403);
     expect((await put({ 'x-reviewroom-action': HUB_ACTIONS.config })).status).toBe(200);
+    expect((await put({ 'x-reviewroom-action': HUB_ACTIONS.config })).status).toBe(409); // version null, but the file exists now
   });
 });
 
