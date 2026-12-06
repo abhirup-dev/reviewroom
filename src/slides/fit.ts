@@ -6,12 +6,14 @@ import type { Fit } from '../review/code';
 import type { Walkthrough } from './model.shared';
 
 const SHORT_WORDS = 40; // a chapter whose slides all fit in this many words, with no intro, is short
-const LONG_WORDS = 150; // one slide over this many makes it long
+export const LONG_WORDS = 150; // one slide over this many makes it long
+/** A slide's word count, markup left out. */
+export const wordsOf = (html: string) => html.replace(/<[^>]*>/g, ' ').split(/\s+/).filter(Boolean).length;
 
 /** A chapter's shape, from its longest slide, set once per chapter so nothing moves between its slides (slides.css):
  *  short slides with no intro read at the lede size, lower down, beside a narrow narration; long ones get a wide one. */
 export function shapeOf(c: Walkthrough['chapters'][number]): 'short' | 'mid' | 'long' {
-  const most = Math.max(...c.steps.map((s) => s.text.replace(/<[^>]*>/g, ' ').split(/\s+/).filter(Boolean).length));
+  const most = Math.max(...c.steps.map((s) => wordsOf(s.text)));
   return most <= SHORT_WORDS && !c.lead ? 'short' : most <= LONG_WORDS ? 'mid' : 'long';
 }
 

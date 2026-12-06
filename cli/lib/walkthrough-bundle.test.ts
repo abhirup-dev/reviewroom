@@ -33,6 +33,8 @@ test('resolves code, symbols, renamed files, historical links and Mermaid nodes 
         id: 'start',
         text: '<a href="rr:doc/details"><strong>Finding</strong></a><rr-ref ref="rr:doc/more">More</rr-ref><rr-ref ref="rr:doc/empty"></rr-ref><a href="https://example.com">Website</a><a href="rr:tour/first/start">Here</a><rr-code ref="rr:file/amp&amp;copy;.go@head"></rr-code>',
         ref: ['rr:sym/Main', 'rr:code/old.go@base#L1', 'rr:doc/details', 'rr:file/missing.go@head'],
+        prerequisites: ['How does Main initialize?'],
+        covered: [{ label: 'Startup flow', ref: 'rr:tour/first/start' }],
       }],
     }],
   }, provider, (rev) => rev === 'older' ? old : null, stamp);
@@ -43,6 +45,8 @@ test('resolves code, symbols, renamed files, historical links and Mermaid nodes 
   const [chapter] = bundle.walkthrough.chapters;
   expect(chapter.lead).toContain(`click A "rr:file/diagram.go@${old}"`);
   expect(chapter.steps[0].ref).toEqual([`rr:code/main.go@${head}#L2`, `rr:code/renamed.go@${base}#L1`]);
+  expect(chapter.steps[0].prerequisites).toEqual(['How does Main initialize?']);
+  expect(chapter.steps[0].covered).toEqual([{ label: 'Startup flow', ref: 'rr:tour/first/start' }]);
   expect(chapter.steps[0].text).toBe(`<strong>Finding</strong>MoreReport sectionWebsite<a href="rr:tour/first/start">Here</a><rr-code ref="rr:file/amp&amp;copy;.go@${head}"></rr-code>`);
   const json = bundleJson(bundle);
   expect(json).not.toContain('<');

@@ -52,6 +52,13 @@ export const svg = (d: string, size = 16) => {
 const P = (d: string) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>`;
 export const icons = {
   plus: P('M8 3v10M3 8h10'),
+  // ask the agent: a sparkle
+  sparkle: P('M7 2l1.2 3.3L11.5 6.5 8.2 7.7 7 11 5.8 7.7 2.5 6.5l3.3-1.2zM12.5 10v4M10.5 12h4'),
+  // a walkthrough slide: a screen on its stand
+  slide: P('M2.5 3.5h11v8h-11zM6 14h4M8 11.5V14'),
+  // follows from what came before: an elbow arrow (a prerequisite)
+  elbow: P('M4 3v5a2 2 0 0 0 2 2h7M10 7l3 3-3 3'),
+  arrowRight: P('M3 8h10M9 4l4 4-4 4'),
   toc: P('M3 4h10M3 8h7M3 12h9'),
   menu: P('M2.5 4.5h11M2.5 8h11M2.5 11.5h11'),
   back: P('M13 8H3M7 4 3 8l4 4'),

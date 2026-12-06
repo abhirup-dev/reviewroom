@@ -53,6 +53,7 @@
 }
 .rr-assistant__msg .rr-prose {
   font: var(--rr-assistant-text) / 1.5 var(--rr-font);
+  white-space: normal;
 }
 .rr-assistant__msg .rr-prose > * {
   margin-block: var(--rr-space-6);
@@ -72,6 +73,8 @@
 }
 /* a long message: its first lines, fading out, until Show more */
 .rr-assistant__cap {
+  width: 100%;
+  max-width: 100%;
   max-height: 8em;
   overflow: hidden;
 }
@@ -81,10 +84,12 @@
 .rr-assistant__cap.is-open {
   max-height: none;
 }
-.rr-assistant__cap > :first-child {
+.rr-assistant__cap > :first-child,
+.rr-assistant__cap .rr-prose > :first-child {
   margin-top: 0;
 }
-.rr-assistant__cap > :last-child {
+.rr-assistant__cap > :last-child,
+.rr-assistant__cap .rr-prose > :last-child {
   margin-bottom: 0;
 }
 .rr-assistant__more {
@@ -95,12 +100,11 @@
 .rr-assistant__more:hover {
   color: var(--rr-ink);
 }
-/* the generate prompt: one folded line, edge to edge on the well */
+/* system-generated prompts (Generate, Clarify): full width on the well, folded behind one summary line */
 .rr-assistant__msg.is-prompt {
   padding: var(--rr-assistant-bubble-pad);
   border-radius: var(--rr-radius);
   background: var(--rr-surface-well);
-  white-space: pre-wrap;
 }
 .rr-assistant__prompt > summary {
   color: var(--rr-ink-2);
@@ -219,10 +223,12 @@
 }
 .rr-assistant__about {
   min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   white-space: nowrap;
 }
-.rr-assistant__msg.is-user .rr-assistant__about {
+.rr-assistant__msg.is-user .rr-assistant__about,
+.rr-assistant__msg.is-prompt .rr-assistant__about {
   display: block;
   margin-bottom: var(--rr-space-4);
 }

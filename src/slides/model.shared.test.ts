@@ -101,3 +101,18 @@ test('a Mermaid edge flows only between two lit nodes', () => {
   expect(edgeBetween('L_B_C_0', ['A', 'B'])).toBe(false);
   expect(edgeBetween('edge0', ['Pending', 'Done'])).toBe(false); // ids that don't name their nodes never light
 });
+
+test('prerequisites and covered are optional and bounded; covered links name a slide or a report section', () => {
+  const at = (extra: Record<string, unknown>) => {
+    const w = valid();
+    Object.assign(w.chapters[0].steps[0], extra);
+    return issues(w);
+  };
+  expect(at({ prerequisites: ['How a?', 'When b?'], covered: [{ label: 'Refill', ref: 'rr:tour/a/s2' }, { label: 'Retry', ref: 'rr:doc/retry' }] })).toBeNull();
+  expect(at({ prerequisites: ['How a?', 'What b?', 'When c?'] })).toContain('chapters.0.steps.0.prerequisites');
+  expect(at({ prerequisites: ['How does\nthis work?'] })).toContain('must be one line');
+  expect(at({ covered: ['a', 'b', 'c', 'd'].map((id) => ({ label: id, ref: `rr:doc/${id}` })) })).toContain('chapters.0.steps.0.covered');
+  for (const ref of ['rr:code/x.go#L1', 'rr:sym/Take', 'rr:thread/t1', 'rr:tour/only-chapter', 'rr:doc/', 'not-a-ref']) {
+    expect(at({ covered: [{ label: 'Bad', ref }] })).toContain('chapters.0.steps.0.covered.0.ref');
+  }
+});
