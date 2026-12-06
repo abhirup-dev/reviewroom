@@ -141,6 +141,9 @@
   /* symbol kinds on links that name code: functions, types, values */
   --rr-sym-fn: #7347c4;
   --rr-sym-type: #0f7a6b;
+  /* the hub's Open PRs tab: review asked of me, or of one of my teams (its chips fade them: --rr-mix-sm) */
+  --rr-me: #7347c4;
+  --rr-team: #0f7a6b;
   --rr-sym-value: #9a6200;
   --rr-pin: #b5179e; /* what's pinned to Contents */
   --rr-warn: #a35c00;
@@ -220,6 +223,8 @@
   --rr-ok-soft: #17291d;
   --rr-sym-fn: #b9a3f0;
   --rr-sym-type: #7fcdbf;
+  --rr-me: #b9a3f0;
+  --rr-team: #7fcdbf;
   --rr-sym-value: #e3b56b;
   --rr-pin: #f07ad8;
   --rr-warn: #f2b45b;

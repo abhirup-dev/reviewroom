@@ -15,7 +15,8 @@ const PR_URL = /^https?:\/\/[^/]+\/([^/]+\/[^/]+)\/pulls?\/(\d+)(?:[/?#].*)?$/i;
 const PR_NUMBER = /^\d+$/;
 const PULLS = 'pulls';
 
-function parseReviewRepository(repository: string): ReviewRepository | null {
+/** `owner/repo` as GitHub allows it, lowercased; null when it isn't one. */
+export function parseReviewRepository(repository: string): ReviewRepository | null {
   const [owner, repo, extra] = repository.toLowerCase().split('/');
   if (extra !== undefined || !/^[a-z0-9-]+$/.test(owner) || !repo || !/^[a-z0-9._-]+$/.test(repo) || repo.endsWith('.')) return null;
   return { owner, repo };

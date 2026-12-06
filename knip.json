@@ -3,7 +3,7 @@
   "entry": [
     "src/main.ts",
     "src/standalone.ts",
-    "src/hub/index.ts",
+    "src/hub/main.ts",
     "src/sw.ts",
     "cli/reviewroom.ts",
     "scripts/*.ts",

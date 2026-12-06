@@ -7,6 +7,7 @@ import {
   allReviewFolders, parseReviewId, reviewFolder, reviewFoldersForRepository, type ReviewId,
 } from './review-id.ts';
 import { ReviewroomError } from '../../src/kernel/state/ops.shared.ts';
+import { cloneState } from './repos.ts';
 import { type ConfigFile, reviewStore } from './review-store.ts';
 
 /** config.json, with --base/--head/--title applied (loadConfig). */
@@ -26,14 +27,11 @@ export function readConfig(dir: string): ConfigFile {
   return cfg;
 }
 
-function checkPullRepo(pr: ReviewId, repo: string | null, remote: string, selected: boolean) {
+/** `--repo` with a PR target must name that PR's repository. */
+function checkPullRepo(pr: ReviewId, repo: string | null, remote: string) {
   const actual = repo ? remoteName(repo, remote).toLowerCase() : 'none';
   const expected = formatReviewRepository(pr);
-  if (actual === expected) return;
-  const id = formatReviewId(pr);
-  throw new ReviewroomError(selected
-    ? `review ${id} belongs to ${expected}, selected repository is ${actual}`
-    : `remote ${remote} in ${repo} does not match the repository for ${id}`);
+  if (actual !== expected) throw new ReviewroomError(`review ${formatReviewId(pr)} belongs to ${expected}, selected repository is ${actual}`);
 }
 
 function requiredTarget(repo: string | null, target: string | undefined, command: string, remote = 'origin'): string {
@@ -54,6 +52,13 @@ function requiredTarget(repo: string | null, target: string | undefined, command
 /** A path target, or a bare name that is a review folder here (not a branch). */
 const isFolder = (target: string) => target.startsWith('/') || target.startsWith('./') || reviewStore(path.resolve(target)).config.exists();
 
+/** A PR is read in its repository's clone (repos.ts; pr makes it), never the reviewer's checkout; a review set up before
+ *  clones keeps its checkout until pr runs again. */
+function prCheckout(pr: ReviewId, command: string, before: string | null) {
+  const clone = cloneState(pr.owner, pr.repo);
+  return command === 'pr' || clone.state === 'ready' ? clone.path : before;
+}
+
 export function resolveReview(repo: string | null, o: { dir?: string; repo?: string; remote?: string }, input: string | undefined, command: string) {
   if (o.dir !== undefined) throw new ReviewroomError('--dir was removed; use reviewroom <command> <review-folder> instead');
   const target = requiredTarget(repo, input, command, o.remote);
@@ -70,16 +75,14 @@ export function resolveReview(repo: string | null, o: { dir?: string; repo?: str
     throw new ReviewroomError(`cannot use a branch target for ${cfg.id} in ${dir}; pass its PR review ID`);
   }
   const pr = targetId ?? (cfg.id ? parseReviewId(cfg.id) : null);
-  const checkout = cfg.repoPath ? repoRoot(cfg.repoPath) : repo;
+  let checkout = cfg.repoPath ? repoRoot(cfg.repoPath) : repo;
   if (pr) {
-    const remote = o.remote ?? cfg.remote ?? 'origin';
-    if (o.repo) checkPullRepo(pr, repo, remote, true);
-    if (command === 'pr') {
-      checkPullRepo(pr, checkout, remote, false);
-    } else if (!cfg.id) {
+    if (o.repo) checkPullRepo(pr, repo, o.remote ?? cfg.remote ?? 'origin');
+    if (command !== 'pr' && !cfg.id) {
       const id = formatReviewId(pr);
       throw new ReviewroomError(`no review for ${id} - run \`reviewroom pr ${id}\` first`);
     }
+    checkout = prCheckout(pr, command, checkout);
   }
   return { repo: checkout, dir, cfg, pr, isPath };
 }

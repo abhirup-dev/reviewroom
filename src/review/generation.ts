@@ -93,9 +93,9 @@ export function mountGeneration(app: ReviewApp) {
   };
 
   // the screen's controls, made once and updated in place
-  const heading = h('h2', { class: 'rr-gen__label' });
+  const heading = h('h2', { class: 'rr-gen__label rr-sr' });
   // the stepper says it on screen; this line is what a screen reader hears (and the phone's one line)
-  const status = h('p', { class: 'rr-gen__status', role: 'status' });
+  const status = h('p', { class: 'rr-gen__status rr-sr', role: 'status' });
   const repo = h('p', { class: 'rr-gen__repo' });
   const title = h('h1');
   const byline = h('p', { class: 'rr-gen__by' });

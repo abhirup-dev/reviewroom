@@ -5,7 +5,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { Hub } from './hub.ts';
 import { reviewStore } from '../lib/review-store.ts';
-import { hubApp } from './server.ts';
+import { hubApp, hubTrackerDeps } from './server.ts';
+import { Tracker } from './tracker/tracker.ts';
+import { fakeGitHub } from './tracker/testing.ts';
+import { HUB_ACTIONS } from '../../src/hub/model.shared.ts';
 import { agentAncestor, lsofCwd, runCapture } from './proc.ts';
 import { readCritRaw, readPlanRaw, readReviewroom, resolvePlannotatorDataDir } from './sources.ts';
 
@@ -150,6 +153,25 @@ describe('server', () => {
     expect((await close('plannotator:999999')).status).toBe(404);
     expect((await close(`plannotator:${impostor.pid}`)).status).toBe(409);
     expect(impostor.exitCode).toBeNull();
+  });
+
+  test('the tracker routes, behind the same guard as the rest', async () => {
+    const dir = tmp();
+    const hub = new Hub({ critHome: tmp(), plannotatorDataDir: tmp(), healthTimeoutMs: 20 });
+    const refuse = async () => ({ ok: false as const, error: 'not in this test' });
+    const tracker = new Tracker({ ...hubTrackerDeps(hub), api: async () => fakeGitHub(), addPr: refuse, play: refuse, stopGeneration: refuse, configFile: path.join(dir, 'tracker.json') });
+    using server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: hubApp(hub, null, tracker).fetch });
+    const base = `http://127.0.0.1:${server.port}`;
+
+    hub.invalidate();
+    expect((await fetch(`${base}/api/tracker`)).status).toBe(200);
+    expect(hub.lastPollAtMs).toBeGreaterThan(0); // the reviews' state is polled, not the last copy (a finished walkthrough shows)
+    expect((await fetch(`${base}/api/tracker`, { headers: { host: 'evil.example' } })).status).toBe(403); // DNS rebinding
+
+    const put = (headers: Record<string, string>) => fetch(`${base}/api/tracker/config`, { method: 'PUT', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify({ patch: { teams: ['acme/feed'] }, version: null }) });
+    expect((await put({ 'x-reviewroom-action': HUB_ACTIONS.config, origin: 'http://evil.example' })).status).toBe(403);
+    expect((await put({ 'x-reviewroom-action': HUB_ACTIONS.config })).status).toBe(200);
+    expect((await put({ 'x-reviewroom-action': HUB_ACTIONS.config })).status).toBe(409); // version null, but the file exists now
   });
 });
 
