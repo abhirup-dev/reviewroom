@@ -335,8 +335,22 @@
   border-right: 1px solid var(--rr-line);
 }
 .rr-hb-tile[aria-pressed='true'] {
-  background: var(--rr-surface-doc);
-  box-shadow: inset 0 -2px 0 var(--rr-ink);
+  background: color-mix(in srgb, var(--rr-accent) var(--rr-mix-sm), var(--rr-surface-doc));
+  box-shadow: inset 3px 0 0 var(--rr-accent);
+}
+/* an empty list's ways out; a repo just tracked, lit once */
+.rr-hb-exits {
+  display: flex;
+  gap: var(--rr-space-8);
+  margin-top: var(--rr-space-12);
+}
+.rr-hb-row.is-new {
+  animation: rr-hb-new 2.4s ease-out;
+}
+@keyframes rr-hb-new {
+  from {
+    background: var(--rr-ok-soft);
+  }
 }
 .rr-hb-tile__label,
 .rr-hb-rail__label {

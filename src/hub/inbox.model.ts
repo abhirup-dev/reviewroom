@@ -1,7 +1,8 @@
 // What the Open PRs tab shows, as pure functions of the tracker's snapshot and the tab's own state: which rows
 // pass the rail's filters, how they group, what each tile and rail entry counts, which PRs have sat without a review,
 // and the GitHub search that lists the same PRs. views/inbox.ts renders them; inbox.model.test.ts checks them.
-import { BUCKET_SEARCH, OPEN_PRS, sameName, teamName, type Bucket, type InboxRow, type JobStep, type PrReview, type ReviewJob, type Team, type TrackerConfig } from './tracker.shared';
+import type { WhyEmpty } from './table';
+import { BUCKET_SEARCH, BUCKETS, OPEN_PRS, sameName, teamName, type Bucket, type InboxRow, type JobStep, type PrReview, type ReviewJob, type Team, type TrackerConfig } from './tracker.shared';
 
 export type InboxGroup = 'repo' | 'team' | 'author' | 'none';
 
@@ -42,6 +43,21 @@ export function filterRows(rows: readonly InboxRow[], f: InboxFilter): InboxRow[
       (!f.team || hasTeam(r, f.team)) &&
       (!f.repos.length || f.repos.some((x) => sameName(x, r.pr.repo))),
   );
+}
+
+/** Why the tab lists nothing: the filters on, and the tile with the most rows under them (with one repo picked and
+ *  nothing else: Tracked repos, so its open PRs are one click away). Null when nothing is on and no tile has rows. */
+export function whyEmpty(rows: readonly InboxRow[], f: InboxFilter & { query: string }): WhyEmpty<Partial<InboxFilter & { query: string }>, Bucket> | null {
+  const on: WhyEmpty<Partial<InboxFilter & { query: string }>, Bucket>['on'] = [];
+  if (f.repos.length) on.push({ label: 'repo filter', patch: { repos: [] } });
+  if (f.team) on.push({ label: 'team filter', patch: { team: null } });
+  if (f.failing) on.push({ label: 'CI failing only', patch: { failing: false } });
+  if (!f.ready) on.push({ label: f.drafts ? 'drafts only' : 'no state ticked', patch: { ready: true } });
+  if (f.query) on.push({ label: 'text filter', patch: { query: '' } });
+  const count = (bucket: Bucket) => ({ tile: bucket, n: filterRows(rows, { ...f, bucket }).length });
+  const best = f.repos.length === 1 && on.length === 1 ? count('tracked') : BUCKETS.map(count).sort((a, b) => b.n - a.n)[0];
+  const elsewhere = best.n && best.tile !== f.bucket ? best : null;
+  return on.length || elsewhere ? { on, elsewhere } : null;
 }
 
 /** A row's group name for `by`: its repo, its first team (or why it is mine), its author. */

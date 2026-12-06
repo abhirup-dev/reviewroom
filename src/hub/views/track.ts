@@ -21,7 +21,7 @@ type Row = { repo: string; info: RepoInfo | null; show: RepoShow | null };
 type Ctx = { s: State; a: Actions };
 
 function trackCell({ repo, show }: Row, { a }: Ctx) {
-  if (!show) return html`<button class="rr-btn rr-btn--small" type="button" title=${`List ${repo}’s open pull requests in Open PRs`} @click=${() => void a.setConfig((c) => ({ repos: [...c.repos.filter((r) => !sameName(r.repo, repo)), { repo, show: 'all' }] }))}>Track</button>`;
+  if (!show) return html`<button class="rr-btn rr-btn--small" type="button" title=${`List ${repo}’s open pull requests in Open PRs`} @click=${() => void a.trackRepo(repo)}>Track</button>`;
   const setShow = (next: RepoShow) => void a.setConfig((c) => ({ repos: c.repos.map((r) => (sameName(r.repo, repo) ? { ...r, show: next } : r)) }));
   return html`${segmented(`Which pull requests of ${repo} to show`, SHOWS, show, setShow)}
     <button class="rr-btn rr-btn--small rr-btn--ghost" type="button" title=${`Stop tracking ${repo}`} @click=${() => void a.setConfig((c) => ({ repos: c.repos.filter((r) => !sameName(r.repo, repo)) }))}>Untrack</button>`;
@@ -48,6 +48,8 @@ export function track(s: State, a: Actions) {
     ...t.config.repos.filter((r) => !listed.some((i) => sameName(i.repo, r.repo))).map((r) => ({ repo: r.repo, info: null, show: r.show })),
   ];
   const rows = table.rows(all, v.sort, v.query);
+  const done = s.repoForm.done;
+  const n = done ? listed.find((i) => sameName(i.repo, done))?.openPrs : undefined;
   const add = async (e: SubmitEvent) => {
     e.preventDefault();
     const form = e.target as HTMLFormElement;
@@ -60,6 +62,8 @@ export function track(s: State, a: Actions) {
       </form>
     </div>
     ${s.repoForm.error ? banner(s.repoForm.error, 'warn') : nothing}
+    ${done ? banner(html`Tracking <b>${done}</b>${n === undefined ? '' : `: ${plural(n, 'open pull request')}`}.
+          <a href="#prs" @click=${() => a.inbox({ bucket: 'tracked', repos: [done], query: '' })}>View its PRs →</a>`, 'ok') : nothing}
     ${inlineStatus(s)}
     ${listTable({
       label: 'Repositories',
@@ -72,6 +76,7 @@ export function track(s: State, a: Actions) {
       ctx: { s, a },
       rows,
       rowId: (r) => r.repo.toLowerCase(),
+      rowAttrs: (r) => ({ cls: done && sameName(r.repo, done) ? 'is-new' : undefined }),
       sort: v.sort,
       setSort: (sort) => a.repos({ sort }),
       group: (r) => r.repo.split('/')[0],

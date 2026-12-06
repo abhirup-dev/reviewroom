@@ -9,27 +9,22 @@ import { icon, plural } from '../../kernel/dom';
 import type { Actions } from '../app';
 import type { State } from '../store';
 import { rowsTable } from '../table';
-import { filterRows, githubSearch, groupKey, idleDays, openRoute, railRepos, railTeams, tileSub, type InboxGroup } from '../inbox.model';
-import { BUCKETS, jobFor, jobRunning, toggled, type Bucket, type InboxRow, type ReviewMode } from '../tracker.shared';
+import { filterRows, githubSearch, groupKey, idleDays, openRoute, railRepos, railTeams, tileSub, whyEmpty, type InboxGroup } from '../inbox.model';
+import { BUCKETS, jobFor, jobRunning, sameName, toggled, type Bucket, type InboxRow, type RepoShow, type ReviewMode } from '../tracker.shared';
 import { ago, approvalsText, avatar, checksText, inlineStatus, diff, reviewButton, reviewState, segmented, trackingChip } from './bits';
 import { drawer } from './drawer';
-import { findInput, listTable, rail, railItem, railSection, tiles, type ListColumn } from './list';
+import { emptyWhy, findInput, listTable, rail, railItem, railSection, tiles, type ListColumn } from './list';
 
 const TILES: Record<Bucket, { label: string; tip: string; tone: string }> = {
-  'mine-to-review': { label: 'Needs my review', tip: 'Review is asked of you, or of a team you are in', tone: 'is-me' },
+  'mine-to-review': { label: 'Assigned to me', tip: 'Review is requested from you, or from a team you are in', tone: 'is-me' },
   'my-teams': { label: 'My teams', tip: 'Review is asked of a team you ticked in Identity & teams', tone: 'is-team' },
   returned: { label: 'Returned to me', tip: 'You reviewed it, and the author pushed since', tone: 'is-accent' },
   tracked: { label: 'Tracked repos', tip: 'Open pull requests in the repositories you track, by each one’s rule', tone: '' },
   authored: { label: 'Mine, waiting on others', tip: 'Pull requests you opened', tone: 'is-warn' },
 };
-/** What each bucket asks GitHub, as a chip in the bar. */
-const ASKS: Record<Bucket, string> = {
-  'mine-to-review': 'review-requested: you (incl. teams)',
-  'my-teams': 'review-requested: your ticked teams',
-  returned: 'reviewed by you, pushed since',
-  tracked: 'in tracked repos',
-  authored: 'author: you',
-};
+/** What an empty bucket's PRs would have been, in its reason. */
+const PHRASE: Record<Bucket, string> = { 'mine-to-review': 'is assigned to you', 'my-teams': 'asks your ticked teams', returned: 'was returned to you', tracked: 'is open', authored: 'is yours' };
+const RULES: Record<RepoShow, string> = { all: 'All', 'my-teams': 'My teams', mine: 'Mine' };
 
 const GROUPS: { value: InboxGroup; label: string; title: string }[] = [
   { value: 'repo', label: 'Repo', title: 'Group by repository' },
@@ -121,18 +116,19 @@ function inboxRail(s: State, a: Actions) {
       teams.length
         ? teams.map((team) => {
             const on = f.team === team.slug;
-            return railItem(on, html`${tick(team.ticked)}<span class="rr-hb-rail__name">${team.name}</span>`, team.count, () => a.inbox({ team: on ? null : team.slug }),
-              { title: on ? 'Show every team again' : `Show only pull requests asking ${team.name} (${team.slug})${team.ticked ? '' : '; not ticked as yours'}`, cls: team.ticked ? '' : 'is-dim' });
+            const here = filterRows(t.rows, { ...f, team: team.slug }).length;
+            return railItem(on, html`${tick(team.ticked)}<span class="rr-hb-rail__name">${team.name}</span>`, here, () => a.inbox({ team: on ? null : team.slug }),
+              { title: `${here} in ${TILES[f.bucket].label} · ${team.count} open. ${on ? 'Show every team again' : `Show only pull requests asking ${team.name} (${team.slug})${team.ticked ? '' : '; not ticked as yours'}`}`, cls: team.ticked ? '' : 'is-dim', total: team.count });
           })
         : html`<p class="rr-hb-dim">No team asks for review here. <a href="#settings">Pick your teams</a>.</p>`,
     ),
     railSection(
       html`Repos ${gear('#track', 'Choose which repositories to track')}`,
       repos.length
-        ? html`${railItem(!f.repos.length, html`<span class="rr-hb-rail__name">All tracked</span>`, null, () => a.inbox({ repos: [] }), { title: 'Show every tracked repository' })}
-            ${(f.allRepos ? repos : repos.slice(0, RAIL_REPOS)).map((r) =>
+        ? html`${railItem(!f.repos.length, html`${tick(!f.repos.length)}<span class="rr-hb-rail__name">All tracked</span>`, null, () => a.inbox({ repos: [] }), { title: 'Show every tracked repository' })}
+            ${(f.allRepos ? repos : repos.slice(0, RAIL_REPOS)).map((r, _i, _all, total = t.rows.filter((x) => sameName(x.pr.repo, r.repo) && (x.pr.isDraft ? f.drafts : f.ready)).length) =>
               railItem(r.on, html`${tick(r.on)}<span class="rr-hb-rail__name rr-hb-mono">${r.repo.split('/')[1]}</span>`, r.count, () => a.inbox({ repos: toggled(f.repos, r.repo, !r.on) }),
-                { title: `${r.on ? 'Stop showing' : 'Show'} ${r.repo}; its rule lists ${r.show === 'all' ? 'all its PRs' : r.show === 'mine' ? 'only yours' : 'only your teams’'} under Tracked repos` }))}
+                { title: `${r.count} in ${TILES[f.bucket].label} · ${total} open. ${r.on ? 'Stop showing' : 'Show'} ${r.repo}; its rule lists ${r.show === 'all' ? 'all its PRs' : r.show === 'mine' ? 'only yours' : 'only your teams’'} under Tracked repos`, total }))}
             ${repos.length > RAIL_REPOS
               ? html`<button type="button" class="rr-hb-rail__item is-dim" @click=${() => a.inbox({ allRepos: !f.allRepos })}>${f.allRepos ? 'Show fewer' : `+ ${repos.length - RAIL_REPOS} more`}</button>`
               : nothing}`
@@ -148,15 +144,23 @@ function inboxRail(s: State, a: Actions) {
 }
 
 // ------------------------------------------------------------ the tab
-/** What an empty list says: still syncing, filtered out, or what to set up for this bucket. */
-function emptyText(s: State) {
+/** What an empty list says: still syncing, what to set up, or which filters emptied it and the ways out. */
+function emptyText(s: State, a: Actions) {
   const t = s.tracker!;
   const f = s.inbox;
   if (!t.syncedAt) return t.syncing ? 'Asking GitHub…' : 'Not synced with GitHub yet.';
   if (!t.config.repos.length) return html`You track no repositories yet: only their pull requests are listed. <a href="#track">Track some</a>.`;
-  if (f.team || f.repos.length || f.failing || f.query || !f.ready || f.drafts) return 'No pull requests match the filters.';
   if (f.bucket === 'my-teams' && !t.config.teams.length) return html`No teams ticked yet. <a href="#settings">Pick the teams that count as yours</a>.`;
-  return 'Nothing here right now.';
+  const why = whyEmpty(t.rows, f);
+  if (!why) return 'Nothing here right now.';
+  const [e, repo] = [why.elsewhere, f.repos.length === 1 && why.on.length === 1 ? f.repos[0] : null];
+  const rule = repo && t.config.repos.find((r) => sameName(r.repo, repo))?.show;
+  return emptyWhy(
+    repo
+      ? `Nothing in ${repo.split('/')[1]} ${PHRASE[f.bucket]}.${e ? ` It has ${plural(e.n, 'open pull request')}; your rule for it is ${RULES[rule || 'all']}.` : ''}`
+      : `Nothing ${PHRASE[f.bucket]}${why.on.length ? ` with the ${why.on.map((o) => o.label).join(', ')} on` : ' right now'}.`,
+    [...(e ? [{ label: repo ? `Show its ${e.n} open PRs` : `Show ${e.n} in ${TILES[e.tile].label}`, run: () => a.inbox({ bucket: e.tile }) }] : []), ...why.on.map((o) => ({ label: `Clear ${o.label}`, run: () => a.inbox(o.patch) }))],
+  );
 }
 
 function bar(s: State, a: Actions, count: number) {
@@ -166,7 +170,7 @@ function bar(s: State, a: Actions, count: number) {
   const chip = (text: string, clear: () => void, cls = '') =>
     html`<span class=${`rr-hb-chip ${cls}`}>${text}<button type="button" class="rr-hb-chip__x" aria-label=${`Remove the filter ${text}`} title="Remove this filter" @click=${clear}>${icon('close', 10)}</button></span>`;
   return html`<span class="rr-hb-bar__count">${plural(count, 'pull request')}</span>
-    <span class=${`rr-hb-chip ${TILES[f.bucket].tone}`} title="What this bucket asks GitHub">${ASKS[f.bucket]}</span>
+    <span class="rr-hb-dim">Showing: <b>${TILES[f.bucket].label}</b></span>
     ${f.team ? chip(`team: ${f.team.split('/')[1]}`, () => a.inbox({ team: null }), 'is-team') : nothing}
     ${f.repos.map((r) => chip(`repo: ${r.split('/')[1]}`, () => a.inbox({ repos: toggled(f.repos, r, false) })))}
     ${f.failing ? chip('CI failing', () => a.inbox({ failing: false })) : nothing}
@@ -219,7 +223,7 @@ export function inbox(s: State, a: Actions) {
         },
         collapsed: f.collapsed,
         setCollapsed: (collapsed) => a.inbox({ collapsed }),
-        empty: emptyText(s),
+        empty: emptyText(s, a),
       })}
       ${open ? drawer(open, s, a) : nothing}
     </div>

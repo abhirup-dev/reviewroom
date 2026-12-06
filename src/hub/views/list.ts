@@ -120,11 +120,16 @@ export const rail = (...sections: unknown[]) => html`<aside class="rr-hb-rail" a
 export const railSection = (label: unknown, body: unknown) =>
   html`<section class="rr-hb-rail__section"><h3 class="rr-hb-rail__label">${label}</h3>${body}</section>`;
 
-/** A rail entry that filters the list: pressed while it does, with its count. */
-export const railItem = (on: boolean, label: unknown, n: number | null, pick: () => void, { title, cls = '' }: { title: string; cls?: string }) =>
-  html`<button type="button" class=${`rr-hb-rail__item${cls ? ` ${cls}` : ''}${on ? ' is-on' : ''}`} aria-pressed=${on ? 'true' : 'false'} title=${title} @click=${pick}>
-    ${label}${n === null ? nothing : html`<span class="rr-hb-dim">${n}</span>`}
+/** A rail entry that filters the list: pressed while it does, with its count in the tile (and in all, when that differs;
+ *  dimmed when the tile has none). */
+export const railItem = (on: boolean, label: unknown, n: number | null, pick: () => void, { title, cls = '', total }: { title: string; cls?: string; total?: number }) =>
+  html`<button type="button" class=${`rr-hb-rail__item${cls ? ` ${cls}` : ''}${on ? ' is-on' : ''}${n === 0 && total ? ' is-dim' : ''}`} aria-pressed=${on ? 'true' : 'false'} title=${title} @click=${pick}>
+    ${label}${n === null ? nothing : html`<span class="rr-hb-dim">${total !== undefined && total !== n ? `${n} / ${total}` : n}</span>`}
   </button>`;
+
+/** An empty list's reason and its ways out, the first one primary. */
+export const emptyWhy = (text: unknown, exits: { label: string; run: () => void }[]) =>
+  html`${text}<div class="rr-hb-exits">${exits.map((e, i) => html`<button class=${`rr-btn rr-btn--small${i ? '' : ' rr-btn--primary'}`} type="button" @click=${e.run}>${e.label}</button>`)}</div>`;
 
 /** The bar's text filter. */
 export const findInput = (placeholder: string, title: string, value: string, set: (query: string) => void) =>

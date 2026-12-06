@@ -12,11 +12,11 @@ import type { State } from '../store';
 import { rowsTable } from '../table';
 import type { SessionInfo } from '../model.shared';
 import { CRIT_LOGO, PLANNOTATOR_LOGO } from '../logos';
-import { activity, facetCounts, facetOf, filterSessions, groupTotals, haystack, prettyKind, stateText, subject, tabs, TILES, TOOLS, type ReviewsFacet, type ReviewsGroup } from '../reviews.model';
+import { activity, facetCounts, facetOf, filterSessions, groupTotals, haystack, prettyKind, stateText, subject, tabs, TILES, TOOLS, whyEmpty, type ReviewsFacet, type ReviewsGroup } from '../reviews.model';
 import { toggled } from '../tracker.shared';
 import { ago, avatar, diff, segmented, toggle } from './bits';
 import { confirmClose, confirmRemove, ownAgent } from './dialogs';
-import { findInput, listTable, rail, railItem, railSection, tiles, type ListColumn } from './list';
+import { emptyWhy, findInput, listTable, rail, railItem, railSection, tiles, type ListColumn } from './list';
 // the agents' own marks (LobeHub icons, MIT), bundled as text: trusted, ours, never from a review
 import claudeCode from '@lobehub/icons-static-svg/icons/claudecode-color.svg' with { type: 'text' };
 import codex from '@lobehub/icons-static-svg/icons/codex-color.svg' with { type: 'text' };
@@ -167,9 +167,10 @@ const table = rowsTable(COLUMNS, (s) => s.id);
 // ------------------------------------------------------------ the rail
 function reviewsRail(st: State, a: Actions, all: SessionInfo[]) {
   const r = st.reviews;
+  const tile = TILES.find((t) => t.id === r.tile) ?? TILES[0];
   return rail(
     railSection('Group by', segmented('Group by', r.allTools ? GROUPS : GROUPS.filter((g) => g.value !== 'tool'), r.group, (group) => a.reviews({ group, collapsed: [] }), 'rr-seg--fill')),
-    (r.allTools ? FACETS : FACETS.filter((f) => f.key !== 'tool')).map(({ key, label }) =>
+    (r.allTools ? FACETS : FACETS.filter((f) => f.key !== 'tool')).map(({ key, label }, _i, _all, here = new Map(facetCounts(filterSessions(all, r.tile, {}), key))) =>
       railSection(
         label,
         facetCounts(all, key).map(([v, n]) => {
@@ -177,7 +178,8 @@ function reviewsRail(st: State, a: Actions, all: SessionInfo[]) {
           const facet = { ...r.facet };
           if (on) delete facet[key];
           else facet[key] = v;
-          return railItem(on, html`<span class=${key === 'repo' ? 'rr-hb-rail__name rr-hb-mono' : 'rr-hb-rail__name'}>${v}</span>`, n, () => a.reviews({ facet }), { title: on ? 'Show every one again' : `Show only ${v}` });
+          return railItem(on, html`<span class=${key === 'repo' ? 'rr-hb-rail__name rr-hb-mono' : 'rr-hb-rail__name'}>${v}</span>`, here.get(v) ?? 0, () => a.reviews({ facet }),
+            { title: `${here.get(v) ?? 0} in ${tile.label} · ${n} in all. ${on ? 'Show every one again' : `Show only ${v}`}`, total: n });
         }),
       ),
     ),
@@ -227,6 +229,18 @@ function bar(st: State, a: Actions, rows: SessionInfo[], all: SessionInfo[]) {
     ${findInput('Filter by title, PR, branch, author…', 'Show only reviews containing this text: title, PR, repository, branch, directory, kind, pid or agent', r.query, (query) => a.reviews({ query }))}`;
 }
 
+/** Which filters emptied the list, and the ways out: All when the tile hid some, then one per filter. */
+function emptyReviews(st: State, a: Actions, all: SessionInfo[]) {
+  const r = st.reviews;
+  const why = whyEmpty(all, r);
+  if (!why) return 'No reviews match the filters.';
+  const tile = (TILES.find((t) => t.id === r.tile) ?? TILES[0]).label;
+  return emptyWhy(`Nothing${r.tile === 'all' ? '' : ` under ${tile}`}${why.on.length ? ` with the ${why.on.map((o) => o.label).join(', ')} on` : ''}.`, [
+    ...(why.elsewhere ? [{ label: `Show all ${why.elsewhere.n}`, run: () => a.reviews({ tile: 'all' }) }] : []),
+    ...why.on.map((o) => ({ label: `Clear ${o.label}`, run: () => a.reviews(o.patch) })),
+  ]);
+}
+
 export function reviews(st: State, a: Actions) {
   const r = st.reviews;
   const all = st.sessions?.sessions.filter((s) => r.allTools || s.tool === 'reviewroom');
@@ -274,7 +288,7 @@ export function reviews(st: State, a: Actions) {
         collapsed: r.collapsed,
         setCollapsed: (collapsed) => a.reviews({ collapsed }),
         empty: all.length
-          ? 'No reviews match the filters.'
+          ? emptyReviews(st, a, all)
           : html`No reviews yet. Add a PR above, or start one with <code>reviewroom pr</code>; turn on All tools to list Crit and Plannotator sessions too.`,
       })}
     </div>

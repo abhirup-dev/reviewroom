@@ -34,8 +34,8 @@ export interface State {
   /** The PR url whose drawer is open, and each opened PR's description (rendered, sanitized HTML) once fetched. */
   drawer: string | null;
   details: Record<string, { html: string } | { error: string }>;
-  /** Track repos: a typed repo being checked, or why the last one wasn't tracked. */
-  repoForm: { busy: boolean; error: string | null };
+  /** Track repos: a repo being checked, why the last one wasn't tracked, or the one just tracked. */
+  repoForm: { busy: boolean; error: string | null; done: string | null };
   /** Track repos: the list's text filter, sort and folded owners; the viewer's repositories once fetched. */
   repos: { query: string; sort: Sort; collapsed: string[] };
   repoList: RepoList | null;
@@ -68,7 +68,7 @@ export const initialState = (route: Route): State => ({
   inbox: { bucket: 'mine-to-review', query: '', sort: { column: 'updated', dir: 'desc' }, group: 'repo', ready: true, drafts: false, failing: false, team: null, repos: [], collapsed: [], allRepos: false },
   drawer: null,
   details: {},
-  repoForm: { busy: false, error: null },
+  repoForm: { busy: false, error: null, done: null },
   repos: { query: '', sort: { column: 'track', dir: 'asc' }, collapsed: [] },
   repoList: null,
 });

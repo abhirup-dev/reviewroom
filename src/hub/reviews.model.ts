@@ -2,6 +2,7 @@
 // state in words, the snapshot tiles (each also a filter), the facets of the rail, and the groups. reviews.ts renders it.
 import { plural } from '../kernel/dom';
 import type { GenerationState, SessionInfo } from './model.shared';
+import type { WhyEmpty } from './table';
 
 export type ReviewsGroup = 'repo' | 'author' | 'tool' | 'none';
 export type ReviewsFacet = 'repo' | 'author' | 'tool';
@@ -68,6 +69,16 @@ export function filterSessions(all: readonly SessionInfo[], tile: string, facet:
   const test = (TILES.find((t) => t.id === tile) ?? TILES[0]).test;
   const picked = Object.entries(facet) as [ReviewsFacet, string][];
   return all.filter((s) => test(s) && picked.every(([k, v]) => facetOf[k](s) === v));
+}
+
+type ReviewsPatch = { facet?: Partial<Record<ReviewsFacet, string>>; query?: string; tile?: string };
+/** Why the list shows nothing: the facets and text filter on, and All when the tile hides some. Null when nothing is. */
+export function whyEmpty(all: readonly SessionInfo[], r: { tile: string; facet: Partial<Record<ReviewsFacet, string>>; query: string }): WhyEmpty<ReviewsPatch, string> | null {
+  const on: WhyEmpty<ReviewsPatch, string>['on'] = (Object.keys(r.facet) as ReviewsFacet[]).map((k) => ({ label: `${k} filter`, patch: { facet: Object.fromEntries(Object.entries(r.facet).filter(([x]) => x !== k)) } }));
+  if (r.query) on.push({ label: 'text filter', patch: { query: '' } });
+  const n = filterSessions(all, 'all', r.facet).length;
+  const elsewhere = r.tile !== 'all' && n ? { tile: 'all', n } : null;
+  return on.length || elsewhere ? { on, elsewhere } : null;
 }
 
 /** Each facet's values with their counts, most first; a picked value no session has any more is dropped. */

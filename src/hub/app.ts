@@ -9,12 +9,15 @@ import { createStore, initialState, ROUTES, type Notice, type Route, type State 
 import { shell } from './views/shell';
 import { inApp, remote } from './where';
 import type { SessionInfo } from './model.shared';
-import { facetOf, type ReviewsFacet, TOOLS } from './reviews.model';
-import { sameName, type ReviewMode, type TrackerConfig } from './tracker.shared';
+import { facetOf, type ReviewsFacet, TILES, TOOLS } from './reviews.model';
+import { BUCKETS, sameName, type Bucket, type ReviewMode, type TrackerConfig } from './tracker.shared';
+import { loadLocal, saveLocal } from '../kernel/store';
 
 const SESSIONS_MS = 2000;
 const TRACKER_MS = 5000;
 const NOTICE_MS = 4000;
+/** The last tile picked on each list. */
+const TILES_KEY = 'reviewroom:hub:tiles';
 
 type ConfigPatch = Partial<TrackerConfig> | ((config: TrackerConfig) => Partial<TrackerConfig>);
 
@@ -56,6 +59,13 @@ type Compat = Record<string, { installed: string | null; verifiedAgainst: string
 
 export function startApp(root: HTMLElement) {
   const store = createStore(initialState(routeOf(location.hash)));
+  // the last tile picked; else Assigned to me if it has rows (the first poll decides), and All on Active reviews
+  const picked = loadLocal<{ prs?: Bucket; reviews?: string }>(TILES_KEY, {});
+  const pick = (patch: { prs?: Bucket; reviews?: string }) => saveLocal(TILES_KEY, { ...loadLocal(TILES_KEY, {}), ...patch });
+  store.update((st) => ({
+    inbox: { ...st.inbox, bucket: BUCKETS.find((b) => b === picked.prs) ?? st.inbox.bucket },
+    reviews: { ...st.reviews, tile: TILES.find((t) => t.id === picked.reviews)?.id ?? st.reviews.tile },
+  }));
 
   const pollSessions = async () => {
     try {
@@ -76,6 +86,7 @@ export function startApp(root: HTMLElement) {
       store.update({ tracker, error: null });
       // first run: no tracker.json yet, so Open PRs sends the reviewer to pick teams first
       if (first && tracker.configVersion === null && store.get().route === 'prs') actions.go('settings');
+      if (first && !picked.prs && !tracker.totals['mine-to-review']) store.update((st) => ({ inbox: { ...st.inbox, bucket: 'tracked' } }));
       first = false;
     }, (e: unknown) => store.update({ error: failure(e) }));
   const poll = () => (store.get().route === 'reviews' ? pollSessions() : pollTracker());
@@ -131,8 +142,14 @@ export function startApp(root: HTMLElement) {
     go: (route) => {
       if (location.hash !== `#${route}`) location.hash = route; // hashchange updates the store
     },
-    inbox: (patch) => store.update((st) => ({ inbox: { ...st.inbox, ...patch } })),
-    reviews: (patch) => store.update((st) => ({ reviews: { ...st.reviews, ...patch } })),
+    inbox: (patch) => {
+      if (patch.bucket) pick({ prs: patch.bucket });
+      store.update((st) => ({ inbox: { ...st.inbox, ...patch } }));
+    },
+    reviews: (patch) => {
+      if (patch.tile) pick({ reviews: patch.tile });
+      store.update((st) => ({ reviews: { ...st.reviews, ...patch } }));
+    },
     repos: (patch) => store.update((st) => ({ repos: { ...st.repos, ...patch } })),
     dismiss: () => say(null),
     refresh: () => pollTracker(true),
@@ -145,15 +162,16 @@ export function startApp(root: HTMLElement) {
     stopReview: (url) => run(() => api.stopReview(url)),
     setConfig: (patch) => run(() => writeConfig(patch)),
     trackRepo: async (text) => {
-      store.update({ repoForm: { busy: true, error: null } });
-      let error: string | null = null;
+      store.update({ repoForm: { busy: true, error: null, done: null } });
+      let [error, done]: (string | null)[] = [null, null];
       try {
         const { repo } = await api.checkRepo(text);
         await writeConfig((c) => ({ repos: [...c.repos.filter((r) => !sameName(r.repo, repo)), { repo, show: 'all' }] }));
+        done = repo;
       } catch (e) {
         error = failure(e);
       }
-      store.update({ repoForm: { busy: false, error } });
+      store.update({ repoForm: { busy: false, error, done } });
       await pollTracker();
       return !error;
     },
@@ -208,7 +226,7 @@ export function startApp(root: HTMLElement) {
   };
 
   addEventListener('hashchange', () => {
-    store.update({ route: routeOf(location.hash), drawer: null, notice: null });
+    store.update({ route: routeOf(location.hash), drawer: null, notice: null, repoForm: { busy: false, error: null, done: null } });
     void poll();
     void loadRepos();
   });

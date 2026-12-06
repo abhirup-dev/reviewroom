@@ -14,7 +14,7 @@ afterEach(() => {
 async function hub(fail: string[]) {
   dom = installDOM();
   Object.assign(globalThis, { location: dom.window.location, setInterval: () => 0 });
-  const tracker = { config: { repos: [], teams: [] }, configVersion: 1, rows: [], jobs: [] } as unknown as TrackerSnapshot;
+  const tracker = { config: { repos: [], teams: [] }, configVersion: 1, rows: [], jobs: [], totals: {} } as unknown as TrackerSnapshot;
   globalThis.fetch = (async (path: string) => {
     const at = path.split('?')[0];
     if (fail.includes(at)) return Response.json({ error: `${at} broke` }, { status: 500 });
@@ -35,5 +35,5 @@ test("an action's failure stays on screen after the poll that follows it works",
 test('Track repos says why a repo was not tracked when saving it fails', async () => {
   const { store, actions } = await hub(['api/tracker/config']);
   expect(await actions.trackRepo('acme/api')).toBe(false);
-  expect(store.get().repoForm).toEqual({ busy: false, error: 'api/tracker/config broke' });
+  expect(store.get().repoForm).toEqual({ busy: false, error: 'api/tracker/config broke', done: null });
 });

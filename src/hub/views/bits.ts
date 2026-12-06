@@ -106,7 +106,7 @@ export const command = (cmd: string) =>
 export const statusText = (i: StatusItem) => html`${i.text}${i.fix ? html` <span class="rr-hb-dim">${i.fix}</span>` : nothing}${i.cmd ? command(i.cmd) : nothing}`;
 export const inlineStatus = (s: State) => status(s).inline.map((i) => banner(statusText(i), i.tone));
 
-export const banner = (text: unknown, tone: 'risk' | 'warn' | 'info' = 'info', role: 'alert' | 'status' = tone === 'risk' ? 'alert' : 'status') =>
+export const banner = (text: unknown, tone: 'risk' | 'warn' | 'ok' | 'info' = 'info', role: 'alert' | 'status' = tone === 'risk' ? 'alert' : 'status') =>
   html`<div class=${`rr-hb-banner is-${tone}`} role=${role}>${text}</div>`;
 
 /** Start a review of a PR (Retry after a failed one, saying why it failed); off while one runs. */
