@@ -113,8 +113,8 @@
   grid-template-columns: var(--rr-tour-split, var(--_narration)) minmax(0, 1fr);
   grid-template-rows: [toolbar] auto [chapter] auto [narration] minmax(0, 1fr) [bottom] var(--_footer-height, 52px);
 }
-/* the chapter's shape (player.ts, fit.ts): the narration's width stop, unless the reader dragged one. Short slides read
-   at the lede size, their first line a third of the way down (the code lands level with it) */
+/* the chapter's shape (player.ts, fit.ts): the narration's width stop, unless the reader dragged one; short slides read
+   at the lede size */
 .rr-tour[data-form='desktop'] .rr-tour__player[data-shape='short'] {
   --_least: 280px;
   --_share: 28%;
@@ -123,9 +123,13 @@
   --_least: 360px;
   --_share: 50%;
 }
-.rr-tour[data-form='desktop'] .rr-tour__player[data-shape='short'] .rr-tour__left::before {
+.rr-tour[data-form='desktop'] .rr-tour__left::before {
   content: '';
-  flex: 0 0 30%;
+  flex: 0 1 var(--_drop, 0);
+}
+/* the drop that centres a slide's text (player.ts align) gives way first: the text scrolls only when taller than the column */
+.rr-tour[data-form='desktop'] .rr-tour__left > * {
+  flex-shrink: 0;
 }
 .rr-tour__player[data-shape='short'] .rr-tour__text.rr-prose {
   font-size: var(--rr-text-xl);
@@ -142,7 +146,7 @@
   justify-content: flex-end;
 }
 /* The chapter heading sits on the narration's surface, in line with its text and as tall as the file band beside it.
-   The title wraps, and the code lands level with the slide's first line. */
+   The title wraps. */
 .rr-tour[data-form='desktop'] .rr-tour__chapter-head {
   grid-area: chapter / 1;
   flex-wrap: wrap;
@@ -243,6 +247,7 @@
 .rr-tour__prose.is-leaving {
   position: absolute;
   inset: 0 0 auto;
+  translate: 0 var(--_shift, 0); /* where it was, the text having dropped since (player.ts align) */
   pointer-events: none;
   animation: rr-tour-out 0.2s ease forwards;
 }
@@ -897,6 +902,10 @@ button.rr-tour__chunk-head:hover {
   }
   .rr-tour[data-form='desktop'] .rr-tour__right {
     grid-area: code / 1;
+  }
+  /* the code is under the narration, not beside it: the text starts at the top (player.ts align) */
+  .rr-tour[data-form='desktop'] .rr-tour__left::before {
+    display: none;
   }
   .rr-tour__left {
     border-right: 0;

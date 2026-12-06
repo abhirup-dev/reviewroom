@@ -72,3 +72,29 @@ test.skipIf(!browser)('each layout case draws as named', async () => {
   );
   expect(drawn).toEqual({ ...cases, ...extra });
 }, 90_000);
+
+// Where a slide's text sits (player.ts align): px from its middle to the code pane's, and the drop above it.
+const textAt = `(() => {
+  const left = document.querySelector('.rr-tour__left'), right = document.querySelector('.rr-tour__right');
+  const p = document.querySelector('.rr-tour__text > .rr-tour__prose:not(.is-leaving)').getBoundingClientRect(), c = right.getBoundingClientRect();
+  const band = parseFloat(getComputedStyle(right).getPropertyValue('--rr-band-h')) || 0;
+  return { off: Math.round((p.top + p.bottom) / 2 - (c.top + band + c.bottom) / 2), drop: parseFloat(getComputedStyle(left, '::before').height) || 0 };
+})()`;
+
+test.skipIf(!browser)('slide text centres on the code, lifts over its sections, and stays at the top under an intro', async () => {
+  writeSlideCase(dir, slideCases.demo);
+  const [plain, sections, intro] = await withServer(repo, dir, (url) =>
+    withPage(url, { width: 1440, height: 900 }, async (page) => {
+      const out: { off: number; drop: number }[] = [];
+      for (const [c, s] of [['bucket', 's2'], ['risks', 's1'], ['why', 's1']]) {
+        await page.audit(c, s, 'light');
+        out.push(await page.evaluate(textAt));
+      }
+      return out;
+    }),
+  );
+  expect(Math.abs(plain.off)).toBeLessThanOrEqual(8);
+  expect(sections.off).toBeLessThan(-8);
+  expect(sections.off).toBeGreaterThanOrEqual(-56);
+  expect(intro.drop).toBe(0);
+}, 60_000);
