@@ -28,6 +28,8 @@ const panelTitle = (path: string, view: PopoutView) => `${path.split('/').pop()}
 type Ctx = { item: { id: string } };
 
 // @pierre/diffs takes its colours and surface from diffs.css; CODE_CSS has the rules it has no variable for
+import { fullName } from './call-stack.shared';
+import { openCalls } from './calls';
 import { CODE_CSS } from './previews';
 import { codeThreadsOn, defaultSide } from './files.shared';
 import { formatRef } from '../kernel/refs/refs.shared';
@@ -275,6 +277,7 @@ class CodePanel implements PanelInstance {
     this.element = h('div', { class: 'rr-code-panel' }, this.toolbar, this.empty, this.scroller);
     if (this.fitted) this.element.dataset.diffStyle = this.fitted.diffStyle; // the fitted view, for its host (tests read it)
     this.scroller.addEventListener('pointerup', (e) => (this.lastPointer = { x: e.clientX, y: e.clientY }), true);
+    if (!this.embedded) this.scroller.addEventListener('contextmenu', (e) => this.onContextMenu(e));
     this.cv = new CodeView<Meta>(this.options());
     this.cv.setup(this.scroller);
     this.revealer = createActor(
@@ -910,6 +913,72 @@ class CodePanel implements PanelInstance {
     this.app.compose({ kind: 'code', path, rev: revOf(r.side), start, end });
   }
 
+  // ------------------------------------------------------------ context menu (right-click -> call stack, comment, copy)
+  private onContextMenu(e: MouseEvent) {
+    if (e.shiftKey || !this.app.services.code.hasCalls()) return;
+    const sel = document.getSelection();
+    if (sel && !sel.isCollapsed) return;
+    const path = e.composedPath();
+    // ignore clicks on headers, buttons, annotations, or gutter line numbers
+    if (path.some((n) => n instanceof Element && (n.matches('header, button, a, input, [data-column-number], [data-gutter-utility-slot], .rr-inline-thread-wrap')))) return;
+    const lineEl = path.find((n): n is Element => n instanceof Element && n.hasAttribute('data-line'));
+    if (!lineEl) return;
+    const line = Number(lineEl.getAttribute('data-line'));
+    if (!Number.isFinite(line) || line < 1) return;
+    const item = this.cv.getRenderedItems().find((it) => path.includes(it.element));
+    if (!item) return;
+    const filePath = item.id;
+    const isDeletion = this.mode === 'file'
+      ? this.fileView?.side === 'base' || !!this.fileView?.rev
+      : lineEl.getAttribute('data-line-type') === 'change-deletion' || path.some((n) => n instanceof Element && n.hasAttribute('data-deletions'));
+    if (isDeletion) return;
+
+    e.preventDefault();
+    const word = wordAtPoint(e.clientX, e.clientY, item.element.shadowRoot, path[0] instanceof Element ? path[0] : null);
+    const ctl = new AbortController();
+    const slot = h('div', null, menuLabel('Looking up symbol\u2026'));
+    const canComment = !this.readOnly && !this.fileView?.rev;
+    const ref = formatRef({ type: this.app.files.some((f) => f.path === filePath) ? 'code' : 'file', path: filePath, rev: 'head', start: line, end: line });
+    const close = popMenu(this.scroller, (done) => [
+      slot,
+      canComment ? menuItem(`Comment on line ${line}`, () => { done(); this.app.compose({ kind: 'code', path: filePath, rev: 'head', start: line, end: line }); }, { icon: 'thread' }) : null,
+      menuItem(`Copy link to line ${line}`, () => { done(); void copyText(ref); this.app.toast(`Link to ${filePath.split('/').pop()}:${line} copied`); }, { icon: 'link' }),
+    ], { point: { x: e.clientX, y: e.clientY }, onClose: () => ctl.abort() });
+
+    void (async () => {
+      const [symRes, encRes] = await Promise.all([
+        word ? this.app.services.code.symbols(word, { limit: 20, signal: ctl.signal }).catch(() => null) : Promise.resolve(null),
+        this.app.services.code.calls({ path: filePath, line, up: 0, down: 0 }, { signal: ctl.signal }).catch(() => null),
+      ]);
+      if (ctl.signal.aborted) return;
+      const items: HTMLElement[] = [];
+      const seen = new Set<string>();
+      const addEntry = (label: string, hint: string | undefined, query: { id?: string; path?: string; line?: number }) => {
+        items.push(menuItem(`View call stack \u00b7 ${label}`, () => { close(); openCalls(this.app, query); }, { icon: 'symbol', hint }));
+      };
+      if (word && symRes?.symbols.length) {
+        const exact = symRes.symbols
+          .filter((s) => s.name === word)
+          .sort((a, b) => Number(b.path === filePath) - Number(a.path === filePath));
+        for (const s of exact.slice(0, 3)) {
+          const k = `${s.path}:${s.line}`;
+          if (seen.has(k)) continue;
+          seen.add(k);
+          addEntry(fullName(s), s.path === filePath ? undefined : s.path.split('/').pop(), { path: s.path, line: s.line });
+        }
+      }
+      if (encRes?.root) {
+        const r = encRes.root;
+        const k = `${r.path}:${r.line}`;
+        if (!seen.has(k)) {
+          seen.add(k);
+          addEntry(fullName(r), items.length ? 'enclosing' : undefined, { id: r.id });
+        }
+      }
+      slot.replaceChildren(...(items.length ? items : [menuLabel(`${filePath.split('/').pop()}:${line}`)]));
+    })();
+  }
+
   // ------------------------------------------------------------ the file rail
   private mountRail() {
     // a slider (focusable): a finger's touch lands on it, not on the code beside it
@@ -977,6 +1046,32 @@ class CodePanel implements PanelInstance {
     this.offs.forEach((f) => f());
     this.cv.cleanUp();
   }
+}
+
+/** Identifier under (x, y) inside a Shadow DOM code line; null on whitespace or punctuation. */
+function wordAtPoint(x: number, y: number, root: ShadowRoot | null, fallbackEl: Element | null): string | null {
+  const doc = document as Document & {
+    caretPositionFromPoint?: (x: number, y: number, opts?: { shadowRoots?: ShadowRoot[] }) => { offsetNode: Node; offset: number } | null;
+  };
+  let text = '', offset = -1;
+  const pos = root && doc.caretPositionFromPoint?.(x, y, { shadowRoots: [root] });
+  if (pos?.offsetNode?.nodeType === Node.TEXT_NODE) {
+    text = pos.offsetNode.textContent ?? '';
+    offset = pos.offset;
+  } else if (fallbackEl?.childNodes.length === 1 && fallbackEl.firstChild?.nodeType === Node.TEXT_NODE) {
+    text = fallbackEl.textContent ?? '';
+    offset = Math.floor(text.length / 2);
+  }
+  if (!text || offset < 0) return null;
+  const id = /[A-Za-z0-9_$]/;
+  let s = offset;
+  if (s > 0 && !id.test(text[s] ?? '') && id.test(text[s - 1])) s--;
+  if (!id.test(text[s] ?? '')) return null;
+  let e = s;
+  while (s > 0 && id.test(text[s - 1])) s--;
+  while (e < text.length && id.test(text[e])) e++;
+  const w = text.slice(s, e);
+  return /^[A-Za-z_][\w$]*$/.test(w) ? w : null;
 }
 
 /** Unfold the context around lines the PR didn't touch so a link to them shows something; true if anything opened. */

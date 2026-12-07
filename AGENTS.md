@@ -110,6 +110,8 @@ bun run check:full  # all of the above: run before a PR, or after touching the C
 bun run demo        # demo repo + live review of a fresh copy of examples/uploads (.demo/review)
 ```
 
+During small iterations, run only relevant targeted checks/tests (e.g. `bun test <file>`, `bun run build`, `bunx stylelint <file>`). Save the full test suite (`bun run check` / `bun run check:full`) for the end of the implementation, before committing.
+
 Commit both lockfiles: root `bun.lock` makes development and CI reproducible; the shipped
 `cli/lib/assistant-agent/pnpm-lock.yaml` pins the assistant's runtime bootstrap. When upgrading the ACP harness,
 sync the agent manifest's bridge dependencies with `@ai-sdk/harness-acp/dist/bridge/package.json`, then regenerate

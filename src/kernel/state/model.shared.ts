@@ -111,6 +111,8 @@ export interface CallSide {
   nodes: CallNode[];
   /** Links not listed (each side lists a few). */
   hidden?: number;
+  /** Of those, how many are in test files. */
+  hiddenTests?: number;
   /** Callers only: callers the index could not resolve, beyond those listed. `reasons` is empty when it could not tell
    *  which declaration this is. */
   unproven?: { reasons: CallReason[]; possible: number };
@@ -125,6 +127,13 @@ export interface CallNode {
   path: string;
   line: number;
   container?: string;
+  /** The index's id for that container (a struct, a class): the same as the node it hangs from makes a self call. */
+  owner?: string;
+  /** The line where the call happens: in this node on the callers side, in the node it hangs from on the callees side.
+   *  A text search of the caller for the callee's name; absent when its text doesn't name it (a link through a type). */
+  at?: number;
+  /** The diff changes that line. */
+  atChanged?: boolean;
   /** The diff touches it. */
   changed?: boolean;
   /** How it links to the node it hangs from: a call the index resolved, or a use it could not (never walked past). */

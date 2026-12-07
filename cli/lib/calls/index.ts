@@ -4,6 +4,7 @@
 import type { CallGraph, CallQuery } from '../../../src/kernel/state/model.shared.ts';
 import { semIndex, type SemIndex } from '../source/entities.ts';
 import { changedSpans, declarationsNamed } from '../symbols.ts';
+import { markSites } from './sites.ts';
 import { annotate, describe, entityAt, entityById, evidenceIds, walk, type WalkOptions } from './tree.ts';
 
 /** Hops each way when a query doesn't say, and the most it may ask for. */
@@ -16,6 +17,8 @@ export type CallSource = {
   patch: (base: string, head: string) => string;
   /** Files the range adds, untracked ones included. */
   added: (base: string, head: string) => string[];
+  /** A file at a revision, null when it isn't there: where each call happens is read from the head's text. */
+  read?: (rev: string, path: string) => string | null;
 };
 
 const hops = (n: number | undefined) => Math.min(Math.max(Number.isFinite(n) ? Math.trunc(n!) : HOPS, 0), MAX_HOPS);
@@ -45,8 +48,17 @@ export function reviewCalls(src: CallSource, indexOf: (repo: string, rev: string
       const root = q.id ? entityById(graph, q.id) : q.name ? byName() : q.path && q.line ? entityAt(graph, q.path, q.line) : undefined;
       if (!root) return empty(up, down, q.id ? 'That declaration is no longer in the code' : q.name ? `No declaration of ${q.name}` : 'No declaration there');
       const callers = walk(graph, root, 'callers', up, o), callees = walk(graph, root, 'callees', down, o);
-      const ids = evidenceIds(callers);
-      annotate(graph, callers, new Map(await Promise.all(ids.map(async (id) => [id, await index.callers(id)] as const))), o);
+      if (up > 0) {
+        const ids = evidenceIds(callers);
+        annotate(graph, callers, new Map(await Promise.all(ids.map(async (id) => [id, await index.callers(id)] as const))), o);
+      }
+      if (src.read) {
+        const files = new Map<string, string[] | null>();
+        const read = (p: string) => (files.has(p) ? files.get(p)! : files.set(p, src.read!(h, p)?.split('\n') ?? null).get(p)!);
+        const touches = (p: string, line: number) => !!changed.get(p)?.some(([s, t]) => s <= line && line <= t);
+        markSites(graph, root, callers.side, 'callers', { read, changed: touches });
+        markSites(graph, root, callees.side, 'callees', { read, changed: touches });
+      }
       return { root: describe(graph, root, o.changed?.(root)), callers: callers.side, callees: callees.side, up, down };
     } catch (e) {
       return empty(up, down, e instanceof Error ? e.message : String(e));

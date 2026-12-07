@@ -185,6 +185,7 @@ function codeRoutes(app: Hono, repo: string, prov: Provider, dir: string) {
     repo, patch: (b, h) => prov.patch(b, h, false),
     added: (b, h) => prov.files(b, h).filter((f) => f.status === 'added').map((f) => f.path),
     resolve: (rev) => (rev === WORKTREE ? rev : git(['rev-parse', checkRev(rev)], repo).trim()),
+    read: (rev, p) => prov.read(rev, p),
   };
   const symbols = reviewSymbols({
     ...src,
