@@ -55,9 +55,14 @@
     left: 6px;
   }
 }
+/* the code toolbar's size readout gives way first: it clips, never runs under the tools beside it */
+.rr-toolbar__group:has(> .rr-delta) {
+  overflow: hidden;
+}
 @container (max-width: 640px) {
   .rr-file__head .rr-icon-btn:not(.rr-file__chev),
-  .rr-file__head .rr-delta {
+  .rr-file__head .rr-delta,
+  .rr-toolbar .rr-diffstat {
     display: none;
   }
   .rr-viewed {
