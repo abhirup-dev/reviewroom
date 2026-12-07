@@ -18,10 +18,10 @@ const allowed: Record<string, string[]> = {
   assistant: ['kernel', 'assistant'],
 };
 
-// The phone is an extension of the desktop core (Refactor 3.0, rr-486): core code reaches phone code only through the
+// The phone is an extension of the desktop core: core code reaches phone code only through the
 // presentation contract, never by importing it (isPhone: features-imports.ts).
-// A ratchet like the oxlint overrides: today's core-to-phone imports, each removed as its seam moves behind the
-// contract (rr-486.8-.12). Entries only come off; one that no longer holds is an error.
+// A ratchet like the oxlint overrides: the remaining core-to-phone imports, each removed once its seam moves behind
+// the contract. Entries only come off; one that no longer holds is an error.
 const PHONE_IMPORTS = new Set<string>(['src/main.ts -> src/phone.ts', 'src/main.ts -> src/turned.ts']);
 const phoneImports = new Set<string>();
 

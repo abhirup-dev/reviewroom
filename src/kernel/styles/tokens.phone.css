@@ -2,7 +2,7 @@
 :root:has(.is-phone, .rr-tour[data-form='phone']) {
   /* the minimum touch target (M3: 48dp); sizes and spacing otherwise come from the shared scales in tokens.css */
   --rr-touch: 48px;
-  /* the M3 shape scale (desktop keeps 2px) */
+  /* the M3 shape scale */
   --rr-shape-xs: 4px;
   --rr-shape-s: 8px;
   --rr-shape-m: 12px;
@@ -20,7 +20,7 @@
   /* the guided review's slide card (slides.phone.css): how far its foot sits above the screen's, its default height */
   --rr-card-lift: 84px;
   --rr-card-default: 40dvh;
-  /* the phone keeps its own planes (the desktop's paper and sheets came later); a separate pass for the phone */
+  /* the phone keeps its own planes, apart from the desktop's paper and sheets */
   --rr-surface-paper: #e4e2db; /* the phone's chrome */
   --rr-phone-nav: #f2f1ec; /* contents, files, threads */
   --rr-phone-toolbar: #f7f6f2; /* toolbars */

@@ -2,8 +2,8 @@
 
 The phone shell (`src/phone.ts` its presentation, `src/kernel/phone.ts`, `src/kernel/styles/phone.css`; each feature's phone rules in its own
 `*.phone.css`, the walkthrough's player in `src/slides/player.phone.ts`) follows Material 3 Expressive (M3E) for shape,
-touch, and motion, and keeps reviewroom's own colour, type, and restraint (`DESIGN.md`). Desktop and the tablet dock
-are unchanged; everything here is scoped to `.is-phone` (the root), `.rr-phone` (the shell) and `:root:has(.is-phone)`
+touch, and motion, and keeps reviewroom's own colour, type, and restraint (`DESIGN.md`). Everything here is
+scoped to `.is-phone` (the root), `.rr-phone` (the shell) and `:root:has(.is-phone)`
 (dialogs, outside the root), the walkthrough's player to its own `data-form="phone"`. Mock: `docs/design/phone-mock.html`.
 Shared shape, motion and phone bar tokens live in `src/kernel/styles/tokens.phone.css`, loaded after the base tokens
 and before component rules.
@@ -13,12 +13,12 @@ and before component rules.
 | From M3 Expressive                                  | From reviewroom (`DESIGN.md`)                                 |
 | --------------------------------------------------- | ------------------------------------------------------------- |
 | Shape scale, rounded touch surfaces, pill indicators | Colours: `--rr-*` tokens only, light and dark                 |
-| Flexible navigation bar, primary tabs, sheets        | Two Signals: blue = go somewhere, orange = conversation       |
-| Search view, floating toolbar, modal drawer          | Three voices: Inter UI, Source Serif prose, JetBrains Mono code |
+| Flexible navigation bar, primary tabs, sheets        | The Meaning Rule: orange = talk, blue = focus and progress    |
+| Search view, floating toolbar, modal drawer          | Type: Inter, Mona Sans headings, the system mono for code     |
 | Spring motion, 48px touch targets                    | Flat at rest; shadow only on things that float                |
 
 **Minimal means:** one accent, no FAB, no gradients, no dynamic colour, no shape morphing for decoration. Expressive
-moments are limited to three: the nav indicator, the code sheet, and the guided-review toolbar.
+moments are limited to three: the nav indicator, the code sheet, and the walkthrough's toolbar.
 
 ## Colour roles (M3 role → token)
 
@@ -27,8 +27,8 @@ moments are limited to three: the nav indicator, the code sheet, and the guided-
 | surface-container (bars)        | `--rr-surface-paper`                          | top app bar, navigation bar                   |
 | surface (content)               | `--rr-surface-sheet` / `-nav` / `-code` | pages by kind, as on desktop               |
 | surface-container-high          | `--rr-surface-overlay`             | sheets, drawer, search view, menus            |
-| secondary-container (indicator) | `--rr-accent-soft`                 | nav indicator, selected row, active chip      |
-| on-secondary-container          | `--rr-accent`                      | icon and label on the indicator               |
+| secondary-container (indicator) | `--rr-comment-soft`                | nav indicator, selected row, active chip      |
+| on-secondary-container          | `--rr-comment`                     | icon and label on the indicator               |
 | primary (filled button)         | `--rr-ink` on `--rr-surface-paper` text       | Send, primary actions (DESIGN.md: ink fill)   |
 | tertiary (conversation)         | `--rr-comment`, `--rr-comment-soft` | thread badge, unsent count, comment marks    |
 | outline-variant                 | `--rr-line`                        | dividers, chip outlines                       |
@@ -41,26 +41,25 @@ moments are limited to three: the nav indicator, the code sheet, and the guided-
 | extra-small    | 4px    | code `rr:` chips, inline marks, line highlight               |
 | small          | 8px    | filter chips, file rail segments, small buttons              |
 | medium         | 12px   | cards (threads), menu, file jump list, toast                 |
-| large          | 16px   | drawer trailing corners, guided-review slide card            |
+| large          | 16px   | drawer trailing corners, the walkthrough's slide card        |
 | extra-large    | 28px   | sheet top corners (code sheet, composer)                     |
 | full           | 50%    | nav indicator (56×32), search bar, icon buttons, Send, badges |
 
-Desktop keeps 2px. The phone breaks the square rule on purpose: thumbs need soft, large targets.
+Larger than the desktop's corners (4/6/10px) on purpose: thumbs need soft, large targets.
 
 ## Components
 
 - **Top app bar** (small, 64px): menu icon button · title (Inter 16/600, one line) with `repo · Round N` (12px,
   muted) · search · play (only with a walkthrough) · Send. Flat; gains a hairline only when content scrolls under it.
 - **Send**: the one filled control in the bar: a 48px round icon button, ink fill, `send` icon, `title` "Send
-  round"; unsent count as an orange badge on its corner. The desktop key cap becomes this on phones (a label doesn't
-  fit beside the title at 360px). The other Send buttons (Agent and PR, in the threads list and the composer) are M3E
+  round"; unsent count as an orange badge on its corner (a label doesn't fit beside the title at 360px). The other Send buttons (Agent and PR, in the threads list and the composer) are M3E
   filled full pills with their label: Agent `--rr-comment` fill with `--rr-comment-ink`, PR neutral tonal. All flat: no
-  key-cap edges, lift or press-in; hover (pointers only) and press are an 8% / 12% state layer of the content colour;
-  unavailable is flat and muted (ink at 10% fill, 38% text), not dashed. Dialog buttons are full pills too.
+  lift or press-in; hover (pointers only) and press are an 8% / 12% state layer of the content colour;
+  unavailable is flat and muted (ink at 10% fill, 38% text). Dialog buttons are full pills too.
 - **Primary tabs** (48px): Inter 14/500, muted; selected is ink with a 3px accent indicator, rounded top corners,
   width of the label, moving with the swipe (elastic, follows the finger). Hairline under the row.
 - **Navigation bar** (M3E flexible, 64px + safe-area): 4 items, 24px icons, 12px labels (not bold when selected).
-  Active indicator 56×32 full pill in `--rr-accent-soft`, icon in `--rr-accent`. Badges: orange, 16px, top-end of
+  Active indicator 56×32 full pill in `--rr-comment-soft`, icon in `--rr-comment`. Badges: orange, 16px, top-end of
   the icon. The indicator grows from the centre with the fast spatial spring when switching.
 - **Code sheet** (standard bottom sheet): extra-large top corners, drag handle 32×4 in a 24px strip (with the header row under it, 72px drag), header with
   file (mono 13), a line chip, and expand / close icon buttons. Detents: peek 40%, full → becomes the Code area.
@@ -69,9 +68,9 @@ Desktop keeps 2px. The phone breaks the square rule on purpose: thumbs need soft
   mono 12, `n / N`, chevron); file rail on the trailing edge, 4px wide segments with small radius, 12px when dragged.
 - **Search view** (M3E contained): search bar is a 56px full pill on `--rr-surface-paper-2` with leading back arrow and
   trailing clear; filter chips (small radius, 32px) below; results 56px rows with a 24px kind icon, group labels in the
-  DESIGN.md uppercase label style. Opens with a container transform from the search icon (standard spatial spring).
+  DESIGN.md label style. Opens with a container transform from the search icon (standard spatial spring).
 - **Drawer** (modal navigation drawer): 300px max, large trailing corners, header with title and facts, 56px items,
-  selected item would use a full-pill accent-soft indicator, theme as a segmented button (full pill outer, 3 segments).
+  items are full pills, pressed in `--rr-comment-soft`, theme as a segmented button (full pill outer, 3 segments).
 - **Hub** (not built: the hub page, `src/hub/`, has no phone layout yet; this is the spec for when it gets one): an M3 list, not cards or a table. The page scrolls as one:
   app bar, a 56px full-pill search bar, the Add PR field at touch height, the snapshot counts as 48px tabs in one
   sideways row (the chosen one underlined in accent), filters folded to a 48px row that opens to chips. The "N
@@ -139,7 +138,7 @@ Desktop keeps 2px. The phone breaks the square rule on purpose: thumbs need soft
   file and the slide (`src/kernel/device.ts`); the walkthrough comes back in the other orientation's variant.
 - **Composer**: extra-large top corners, sits on `--rr-kb`; text field medium radius with accent focus outline.
 - **Toast** (snackbar): medium radius, inverse surface (`--rr-ink` fill, `--rr-surface-paper` text), action in
-  `--rr-accent-soft`; sits above the navigation bar.
+  `--rr-comment-soft`; sits above the navigation bar.
 - **Generation loading**: the desktop's generation steps alone (the assistant has no panel on the phone, so reading
   and writing are one step), then one plain line of where it stands (the status, with its pulsing dot) and the
   touch-size buttons. No assistant window (`review.phone.css`).

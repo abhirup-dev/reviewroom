@@ -1,4 +1,4 @@
-// A phone on its side (Refactor 3.0, rr-486): the desktop's dock and header with the phone's player. Its own lazy chunk,
+// A phone on its side: the desktop's dock and header with the phone's player. Its own lazy chunk,
 // so the phone upright loads neither the dock nor dockview (src/main.ts).
 import * as dock from './kernel/dockview';
 import { watchBack } from './kernel/history';

@@ -138,7 +138,7 @@ export function reviewModeSwitch(app: ReviewApp) {
 }
 
 /** The round's one send action, the same wherever it is offered (the desktop's Send pill, the phone's Send button, the
- *  shortcut): what it does in words, how many it carries, whether it can run now. Agent review sends the round, or with
+ *  palette command): what it does in words, how many it carries, whether it can run now. Agent review sends the round, or with
  *  no server to finish it (a static report) copies it; Team review submits the GitHub review. `run(true)` asks first
  *  (a note, Approve instead), `run(false)` sends at once. */
 export function sendAction(app: ReviewApp) {

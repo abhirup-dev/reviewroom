@@ -106,7 +106,7 @@ export function mountDesktopPalette(app: ReviewApp) {
   /** Symbols for `text` (empty: what the review touches), and a line saying what the list is or why it's empty. */
   const findSymbols = async (text: string, signal: AbortSignal): Promise<[Target[], string]> => {
     const res = await app.services.code.symbols(text, { limit: 60, signal });
-    // no symbol index (a static or GitHub review): the code search's definitions-first hits, as before ⌘P
+    // no symbol index (a static or GitHub review): the code search's definitions-first hits
     if (!res) {
       const rows = text ? textTargets((await app.services.code.search(text, true, signal)).slice(0, 40), at) : [];
       return [rows, rows.length ? '' : text ? 'No matches.' : 'This review has no symbol index: type a name to search the code.'];

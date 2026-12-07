@@ -80,7 +80,7 @@ const composerMarkdown = (text: string, label: (ref: string) => string) =>
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 
-// the editor's module once loaded: a composer opened after that gets its editor at once, as before it was lazy
+// the editor's module once loaded: a composer opened after that gets its editor at once, with no handover
 // (a phone opens the keyboard only for focus that follows the tap, not focus moved later by a handover)
 let editorModule: typeof import('./editor') | undefined;
 let editorLoad: Promise<typeof import('./editor')> | undefined;
@@ -368,7 +368,7 @@ export function threadView(app: ReviewApp, o: ThreadViewOpts): { el: HTMLElement
       t && threadAccess(t).toggle
         ? h('button', { class: 'rr-btn rr-btn--small rr-btn--ghost', title: t.status === 'open' ? 'Resolve thread' : 'Reopen thread', onclick: () => resolve(t) }, icon(t.status === 'open' ? 'check' : 'round', 12), t.status === 'open' ? 'Resolve' : 'Reopen')
         : null,
-      // a new comment: link or pin what it's about (the code range or section), from here rather than a toolbar over the page
+      // a new comment: copy a link to what it's about (the code range or section)
       !t && ref ? h('button', { class: 'rr-icon-btn', title: 'Copy link', 'aria-label': 'Copy link', onclick: () => { void copyText(bare!); app.toast(`Link to ${app.label(bare!)} copied`); } }, icon('link', 14)) : null,
       t ? h('button', { class: 'rr-icon-btn', title: 'Copy thread link', 'aria-label': 'Copy link to thread', onclick: () => { void copyText(formatRef({ type: 'thread', id: t.id })); app.toast('Link to this thread copied'); } }, icon('link', 14)) : null,
       t && !o.docked && o.onDock ? h('button', { class: 'rr-icon-btn', title: 'Dock as a panel', 'aria-label': 'Dock as a panel', onclick: () => o.onDock!(t.id) }, icon('dock', 14)) : null,
@@ -437,7 +437,7 @@ export function threadView(app: ReviewApp, o: ThreadViewOpts): { el: HTMLElement
       placeholder,
       buttons,
       autofocus: o.autofocus ?? true,
-      // drafts keep today's keys: the review mode still picks the GitHub one
+      // draft keys stay stable so saved drafts load; the review mode picks the GitHub one
       draftKey: `reviewroom:draft:${app.meta.routeId}:${t ? t.id : (app.services.threads.commentsToGitHub(anchor) ? 'gh:' : '') + JSON.stringify(anchor)}`,
       onCancel: o.window ? undefined : o.onClose, // the window: Esc and × close it, the draft kept
     });

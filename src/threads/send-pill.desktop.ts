@@ -14,7 +14,7 @@ export function mountSendPill(app: ReviewApp) {
       sending = true;
       paint();
       try {
-        await sendAction(app).run(false); // one click sends: the shortcut asks first
+        await sendAction(app).run(false); // one click sends: the palette command asks first
       } finally {
         sending = false;
         paint();

@@ -1,7 +1,7 @@
 /* Generation (src/review/generation.ts): the loading screen over the review, and the header's indicator.
    One accent, Margin Orange, on the stage; everything else ink and grey (DESIGN.md, Generation loading).
 
-   The layout is the mock's (Loading C). Its measures are the --rr-gen-* tokens (tokens.css); the two derived here are
+   The layout's measures are the --rr-gen-* tokens (tokens.css); the two derived here are
    --_drafts and --_steps-h. In those terms:
      one block, --rr-gen-width wide, centred on the stage; its rows --rr-gen-row-gap apart
      head, across both columns, on a hairline

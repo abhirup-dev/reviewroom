@@ -23,7 +23,7 @@ export default {
       { 'letter-spacing': ['0', 'normal', '/^var\\(--rr-tracking-/'] },
       { message: (prop, value) => `"${prop}: ${value}": use var(--rr-tracking-*)` },
     ],
-    // the phone's looks live in its own CSS (phone.css, *.phone.css): no phone selectors in the core's (rr-486)
+    // the phone's looks live in its own CSS (phone.css, *.phone.css): no phone selectors in the core's
     'selector-disallowed-list': [[/\.is-phone\b/, /\[data-form=['"]?phone/], { message: (s) => `"${s}" styles the phone: put it in the phone CSS (phone.css, *.phone.css)` }],
     // correctness: what a typo or a leftover leaves behind
     'block-no-empty': true,

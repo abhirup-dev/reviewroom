@@ -25,7 +25,7 @@ export function h(tag: string, attrs?: Attrs | null, ...children: Child[]): HTML
   return el;
 }
 
-/** One choice of a segmented control: `on` is the one chosen; `keys` its shortcut hint. */
+/** One choice of a segmented control: `on` is the one chosen. */
 export type Segment = { label: Child; title?: string; on: boolean; onclick: () => void; disabled?: boolean };
 /** A segmented control (`.rr-seg`): a group of buttons, one of them on. */
 export const seg = (segments: Segment[], attrs?: Attrs) =>

@@ -1,6 +1,6 @@
 // One tooltip system for the whole app (and the agent's own HTML).
 //
-// Any element with `title` or `data-tip` gets a styled tooltip (no shortcut hints: there are no shortcuts).
+// Any element with `title` or `data-tip` gets a styled tooltip.
 // Native `title` is cached and removed on hover so the browser's own tooltip
 // never doubles up. Works inside shadow DOM and for keyboard focus.
 import { h, placeNear, onLongPress } from './dom';

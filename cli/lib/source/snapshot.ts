@@ -20,7 +20,7 @@ function worktree(s: Snapshot, save: Save) {
 }
 
 // a file larger than this is data or generated, never worth indexing; blobs are read in batches up to BATCH bytes (one
-// read of every blob at once overran the pipe's buffer on a repository with large files)
+// read of every blob at once overruns the pipe's buffer on a repository with large files)
 const LARGE = 4 * 1024 * 1024, BATCH = 64 * 1024 * 1024;
 
 function commit(s: Snapshot, save: Save) {

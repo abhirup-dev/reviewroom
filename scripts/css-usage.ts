@@ -1,4 +1,4 @@
-// Lint step: the CSS and what produces it stay in step (rr-486 left this to review). Reports
+// Lint step: the CSS and what produces it stay in step. Reports
 //   - an rr- class a stylesheet styles that no script, page or example ever writes (a rule left behind);
 //   - a --rr-* token set outside tokens.css (but the current surface, --rr-panel and --rr-panel-2, which a panel
 //     redefines), read but never set, or set but never read;

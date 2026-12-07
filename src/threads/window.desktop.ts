@@ -84,10 +84,10 @@ const searchField = (value: string, onInput: (q: string) => void, onClear: () =>
 
 /** The thread pane with no thread picked: why, and what to do about it. */
 function nonePane(any: boolean, narrowed: boolean, tab: ThreadsTab) {
-  const [say, hint] = any ? ['Pick a thread on the left', 'j and k step through them']
+  const [say, hint] = any ? ['Pick a thread on the left', '']
     : narrowed ? ['No thread matches', 'Clear the search or the filter to see the rest']
     : [tab === 'resolved' ? 'No resolved threads yet' : 'No open threads', 'Select text or a line of code and comment to start one'];
-  return h('div', { class: 'rr-empty rr-tw__none' }, icon('thread', 24), h('p', null, say), h('p', { class: 'rr-tw__none-hint' }, hint));
+  return h('div', { class: 'rr-empty rr-tw__none' }, icon('thread', 24), h('p', null, say), hint ? h('p', { class: 'rr-tw__none-hint' }, hint) : null);
 }
 
 export function mountThreadsWindow(app: ReviewApp) {

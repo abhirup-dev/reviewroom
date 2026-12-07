@@ -1,5 +1,5 @@
 // One test's setup, undone in reverse order when the scope ends: `using t = fixture();`.
-// Underneath are the same pieces tests used before (installDOM, mountReview, memoryBackend).
+// Underneath: installDOM, mountReview, memoryBackend.
 import { installDOM } from './dom';
 import { memoryBackend, mountReview } from './mount-review';
 

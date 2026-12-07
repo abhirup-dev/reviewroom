@@ -918,7 +918,7 @@ class CodePanel implements PanelInstance {
     this.app.selection = { kind: 'code', path, side: revOf(r.side), start, end, ...this.lastPointer };
     this.app.bus.emit('selection', this.app.selection);
   }
-  /** Tapping the selected line again unselects it: let go of it, so Comment (and c) don't act on what isn't shown. */
+  /** Tapping the selected line again unselects it: let go of it, so Comment doesn't act on what isn't shown. */
   private onDeselect(path: string) {
     if (this.app.selection?.kind !== 'code' || this.app.selection.path !== path) return;
     this.app.selection = null;

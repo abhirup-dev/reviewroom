@@ -71,7 +71,7 @@ class PhoneShell implements PanelSurface {
     this.shell.subscribe(() => this.render());
     this.code.subscribe(() => this.render());
     app.onDispose(() => this.shell.stop());
-    // no c key on a phone: a selection (text in the narrative, lines in code) gets a button instead
+    // a selection (text in the narrative, lines in code) gets a Comment button
     const comment = this.comment;
     comment.onclick = () => { app.commands.run('comment.selection'); comment.hidden = true; };
     comment.append(icon('chat', 14), 'Comment');

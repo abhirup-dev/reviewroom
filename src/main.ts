@@ -99,7 +99,8 @@ async function pickProvider(root: HTMLElement, meta: Partial<ReviewMeta>, fx: Fi
 
 /** Agent-supplied colours: { "theme": { "light": { "surface-sheet": "#fffdf8" }, "dark": { "surface-paper": "#000" } } } in #rr-meta. */
 export type ThemeOverrides = { light?: Record<string, string>; dark?: Record<string, string> };
-/** Surfaces Stage 1 renamed: an older report's override still lands on the new token, unless it names that token too. */
+/** Surface names older reports use, and the token each maps to: an override of one lands on that token, unless it
+ *  names that token too. */
 const LEGACY_SURFACES: Record<string, string> = {
   bg: 'surface-paper',
   'surface-nav': 'surface-paper',

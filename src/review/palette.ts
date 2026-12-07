@@ -11,7 +11,7 @@ import { AGENT } from '../kernel/agent';
 import { authorLabel, authorOf } from '../kernel/state/threads.shared';
 
 export type Mode = 'all' | 'symbols' | 'threads' | 'commands' | 'text';
-/** Typed first, a prefix narrows the palette to one mode. `#` was symbols before ⌘P; it is threads now. */
+/** Typed first, a prefix narrows the palette to one mode. */
 export const PREFIXES: [string, Exclude<Mode, 'all'>][] = [['@', 'symbols'], ['#', 'threads'], ['>', 'commands'], ['/', 'text']];
 
 export function parseQuery(q: string): { mode: Mode; text: string } {

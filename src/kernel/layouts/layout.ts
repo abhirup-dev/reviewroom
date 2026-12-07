@@ -15,7 +15,7 @@ export interface PanelAvailability {
   isAvailable(id: string): boolean;
 }
 export interface MountDockOptions {
-  /** kernel/dockview.ts, handed in by the presentations that have a dock: the phone never loads dockview (Refactor 3.0) */
+  /** kernel/dockview.ts, handed in by the presentations that have a dock: the phone never loads dockview */
   dock: typeof Dockview;
   panelAvailability?: PanelAvailability;
   /** Panels this presentation shows elsewhere (the desktop's Threads window replaces the threads and recap panels):
@@ -193,7 +193,7 @@ export class Layouts {
       }
     }
     if (restored) {
-      // a saved dock keeps the tab titles it was saved with: a renamed panel ("Review", now "Report") takes its current one
+      // a saved dock keeps the tab titles it was saved with (an older one calls the report "Review"): the report's tab takes its current title
       const report = panelDef('narrative');
       if (report) api.getPanel('narrative')?.api.setTitle(report.title);
       this.setCurrent(saved!.layout && this.all()[saved!.layout] ? saved!.layout : this.startId());

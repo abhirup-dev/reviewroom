@@ -61,7 +61,7 @@ export function buildHeader(app: ReviewApp, features: HeaderContributions): HTML
       ? h('span', { class: 'rr-header__by' }, gh?.avatar ? h('img', { class: 'rr-avatar rr-avatar--gh', src: avatarUrl(gh.avatar, 32), alt: '' }) : icon('github', 12), author)
       : null;
     bar.replaceChildren(
-      // install stays in the palette (Install app) and on the hub
+      // install is in the palette (Install app) and on the hub
       app.backend.kind === 'server'
         ? h('a', { class: 'rr-hbtn rr-header__home', href: hubHref(), target: '_blank', title: 'All reviews' }, h('span', { class: 'rr-mark', 'aria-hidden': 'true' }, 'rr'), icon('building', 14), h('span', null, 'All reviews'))
         : h('span', { class: 'rr-mark', 'aria-hidden': 'true' }, 'rr'),
@@ -92,8 +92,8 @@ export function buildHeader(app: ReviewApp, features: HeaderContributions): HTML
   return bar;
 }
 
-/** About this change, from the title (its ⓘ says so): what the header used to spell out (repository, author, branches) and the
- *  worktree, each a row that copies its value; a PR also opens on GitHub. The menu's own popover, nothing new. */
+/** About this change, from the title (its ⓘ says so): the repository, author, branches and worktree, each a row that
+ *  copies its value; a PR also opens on GitHub. The menu's own popover. */
 function aboutChange(app: ReviewApp, anchor: HTMLElement) {
   const m = app.meta;
   const gh = app.github?.description; // the PR's author, with their avatar

@@ -18,17 +18,6 @@
 .rr-tooltip:not(:popover-open) {
   display: none;
 }
-.rr-tooltip kbd {
-  border-color: color-mix(in srgb, var(--rr-surface-paper) var(--rr-mix-md), transparent);
-  background: color-mix(in srgb, var(--rr-surface-paper) var(--rr-mix-sm), transparent);
-  color: var(--rr-surface-paper);
-}
-/* no keyboard shortcuts to hint at on touch */
-@media (hover: none) {
-  .rr-tooltip kbd {
-    display: none;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .rr-tooltip,
   .rr-modal,

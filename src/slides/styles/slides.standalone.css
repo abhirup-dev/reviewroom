@@ -1,4 +1,4 @@
-/* The export frames the desktop player. The width fit, code and narration still come from slides.css. */
+/* The export frames the desktop player. The width fit, code and narration come from slides.css. */
 .rr-tour.rr-export-stage {
   display: grid;
   place-items: stretch center;

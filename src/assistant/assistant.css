@@ -36,7 +36,6 @@
   min-height: 0;
   padding: var(--rr-assistant-msg-gap) var(--rr-assistant-inset);
 }
-/* read-only (the loading screen): edgeless, its text flush with the column it sits in */
 /* read-only (the loading screen): Claude's sheet, as the dock's panels and the dialogs are: a title bar, then the
    transcript, on the sheet's surface with its corners and lift */
 .rr-assistant__thread.is-readonly .rr-assistant__box {

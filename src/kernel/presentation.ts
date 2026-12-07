@@ -1,4 +1,4 @@
-// How the workbench is presented, picked once per page load (Refactor 3.0, rr-486). The core reads only this data;
+// How the workbench is presented, picked once per page load. The core reads only this data;
 // what a presentation draws (header, panel surface, its seams) is a PresentationModule at the composition root
 // (src/presentation.ts for the desktop, src/phone.ts for the phone either way up). Pure: no DOM, so the choice is unit-tested.
 import type { Prefs } from '../app';

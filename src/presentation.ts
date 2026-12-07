@@ -1,4 +1,4 @@
-// What a presentation draws: its header, its panel surface, and its part of each seam (Refactor 3.0, rr-486). main.ts
+// What a presentation draws: its header, its panel surface, and its part of each seam. main.ts
 // picks one by app.presentation (kernel/presentation.ts) and loads it lazily; this is the desktop's, the phone's is
 // src/phone.ts, a turned phone's src/turned.ts. Only the presentations with a dock import dockview.
 import { h } from './kernel/dom';
@@ -34,7 +34,7 @@ export interface PresentationModule {
   /** The panel surface (the dock, or the phone shell) into `host`; `lastLayout` is the dock's last layout. */
   mountSurface(app: ReviewApp, host: HTMLElement, ctx: { lastLayout: LastLayout | null }): void;
 
-  // Each seam's part (rr-486): features never ask which presentation they're in, they take what main.ts hands them.
+  // Each seam's part: features never ask which presentation they're in, they take what main.ts hands them.
   /** What it adds to the walkthrough panel (not the description): the phone's Contents button. */
   walkthrough?: WalkthroughExtension;
   /** The shared palette's variant (the phone's search), when the presentation has no palette of its own. */
@@ -56,7 +56,7 @@ export const desktop: PresentationModule = {
         const [picker] = threadHeaderControls(app);
         const [github, mode] = githubControls(app);
         // the mock's order: who comments go to, GitHub, Claude; then the quiet tools. Generate sits in the status
-        // bar; the walkthrough plays from its card in Contents (and g w)
+        // bar; the walkthrough plays from its card in Contents
         return [
           mode ?? null,
           github ?? null,

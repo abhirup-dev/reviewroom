@@ -35,7 +35,7 @@ export interface PaletteHost {
   refresh: () => void;
 }
 
-/** A presentation's palette (rr-486.12): the phone's search (the desktop has its own, palette.desktop.ts). A variant
+/** A presentation's palette: the phone's search (the desktop has its own, palette.desktop.ts). A variant
  *  browses: outside pick and the typed modes (> # /) the palette also searches symbols as you type, and the variant
  *  lays out the results. */
 export interface PaletteVariant {
@@ -234,7 +234,7 @@ export function mountPalette(app: ReviewApp, variantFor: (app: ReviewApp, host: 
 }
 
 // ================================================================ selection release
-/** A visible route to the same quote-comment command as `c`; the phone supplies its own selection action. */
+/** Comment (and Ask assistant) beside a selected quote; the phone supplies its own selection action. */
 export function mountQuoteComment(app: ReviewApp) {
   let close: (() => void) | undefined;
   const hide = () => { close?.(); close = undefined; };

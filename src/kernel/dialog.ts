@@ -1,4 +1,4 @@
-// The one modal frame every dialog uses (notes, the install sheet, the walkthrough's shortcuts, a full-screen diagram):
+// The one modal frame every dialog uses (notes, the install sheet, a full-screen diagram):
 // a title bar drawn as the dock's tab bars, a body, a footer of actions when there are any (kernel/styles/dialogs.css).
 import { h, icon, backdropCloses } from './dom';
 
@@ -12,7 +12,7 @@ export interface ModalFrame {
   class?: string;
   bodyClass?: string;
   wide?: boolean;
-  /** Kept in the page once closed, to be shown again (a help sheet); else removed. */
+  /** Kept in the page once closed, to be shown again; else removed. */
   keep?: boolean;
   /** Clicking the backdrop closes it (default). */
   backdrop?: boolean;

@@ -1,4 +1,4 @@
-// Experimental assistant (rr-2l7), on per review (`assistant: true` in its config.json: the hub's Play, `pr --assistant`):
+// Experimental assistant, on per review (`assistant: true` in its config.json: the hub's Play, `pr --assistant`):
 // one native Claude Code conversation per review server,
 // through AI SDK's ACP harness. The harness owns the ACP protocol and the native session; AI SDK owns message
 // conversion and the UI message stream (`toUIMessageStreamResponse`). This file owns only the session's lifetime and
@@ -163,7 +163,7 @@ async function start({ repo, dir, cfg, settings, store, model }: { repo: string;
       harnessId: 'reviewroom-claude', // stable: the installed agent's bootstrap is keyed by it
       source: { type: 'npm-locked', packageJson: agentFile('package.json'), pnpmLockYaml: agentFile('pnpm-lock.yaml') },
       executable: 'claude-agent-acp',
-      modelMapping: { type: 'session-config-option', path: 'model' }, // the adapter dropped session/set_model
+      modelMapping: { type: 'session-config-option', path: 'model' }, // the adapter has no session/set_model
       isMcpToolCall: (tc) => typeof tc.title === 'string' && tc.title.startsWith('mcp__'),
       resolveHostToolCall: () => undefined,
       port,

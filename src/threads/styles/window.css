@@ -163,7 +163,7 @@
   background: var(--rr-hover);
 }
 .rr-tw-item.is-on {
-  background: var(--rr-active); /* the selected row: a highlight, no card */
+  background: var(--rr-active); /* the selected row: a highlight */
 }
 .rr-tw-item__dot {
   display: inline-block;

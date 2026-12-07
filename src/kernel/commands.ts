@@ -6,7 +6,7 @@ export interface Command {
   id: string;
   title: string;
   group?: string;
-  /** Ignored: reviewroom has no shortcuts. Kept so reports that still pass it register as before. */
+  /** Accepted and ignored (reviewroom has no shortcuts): older reports pass it. */
   keys?: string[];
   hint?: string;
   run: () => void;

@@ -331,13 +331,13 @@ A warm neutral palette with one conversational colour (orange) and a handful of 
   Threads pill. In light stone (#dcd8cf) with black text (never light text in light mode), in dark grey (#353a42)
   with light text. Send, the one call to action, is the same shape in **Send** (`send`, `send-2`, `on-send`):
   apricot (#efb97a) with dark text in light, rust (#6b4320) with light text in dark; its count swaps the two. The
-  card's accents are `focus` blue, for where the reader is: its play button (`on-focus` icon) and its progress. These
-  shades were picked; don't change them unasked. The card's corner (`radius-lg`) and its type: labels in the card
+  card's accents are `focus` blue, for where the reader is: its play button (`on-focus` icon) and its progress. Don't
+  change these shades unasked. The card's corner (`radius-lg`) and its type: labels in the card
   title's (`font-display` 600 `text-md`), notes in its note's (`text-xs`, `on-solid` at half). Only Send glows
   (`send-glow`, `rr-glow` in `controls.css`; a still ring with reduced motion), while replies wait.
 - **Focus** (`focus`, `focus-soft`, `on-focus` an icon on it): blue, for focus rings, the current position, selection that is not talk, and
   progress (the walkthrough's timeline, a diagram's focused node). Never talk. There is no general accent: what is not
-  talk, focus or state is ink and grey. `--rr-accent` survives only as a name older reports use (orange, like
+  talk, focus or state is ink and grey. `--rr-accent` exists only for older reports (orange, like
   `comment`); reviewroom's own CSS never reads it.
 - **Diff** (`add`, `del`): added and removed code, its washes and changed words.
 - **State** (`ok`, `warn`, `risk` with `-soft` fills): approved, caution, failure. `risk` also marks unread replies.
@@ -413,7 +413,7 @@ A 52px header on the paper over the dock's sheets, one line: All reviews (the ma
 then the change's number and title with an ⓘ beside it, over its from-line (repository · head → base · the author
 after their avatar, or GitHub's mark) on the left; search ("Jump to file, @symbol, #thread", ⌘P; its words show down to
 960px) in the middle; Agent / Team / All, GitHub, Claude, then the picker, layout and theme on the right (Send is a pill, bottom right). Header
-buttons are quiet: 28px, `text-sm`, `muted` until hovered. The walkthrough plays from its card in Contents (and g w),
+buttons are quiet: 28px, `text-sm`, `muted` until hovered. The walkthrough plays from its card in Contents (and the palette),
 not from the header. Under the
 dock, a 26px **status bar** (`status-h`, `statusbar.desktop.ts`) on the paper, `muted` small text: the connection
 (Live · saved, Disconnected or Not saved yet, with a dot in `ok` or `warn`), approval, generation (its indicator, or
@@ -590,7 +590,7 @@ GitHub, grey once resolved.
 
 ### The agent
 One name and one mark wherever the agent speaks or works (thread messages, the header, the palette, generation, thread
-marks), from `src/kernel/agent.ts`: today Claude and its sprite. Never a generic "Agent" or "AI" label.
+marks), from `src/kernel/agent.ts`: Claude and its sprite. Never a generic "Agent" or "AI" label.
 
 ### Threads
 One place for threads on the desktop: the Threads window, opened from its pill.
@@ -599,7 +599,7 @@ One place for threads on the desktop: the Threads window, opened from its pill.
   answered is in: "Round N recap" and how many it answered, until that recap is opened.
 - **Send:** on the right of Threads, in one row with it. It exists only while replies are queued (yours this round;
   in team review, your GitHub drafts): the send icon, "Send", the count in a badge (the fill's colours swapped), and the glow. One click sends the round; a note or an approval
-  goes through Finish round (⌘⇧↵, or the palette). A queued message carries a `queued` tag (`comment-soft`).
+  goes through Finish round (its menu, or the palette). A queued message carries a `queued` tag (`comment-soft`).
 - **Window:** the list on paper (420px; 320px on a laptop) beside the thread on its sheet. Text tabs (Round N while it
   has threads, Open, Resolved), the active one underlined in ink. Round N groups Answered (with Resolve all) and Needs
   you; Open and Resolved group by where (Code, Report, Walkthrough, PR). One Filter menu (Where, Started by), search
@@ -635,7 +635,7 @@ permissions for its own), the composer's words, and "a reply since this round be
 colleague's on GitHub), which every new-reply mark reads.
 
 **Sending** is one action (`sendAction()`, `threads/controls.ts`) wherever it is offered (the Send pill, the phone's
-Send, ⌘⇧↵): Send to the agent, Export when the round is copied instead, Submit review in Team review. Comment targets
+Send, the palette): Send to the agent, Export when the round is copied instead, Submit review in Team review. Comment targets
 say where a comment goes: For Claude, On the PR.
 Action popups use the shared menu surface: hover fills sit over an opaque background, and clear labels need no repeated tooltip.
 

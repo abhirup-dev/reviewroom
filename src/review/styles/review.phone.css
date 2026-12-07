@@ -5,7 +5,7 @@
   display: block;
 }
 .is-phone .rr-file-row {
-  min-height: var(--rr-control); /* a finger's row, as before the desktop's rows tightened */
+  min-height: var(--rr-control); /* a finger's row */
 }
 .is-phone .rr-file-row.is-active {
   border-radius: var(--rr-shape-full);

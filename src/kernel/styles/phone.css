@@ -272,7 +272,7 @@
   }
 }
 
-/* Comment, for a selection (no c key on a phone) */
+/* Comment, for a selection */
 .rr-phone-comment {
   position: absolute;
   right: var(--rr-space-16);
@@ -490,9 +490,6 @@
 }
 :root:has(.is-phone) .rr-palette__item.is-sel {
   background: var(--rr-comment-soft);
-}
-:root:has(.is-phone) .rr-palette__item kbd {
-  display: none;
 }
 :root:has(.is-phone) .rr-palette__item .rr-palette__kind {
   grid-row: 1 / span 2;
