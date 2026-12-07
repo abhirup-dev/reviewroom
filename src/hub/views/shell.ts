@@ -19,15 +19,15 @@ import { installButton } from '../../kernel/install';
 /** Hidden unless the browser can install the page as an app (kernel/install.ts); one node, kept across renders. */
 const install = installButton(true);
 
-type Nav = { route: Route; label: string; title: string };
+type Nav = { route: Route; label: string };
 /** What the hub lists, left; how it is set up, right. */
 const LISTS: Nav[] = [
-  { route: 'prs', label: 'Open PRs', title: 'Open pull requests in the repositories you track' },
-  { route: 'reviews', label: 'Active reviews', title: 'Reviews on this machine, running or stopped' },
+  { route: 'prs', label: 'Open PRs' },
+  { route: 'reviews', label: 'Active reviews' },
 ];
 const SETUP: Nav[] = [
-  { route: 'track', label: 'Track repos', title: 'Find repositories and choose which to track' },
-  { route: 'settings', label: 'Identity & teams', title: 'Your GitHub account, its access, and the teams that count as yours' },
+  { route: 'track', label: 'Track repos' },
+  { route: 'settings', label: 'Identity & teams' },
 ];
 
 const VIEWS: Record<Route, (s: State, a: Actions) => unknown> = { reviews, prs: inbox, track, settings };
@@ -49,7 +49,7 @@ function meta(s: State) {
 /** The status bar's icon, tinted by the worst background problem, with their count; it opens their list. */
 function statusButton(items: StatusItem[]) {
   const tone = items.some((i) => i.tone === 'risk') ? 'risk' : items.length ? 'warn' : 'calm';
-  const title = items.length ? `${plural(items.length, 'problem')} in the background: click to see` : 'Nothing is wrong in the background';
+  const title = items.length ? plural(items.length, 'problem') : 'System status';
   return html`<ui-popover><ui-popover-trigger><button class=${`rr-icon-btn rr-hb-status is-${tone}`} type="button" title=${title} aria-label=${title}>${icon('info', 14)}${items.length || nothing}</button></ui-popover-trigger>
     <ui-popover-content class="rr-menu rr-hb-statuslist" side="bottom" align="end"><ui-popover-title class="rr-hb-h2">Status</ui-popover-title>
       ${items.length ? items.map((i) => html`<p class=${`rr-hb-tone is-${i.tone}`}>${statusText(i)}</p>`) : html`<p class="rr-hb-dim">Nothing is wrong: GitHub, finding reviews and the review tools all answer.</p>`}
@@ -62,14 +62,14 @@ const raise = (el?: Element) => el instanceof HTMLElement && queueMicrotask(() =
 
 /** A toast: the hub not answering (until it does), what a click did (4 s), or why it failed (until closed). */
 const toast = (text: unknown, risk = false, close?: () => void) =>
-  html`<div class=${risk ? 'rr-toast rr-toast--error' : 'rr-toast'} role=${risk ? 'alert' : 'status'}>${text}${close ? html`<button class="rr-toast__action" type="button" title="Close this message" @click=${close}>Close</button>` : nothing}</div>`;
+  html`<div class=${risk ? 'rr-toast rr-toast--error' : 'rr-toast'} role=${risk ? 'alert' : 'status'}>${text}${close ? html`<button class="rr-toast__action" type="button" @click=${close}>Close</button>` : nothing}</div>`;
 
 function counts(s: State): Partial<Record<Route, [n: number, title: string]>> {
   const prs = s.tracker?.rows.length;
   const reviews = s.sessions?.sessions.filter((x) => s.reviews.allTools || x.tool === 'reviewroom').length;
   return {
-    ...(prs ? { prs: [prs, `${plural(prs, 'open pull request')} in the repositories you track`] } : {}),
-    ...(reviews ? { reviews: [reviews, plural(reviews, 'review') + ' on this machine'] } : {}),
+    ...(prs ? { prs: [prs, plural(prs, 'open PR')] } : {}),
+    ...(reviews ? { reviews: [reviews, plural(reviews, 'local review')] } : {}),
   };
 }
 
@@ -79,7 +79,7 @@ export function shell(s: State, a: Actions) {
   const err = s.error && s.error !== n?.text ? s.error : null; // a poll failing, unless the notice says the same
   const link = (x: Nav) => {
     const k = c[x.route];
-    return html`<a class="rr-hbtn rr-hb-nav__link" href="#${x.route}" title=${x.title} aria-current=${s.route === x.route ? 'page' : 'false'}
+    return html`<a class="rr-hbtn rr-hb-nav__link" href="#${x.route}" aria-current=${s.route === x.route ? 'page' : 'false'}
       >${x.label}${k ? html`<span class="rr-hb-dim" title=${k[1]}>${k[0]}</span>` : nothing}</a
     >`;
   };

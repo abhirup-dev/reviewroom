@@ -12,11 +12,13 @@ import { renderPreview } from '../review/previews';
 import { anchorChip } from './view';
 import { messageList } from './messages';
 import { recapAvailable } from './docking';
+import { threadsHost } from './host';
 
 /** A new round the agent has answered: float the panel over the dock, once per round in this tab. */
 export function recapOnNewRound(app: ReviewApp) {
   const key = `reviewroom:recap:${app.meta.routeId}`;
   if (!recapAvailable(app) || sessionStorage.getItem(key) === String(app.state.round) || !app.state.threads.some((t) => app.services.threads.unreadAgent(t))) return;
+  if (threadsHost(app)) return; // the desktop: the Threads pill turns to the recap until it is opened
   sessionStorage.setItem(key, String(app.state.round));
   ensurePanel(app, 'recap');
   app.dock?.getPanel('narrative')?.api.setActive(); // the docked spot keeps showing the narrative
@@ -57,7 +59,7 @@ class RecapPanel implements PanelInstance {
     const earlier = t.messages.length - shown.length;
     const open = () => app.bus.emit('open-thread', { id: t.id });
     const ref = anchorRef(t.anchor);
-    const preview = ref ? h('div', { class: 'rr-recap-card__preview rr-scroll', title: 'What this thread is about' }) : null;
+    const preview = ref ? h('div', { class: 'rr-recap-card__preview rr-scroll' }) : null;
     if (preview && ref) void renderPreview(app, ref, { compact: true }).then((el) => preview.replaceChildren(el));
     const quote = t.anchor.kind === 'doc' && t.anchor.quote ? h('blockquote', { class: 'rr-quote' }, t.anchor.quote.exact) : null;
     const el = h(
@@ -69,8 +71,8 @@ class RecapPanel implements PanelInstance {
         threadBadge(t, app.services.threads.unreadAgent(t)),
         anchorChip(app, t.anchor, t.title),
         h('span', { class: 'rr-toolbar__spacer' }),
-        h('button', { class: 'rr-icon-btn', title: 'Open the whole thread to reply', 'aria-label': 'Reply', onclick: open }, icon('thread', 14)),
-        h('button', { class: 'rr-icon-btn', title: 'Mark resolved: it leaves this list', 'aria-label': 'Resolve', onclick: () => app.services.threads.setStatus(t.id, 'resolved') }, icon('check', 14)),
+        h('button', { class: 'rr-icon-btn', title: 'Reply to thread', 'aria-label': 'Reply', onclick: open }, icon('thread', 14)),
+        h('button', { class: 'rr-icon-btn', title: 'Resolve thread', 'aria-label': 'Resolve', onclick: () => app.services.threads.setStatus(t.id, 'resolved') }, icon('check', 14)),
       ),
       preview,
       quote,
@@ -101,7 +103,7 @@ class RecapPanel implements PanelInstance {
         h('span', { class: 'rr-recap__title' }, 'Threads from last round'),
         h('span', { class: 'rr-muted' }, `Round ${round}`),
         h('span', { class: 'rr-toolbar__spacer' }),
-        h('button', { class: 'rr-btn rr-btn--small rr-btn--ghost', title: 'Dock it as a tab beside the review', 'data-keys': 'Escape', onclick: () => putBack(this.app, 'recap') }, 'Dock'),
+        h('button', { class: 'rr-btn rr-btn--small rr-btn--ghost', title: 'Dock recap', 'data-keys': 'Escape', onclick: () => putBack(this.app, 'recap') }, 'Dock'),
       ),
       lane('Active', `Open threads you wrote in during round ${round - 1}`, active),
       lane('Still unresolved', 'Open threads you left alone last round: resolve the ones that are done', rest),

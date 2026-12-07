@@ -25,20 +25,16 @@ function anchorFor(doc: HTMLElement, el: Element) {
 export interface WalkthroughBlock {
   anchor: Extract<Anchor, { kind: 'doc' }>;
   reference: string;
-  pinReference: string;
   excerpt: string;
 }
 
-/** Resolve once at activation. Every entry point uses the same stable reference and pin semantics. */
+/** Resolve once at activation. Every entry point uses the same stable reference. */
 export function resolveWalkthroughBlock(doc: HTMLElement, rootId: string, el: Element): WalkthroughBlock {
   const at = anchorFor(doc, el);
   const anchor = { kind: 'doc' as const, ...at, target: at.target || rootId };
   const reference = formatRef({ type: 'doc', id: anchor.target, path: anchor.path });
-  const section = el.parentElement;
-  const sectionHeading = /^H[1-6]$/.test(el.tagName) && section?.matches('section[id]') && section.firstElementChild === el;
   return {
     anchor, reference,
-    pinReference: sectionHeading && section ? formatRef({ type: 'doc', id: section.id }) : reference,
     excerpt: plainExcerpt(el.textContent || '', 140),
   };
 }

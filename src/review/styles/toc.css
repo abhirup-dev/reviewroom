@@ -137,30 +137,3 @@
   color: var(--rr-ink);
   font-weight: 500;
 }
-/* a pinned row holds two buttons (unpin, open): the row takes the hover like every other Contents row, and its title
-   button is the row's text, filling it, with no hover of its own */
-.rr-toc-item--pin {
-  cursor: default;
-}
-.rr-toc-item--pin .rr-toc-item__title {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.rr-pin-btn {
-  display: inline-flex;
-  flex: none;
-  margin-top: var(--rr-space-4);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--rr-muted);
-  cursor: pointer;
-}
-.rr-pin-btn:hover {
-  color: var(--rr-ink);
-}

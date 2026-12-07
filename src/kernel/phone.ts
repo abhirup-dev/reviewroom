@@ -113,7 +113,7 @@ class PhoneShell implements PanelSurface {
   /** The peek's handle: drag it up past 70% of the screen for the Code area, down to close; or its two buttons. */
   private peekHead(code: HTMLElement) {
     const expand = h('button', { class: 'rr-icon-btn', 'aria-label': 'Open in Code', title: 'Open in the Code area', onclick: () => this.code.send({ type: 'expand' }) }, icon('maximize', 20));
-    const close = h('button', { class: 'rr-icon-btn', 'aria-label': 'Close', title: 'Close (Esc)', onclick: () => this.code.send({ type: 'close' }) }, icon('close', 20));
+    const close = h('button', { class: 'rr-icon-btn', 'aria-label': 'Close', title: 'Close', 'data-keys': 'escape', onclick: () => this.code.send({ type: 'close' }) }, icon('close', 20));
     const head = h(
       'div',
       { class: 'rr-phone-peek-head', title: 'Drag up to open in the Code area, down to close' },
@@ -238,7 +238,7 @@ class PhoneShell implements PanelSurface {
     const host = h('div', { class: 'rr-panel-host ' + (sheet ? 'rr-phone-panel is-sheet' : 'rr-phone-page'), 'data-rr-kind': def.id, role: sheet ? null : 'tabpanel', hidden: sheet });
     const name = title ?? def.title + (id.includes(':') && !def.onDemand ? ' ' + id.split(':')[1] : '');
     if (sheet) {
-      const back = h('button', { class: 'rr-icon-btn', 'aria-label': 'Back', title: 'Back (Esc)', onclick: () => this.close(id) });
+      const back = h('button', { class: 'rr-icon-btn', 'aria-label': 'Back', title: 'Back', 'data-keys': 'escape', onclick: () => this.close(id) });
       back.append(icon('chevron', 16));
       host.append(h('header', { class: 'rr-phone-sheet-head' }, back, h('span', { class: 'rr-phone-sheet-title' }, name)));
     }

@@ -34,7 +34,7 @@ import { GitHubProvider } from './review/providers/github';
 import { LocalProvider } from './review/providers/local';
 import { StaticProvider, type Fixture } from './review/providers/static';
 import { defineElements, provideApp } from './review/elements';
-import { loadEditor, mountThreadPopup } from './threads/view';
+import { loadEditor, mountThreadPopup, setEmojiBase } from './threads/view';
 import { errorText } from './kernel/errors.shared';
 import { mountHoverCards, mountPalette, mountSelectionRelease } from './review/overlays';
 import { mountToasts } from './kernel/toasts';
@@ -52,6 +52,7 @@ import './review/contents';
 import './threads/panels';
 import './threads/ci';
 import { recapOnNewRound } from './threads/recap';
+import { threadsHost } from './threads/host';
 
 export { ReviewApp, definePanel, parseRef, formatRef, renderMarkdown, renderPreview, LocalProvider, GitHubProvider, StaticProvider, ServerState, BrowserState };
 export type { CodeProvider, StateBackend, PanelDef, Fixture, ReviewMeta, ReviewState };
@@ -223,6 +224,7 @@ export async function boot(root: HTMLElement | null = document.querySelector('rr
   mountSelectionRelease(app);
   ui.selection?.(app);
   mountHoverCards(app);
+  setEmojiBase(import.meta.url);
   mountThreadPopup(app);
   mountGeneration(app); // first: the headers, the player and the report read where it stands
   const tour = mountWalkthrough(app, {
@@ -357,7 +359,7 @@ function registerCommands(app: ReviewApp) {
     { id: 'focus.narrative', title: 'Focus the report', group: 'Panels', keys: ['g n'], run: () => { ensurePanel(app, 'narrative'); (document.querySelector('.rr-narrative-scroll') as HTMLElement)?.focus(); } },
     { id: 'focus.code', title: 'Focus code', group: 'Panels', keys: ['g c'], run: () => { ensurePanel(app, 'code'); (document.querySelector('.rr-code-scroll') as HTMLElement)?.focus(); } },
     { id: 'focus.files', title: 'Show files', group: 'Panels', keys: ['g f'], run: () => ensurePanel(app, 'files') },
-    { id: 'focus.threads', title: 'Show threads', group: 'Panels', keys: ['g t'], run: () => ensurePanel(app, 'threads') },
+    { id: 'focus.threads', title: 'Show threads', group: 'Panels', keys: ['g t'], run: () => (threadsHost(app) ? threadsHost(app)!.list() : ensurePanel(app, 'threads')) },
     { id: 'focus.toc', title: 'Show contents', group: 'Panels', keys: ['g o'], run: () => ensurePanel(app, 'toc') },
     { id: 'walkthrough.play', title: 'Play the walkthrough', group: 'Navigate', keys: ['g w'], run: () => app.bus.emit('walkthrough-open', {}) },
     { id: 'layout.saveDefault', title: 'Save layout as default…', group: 'Layout', hint: 'Reviews without a layout of their own open like this', when: () => app.presentation.canArrange, run: () => saveLayoutDialog(app, true) },

@@ -60,7 +60,7 @@ test('dispose closes the stream, aborts actor requests, removes unload preventio
   await backend.load();
   let states = 0;
   listen(backend, () => states++);
-  backend.apply({ op: 'setPin', ref: 'rr:file/a.ts', pinned: true });
+  backend.apply({ op: 'setViewed', path: 'a.ts', viewed: true });
   expect(posting?.aborted).toBe(false);
   const leaving = new Event('beforeunload', { cancelable: true });
   page.dispatchEvent(leaving);

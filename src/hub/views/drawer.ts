@@ -74,13 +74,13 @@ function actions(r: InboxRow, job: ReviewJob | undefined, a: Actions) {
   const route = openRoute(r.review, job);
   return html`<div class="rr-hb-drawer__actions">
       ${route
-        ? html`<a class="rr-btn rr-btn--primary" href="r/${route}/" target="_blank" rel="noopener" title="Open the review in reviewroom; it may still be writing">${running ? 'Open review now' : 'Open review'}</a>`
+        ? html`<a class="rr-btn rr-btn--primary" href="r/${route}/" target="_blank" rel="noopener" title="Open review">${running ? 'Open review now' : 'Open review'}</a>`
         : r.review
-          ? html`<button class="rr-btn rr-btn--primary" type="button" title="Its review is stopped: start it and open it" @click=${() => void a.play(r.review!.routeId)}>${icon('play', 12)}Play</button>`
+          ? html`<button class="rr-btn rr-btn--primary" type="button" title="Start review" @click=${() => void a.play(r.review!.routeId)}>${icon('play', 12)}Play</button>`
           : reviewButton(p.url, job, a)}
       <a class="rr-btn" href=${p.url} target="_blank" rel="noopener">${icon('github', 14)}Open on GitHub</a>
       ${job?.step === 'generating'
-        ? html`<button class="rr-btn rr-btn--ghost" type="button" title="Stop the assistant; the review keeps running with what it wrote" @click=${() => void a.stopReview(p.url)}>Stop</button>`
+        ? html`<button class="rr-btn rr-btn--ghost" type="button" title="Stop assistant" @click=${() => void a.stopReview(p.url)}>Stop</button>`
         : nothing}
     </div>
     ${running ? html`<p class="rr-hb-dim">You can open it while the walkthrough is being written; Active reviews lists it as generating.</p>` : nothing}`;
@@ -99,7 +99,7 @@ export function drawer(r: InboxRow, s: State, a: Actions) {
     @keydown=${(e: KeyboardEvent) => e.key === 'Escape' && !e.defaultPrevented && close()}>
     <div class="rr-hb-drawer__head">
       <span class="rr-hb-mono rr-hb-dim">${p.repo} #${p.number}</span>
-      <button class="rr-icon-btn" type="button" title="Close the details (Esc)" aria-label="Close the details" @click=${close}>${icon('close', 14)}</button>
+      <button class="rr-icon-btn" type="button" title="Close details" data-keys="escape" aria-label="Close the details" @click=${close}>${icon('close', 14)}</button>
     </div>
     <h2 class="rr-hb-drawer__title">${p.title}</h2>
     ${facts(r)}

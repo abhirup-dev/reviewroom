@@ -96,7 +96,7 @@ class CallsPanel implements PanelInstance {
     } catch {
       btn.disabled = false;
       btn.classList.remove('is-busy');
-      btn.title = 'Could not load: try again';
+      btn.title = 'Retry call graph';
     }
   }
 
@@ -130,7 +130,7 @@ class CallsPanel implements PanelInstance {
       diffMark(n),
       toggle,
       h('span', { class: 'rr-calls__name' }, label(n)),
-      n.cycle ? h('span', { class: 'rr-calls__hint', title: 'Recursion: already further in on this branch, not followed again' }, '⇄') : null,
+      n.cycle ? h('span', { class: 'rr-calls__hint', title: 'Recursive call' }, '⇄') : null,
       unknownMark(n.side),
       h('span', { class: 'rr-calls__where' }, `${n.path.split('/').pop()}:${n.line}`),
       more,
@@ -189,7 +189,7 @@ export function callsFooter(app: ReviewApp, name: string, done: () => void): HTM
   if (!app.services.code.hasCalls()) return null;
   let query: CallQuery | null = null;
   const counts = h('span', { class: 'rr-calls__counts' }, 'Counting calls…');
-  const btn = h('button', { class: 'rr-btn rr-btn--ghost rr-btn--small', disabled: true, title: 'Open the call graph: who calls it and what it calls, five hops each way' }, 'Calls →');
+  const btn = h('button', { class: 'rr-btn rr-btn--ghost rr-btn--small', disabled: true, title: 'Open call graph' }, 'Calls →');
   btn.onclick = () => {
     if (!query) return;
     done();

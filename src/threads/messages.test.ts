@@ -8,7 +8,7 @@ const { messageList } = await import('./messages.ts');
 
 test('a thread lists its messages one after another, with no divider between rounds', () => {
   const at = new Date().toISOString();
-  const list = messageList({} as ReviewApp, [
+  const list = messageList({ state: { round: 2, rounds: [] } } as unknown as ReviewApp, [
     { id: 'm1', author: 'you', round: 1, body: 'Why this?', at },
     { id: 'm2', author: 'agent', round: 1, body: 'Because.', at },
     { id: 'm3', author: 'you', round: 2, body: 'Fair.', at },

@@ -12,7 +12,7 @@ import { popMenu, menuItem, menuLabel } from './menus';
 /** Name the panels as they are now; as the default, the name starts as “Default” (taken: pick another). */
 export function saveLayoutDialog(app: ReviewApp, asDefault = false) {
   const name = h('input', { class: 'rr-composer__input', placeholder: 'Layout name', 'aria-label': 'Layout name', value: asDefault ? 'Default' : '', onkeydown: (e: KeyboardEvent) => e.key === 'Enter' && save.click() });
-  const save = h('button', { class: 'rr-btn rr-btn--primary', title: 'Save the panels as they are now' }, 'Save');
+  const save = h('button', { class: 'rr-btn rr-btn--primary', title: 'Save layout' }, 'Save');
   const what = asDefault ? 'The panels as they are now, for reviews without a layout of their own to open with.' : 'The panels as they are now, to pick from the layout menu in any review.';
   noteDialog('Save layout', asDefault ? 'Save layout as default' : 'Save layout as', name, (act, close) => {
     save.onclick = act(() => app.layout.save(name.value.trim(), asDefault));
@@ -25,7 +25,7 @@ export function saveLayoutDialog(app: ReviewApp, asDefault = false) {
 /** Live feature controls rendered around layout and theme. */
 export interface HeaderContributions {
   beforeLayout: () => (HTMLElement | null)[];
-  afterTheme: () => (HTMLElement | null)[];
+  afterTheme?: () => (HTMLElement | null)[];
   subscribe?: (paint: () => void) => void;
 }
 
@@ -34,7 +34,7 @@ export function buildHeader(app: ReviewApp, features: HeaderContributions): HTML
   const bar = h('header', { class: 'rr-header' });
   const paint = () => {
     const themeIcon = app.resolvedTheme() === 'dark' ? 'moon' : 'sun';
-    const layoutBtn = h('button', { class: 'rr-hbtn rr-hbtn--icon', 'aria-label': 'Layout', title: 'Layouts: pick, save or reset one, and choose which panels are open', 'aria-haspopup': 'menu' }, icon('layout', 16));
+    const layoutBtn = h('button', { class: 'rr-hbtn rr-hbtn--icon', 'aria-label': 'Layout', title: 'Layouts', 'aria-haspopup': 'menu' }, icon('layout', 16));
     const mine = () => Object.keys(app.layout.saved);
     layoutBtn.onclick = () => {
       const def = app.layout.defaultId ? app.layout.all()[app.layout.defaultId] : undefined;
@@ -53,13 +53,17 @@ export function buildHeader(app: ReviewApp, features: HeaderContributions): HTML
           .map((d) => menuItem(d.title, () => { close(); if (hasPanel(app, d.id)) closePanel(app, d.id); else app.layout.ensurePanel(d.id); }, { checked: hasPanel(app, d.id) })),
       ]);
     };
-    const infoBtn = h('button', { class: 'rr-hbtn rr-hbtn--icon', title: 'About this change: repository, author, branches, worktree', 'aria-label': 'About this change', 'aria-haspopup': 'menu', onclick: () => aboutChange(app, infoBtn) }, icon('info', 16));
-    // under the title: where the change is from, as the About menu has it
-    const from = [m.repo, m.headLabel && m.baseLabel ? `${m.headLabel} → ${m.baseLabel}` : null, app.github?.description?.login ?? m.author].filter(Boolean).join(' · ');
+    // under the title: where the change is from, as the About menu has it; the author with their avatar, else GitHub's mark
+    const gh = app.github?.description;
+    const author = gh?.login ?? m.author;
+    const from = [m.repo, m.headLabel && m.baseLabel ? `${m.headLabel} → ${m.baseLabel}` : null].filter(Boolean).join(' · ');
+    const byline = author
+      ? h('span', { class: 'rr-header__by' }, gh?.avatar ? h('img', { class: 'rr-avatar rr-avatar--gh', src: avatarUrl(gh.avatar, 32), alt: '' }) : icon('github', 12), author)
+      : null;
     bar.replaceChildren(
       // install stays in the palette (Install app) and on the hub
       app.backend.kind === 'server'
-        ? h('a', { class: 'rr-hbtn rr-header__home', href: hubHref(), target: '_blank', title: 'All reviews: every review running on this machine (reviewroom, Crit and Plannotator)' }, h('span', { class: 'rr-mark', 'aria-hidden': 'true' }, 'rr'), icon('building', 14), h('span', null, 'All reviews'))
+        ? h('a', { class: 'rr-hbtn rr-header__home', href: hubHref(), target: '_blank', title: 'All reviews' }, h('span', { class: 'rr-mark', 'aria-hidden': 'true' }, 'rr'), icon('building', 14), h('span', null, 'All reviews'))
         : h('span', { class: 'rr-mark', 'aria-hidden': 'true' }, 'rr'),
       h('span', { class: 'rr-header__rule', 'aria-hidden': 'true' }),
       h(
@@ -68,20 +72,19 @@ export function buildHeader(app: ReviewApp, features: HeaderContributions): HTML
         // the title opens the change's details too (a bigger target than the icon beside it)
         h(
           'button',
-          { class: 'rr-header__titles', title: m.title, 'aria-haspopup': 'menu', onclick: () => aboutChange(app, infoBtn) },
-          h('span', { class: 'rr-header__title' }, m.number ? h('span', { class: 'rr-faint' }, `#${m.number} `) : null, m.title),
-          from ? h('span', { class: 'rr-header__from' }, from) : null,
+          { class: 'rr-header__titles', title: `${m.title}: about this change`, 'aria-haspopup': 'menu', onclick: (e: MouseEvent) => aboutChange(app, e.currentTarget as HTMLElement) },
+          h('span', { class: 'rr-header__line' }, h('span', { class: 'rr-header__title' }, m.number ? h('span', { class: 'rr-faint' }, `#${m.number} `) : null, m.title), h('span', { class: 'rr-header__info', 'aria-hidden': 'true' }, icon('info', 14))),
+          from || byline ? h('span', { class: 'rr-header__from' }, from, from && byline ? ' · ' : null, byline) : null,
         ),
-        infoBtn,
       ),
-      h('button', { class: 'rr-search-btn', onclick: () => app.openPalette(''), title: 'Jump to a file, section, thread, slide or command. Type @ for symbols, # for threads, / to search code', 'data-keys': 'mod+p' }, icon('search', 14), h('span', null, 'Jump to file, @symbol, #thread'), h('kbd', null, `${modLabel}P`)),
+      h('button', { class: 'rr-search-btn', onclick: () => app.openPalette(''), title: 'Search review', 'data-keys': 'mod+p' }, icon('search', 14), h('span', null, 'Jump to file, @symbol, #thread'), h('kbd', null, `${modLabel}P`)),
       h(
         'div',
         { class: 'rr-header__actions' },
         ...features.beforeLayout(),
         layoutBtn,
-        h('button', { class: 'rr-hbtn rr-hbtn--icon', title: `Theme: ${app.prefs.theme === 'system' ? 'follows your system' : app.prefs.theme}. Click to switch`, 'aria-label': 'Toggle theme', onclick: () => app.setPref('theme', app.prefs.theme === 'system' ? (app.resolvedTheme() === 'dark' ? 'light' : 'dark') : app.prefs.theme === 'dark' ? 'light' : 'system') }, icon(themeIcon, 16)),
-        ...features.afterTheme(),
+        h('button', { class: 'rr-hbtn rr-hbtn--icon', title: 'Switch theme', 'aria-label': 'Toggle theme', onclick: () => app.setPref('theme', app.prefs.theme === 'system' ? (app.resolvedTheme() === 'dark' ? 'light' : 'dark') : app.prefs.theme === 'dark' ? 'light' : 'system') }, icon(themeIcon, 16)),
+        ...(features.afterTheme?.() ?? []),
       ),
     );
   };
@@ -89,7 +92,7 @@ export function buildHeader(app: ReviewApp, features: HeaderContributions): HTML
   return bar;
 }
 
-/** About this change, from the title or its ⓘ: what the header used to spell out (repository, author, branches) and the
+/** About this change, from the title (its ⓘ says so): what the header used to spell out (repository, author, branches) and the
  *  worktree, each a row that copies its value; a PR also opens on GitHub. The menu's own popover, nothing new. */
 function aboutChange(app: ReviewApp, anchor: HTMLElement) {
   const m = app.meta;
@@ -97,7 +100,7 @@ function aboutChange(app: ReviewApp, anchor: HTMLElement) {
   popMenu(anchor, (close) => {
     // a field row that copies its value (whole in its tooltip)
     const copy = (value: string, what: string, label: string | Node = value, mono = false) =>
-      menuItem(label, () => { close(); void copyText(value); app.toast(`${what} copied`); }, { field: what, icon: 'copy', mono, title: `Copy ${what.toLowerCase()}: ${value}` });
+      menuItem(label, () => { close(); void copyText(value); app.toast(`${what} copied`); }, { field: what, icon: 'copy', mono, title: `Copy ${what.toLowerCase()}` });
     const author = gh?.login ?? m.author;
     return [
       menuLabel(m.number ? `Pull request #${m.number}` : 'Change'),

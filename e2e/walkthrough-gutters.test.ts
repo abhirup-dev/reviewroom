@@ -76,14 +76,14 @@ describe('walkthrough gutters in the built client', () => {
             handle.click();
             result.gutterActions = [...document.querySelectorAll('[role=menuitem]')].map(b => b.textContent.trim());
             result.bracketOnly = getComputedStyle(outline).backgroundColor === 'rgba(0, 0, 0, 0)' && getComputedStyle(outline).boxShadow === 'none';
+            // the menu acts on the block it opened for (the heading's section), not on what the pointer reaches after
+            const compose = rr.app.compose;
+            let composed = null;
+            rr.app.compose = (anchor) => { composed = anchor; };
             move(wrap, dr.right + 10, fr.top + 10);
-            action('Pin to Contents').click();
-            result.frozenSectionPin = rr.app.state.pins.includes('rr:doc/overview') && !rr.app.state.pins.includes('rr:doc/free');
-            await settle();
-            move(wrap, dr.right + 10, hr.top + 10);
-            handle.click();
-            action('Unpin from Contents').click();
-            result.sameAnchorFromRight = !rr.app.state.pins.includes('rr:doc/overview');
+            action('Add comment').click();
+            rr.app.compose = compose;
+            result.frozenAnchor = composed?.target === 'overview';
             await settle();
             move(wrap, dr.right + 10, fr.top + 10);
             result.right = !handle.hidden;
@@ -121,9 +121,9 @@ describe('walkthrough gutters in the built client', () => {
           })()`);
           expect(JSON.parse(result)).toEqual({
             quiet: true, dwell: true, left: true, right: true, chipPriority: true, singleRail: true, bracketOnly: true, passiveQuote: true,
-            frozenSectionPin: true, sameAnchorFromRight: true, escapeFocus: true, scrollDismisses: true,
+            frozenAnchor: true, escapeFocus: true, scrollDismisses: true,
             nativeLink: true, nativeSelection: true, pickerActive: true, pickerReleased: true,
-            gutterActions: ['Add comment', 'Copy block reference', 'Pin to Contents'],
+            gutterActions: ['Add comment', 'Copy block reference'],
             contextActions: ['Add comment', 'Copy block reference'],
           });
         }

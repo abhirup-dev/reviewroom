@@ -1,6 +1,7 @@
 import type { GitHubSnapshot, ReviewState, Thread } from '../kernel/state/model.shared';
 import type { GitHubAction } from '../kernel/state/schema.shared';
 import { yoursIn } from './feedback.shared';
+import { AGENT } from '../kernel/agent';
 import type { Anchor, Author, Op } from '../kernel/state/schema.shared';
 
 interface ThreadServiceDeps {
@@ -42,15 +43,15 @@ export function createThreadService(deps: ThreadServiceDeps) {
     const mode = gh ? deps.getReviewMode() : 'agent';
     const agent = {
       to: 'agent' as const,
-      label: 'Agent',
-      title: 'A thread for the agent to answer this round',
+      label: AGENT.name,
+      title: 'Comment for agent',
       off: pr && mode === 'team' ? 'Unavailable in Team review mode. Switch to Agent or All to comment for the agent' : undefined,
     };
     if (!pr) return [agent];
     return [agent, {
       to: 'github',
       label: 'PR',
-      title: anchor.kind === 'code' ? 'A comment in your GitHub review, posted when you submit it' : 'A comment in the PR conversation on GitHub',
+      title: anchor.kind === 'code' ? 'A comment in your GitHub review, posted when you submit it' : 'Post to PR',
       off: !gh ? 'Unavailable: this review is not of a GitHub pull request' : mode === 'agent' ? 'Unavailable in Agent review mode. Switch to Team or All to comment on the PR' : undefined,
     }];
   }

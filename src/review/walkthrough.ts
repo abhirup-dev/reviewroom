@@ -123,11 +123,6 @@ class WalkthroughPanel implements PanelInstance {
         void copyText(block.reference);
         app.toast(`Link to ${app.label(block.reference)} copied - paste it into any comment`);
       },
-      pinned: (block) => app.state.pins.includes(block.pinReference),
-      pin: (block) => {
-        app.togglePin(block.pinReference);
-        app.toast(`${app.label(block.pinReference)} ${app.state.pins.includes(block.pinReference) ? 'pinned to' : 'unpinned from'} Contents`);
-      },
       stopPicking: () => app.bus.emit('picker', false),
       isPicking: () => !!app.picking,
       alt: (on) => app.setAnnotationAlt(on),
@@ -194,7 +189,7 @@ class WalkthroughPanel implements PanelInstance {
         d.avatar ? h('img', { class: 'rr-avatar rr-avatar--gh', src: avatarUrl(d.avatar, 48), alt: '', loading: 'lazy' }) : null,
         h('strong', null, d.login),
         h('span', { class: 'rr-muted' }, relTime(d.at)),
-        g.url ? h('a', { class: 'rr-link-btn rr-description__open', href: g.url, target: '_blank', rel: 'noopener', title: 'Open this PR on GitHub (the description is edited there)' }, 'Open on GitHub') : null,
+        g.url ? h('a', { class: 'rr-link-btn rr-description__open', href: g.url, target: '_blank', rel: 'noopener', title: 'Open on GitHub' }, 'Open on GitHub') : null,
       ].filter((x): x is HTMLElement => !!x),
     );
   }
@@ -319,13 +314,6 @@ class WalkthroughPanel implements PanelInstance {
   }
 
   private decorate() {
-    // what's pinned to Contents carries a pin beside it (content.css), so pinned reads apart from unpinned
-    this.current.querySelectorAll('[data-rr-pinned]').forEach((el) => el.removeAttribute('data-rr-pinned'));
-    for (const pin of this.app.state.pins) {
-      const r = parseRef(pin);
-      const el = r?.type === 'doc' ? this.app.docElement(r.id, r.path) : null;
-      if (el && this.current.contains(el)) el.setAttribute('data-rr-pinned', '');
-    }
     // a later round's section: its heading says so, faintly and on hover only (content.css)
     for (const s of this.current.querySelectorAll<HTMLElement>('section[data-round]')) {
       const head = s.querySelector(':scope > :is(h2, h3, h4):first-child');

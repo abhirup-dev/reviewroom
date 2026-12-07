@@ -1,5 +1,6 @@
 // Agent and team threads panel.
 import { avatarUrl, h, icon, plural, seg, threadBadge } from '../kernel/dom';
+import { AGENT } from '../kernel/agent';
 import { refIcon } from '../kernel/refs/browser';
 import { anchorRef, parseRef } from '../kernel/refs/refs.shared';
 import { PR_DESCRIPTION } from '../kernel/refs/refs.shared';
@@ -16,7 +17,7 @@ const sameSet = <T,>(a: Set<T>, b: Set<T>) => a.size === b.size && [...a].every(
 function starter(t: Thread) {
   const m = t.messages[0];
   if (m?.gh) return { key: 'gh:' + m.gh.login, label: '@' + m.gh.login, avatar: m.gh.avatar, order: 2 };
-  return m?.author === 'agent' ? { key: 'agent', label: 'Agent', avatar: undefined, order: 1 } : { key: 'you', label: 'You', avatar: undefined, order: 0 };
+  return m?.author === 'agent' ? { key: 'agent', label: AGENT.name, avatar: undefined, order: 1 } : { key: 'you', label: 'You', avatar: undefined, order: 0 };
 }
 class ThreadsPanel implements PanelInstance {
   element: HTMLElement;
@@ -36,7 +37,7 @@ class ThreadsPanel implements PanelInstance {
     this.filter = fixed ?? 'open';
     this.head = h('div', { class: 'rr-side-head' });
     // kept across renders: the filter menu stays anchored to it while toggles re-render the panel
-    this.filterBtn = h('button', { class: 'rr-tool', 'aria-label': 'Filter threads', title: 'Filter threads by source and by who started them', 'aria-haspopup': 'menu', onclick: () => this.filterMenu() }, icon('filter', 14));
+    this.filterBtn = h('button', { class: 'rr-tool', 'aria-label': 'Filter threads', title: 'Filter threads', 'aria-haspopup': 'menu', onclick: () => this.filterMenu() }, icon('filter', 14));
     this.body = h('div', { class: 'rr-scroll rr-thread-list' });
     // the PR conversation isn't a thread on anything: it opens from a small button by the tools, not the list
     this.convo = h('button', { class: 'rr-convo-btn', title: 'PR conversation', 'aria-label': 'PR conversation', onclick: () => app.bus.emit('open-thread', { id: 'gh_conversation' }) });
@@ -69,9 +70,9 @@ class ThreadsPanel implements PanelInstance {
         'div',
         { class: 'rr-thread-item__meta' },
         h('span', null, plural(t.messages.length, 'message')),
-        app.services.threads.unreadAgent(t) ? h('span', { class: 'rr-unread-tag', title: 'The agent answered this round' }, 'unread') : null,
-        t.messages.some((m) => m.gh?.pending) ? h('span', { class: 'rr-pill rr-pill--draft', title: 'In your GitHub review, not posted until you submit it' }, 'draft') : null,
-        t.gh?.outdated ? h('span', { class: 'rr-pill', title: 'The code this was written on has changed since' }, 'outdated') : null,
+        app.services.threads.unreadAgent(t) ? h('span', { class: 'rr-unread-tag', title: 'New agent reply' }, 'unread') : null,
+        t.messages.some((m) => m.gh?.pending) ? h('span', { class: 'rr-pill rr-pill--draft', title: 'Posts when you submit the review' }, 'draft') : null,
+        t.gh?.outdated ? h('span', { class: 'rr-pill', title: 'Code has changed' }, 'outdated') : null,
         t.status === 'resolved' ? h('span', { class: 'rr-pill rr-pill--ok' }, 'resolved') : null,
       ),
     );
@@ -94,7 +95,6 @@ class ThreadsPanel implements PanelInstance {
     const count = (f: typeof this.filter) => all.filter((t) => this.match(t, f)).length;
     const narrowed = this.authors.size > 0 || (this.sources !== null && !sameSet(this.sources, this.defaultSources()));
     this.filterBtn.classList.toggle('is-on', narrowed);
-    this.filterBtn.title = `Filter threads by source and by who started them · showing ${this.describe()}`;
     this.head.replaceChildren(
       h(
         'div',
@@ -102,7 +102,7 @@ class ThreadsPanel implements PanelInstance {
         this.fixed
           ? h('span', { class: 'rr-side-head__count' }, `${count(this.filter)} ${this.describe().replace('threads', count(this.filter) === 1 ? 'thread' : 'threads')}`)
           : seg(
-          (['open', 'resolved', 'all'] as const).map((f) => ({ label: `${f[0].toUpperCase() + f.slice(1)} ${count(f)}`, title: { open: 'Threads still being discussed', resolved: 'Threads marked resolved', all: 'Every thread from every round' }[f], on: this.filter === f, onclick: () => { this.filter = f; this.render(); } })),
+          (['open', 'resolved', 'all'] as const).map((f) => ({ label: `${f[0].toUpperCase() + f.slice(1)} ${count(f)}`, title: { open: 'Open threads', resolved: 'Resolved threads', all: 'All threads' }[f], on: this.filter === f, onclick: () => { this.filter = f; this.render(); } })),
           { class: 'rr-seg rr-seg--small rr-seg--fill', 'aria-label': 'Which threads' },
         ),
         this.newBtn(),
@@ -157,7 +157,7 @@ class ThreadsPanel implements PanelInstance {
     const app = this.app, targets = app.services.threads.commentTargets({ kind: 'general' });
     const go = (to: 'agent' | 'github') => app.compose({ kind: 'general' }, undefined, to);
     const btn: HTMLElement = h('button', {
-      class: 'rr-tool', 'aria-label': 'Comment on the whole PR', title: targets.length > 1 ? 'Comment on the whole PR: for the agent, or on GitHub' : 'Comment on the whole PR, for the agent',
+      class: 'rr-tool', 'aria-label': 'Comment on the whole PR', title: 'Comment on PR',
       'aria-haspopup': targets.length > 1 ? 'menu' : null,
       onclick: () => targets.length > 1
         ? popMenu(btn, () => [menuLabel('Comment on the whole PR'), ...targets.map((b) => {

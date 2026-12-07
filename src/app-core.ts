@@ -430,9 +430,6 @@ export class ReviewApp {
     if (id === PR_DESCRIPTION) return findDocElement(this.descDoc, '', path);
     return this.doc && findDocElement(this.doc, id, path);
   }
-  togglePin(ref: string) {
-    this.apply({ op: 'setPin', ref, pinned: !this.state.pins.includes(ref) });
-  }
   setViewed(path: string, viewed: boolean) {
     this.apply({ op: 'setViewed', path, viewed });
   }

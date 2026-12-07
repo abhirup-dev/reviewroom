@@ -1,7 +1,7 @@
 // Tiny DOM helpers. No framework on purpose: author content is plain HTML and
 // every shell part is a plain element you can restyle or replace.
 import { computePosition, flip, offset, shift, type Placement, type VirtualElement } from '@floating-ui/dom';
-import { CLAWD, CLAWD_RESOLVED } from './clawd';
+import { AGENT } from './agent';
 
 type Child = Node | string | number | null | undefined | false | Child[];
 export type Attrs = Record<string, unknown> & { class?: string; style?: string | Partial<CSSStyleDeclaration> };
@@ -126,7 +126,10 @@ export const icons = {
 
 export const icon = (name: keyof typeof icons, size = 16) => svg(icons[name], size);
 
-const clawd = (resolved: boolean, size: number) => h('img', { class: 'rr-clawd', src: resolved ? CLAWD_RESOLVED : CLAWD, width: size, height: size, alt: '' });
+/** The agent's mark (kernel/agent.ts): greyed once its thread is resolved, animated while it works. */
+export const agentMark = (size: number, o: { resolved?: boolean; working?: boolean } = {}) =>
+  h('img', { class: 'rr-agent-mark' + (o.working ? ' is-working' : ''), src: o.resolved ? AGENT.markDone : AGENT.mark, width: size, height: size, alt: '' });
+const clawd = (resolved: boolean, size: number) => agentMark(size, { resolved });
 
 /** A thread's marker: GitHub's mark (on the PR) or Clawd (with the agent) and its message count, in the chip
  *  threadCounts uses too, sized by where it sits (markers.css); greyed out once resolved. */

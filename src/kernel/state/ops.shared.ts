@@ -74,10 +74,6 @@ export function applyOp(state: ReviewState, input: Op): ReviewState {
       if (op.viewed) s.viewed[op.path] = s.round;
       else delete s.viewed[op.path];
       break;
-    case 'setPin':
-      s.pins = (s.pins ?? []).filter((p) => p !== op.ref);
-      if (op.pinned) s.pins.push(op.ref);
-      break;
     case 'setCheck':
       s.checks = { ...s.checks, [op.id]: op.value };
       break;

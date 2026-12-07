@@ -34,6 +34,12 @@
 .rr-tour .rr-tour__player:focus-visible {
   outline: none;
 }
+.rr-tour[data-mode='leaving'] .rr-tour__scrim {
+  opacity: 0;
+}
+.rr-tour[data-mode='leaving'] :is(.rr-tour__scrim, .rr-tour__player) {
+  pointer-events: none;
+}
 .rr-tour[data-mode='paused'] .rr-tour__scrim {
   opacity: 0;
   pointer-events: none;
@@ -224,9 +230,8 @@
   background: var(--rr-focus);
 }
 .rr-tour[data-form='desktop'] .rr-tour__tick.is-on {
-  height: 6px;
+  height: 6px; /* the current slide: taller, nothing more */
   background: var(--rr-focus);
-  box-shadow: 0 0 0 2px var(--rr-surface-sheet), 0 0 0 3px var(--rr-focus);
 }
 /* Auto / Split / Unified is one pref for every file: stacked files show it once, in the first band */
 .rr-tour__chunk + .rr-tour__chunk .rr-tour__view {
@@ -886,7 +891,6 @@ button.rr-tour__chunk-head:hover {
 }
 .rr-tour__tick.is-on {
   background: var(--rr-focus);
-  box-shadow: 0 0 0 2px var(--rr-flash);
 }
 .rr-tour__next svg {
   width: 14px;
@@ -1005,13 +1009,20 @@ button.rr-tour__chunk-head:hover {
   padding: var(--rr-space-12) var(--rr-space-12) var(--rr-space-10);
   border: 0;
   border-radius: var(--rr-radius-lg);
-  background: var(--rr-ink);
-  color: var(--rr-surface-paper);
+  background: var(--rr-solid);
+  color: var(--rr-on-solid);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  --_muted: color-mix(in srgb, var(--rr-surface-paper) var(--rr-mix-lg), var(--rr-ink));
-  --_track: color-mix(in srgb, var(--rr-surface-paper) var(--rr-mix-md), var(--rr-ink));
+  --_muted: color-mix(in srgb, var(--rr-on-solid) var(--rr-mix-lg), var(--rr-solid));
+  --_track: color-mix(in srgb, var(--rr-on-solid) var(--rr-mix-md), var(--rr-solid));
+}
+/* Contents scrolled well in (contents.ts): the card narrows to a pill, its kicker and play circle; in full at the top */
+.rr-side.is-scrolled .rr-wt-card:not(.is-broken) {
+  padding: var(--rr-space-6) var(--rr-space-6) var(--rr-space-6) var(--rr-space-12);
+}
+.rr-side.is-scrolled .rr-wt-card:not(.is-broken) :is(.rr-wt-card__title, .rr-wt-card__track, .rr-wt-card__note) {
+  display: none;
 }
 .rr-wt-card:hover .rr-wt-card__play {
   transform: scale(1.08);
@@ -1037,8 +1048,8 @@ button.rr-tour__chunk-head:hover {
   width: var(--rr-control-sm);
   height: var(--rr-control-sm);
   border-radius: 50%;
-  background: var(--rr-surface-paper);
-  color: var(--rr-ink);
+  background: var(--rr-on-solid);
+  color: var(--rr-solid);
   transition: transform 0.12s ease-out;
 }
 .rr-wt-card__title {
@@ -1054,5 +1065,5 @@ button.rr-tour__chunk-head:hover {
   flex: 1;
   height: 3px;
   border-radius: var(--rr-radius-sm);
-  background: linear-gradient(to right, var(--rr-surface-paper) calc(var(--_done) * 100%), var(--_track) 0);
+  background: linear-gradient(to right, var(--rr-on-solid) calc(var(--_done) * 100%), var(--_track) 0);
 }

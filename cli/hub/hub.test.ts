@@ -105,7 +105,7 @@ describe('poll', () => {
     const thread = (i: number, status: 'open' | 'resolved', author: 'you' | 'agent') => ({ id: `t${i}`, anchor: { kind: 'general' as const }, status, createdRound: 1, messages: [{ id: `m${i}`, author, round: 1, body: 'x', at: 'x' }] });
     const rounds = [{ n: 1, status: 'sent' as const, startedAt: 'x', sentAt: 'x', deliveredAt: 'x' }, { n: 2, status: 'open' as const, startedAt: 'x' }];
     const state = reviewStore(dir).state;
-    state.write({ version: 1, round: 2, rounds, threads: [thread(1, 'open', 'you'), thread(2, 'open', 'agent'), ...[3, 4, 5].map((i) => thread(i, 'resolved', 'agent'))], viewed: {}, pins: [] });
+    state.write({ version: 1, round: 2, rounds, threads: [thread(1, 'open', 'you'), thread(2, 'open', 'agent'), ...[3, 4, 5].map((i) => thread(i, 'resolved', 'agent'))], viewed: {} });
     const updated = new Date('2026-11-18T10:00:00.000Z');
     fs.utimesSync(state.file, updated, updated);
     using server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => Response.json({ round: 9, threads: 9, browserClients: 1, additions: 12, deletions: 3, files: 2 }, { headers: { 'x-reviewroom-pid': String(process.pid) } }) });

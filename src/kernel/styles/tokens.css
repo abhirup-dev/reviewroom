@@ -127,6 +127,12 @@
   --rr-sheet-shadow: 0 0 0 1px rgba(27, 26, 23, 0.06), 0 1px 3px rgba(27, 26, 23, 0.05);
   --rr-ink: #1b1a17;
   --rr-ink-2: #3d3b36;
+  /* the three filled controls (walkthrough card, Threads, Send): stone with black ink text; light mode is a light fill
+     with dark text, never light text */
+  --rr-solid: #dcd8cf;
+  --rr-solid-2: #d1ccc2; /* its hover */
+  --rr-on-solid: #1b1a17;
+  --rr-solid-glow: #a39c8e; /* Send's glow: the stone, deep enough to show on the paper */
   --rr-muted: #67635b;
   --rr-faint: #8d897f;
   --rr-line: #dbd7cd;
@@ -149,7 +155,6 @@
   --rr-me: #7347c4;
   --rr-team: #0f7a6b;
   --rr-sym-value: #9a6200;
-  --rr-pin: #b5179e; /* what's pinned to Contents */
   --rr-warn: #a35c00;
   --rr-warn-soft: #fff3dc;
   --rr-risk: #b42318;
@@ -206,6 +211,10 @@
   --rr-sheet-shadow: 0 0 0 1px #1f2328;
   --rr-ink: #e8e6e1;
   --rr-ink-2: #c9c6bf;
+  --rr-solid: #353a42; /* grey with light text */
+  --rr-solid-2: #414750;
+  --rr-on-solid: #e8e6e1;
+  --rr-solid-glow: #6b7380; /* Send's glow: the grey, light enough to show on the dark */
   --rr-muted: #a09c93;
   --rr-faint: #7b776f;
   --rr-line: #2f343b;
@@ -226,7 +235,6 @@
   --rr-me: #b9a3f0;
   --rr-team: #7fcdbf;
   --rr-sym-value: #e3b56b;
-  --rr-pin: #f07ad8;
   --rr-warn: #f2b45b;
   --rr-warn-soft: #2e2414;
   --rr-risk: #f58b80;

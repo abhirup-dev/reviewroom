@@ -43,7 +43,7 @@ export async function install() {
 export const installButton = (labelled = false) =>
   h(
     'button',
-    { class: 'rr-hbtn rr-install-btn' + (labelled ? '' : ' rr-hbtn--icon'), title: 'Install reviewroom as an app: its own window, and on a phone an icon on the home screen', 'aria-label': 'Install app', onclick: () => void install() },
+    { class: 'rr-hbtn rr-install-btn' + (labelled ? '' : ' rr-hbtn--icon'), title: 'Install app', 'aria-label': 'Install app', onclick: () => void install() },
     icon('install', 16),
     labelled ? h('span', null, 'Install app') : null,
   );

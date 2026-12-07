@@ -367,7 +367,7 @@ export function createSlideContext(deps: SlideContextDeps) {
     }
     const docId = r?.type === 'doc' ? r.id : '';
     const dest = deps.hasReport && docId ? deps.docLabel(docId) : 'Report';
-    if (!deps.hasReport) return row('span', { class: 'rr-tour__covered-btn is-static', title: 'Available in the full review report' }, dest);
+    if (!deps.hasReport) return row('span', { class: 'rr-tour__covered-btn is-static', title: 'In full report' }, dest);
     return row('button', { type: 'button', class: 'rr-tour__covered-btn', title: `Open "${dest}" in the report`, onclick: () => deps.openDoc(ref) }, dest);
   };
 

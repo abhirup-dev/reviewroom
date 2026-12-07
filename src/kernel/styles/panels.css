@@ -93,7 +93,13 @@
 .rr-toolbar__menu {
   height: var(--rr-control);
   gap: var(--rr-space-4);
+  padding: 0 var(--rr-space-8);
+  border-color: transparent;
+  background: transparent;
   font-weight: 500;
+}
+.rr-toolbar__menu:hover {
+  background: var(--rr-hover);
 }
 .rr-toolbar__menu[aria-expanded='true'] {
   background: var(--rr-active);
@@ -107,4 +113,14 @@
 }
 .rr-side > .rr-scroll {
   flex: 1;
+}
+/* a side list that goes on past its edge fades there, rather than cutting a line in half (kernel/scroll-edges.ts) */
+.rr-side > .rr-scroll.is-more-below {
+  mask-image: linear-gradient(to bottom, var(--rr-ink) calc(100% - var(--rr-space-32)), transparent);
+}
+.rr-side > .rr-scroll.is-more-above {
+  mask-image: linear-gradient(to top, var(--rr-ink) calc(100% - var(--rr-space-16)), transparent);
+}
+.rr-side > .rr-scroll.is-more-above.is-more-below {
+  mask-image: linear-gradient(transparent, var(--rr-ink) var(--rr-space-16), var(--rr-ink) calc(100% - var(--rr-space-32)), transparent);
 }

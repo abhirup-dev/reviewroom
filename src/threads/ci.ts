@@ -25,7 +25,7 @@ class CiPanel implements PanelInstance {
     return h(
       'div',
       { class: 'rr-ci-commit' },
-      h('div', { class: 'rr-ci-commit__head' }, ciDot(c.state), h('span', { class: 'rr-ci-commit__label' }, label), h('span', { class: 'rr-muted' }, CI_WORD[c.state]), h('a', { class: 'rr-ci-commit__sha', href: c.url, target: '_blank', rel: 'noopener', title: 'Open this commit on GitHub' }, c.short), h('span', { class: 'rr-muted' }, relTime(c.at))),
+      h('div', { class: 'rr-ci-commit__head' }, ciDot(c.state), h('span', { class: 'rr-ci-commit__label' }, label), h('span', { class: 'rr-muted' }, CI_WORD[c.state]), h('a', { class: 'rr-ci-commit__sha', href: c.url, target: '_blank', rel: 'noopener', title: 'Open on GitHub' }, c.short), h('span', { class: 'rr-muted' }, relTime(c.at))),
       h('div', { class: 'rr-ci-commit__title', title: c.title }, c.title),
       ...shown.map((x) => h(x.url ? 'a' : 'span', { class: 'rr-ci-check', ...(x.url ? { href: x.url, target: '_blank', rel: 'noopener', title: 'Open this run' } : {}) }, ciDot(x.state), h('span', null, x.name))),
       passed ? h('div', { class: 'rr-ci-check rr-muted', title: c.checks.filter((x) => x.state === 'success').map((x) => x.name).join('\n') }, icon('check', 11), `${passed} passed`) : null,

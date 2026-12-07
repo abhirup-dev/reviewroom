@@ -21,6 +21,10 @@ colors:
   surface-overlay-2: "#f5f4f0"
   ink: "#1b1a17"
   ink-2: "#3d3b36"
+  solid: "#dcd8cf"
+  solid-2: "#d1ccc2"
+  on-solid: "#1b1a17"
+  solid-glow: "#a39c8e"
   muted: "#67635b"
   faint: "#8d897f"
   line: "#dbd7cd"
@@ -29,7 +33,6 @@ colors:
   focus-soft: "#e8effd"
   comment: "#b4570f"
   comment-soft: "#fdf0e1"
-  pin: "#b5179e"
   add: "#1a7f37"
   del: "#c2402a"
   ok: "#1a7f37"
@@ -52,12 +55,15 @@ colors:
   dark-surface-overlay: "#22262d"
   dark-ink: "#e8e6e1"
   dark-ink-2: "#c9c6bf"
+  dark-solid: "#353a42"
+  dark-solid-2: "#414750"
+  dark-on-solid: "#e8e6e1"
+  dark-solid-glow: "#6b7380"
   dark-muted: "#a09c93"
   dark-line: "#2f343b"
   dark-line-strong: "#40464f"
   dark-focus: "#7aa2ff"
   dark-comment: "#f0a35e"
-  dark-pin: "#f07ad8"
   dark-add: "#8fc9a3"
   dark-del: "#eea393"
   dark-risk: "#f58b80"
@@ -246,8 +252,6 @@ components:
   unread-tag:
     textColor: "{colors.risk}"
     typography: "{typography.label-sm}"
-  pin-mark:
-    textColor: "{colors.pin}"
   floating-layer:
     backgroundColor: "{colors.surface-overlay}"
     rounded: "{rounded.lg}"
@@ -309,11 +313,16 @@ A warm neutral palette with one conversational colour (orange) and a handful of 
   figures, file bands and snippets on a sheet; `surface-code` the code sheet; `surface-well` recessed areas;
   `surface-overlay` menus, dialogs and the palette. The phone keeps its own planes (`tokens.phone.css`).
 - **Hairlines** (`line`, `line-strong`): borders, dividers, guide lines; strong for control outlines and active guides.
+  A panel resize handle draws nothing until hovered: then a 2px `faint` line down its middle (`muted` while dragged).
+- **Solid** (`solid`, `solid-2` its hover, `on-solid` its text): the three filled controls, treated alike: the
+  walkthrough card, the Threads and Send pills. In light stone (#dcd8cf) with black text (never light text in
+  light mode), in dark grey (#353a42) with light text. These shades were picked; don't change them unasked. The card's corner (`radius-lg`) and its type: labels in the card
+  title's (`font-display` 600 `text-md`), notes in its note's (`text-xs`, `on-solid` at half). Only Send glows
+  (`solid-glow`, `rr-glow` in `controls.css`; a still ring with reduced motion), while replies wait.
 - **Focus** (`focus`, `focus-soft`): blue, for focus rings, the current position, selection that is not talk, and
   progress (the walkthrough's timeline, a diagram's focused node). Never talk. There is no general accent: what is not
   talk, focus or state is ink and grey. `--rr-accent` survives only as a name older reports use (orange, like
   `comment`); reviewroom's own CSS never reads it.
-- **Magenta** (`pin`): what's pinned to Contents, and nothing else.
 - **Diff** (`add`, `del`): added and removed code, its washes and changed words.
 - **State** (`ok`, `warn`, `risk` with `-soft` fills): approved, caution, failure. `risk` also marks unread replies.
 - **Symbol kinds** (`sym-fn`, `sym-type`, `sym-value`): the kind badge on links that name a function, type or value.
@@ -333,8 +342,8 @@ pushed `--rr-code-contrast` (0.3) of the way from the surface: darker in light, 
 Selected lines use a neutral grey band, not a third diff colour.
 
 ### Named rules
-**The Meaning Rule.** Orange is talk (and Claude at work), blue is focus and progress, magenta is pinned, green and red
-are the diff or state. Nothing is coloured for decoration.
+**The Meaning Rule.** Orange is talk (and Claude at work), blue is focus and progress, green and red are the
+diff or state. Nothing is coloured for decoration.
 
 **The Ink Link Rule.** A link is ink at medium weight over a faint 2px underline that firms up on hover. In a diagram
 the label is medium weight with a drawn faint underline (SVG text takes no underline colour).
@@ -368,16 +377,17 @@ to its context (em, %). Weights are 400, 500 and 600.
 ## Layout
 
 A 52px header on the paper over the dock's sheets, one line: All reviews (the mark and a building icon) and a rule,
-then the change's number and title over its from-line (repository · head → base · author) and an ⓘ on the left;
-search ("Jump to file, @symbol, #thread", ⌘P) in the middle; Agent / Team / All, GitHub, the round ("Round 2 · open"
-with a dot for its state), Claude, a rule, then the picker, layout, theme and Send feedback on the right. Header
+then the change's number and title with an ⓘ beside it, over its from-line (repository · head → base · the author
+after their avatar, or GitHub's mark) on the left; search ("Jump to file, @symbol, #thread", ⌘P; its words show down to
+960px) in the middle; Agent / Team / All, GitHub, Claude, a rule, then the picker, layout and theme on the right (Send is a pill, bottom right). Header
 buttons are quiet: 28px, `text-sm`, `muted` until hovered. The walkthrough plays from its card in Contents (and g w),
 not from the header. Under the
 dock, a 26px **status bar** (`status-h`, `statusbar.desktop.ts`) on the paper, `muted` small text: the connection
 (Live · saved, Disconnected or Not saved yet, with a dot in `ok` or `warn`), approval, generation (its indicator, or
 Generate when artifacts are unfinished), the file count
-and diffstat, the branch (mono); "n / N files viewed" at the right. Nothing in it is the only way to do something; the
-phone keeps these facts in its own bar. The repository, author, branches, merge base and worktree live in a popover from the title or the ⓘ,
+and diffstat, the branch (mono); at the right the round ("n replies queued" with a `comment` dot, or "Round N sent ·
+Claude answering") and "n / N files viewed". Nothing in it is the only way to do something; the
+phone keeps these facts in its own bar. The repository, author, branches, merge base and worktree live in a popover from the title,
 each row copying its value (and a PR opens on GitHub), not in the header. Every bar of tools (the dock's tab bars, the code panel's toolbar, a
 floating window's title bar) is 36px with 8px padding at its ends and 6px between controls. A file's band, its status,
 path, size and Viewed above its code, is 38px and is the same component in the code panel and the report.
@@ -446,11 +456,20 @@ Reduced motion leaves the stage still and swaps pages immediately.
 
 **The assistant** (`src/assistant/`) is something to watch, not a console: the same transcript on the loading screen and in its panel, from one set of measures (the `--rr-assistant-*` tokens; the loading screen only places it: edgeless, its height fixed), edgeless on the surface it sits on, and calm. Its identity is Margin Orange and Clawd: Clawd on the header's "Claude" button and the loading screen's head, a robot (`bot`) on the panel's tab, Send (`rr-btn--agent`). **The busy signal** (`.rr-dots`, `.rr-clawd.is-working`, `controls.css`): Clawd bobs and three `comment` squares cycle; it replaces every "Working…". **The transcript**: what Claude says in `text-md` prose; each tool call in a hairline box (`line`, `radius`): its verb (500), its target (`mono`, `ink-2`, cut with an ellipsis: "Read  cli/lib/upload.ts", "Ran  bun test") and a `faint` `text-xs` state word (done, failed, denied; running and needs approval in `comment`). A failed call looks like any other and an error is a `muted` line: nothing red. Scrolled, what went past fades out at the top. What you sent sits on the right, as in a chat, on the well (`surface-well`, `radius`), its first lines only when long (fading out) with Show more / Show less (`muted`, never the accent). The generate prompt is instructions, not a question: one folded line, "Generate review artifacts", across the transcript on the well, opened on request. In the panel the transcript is edgeless on the panel's surface, the shared composer under it, and at the foot, beside Send, the model and its state; the busy dots run at the transcript's foot. The panel follows the transcript while you are at its foot, and stays put once you scroll up.
 
-**The walkthrough card** tops Contents on the desktop (`src/slides/card.ts`): an ink card with paper text, the one
-dark block in the sidebar. A kicker ("Walkthrough · N slides") and a play circle, a title (Start, Playing or Carry on,
+**The walkthrough card** tops Contents on the desktop (`src/slides/card.ts`): a `solid` card with `on-solid` text, the one
+filled block in the sidebar. A kicker ("Walkthrough · N slides") and a play circle, a title (Start, Playing or Carry on,
 with the chapter), a segment per chapter filled as far as the reader got, and a note (Not started, or Slide x of N).
 One click plays or carries on where the reader left it. Paused, the walkthrough leaves nothing floating over the
-review: the card is how it carries on.
+review: the card is how it carries on. Once Contents scrolls well in, the card narrows to one line, its kicker and play circle (at once, the outline holding
+still), and opens out again at the top. The player's current slide is a taller tick, with no ring.
+
+**Windows open toward what opened them.** The walkthrough player (from its card) and the Threads window (from its pill or
+the thread's control) zoom in from 94%, drifting a little from that side, with a fade (220ms, ease-out); Esc, × or the
+backdrop zooms them back out that way (160ms). Never a stretch from the opener's box (`src/kernel/morph.ts`). Reduced
+motion: the fade alone.
+
+**Side lists fade at their edges** while there is more past them, 16px at the top and 32px at the foot, instead of
+cutting a line in half (`src/kernel/scroll-edges.ts`).
 
 **Files** names files in the interface face with the extension `faint`; folders a step smaller (`text-xs`, 500,
 `muted`), a collapsed parent `faint`. A row ends with its counts (`+a −d`, `text-xs`, `faint`), a `ok` tick once
@@ -473,8 +492,8 @@ rule runs down the block's edge.
 row in Contents, say "added in round N" in `faint` italics on the right. Thread views draw no round dividers or round tags.
 
 **Contents** follows the reader: the section and headings down to the one being read are bold, that last one is
-underlined, and its guide lines firm up. Pinned entries sit at the top without a heading; the Report group has a
-heading over a full-width hairline, its entries flush with the heading.
+underlined, and its guide lines firm up. The Report group has a heading over a full-width hairline, its entries
+flush with the heading.
 
 ## Elevation & Depth
 
@@ -513,11 +532,11 @@ define controls and separate rows. The phone takes Material 3 Expressive shapes 
 
 ### Toolbars, tabs and title bars
 36px on the paper above its sheet. Tabs lead with their panel's icon; the active tab is 600, others 500; the close cross is
-small and shows on hover or on the focused panel. The Threads tab carries its open count ("Threads 3") as Files carries
-its progress ("Files 0/5").
+small and shows on hover or on the focused panel. Files carries its progress in its tab ("Files 0/5").
 
 ### Segmented controls and inputs
-Segments share one hairline frame with dividers; the selected one takes the active fill. Inputs are 28px with a
+Segments are borderless, like the rest of the chrome: they sit on their bar and the selected one takes the active fill
+(the phone's drawer keeps its framed pill). A bar's menu button ("All lines ⌄") is borderless too, filled on hover. Inputs are 28px with a
 hairline border; focus adds the blue ring.
 
 ### Links and reference chips
@@ -528,20 +547,39 @@ hairline border; focus adds the blue ring.
 ### Thread marks
 The agent's sprite (or GitHub's mark, or the starter's avatar) and the message count, with no fill. 12px in side panels,
 18px with larger numbers in the report, the walkthrough and the code. Orange for the agent, `ink-2` for
-GitHub, grey once resolved. In the Threads list the mark sits at the right end of the row, after the round tag; the
-icon before the location (the report's page, code's brackets) says what the thread is on, so the list has no group
-headings. "unread" (dark red, semibold) marks a thread the agent answered this round.
+GitHub, grey once resolved.
 
-### Pins
-A block pinned to Contents shows a small magenta pin after its text; a pinned section shows it after its heading.
-Pinning a heading that opens a section pins the section.
+### The agent
+One name and one mark wherever the agent speaks or works (thread messages, the header, the palette, generation, thread
+marks), from `src/kernel/agent.ts`: today Claude and its sprite. Never a generic "Agent" or "AI" label.
+
+### Threads
+One place for threads on the desktop: the Threads window, opened from its pill.
+- **Pill:** bottom right, floating over the panels, `solid`, 32px. Idle: "Threads" and
+  its open count. While the agent works on your feedback: its mark, animated, and "answering". When a round the agent
+  answered is in: "Round N recap" and how many it answered, until that recap is opened.
+- **Send:** on the right of Threads, in one row with it. It exists only while replies are queued (yours this round;
+  in team review, your GitHub drafts): the send icon, "Send", the count in a badge (the fill's colours swapped), and the glow. One click sends the round; a note or an approval
+  goes through Finish round (⌘⇧↵, or the palette). A queued message carries a `queued` tag (`comment-soft`).
+- **Window:** the list on paper (420px; 320px on a laptop) beside the thread on its sheet. Text tabs (Round N while it
+  has threads, Open, Resolved), the active one underlined in ink. Round N groups Answered (with Resolve all) and Needs
+  you; Open and Resolved group by where (Code, Report, Walkthrough, PR). One Filter menu (Where, Started by), search
+  behind an icon. No round tags, round dividers or summaries.
+- **List row:** an unread dot (filled in `comment` when the agent answered this round), where it is as a jump link (mono
+  for code, ↗ on hover), the question, then the latest reply under a small elbow: the agent by its mark alone (anyone else by name),
+  its first 50 characters on up to two lines. The selected row is a sheet card.
+- **Thread:** a bar with the jump link, GitHub and the ‹ n / N › pager (K, J); the opening question as the title; what
+  it is on as a clickable block that jumps there; the messages; the reply box with ✓ Resolve beside Reply (E). It scrolls as a whole.
+- **One thread** (opened from anywhere on the page): the same thread alone, 720px and centred, with "All threads" to
+  widen it into the window with that thread selected.
+- **In the code:** one row under its lines: the dot, the latest message (the agent by its mark alone), Open and ✓.
 
 ### Link previews
 Hovering a link for 400ms opens its preview; it closes 200ms after the pointer leaves the link and the card, and at
 once on any scroll. A scroll moving content under a still pointer doesn't count as hovering.
 
 ### Report block actions
-Either margin, or a 500ms block dwell, reveals Comment, Copy reference and Pin through a plus. The right shares the
+Either margin, or a 500ms block dwell, reveals Comment and Copy reference through a plus. The right shares the
 thread rail and yields to its markers. Right-click offers Comment and Copy reference, preserving native menus.
 Saved quotes stay highlighted; selecting text offers Comment. Only Pick/Alt outlines whole blocks; menus use a bracket.
 Pick and Alt share one targeting state; headers and tools reflect it. Composing, opening a thread or changing rounds exits picking.
@@ -604,7 +642,8 @@ Token layers: (1) `tokens.css`, the scales and palette, the only place `--rr-*` 
 - Do separate planes by surface tone; give shadows only to what floats.
 - Do reuse the shared components: the file band, the thread mark, the send button, the 36px bar.
 - Do check light and dark, at wide and laptop widths, and the phone when shared CSS changes.
-- Do give controls whose purpose isn't obvious a `title` (with `data-keys` for a shortcut).
+- Do use up to three words for routine tooltips and put shortcuts in `data-keys`. Use more words for warning details,
+  unavailable actions, or consequences the label cannot convey. A tooltip can also reveal a full path or clipped title.
 
 ### Don't
 - Don't colour links, chips or highlights blue, or use any colour for decoration.

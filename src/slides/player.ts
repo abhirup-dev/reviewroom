@@ -6,6 +6,7 @@ import { WALKTHROUGH_FILE } from '../kernel/state/files.shared';
 // A chunk is a code panel pinned to one file (the same CodeView setup as the dock); several stack, under one set of
 // display toggles (split/unified, focus, whitespace, wrap, inline threads). Prose is the
 // author's HTML, sanitized: a walkthrough can come from a PR.
+import { canAnimate, grow, opener, shrink } from '../kernel/morph';
 import { pendingArtifact } from '../kernel/state/progress.shared';
 import { createActor, fromPromise, waitFor, type Actor } from 'xstate';
 import { h, icon, onDrag } from '../kernel/dom';
@@ -221,7 +222,7 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
   const chunk = (slot: Slot, n: number): HTMLElement => {
     const many = n > 1;
     const id = `code:tour-${++panes}`;
-    const head = many ? h('button', { class: 'rr-tour__chunk-head', title: 'Show only this in the pane' }) : null;
+    const head = many ? h('button', { class: 'rr-tour__chunk-head', title: 'Focus file' }) : null;
     if (head) nameHead(head, slot.ref);
     // the walkthrough draws each file by its fit rule (fit.ts), under Auto / Split / Unified as it was when built (a
     // switch rebuilds the slide; the code leaving doesn't redraw itself first), and centres what its slide is about
@@ -321,7 +322,7 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     lead.hidden = !has || !leadOpen;
     leadToggle.hidden = !has;
     leadToggle.classList.toggle('is-closed', !leadOpen);
-    leadToggle.title = leadOpen ? 'Hide the chapter intro' : 'Show the chapter intro';
+    leadToggle.title = leadOpen ? 'Hide intro' : 'Show intro';
     leadToggle.setAttribute('aria-label', leadToggle.title);
     leadToggle.setAttribute('aria-expanded', String(leadOpen));
   };
@@ -395,8 +396,8 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
   });
   if (prereqs?.subscribe) app.onDispose(prereqs.subscribe(() => slideContext.repaint()));
   // the step's threads go through the usual composer and thread popup (threadMachine), and the feedback round
-  const comment = threads && h('button', { class: 'rr-btn rr-btn--small rr-tour__comment', title: 'Comment on this slide: the agent gets it with your comment', onclick: () => threads.compose(anchor()) }, icon('thread', 12), h('span', null, 'Comment'));
-  const badge = threads && h('button', { class: 'rr-tour__badge', title: 'Open the thread on this slide' });
+  const comment = threads && h('button', { class: 'rr-btn rr-btn--small rr-tour__comment', title: 'Comment on slide', onclick: () => threads.compose(anchor()) }, icon('thread', 12), h('span', null, 'Comment'));
+  const badge = threads && h('button', { class: 'rr-tour__badge', title: 'Open thread' });
   const paintThreads = () => {
     if (!ctx().doc) return;
     slideContext.repaint();
@@ -598,11 +599,21 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     announced = JSON.stringify(at);
     app.bus.emit('walkthrough-at', at);
   };
+  let openedFrom: DOMRect | null = null;
   actor.subscribe((s) => {
     paintReset();
     const mode = s.matches({ open: 'paused' }) ? 'paused' : s.matches('open') ? 'playing' : 'closed';
     const was = root.dataset.mode;
-    root.dataset.mode = mode; // first: the player can't take focus while hidden
+    // it grows out of what opened it (the walkthrough card) and, closed, shrinks back into it before it hides
+    if (mode === 'closed' && was === 'playing' && canAnimate()) {
+      root.dataset.mode = 'leaving';
+      void shrink(player, openedFrom).then(() => { if (root.dataset.mode === 'leaving') root.dataset.mode = 'closed'; });
+    } else root.dataset.mode = mode; // first: the player can't take focus while hidden
+    if (mode === 'playing' && (was === 'closed' || was === 'leaving')) {
+      // its box, not the element: the card repaints while the walkthrough plays
+      openedFrom = opener()?.getBoundingClientRect() ?? null;
+      grow(player, openedFrom);
+    }
     if ((mode === 'playing') !== (was === 'playing')) {
       if (mode !== 'playing') slideContext.close();
       modal(mode === 'playing');
@@ -663,8 +674,8 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     paintFocus();
     const refs = stepRefs(cur.step);
     chips.replaceChildren(
-      ...refs.map((ref) => h('button', { class: 'rr-tour__ref', title: refs.length > 1 ? 'Show only this in the code pane' : 'Show this in the code pane', onclick: () => actor.send({ type: 'focus', refs: [ref] }) }, refIcon(parseRef(ref)!), h('span', null, app.label(ref)))),
-      ...(refs.length > 1 ? [h('button', { class: 'rr-tour__ref', title: 'Show all of this slide\'s code again', onclick: resetCode }, icon('split', 12), h('span', null, `All ${refs.length}`))] : []),
+      ...refs.map((ref) => h('button', { class: 'rr-tour__ref', title: refs.length > 1 ? 'Focus code' : 'Show code', onclick: () => actor.send({ type: 'focus', refs: [ref] }) }, refIcon(parseRef(ref)!), h('span', null, app.label(ref)))),
+      ...(refs.length > 1 ? [h('button', { class: 'rr-tour__ref', title: 'Show all code', onclick: resetCode }, icon('split', 12), h('span', null, `All ${refs.length}`))] : []),
     );
     slideContext.paint(d, chapter, step);
     prev.toggleAttribute('disabled', cur.isFirst);
@@ -874,7 +885,7 @@ export async function renderWalkthroughPreview(app: ReviewApp, r: Extract<Ref, {
   const code = opts.compact
     ? refs.length ? [h('div', { class: 'rr-slide__refs' }, ...refs.map((x) => h('span', { class: 'rr-slide__ref' }, refIcon(parseRef(x)!), app.label(x))))] : []
     : await Promise.all(refs.map((x) => renderPreview(app, x, { compact: true })));
-  const title = 'Play the walkthrough from this slide';
+  const title = 'Play from here';
   const play = h('button', {
     class: 'rr-icon-btn',
     title,

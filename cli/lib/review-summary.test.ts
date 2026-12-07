@@ -13,7 +13,7 @@ test('sent feedback is the agent\'s move until it answers in a later round, deli
     store.walkthrough.write('{}');
     const message = (author: 'you' | 'agent', round: number) => ({ id: `${author}${round}`, author, round, body: 'x', at: 'x' });
     const write = (...messages: ReturnType<typeof message>[]) => store.state.write({
-      version: 1, round: 2, viewed: {}, pins: [],
+      version: 1, round: 2, viewed: {},
       rounds: [{ n: 1, status: 'sent', startedAt: 'x', sentAt: 'x' }, { n: 2, status: 'open', startedAt: 'x' }],
       threads: [{ id: 't', anchor: { kind: 'general' }, status: 'open', createdRound: 1, messages }],
     });
@@ -21,7 +21,7 @@ test('sent feedback is the agent\'s move until it answers in a later round, deli
     expect(reviewSummary(dir).waitingOn).toBe('agent');
     write(message('you', 1), message('agent', 2));
     expect(reviewSummary(dir).waitingOn).toBe('reviewer');
-    store.state.write({ version: 1, round: 1, viewed: {}, pins: [], threads: [], rounds: [{ n: 1, status: 'approved', startedAt: 'x', sentAt: 'x' }] });
+    store.state.write({ version: 1, round: 1, viewed: {}, threads: [], rounds: [{ n: 1, status: 'approved', startedAt: 'x', sentAt: 'x' }] });
     expect(reviewSummary(dir).waitingOn).toBe(null);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

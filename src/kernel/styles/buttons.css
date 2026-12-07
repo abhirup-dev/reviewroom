@@ -29,3 +29,13 @@
 .rr-btn--primary:hover {
   background: var(--rr-ink-2);
 }
+/* resolve: the ok colour, soft */
+.rr-btn--ok {
+  border-color: transparent;
+  background: var(--rr-ok-soft);
+  color: var(--rr-ok);
+  font-weight: 600;
+}
+.rr-btn--ok:hover {
+  background: color-mix(in srgb, var(--rr-ok) var(--rr-mix-sm), var(--rr-ok-soft));
+}

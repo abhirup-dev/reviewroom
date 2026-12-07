@@ -651,9 +651,17 @@
 /* a segmented button: full pill outside, three segments */
 .rr-drawer__row .rr-seg {
   height: 40px;
+  gap: 0;
+  border: 1px solid var(--rr-line);
   border-radius: var(--rr-shape-full);
+  overflow: hidden;
+  background: var(--rr-panel);
+}
+.rr-drawer__row .rr-seg > button + button {
+  border-left: 1px solid var(--rr-line);
 }
 .rr-drawer__row .rr-seg > button {
+  border-radius: 0;
   min-width: var(--rr-touch);
   height: 100%;
   padding: 0 var(--rr-space-10);

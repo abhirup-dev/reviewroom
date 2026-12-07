@@ -24,13 +24,13 @@ export const avatar = (login: string | null | undefined, url: string | null | un
 export function trackingChip(w: Tracking) {
   switch (w.kind) {
     case 'me':
-      return html`<span class="rr-pill is-me" title="Review is asked of you directly">you</span>`;
+      return html`<span class="rr-pill is-me" title="Direct review request">you</span>`;
     case 'team':
       return html`<span class="rr-pill is-team" title=${`Review is asked of ${w.name} (${w.team}), a team you are in`}>@${w.team.split('/')[1]}</span>`;
     case 'via-team':
       return html`<span class="rr-pill is-team" title="Review is asked of a team you are in through a team nested in it">a team</span>`;
     case 'returned':
-      return html`<span class="rr-pill is-accent" title="You reviewed it, and the author pushed since">returned</span>`;
+      return html`<span class="rr-pill is-accent" title="Updated since review">returned</span>`;
     case 'author':
       return html`<span class="rr-pill" title="You opened it">yours</span>`;
   }
@@ -64,7 +64,7 @@ export function reviewState(r: PrReview) {
 export function sortHead(label: string, column: string, sort: Sort, set: (s: Sort) => void, opts: { cls?: string; tip?: string; first?: Sort['dir'] } = {}) {
   const on = sort.column === column;
   return html`<th class=${opts.cls ?? nothing} scope="col" aria-sort=${on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : nothing}>
-    <button type="button" class="rr-hb-sort" title=${`${opts.tip ? `${opts.tip}. ` : ''}Click to sort`}
+    <button type="button" class="rr-hb-sort" title=${opts.tip ?? 'Sort column'}
       @click=${() => set({ column, dir: on ? (sort.dir === 'asc' ? 'desc' : 'asc') : (opts.first ?? 'asc') })}>${label}</button>
   </th>`;
 }

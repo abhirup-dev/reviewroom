@@ -231,7 +231,7 @@ function toolbar({ app, reset }: PlayerParts, source: WalkthroughBundle['source'
   const paintTheme = () => {
     const currentTheme = app.prefs.theme;
     const nextTheme = currentTheme === 'system' ? 'light' : currentTheme === 'light' ? 'dark' : 'system';
-    theme.title = `Theme: ${currentTheme}. Switch to ${nextTheme}.`;
+    theme.title = `Switch to ${nextTheme}`;
     theme.setAttribute('aria-label', theme.title);
     theme.replaceChildren(icon(currentTheme === 'system' ? 'theme' : currentTheme === 'light' ? 'sun' : 'moon'));
   };

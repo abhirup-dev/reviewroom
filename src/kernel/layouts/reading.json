@@ -3,7 +3,7 @@
   "hint": "Report and description centre, code on the right",
   "root": {
     "row": [
-      { "size": 264, "column": [{ "tabs": ["toc"] }, { "tabs": ["files", "threads", "ci"], "active": "files" }] },
+      { "size": 264, "column": [{ "tabs": ["toc"] }, { "tabs": ["files", "ci"], "active": "files" }] },
       { "tabs": ["narrative", "description"], "active": "narrative" },
       { "size": 0.5, "tabs": ["code"] }
     ]

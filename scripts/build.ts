@@ -53,6 +53,7 @@ const panelsStyles = [
 const overlaysStyles = [
   'src/kernel/styles/dialogs.css',
   'src/threads/styles/thread.css',
+  'src/threads/styles/window.css',
   'src/threads/styles/composer.css',
   'src/review/styles/references.css',
   'src/threads/styles/embeds.css',

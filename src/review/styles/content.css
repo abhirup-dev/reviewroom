@@ -125,25 +125,11 @@ rr-mermaid .pele-node {
 
 /* a later round's section (<section data-round="2">): its heading says so in faint italics, on hover only
    (walkthrough.ts, decorate(), copies the round onto the heading) */
-.rr-doc [data-rr-added]:not([data-rr-pinned], [data-rr-pinned] > *):hover::after {
+.rr-doc [data-rr-added]:hover::after {
   content: attr(data-rr-added);
   margin-left: var(--rr-space-10);
   font: italic 400 var(--rr-text-sm) / 1 var(--rr-font);
   color: var(--rr-faint);
-}
-/* pinned to Contents (walkthrough.ts, decorate()): a small pin after it, in its own colour; a pinned section shows it on
-   its heading. On a later round's heading it takes the place of the hover note "added in round N". */
-.rr-doc :is(h1, h2, h3, h4, h5, h6, p, li)[data-rr-pinned]::after,
-.rr-doc section[data-rr-pinned] > :is(h1, h2, h3, h4):first-child::after {
-  content: '';
-  display: inline-block;
-  width: 0.62em;
-  height: 0.62em;
-  margin-left: 0.3em;
-  vertical-align: 0.06em;
-  background: var(--rr-pin);
-  /* the pin icon (kernel/dom.ts) */
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 2.5 13.5 6 11 7.5 9 11.5 4.5 7 8.5 5zM6.5 9.5 3 13'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 /* baseline: [data-baseline] blocks describe what already existed before the change */
 .rr-doc [data-baseline] {

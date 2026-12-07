@@ -113,6 +113,32 @@ body > [hidden] {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* the title and its ⓘ, on one line */
+.rr-header__line {
+  display: flex;
+  align-items: center;
+  gap: var(--rr-space-6);
+  min-width: 0;
+}
+.rr-header__info {
+  display: inline-flex;
+  flex: none;
+  color: var(--rr-faint);
+}
+.rr-header__titles:hover .rr-header__info {
+  color: var(--rr-ink);
+}
+/* the author, after their avatar or GitHub's mark */
+.rr-header__by {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rr-space-4);
+  vertical-align: bottom;
+}
+.rr-header__by > .rr-avatar {
+  width: 14px;
+  height: 14px;
+}
 .rr-header__titles:hover .rr-header__title {
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -179,8 +205,9 @@ body > [hidden] {
   align-items: center;
   gap: var(--rr-space-8);
   height: var(--rr-control);
-  width: 260px;
-  flex: none;
+  width: 320px;
+  flex: 0 1 320px;
+  min-width: 200px;
   margin: 0 auto; /* the middle of what the title and the controls leave */
   padding: 0 var(--rr-space-4) 0 var(--rr-space-10);
   border-radius: var(--rr-radius-md);
@@ -228,6 +255,10 @@ body > [hidden] {
   border-radius: 50%;
   background: var(--rr-ok);
 }
+/* replies queued for the agent (controls.ts, queueStatus) */
+.rr-statusbar__queue .rr-statusbar__dot {
+  background: var(--rr-comment);
+}
 .rr-statusbar .rr-round-status--offline .rr-statusbar__dot,
 .rr-statusbar .rr-unsaved .rr-statusbar__dot {
   background: var(--rr-warn);
@@ -243,20 +274,6 @@ body > [hidden] {
   height: var(--rr-control-sm);
   padding: 0 var(--rr-space-4);
   font-size: inherit;
-}
-/* the round's state: open (green), sent (waiting on the agent), approved */
-.rr-round-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex: none;
-  background: var(--rr-ok);
-}
-.rr-round-dot--sent {
-  background: var(--rr-faint);
-}
-.rr-round-dot--approved {
-  background: var(--rr-ink-2);
 }
 .rr-statusbar .rr-pill {
   font-size: inherit;

@@ -19,7 +19,7 @@ class Chip extends WidgetType {
   }
   toDOM() {
     const r = parseRef(this.ref);
-    return h('span', { class: 'rr-chip rr-chip--token' + (this.embed ? ' is-embed' : ''), 'data-ref': this.ref, title: this.embed ? 'Shows a live preview of this in the comment' : 'Link: opens this when clicked' }, r ? refIcon(r) : null, this.embed ? h('span', { class: 'rr-chip__kind' }, 'preview') : null, this.label);
+    return h('span', { class: 'rr-chip rr-chip--token' + (this.embed ? ' is-embed' : ''), 'data-ref': this.ref, title: this.embed ? 'Embedded preview' : 'Review link' }, r ? refIcon(r) : null, this.embed ? h('span', { class: 'rr-chip__kind' }, 'preview') : null, this.label);
   }
 }
 
@@ -49,7 +49,8 @@ export function createEditor(
     onSubmit(): void;
     onLinkPicker(): void;
     onPasteRef(ref: string): boolean;
-    onEscape(e: KeyboardEvent): void;
+    /** True when it took the key; false lets the browser's default (a dialog closing) happen. */
+    onEscape(e: KeyboardEvent): boolean;
   },
 ): Editor {
   // The text is the markdown itself, with rr: links drawn as atomic chips: people see "handler.go:21-25",
@@ -90,8 +91,7 @@ export function createEditor(
       EditorView.domEventHandlers({
         keydown: (e) => {
           if (e.key !== 'Escape') return false;
-          o.onEscape(e);
-          return true;
+          return o.onEscape(e);
         },
         // pasted text arrives as plain text (CodeMirror reads text/plain); a bare rr: link becomes a chip
         paste: (e) => {

@@ -1,3 +1,4 @@
+import { AGENT } from '../kernel/agent';
 import { expect, test } from 'bun:test';
 import { catalogue, hitSpans, parseQuery, rank, symbolTargets, textTargets, type Reveal, type Sources } from './palette';
 import type { CodeSymbol, Thread } from '../kernel/state/model.shared';
@@ -81,7 +82,7 @@ test('threads: one row each, the best-matching message, origin and author; missi
   expect(rows.every((r) => r.kind === 'thread')).toBe(true);
   expect(rank(rows, '').map((r) => r.label)).toEqual(['Why retry here?', 'Nit: rename parser']);
   const hit = rank(rows, 'queue drops');
-  expect(hit.map((r) => [r.label, r.detail, r.origin?.kind])).toEqual([['Because the queue drops.', 'Agent · General', 'agent']]);
+  expect(hit.map((r) => [r.label, r.detail, r.origin?.kind])).toEqual([['Because the queue drops.', `${AGENT.name} · General`, 'agent']]);
   expect(rank(rows, 'done')[0]).toMatchObject({ detail: 'GitHub · General', resolved: true });
   expect(rank(rows, 'resolved').map((r) => r.group)).toEqual(['gh_1']);
   expect(rank(rows, 'retry')[0].origin).toEqual({ kind: 'you' });

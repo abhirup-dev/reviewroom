@@ -79,6 +79,12 @@
   background: var(--rr-warn-soft);
   border-color: transparent;
 }
+/* yours this round, waiting to go to the agent with it (messages.ts) */
+.rr-pill--queued {
+  color: var(--rr-comment);
+  background: var(--rr-comment-soft);
+  border-color: transparent;
+}
 .rr-unsaved {
   display: none;
 }
@@ -136,12 +142,11 @@
   display: inline-block;
   vertical-align: -2px;
 }
+/* borderless: the segments sit on the bar, the chosen one in the active fill */
 .rr-seg {
   display: inline-flex;
-  border: 1px solid var(--rr-line);
+  gap: var(--rr-space-2);
   border-radius: var(--rr-radius-md);
-  overflow: hidden;
-  background: var(--rr-panel);
   flex: none;
 }
 .rr-seg > button {
@@ -149,6 +154,7 @@
   min-width: var(--rr-control);
   padding: 0 var(--rr-space-8);
   border: 0;
+  border-radius: var(--rr-radius-md);
   background: transparent;
   color: var(--rr-muted);
   font: 500 var(--rr-text-sm) / 1 var(--rr-font);
@@ -156,9 +162,6 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-}
-.rr-seg > button + button {
-  border-left: 1px solid var(--rr-line);
 }
 .rr-seg > button:hover {
   background: var(--rr-hover);
@@ -228,6 +231,23 @@
   background-size: 200% 100%;
   animation: rr-shimmer 1.2s infinite linear;
   margin: var(--rr-space-10) var(--rr-space-12);
+}
+/* Send while replies wait (send-pill.desktop.ts): a slow brown ring. The element may set --_shadow to keep
+   its own shadow under the ring. */
+@keyframes rr-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--rr-solid-glow) var(--rr-mix-lg), transparent), var(--_shadow, 0 0 transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 1px var(--rr-solid-glow), 0 0 0 6px color-mix(in srgb, var(--rr-solid-glow) var(--rr-mix-md), transparent), var(--_shadow, 0 0 transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rr-send-pill {
+    animation: none !important;
+    box-shadow: 0 0 0 1px var(--rr-solid-glow), var(--_shadow, 0 0 transparent);
+  }
 }
 @keyframes rr-shimmer {
   to {
@@ -309,14 +329,17 @@
   .rr-header__home > span:last-child {
     display: none; /* the mark and the building say it */
   }
+  .rr-header__title {
+    max-width: 44vw;
+  }
+}
+/* only on a narrow window does search shrink to its icon */
+@media (max-width: 960px) {
   .rr-search-btn {
     width: auto;
   }
   .rr-search-btn span {
     display: none;
-  }
-  .rr-header__title {
-    max-width: 44vw;
   }
 }
 
@@ -350,10 +373,10 @@
 .rr-dots > i:nth-child(3) {
   animation-delay: 0.3s;
 }
-.rr-clawd {
+.rr-agent-mark {
   flex: none;
 }
-.rr-clawd.is-working {
+.rr-agent-mark.is-working {
   animation: rr-bob 1.6s ease-in-out infinite;
 }
 @keyframes rr-dot {
@@ -373,7 +396,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .rr-dots > i,
-  .rr-clawd.is-working {
+  .rr-agent-mark.is-working {
     animation: none;
   }
   .rr-dots > i {

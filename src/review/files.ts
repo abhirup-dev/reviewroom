@@ -1,4 +1,5 @@
 // Changed files panel.
+import { trackScrollEdges } from '../kernel/scroll-edges';
 import { h, icon, plural, threadDot } from '../kernel/dom';
 import { popMenu, menuItem, menuLabel } from '../kernel/menus';
 import { openCentered } from './focus';
@@ -34,6 +35,7 @@ class FilesPanel implements PanelInstance {
     this.head = h('div', { class: 'rr-side-head' });
     this.list = h('div', { class: 'rr-scroll rr-files', role: 'tree', 'aria-label': 'Changed files' });
     this.element = h('div', { class: 'rr-side' }, this.head, this.list);
+    this.offs.push(trackScrollEdges(this.list));
     const r = () => this.render();
     this.offs.push(app.bus.on('files', r), app.bus.on('prefs', r), app.bus.on('state', r), app.bus.on('range', r), app.bus.on('active-file', () => this.markActive()));
     this.render();
@@ -89,7 +91,7 @@ class FilesPanel implements PanelInstance {
         role: 'treeitem',
         'data-path': f.path,
         style: `--_depth:${depth}`,
-        title: f.path + (viewed ? ' · viewed' : '') + ' (double-click to open it big)',
+        title: f.path + (viewed ? ' · viewed' : ''),
         onclick: () => app.bus.emit('reveal-code', { path: f.path, side: defaultSide(f) }),
         ondblclick: () => openCentered(app, { type: 'file', path: f.path, rev: 'head' }),
       },

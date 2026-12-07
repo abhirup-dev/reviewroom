@@ -54,8 +54,8 @@ const floating = (a = app!) => (a.dock!.toJSON().floatingGroups ?? []).map((f) =
 // dockview reports layout changes asynchronously; the save machine reads the dock 250 ms after the last one
 const settled = () => tick(300);
 
-const READING = [['toc', 'files,threads,ci'], 'narrative,description,agent-chart', 'code'];
-const CODE_FOCUS = ['files,toc', 'code', ['narrative,description,agent-chart', 'threads,ci']];
+const READING = [['toc', 'files,ci'], 'narrative,description,agent-chart', 'code'];
+const CODE_FOCUS = ['files,toc', 'code', 'narrative,description,ci,agent-chart'];
 
 test('a review starts in its default layout, else its layout attribute, else Reading', async () => {
   expect(docked(mount().app)).toEqual(READING);
@@ -93,7 +93,7 @@ test('undo goes back through layout changes, and brings back the layout they wer
   // a closed panel comes back where Reading (the layout undone to) puts it, not where Code focus did
   dock.closePanel(app, 'files');
   app.layout.ensurePanel('files');
-  expect(docked(app)).toEqual([['toc', 'threads,ci,files'], 'narrative,description,agent-chart', 'code']);
+  expect(docked(app)).toEqual([['toc', 'ci,files'], 'narrative,description,agent-chart', 'code']);
 });
 
 test('a saved dock comes back as it was, with its layout; a broken one falls back to the starting layout', () => {
@@ -111,7 +111,7 @@ test('a saved dock comes back as it was, with its layout; a broken one falls bac
   })();
   const { app } = mount({ saved });
   expect(app.dock!.getPanel('assistant')).toBeUndefined();
-  expect(docked(app)).toEqual(['files', 'code', ['narrative,description,agent-chart', 'threads,ci']]);
+  expect(docked(app)).toEqual(['files', 'code', 'narrative,description,ci,agent-chart']);
   dock.closePanel(app, 'code');
   app.layout.ensurePanel('code'); // where the restored layout puts it
   expect(docked(app)[1]).toBe('code');
@@ -171,7 +171,7 @@ test('a conditional panel waits for its provider, is offered once where the layo
 test('floating a panel leaves a stand-in in its place; putting it back returns it there', () => {
   const { app } = mount();
   dock.floatInPlace(app, 'files');
-  expect([docked(app)[0], floating(app)]).toEqual([['toc', 'slot:files,threads,ci'], ['files']]);
+  expect([docked(app)[0], floating(app)]).toEqual([['toc', 'slot:files,ci'], ['files']]);
   dock.putBack(app, 'files');
   expect([docked(app), floating(app)]).toEqual([READING, []]);
 });

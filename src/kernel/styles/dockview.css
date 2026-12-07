@@ -18,7 +18,7 @@
   --dv-border-radius: 0px;
   --dv-tab-margin: 0;
   --dv-sash-color: transparent;
-  --dv-active-sash-color: var(--rr-focus);
+  --dv-active-sash-color: transparent; /* the line is drawn thin below */
   --dv-active-sash-transition-duration: 0.1s;
   --dv-active-sash-transition-delay: 0.3s;
   --dv-spacing-padding: 0px;
@@ -88,16 +88,23 @@
 .dockview-theme-rr .dv-inactive-group .dv-tab.dv-active-tab::after {
   background: var(--rr-line-strong);
 }
-.dockview-theme-rr .dv-default-tab .dv-default-tab-action {
+/* a group's controls (each tab's ×, Float, Maximise) stay out of sight until its header bar is hovered or holds focus;
+   small, so they never compete with the tab titles */
+.dockview-theme-rr .dv-default-tab .dv-default-tab-action,
+.dockview-theme-rr .rr-group-actions {
   opacity: 0;
+  transition: opacity 0.12s ease-out;
 }
-/* the close button shows on hover and on the focused panel's tab, not on every group's front tab */
-.dockview-theme-rr .dv-tab:hover .dv-default-tab-action,
-.dockview-theme-rr .dv-active-group .dv-tab.dv-active-tab .dv-default-tab-action {
+.dockview-theme-rr .dv-default-tab .dv-default-tab-action svg {
+  width: 0.6em;
+  height: 0.6em;
+}
+.dockview-theme-rr .dv-tabs-and-actions-container:is(:hover, :focus-within) :is(.dv-default-tab-action, .rr-group-actions) {
   opacity: 0.7;
 }
 @media (hover: none) {
-  .dockview-theme-rr .dv-default-tab .dv-default-tab-action {
+  .dockview-theme-rr .dv-default-tab .dv-default-tab-action,
+  .dockview-theme-rr .rr-group-actions {
     opacity: 0.7;
   }
 }
@@ -170,4 +177,27 @@
 }
 .dv-split-view-container.dv-vertical > .dv-sash-container > .dv-sash::before {
   inset: -4px 0;
+}
+
+/* a resize handle shows, on hover or drag, as a thin grey line down its middle (the grab area stays wide) */
+.dv-split-view-container > .dv-sash-container > .dv-sash.dv-enabled::after {
+  content: '';
+  position: absolute;
+  background: var(--rr-faint);
+  opacity: 0;
+  transition: opacity 0.1s ease-out;
+}
+.dv-split-view-container > .dv-sash-container > .dv-sash.dv-enabled:is(:hover, :active)::after {
+  opacity: 1;
+  transition-delay: 0.3s;
+}
+.dv-split-view-container > .dv-sash-container > .dv-sash.dv-enabled:active::after {
+  background: var(--rr-muted);
+  transition-delay: 0s;
+}
+.dv-split-view-container.dv-horizontal > .dv-sash-container > .dv-sash::after {
+  inset: 0 calc(50% - 1px);
+}
+.dv-split-view-container.dv-vertical > .dv-sash-container > .dv-sash::after {
+  inset: calc(50% - 1px) 0;
 }

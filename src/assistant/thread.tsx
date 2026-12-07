@@ -95,7 +95,7 @@ const UserMessage = () => {
     <MessagePrimitive.Root className="rr-assistant__msg is-prompt">
       <MessagePrimitive.Quote>{(quote) => <About quote={quote} />}</MessagePrimitive.Quote>
       <details className="rr-assistant__prompt">
-        <summary title="Show the prompt the assistant was given">{prompt}</summary>
+        <summary title="Show prompt">{prompt}</summary>
         <MessagePrimitive.Parts components={{ Text }} />
       </details>
     </MessagePrimitive.Root>
@@ -119,7 +119,7 @@ function Who({ service, state }: { service: AssistantChat; state: AssistantState
         <span>Claude</span>
         {busy && <span className="rr-dots" aria-hidden="true"><i /><i /><i /></span>}
       </span>
-      {state.activeStreamId && <button type="button" className="rr-link-btn rr-assistant__stop" title="Stop Claude's current turn" disabled={!state.connected} onClick={() => void service.stop().catch(() => undefined) /* the turn's own state shows whether it stopped */}>Stop</button>}
+      {state.activeStreamId && <button type="button" className="rr-link-btn rr-assistant__stop" title="Stop current turn" disabled={!state.connected} onClick={() => void service.stop().catch(() => undefined) /* the turn's own state shows whether it stopped */}>Stop</button>}
     </div>
   );
 }
@@ -225,7 +225,7 @@ function View({ service, host, readOnly, extra, promptSummary }: { service: Assi
   const state = useSyncExternalStore(service.subscribe, service.getState);
   const runtime = useAISDKRuntime(useChat({ chat: service.chat }));
   const tail = useTail(readOnly);
-  const stop = state.activeStreamId && <button type="button" className="rr-btn" title="Stop Claude's current turn" disabled={!state.connected} onClick={() => void service.stop().catch(console.error)}>Stop</button>;
+  const stop = state.activeStreamId && <button type="button" className="rr-btn" title="Stop current turn" disabled={!state.connected} onClick={() => void service.stop().catch(console.error)}>Stop</button>;
   return (
     <ReadOnly.Provider value={readOnly}>
     <PromptSummary.Provider value={promptSummary}>

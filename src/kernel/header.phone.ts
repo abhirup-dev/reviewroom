@@ -31,7 +31,7 @@ export function buildPhoneBar(app: ReviewApp, features: PhoneBarContributions): 
   const bar = h('header', { class: 'rr-header rr-phonebar' });
   const paint = () => {
     const picking = app.picking;
-    const menuBtn = h('button', { class: 'rr-hbtn rr-hbtn--icon', 'aria-label': 'Menu', title: 'Menu: all reviews, theme, install, pick an element to comment on', onclick: () => openDrawer(app, features) }, icon('menu', 24));
+    const menuBtn = h('button', { class: 'rr-hbtn rr-hbtn--icon', 'aria-label': 'Menu', title: 'Menu', onclick: () => openDrawer(app, features) }, icon('menu', 24));
     const menu = features.titleMenu();
     const sub = [m.repo?.split('/').pop(), features.sub()].filter(Boolean).join(' · ');
     const titles = h(
@@ -48,7 +48,7 @@ export function buildPhoneBar(app: ReviewApp, features: PhoneBarContributions): 
       // no Esc key on a phone: while picking, Cancel stands in for search
       picking
         ? h('button', { class: 'rr-hbtn is-on', title: 'Stop picking', onclick: () => app.bus.emit('picker', false) }, icon('target', 16), h('span', null, 'Cancel'))
-        : h('button', { class: 'rr-hbtn rr-hbtn--icon', 'aria-label': 'Search', title: 'Search files, sections, symbols, threads and actions', onclick: () => app.openPalette('') }, icon('search', 24)),
+        : h('button', { class: 'rr-hbtn rr-hbtn--icon', 'aria-label': 'Search', title: 'Search review', onclick: () => app.openPalette('') }, icon('search', 24)),
       ...features.actions(),
       features.send(),
     ]);
@@ -97,16 +97,16 @@ function openDrawer(app: ReviewApp, features: PhoneBarContributions) {
     h(
       'nav',
       { class: 'rr-drawer__list' },
-      item('All reviews', 'home', 'hub', { title: 'Every review running on this machine' }),
+      item('All reviews', 'home', 'hub'),
       item('Search', 'search', 'palette'),
       ...more.top,
       sep(),
       ...more.review,
       sep(),
       h('div', { class: 'rr-drawer__row' }, icon('theme', 24), h('span', null, 'Theme'), theme),
-      item('Install app', 'install', 'app.install', { title: 'An icon on the home screen, in a window of its own' }),
+      item('Install app', 'install', 'app.install'),
       update
-        ? item(`reviewroom ${__RR_BUILD__.slice(0, 7)}`, 'info', update, { hint: 'Update ready: reload', title: 'Reload into the new version of reviewroom' })
+        ? item(`reviewroom ${__RR_BUILD__.slice(0, 7)}`, 'info', update, { hint: 'Update ready: reload', title: 'Reload to update' })
         : h('div', { class: 'rr-drawer__row rr-drawer__version' }, icon('info', 24), h('span', null, `reviewroom ${__RR_BUILD__.slice(0, 7)}`), h('small', null, 'Up to date')),
     ),
   );

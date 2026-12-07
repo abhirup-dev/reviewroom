@@ -745,7 +745,7 @@
   cursor: pointer;
 }
 .rr-tour-toc__head,
-.rr-toc-sheet .rr-toc-item:not(.rr-toc-item--sub, .rr-toc-item--pin) {
+.rr-toc-sheet .rr-toc-item:not(.rr-toc-item--sub) {
   min-height: 56px;
   padding: 0 var(--rr-space-16) 0 var(--rr-space-12);
   font: 500 var(--rr-text-md) / 1.3 var(--rr-font);
@@ -760,7 +760,7 @@
   font-size: var(--rr-text-sm);
 }
 .rr-tour-toc__num,
-.rr-toc-sheet .rr-toc-item:not(.rr-toc-item--sub, .rr-toc-item--pin)::before {
+.rr-toc-sheet .rr-toc-item:not(.rr-toc-item--sub)::before {
   display: grid;
   place-items: center;
   flex: none;
@@ -771,7 +771,7 @@
   color: var(--rr-ink-2);
   font: 600 var(--rr-text-sm) var(--rr-font);
 }
-.rr-toc-sheet .rr-toc-item:not(.rr-toc-item--sub, .rr-toc-item--pin)::before {
+.rr-toc-sheet .rr-toc-item:not(.rr-toc-item--sub)::before {
   counter-increment: rr-toc;
   content: counter(rr-toc);
 }

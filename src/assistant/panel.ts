@@ -2,6 +2,7 @@
 // (`assistant` in its meta: on for this review, reached directly). The chat is a lazy React island (./thread.tsx:
 // assistant-ui on AI SDK); nothing loads React until it opens. Ask actions elsewhere show only once this registered.
 import { h } from '../kernel/dom';
+import { AGENT } from '../kernel/agent';
 import { errorText } from '../kernel/errors.shared';
 import { stageOf } from '../kernel/state/progress.shared';
 import { addPanelAt, definePanel, showPanel } from '../kernel/dock';
@@ -9,7 +10,7 @@ import type { ReviewApp } from '../app';
 import { AskMetadata, askRef, excerptLines, type AskContext } from './context.shared';
 import type { AssistantChat } from './chat';
 
-const PANEL = { id: 'assistant', component: 'assistant', title: 'Claude', params: {} };
+const PANEL = { id: 'assistant', component: 'assistant', title: AGENT.name, params: {} };
 const open = (app: ReviewApp) => showPanel(app, PANEL.id) || addPanelAt(app, PANEL, 'right');
 
 const snapshotOf = (c: AssistantChat) => {

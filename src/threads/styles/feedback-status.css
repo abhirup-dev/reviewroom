@@ -12,3 +12,15 @@
 .is-offline .rr-round-status--offline {
   display: inline-flex;
 }
+
+/* Send feedback: one of the filled controls that lead somewhere (--rr-solid), not the ink of a dialog's primary */
+.rr-header .rr-send-btn.rr-btn--primary {
+  border-radius: var(--rr-radius-lg); /* the walkthrough card's and the threads pill's corner */
+  border-color: var(--rr-solid);
+  background: var(--rr-solid);
+  color: var(--rr-on-solid);
+}
+.rr-header .rr-send-btn.rr-btn--primary:hover {
+  border-color: var(--rr-solid-2);
+  background: var(--rr-solid-2);
+}

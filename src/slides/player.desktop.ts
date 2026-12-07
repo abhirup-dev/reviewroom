@@ -7,7 +7,7 @@ import type { PlayerParts } from './player';
 
 export function desktopPlayer(parts: PlayerParts) {
   const { app, player, reset, close, chapterHead, chapterPrev, chapterNext, position, badge } = parts;
-  const title = 'Download this walkthrough as a standalone HTML file';
+  const title = 'Download walkthrough';
   const getExport = app.backend.downloadWalkthrough?.bind(app.backend);
   const download = getExport && h('button', {
     class: 'rr-icon-btn', title, 'aria-label': title, onclick: async () => {
@@ -38,7 +38,7 @@ export function desktopPlayer(parts: PlayerParts) {
 export function desktopNavigation({ actor, root, chapterBtn, next }: Pick<PlayerParts, 'actor' | 'root' | 'chapterBtn' | 'next'>) {
   root.dataset.form = 'desktop'; // slides.css: the chapter as the narration's heading, the code full height beside it
   const ctx = () => actor.getSnapshot().context;
-  chapterBtn.title = 'Jump to a chapter';
+  chapterBtn.title = 'Jump to chapter';
   chapterBtn.setAttribute('aria-haspopup', 'menu');
   return {
     contents: () =>
@@ -48,7 +48,7 @@ export function desktopNavigation({ actor, root, chapterBtn, next }: Pick<Player
         ),
       ),
     paintNav: ({ isLast }: ReturnType<typeof current>) => {
-      next.title = isLast ? 'End the walkthrough' : 'Next slide';
+      next.title = isLast ? 'End walkthrough' : 'Next slide';
       next.replaceChildren(isLast ? 'Finish' : 'Next', isLast ? icon('check', 14) : icon('chevron', 14));
     },
   };

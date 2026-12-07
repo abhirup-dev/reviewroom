@@ -41,11 +41,10 @@ function phoneBar(app: ReviewApp): PhoneBarContributions {
     sub: () => (team() ? 'Team review' : `Round ${app.viewRound && app.viewRound !== app.state.round ? app.viewRound + ' of ' + app.state.round : app.state.round}`),
     titleMenu: () => (team() ? null : (anchor) => roundMenu(app, anchor)),
     status: roundStatusControls,
-    actions: () => [generationIndicator(app, true), generateButton(app, true), app.walkthrough ? h('button', { class: 'rr-hbtn rr-hbtn--icon rr-tour-btn', 'aria-label': 'Play the walkthrough', title: 'Play the walkthrough: the main story of this diff, slide by slide', onclick: () => app.commands.run('walkthrough.play') }, icon('play', 24)) : null],
+    actions: () => [generationIndicator(app, true), generateButton(app, true), app.walkthrough ? h('button', { class: 'rr-hbtn rr-hbtn--icon rr-tour-btn', 'aria-label': 'Play the walkthrough', title: 'Play walkthrough', onclick: () => app.commands.run('walkthrough.play') }, icon('play', 24)) : null],
     // a round ink icon button, its count a badge on the corner (kernel/styles/phone.css)
     send: () => {
       const b = feedbackButton(app);
-      b.title = team() ? 'Submit review' : 'Send round';
       b.setAttribute('aria-label', b.title);
       b.querySelector('.rr-icon')?.replaceWith(icon('send', 24));
       return b;
@@ -67,7 +66,7 @@ function phoneBar(app: ReviewApp): PhoneBarContributions {
                 g?.ok ? h('div', { class: 'rr-drawer__row' }, icon('thread', 24), h('span', null, 'Review'), reviewModeSwitch(app)) : null,
               ]
             : []),
-          item('Comment on an element', 'target', 'pick', { title: 'Pick an element to comment on' }),
+          item('Comment on an element', 'target', 'pick', { title: 'Pick element' }),
         ],
       };
     },

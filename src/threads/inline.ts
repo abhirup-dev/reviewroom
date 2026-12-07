@@ -1,14 +1,10 @@
-// A thread inside the code, under the lines it is on: the conversation itself, a Reply field that opens the thread's
-// composer, and a tick that resolves it. One card for the review's diff and the walkthrough's code (both are the code
+// A thread inside the code, under the lines it is on: its latest message, Open (the thread, to read and reply) and a
+// tick that resolves it. One card for the review's diff and the walkthrough's code (both are the code
 // view, review/code.ts, which takes it through provideInlineThread). A resolved thread folds to one line.
-import { h, icon, plural } from '../kernel/dom';
+import { agentMark, h, icon, plural } from '../kernel/dom';
 import { plainExcerpt } from '../kernel/markdown';
 import type { Thread } from '../kernel/state/model.shared';
 import type { ReviewApp } from '../app';
-import { messageList } from './messages';
-
-/** The most messages a card shows; the rest are a click away, in the thread itself. */
-const SHOWN = 4;
 
 export function inlineThreadCard(app: ReviewApp, t: Thread): HTMLElement {
   const threads = app.services.threads;
@@ -19,7 +15,7 @@ export function inlineThreadCard(app: ReviewApp, t: Thread): HTMLElement {
         'button',
         {
           class: 'rr-ithread__resolve' + (t.status === 'resolved' ? ' is-on' : ''),
-          title: t.status === 'open' ? 'Mark resolved: hides the highlight and margin chip' : 'Reopen this thread',
+          title: t.status === 'open' ? 'Resolve thread' : 'Reopen thread',
           'aria-label': t.status === 'open' ? 'Resolve' : 'Reopen',
           onclick: (e: Event) => { e.stopPropagation(); void threads.setStatus(t.id, t.status === 'open' ? 'resolved' : 'open'); },
         },
@@ -41,34 +37,27 @@ export function inlineThreadCard(app: ReviewApp, t: Thread): HTMLElement {
     );
   }
 
-  const hidden = Math.max(0, t.messages.length - SHOWN);
+  // the latest word only: the whole conversation is one click away, in the Threads window
+  const last = t.messages[t.messages.length - 1];
   const unread = threads.unreadAgent(t);
-  const reply = h('input', {
-    class: 'rr-ithread__field',
-    placeholder: t.gh ? (t.gh.canReply ? 'Reply on GitHub…' : 'Replies are closed on GitHub') : 'Reply…',
-    'aria-label': 'Reply',
-    readonly: true, // the thread's own composer takes the words (editor, drafts, links)
-    disabled: !!t.gh && !t.gh.canReply,
-    onfocus: () => open(true),
-    onclick: () => open(true),
-  });
+  const agent = last?.author === 'agent' && !last.gh;
   return h(
     'div',
     { class: 'rr-inline-thread-wrap' },
     h(
       'div',
-      { class: 'rr-ithread' + (unread ? ' has-new' : ''), 'data-thread': t.id },
+      { class: 'rr-ithread is-row' + (unread ? ' has-new' : ''), 'data-thread': t.id },
+      h('span', { class: 'rr-tw-item__dot' + (unread ? ' is-on' : ''), 'aria-hidden': 'true' }),
       h(
-        'div',
-        { class: 'rr-ithread__head' },
-        h('span', null, t.title ?? app.anchorLabel(t.anchor)),
-        unread ? h('span', { class: 'rr-ithread__new' }, 'new reply') : null,
-        h('span', { class: 'rr-toolbar__spacer' }),
-        h('button', { class: 'rr-icon-btn', title: 'Open this thread', 'aria-label': 'Open this thread', onclick: () => open() }, icon('maximize', 12)),
+        'button',
+        { class: 'rr-ithread__latest', title: `Open thread · ${plural(t.messages.length, 'message')}`, onclick: () => open() },
+        // the agent by its mark alone, as in the Threads list; anyone else by name
+        agent ? agentMark(14) : h('b', null, last?.gh ? last.gh.login : 'You'),
+        ' ',
+        plainExcerpt(last?.body ?? '', 160),
       ),
-      hidden ? h('button', { class: 'rr-link-btn rr-ithread__earlier', onclick: () => open() }, plural(hidden, 'earlier message')) : null,
-      messageList(app, t.messages.slice(hidden)),
-      h('div', { class: 'rr-ithread__reply' }, reply, resolve),
+      h('button', { class: 'rr-btn rr-btn--small', title: 'Open thread', onclick: () => open(true) }, 'Open'),
+      resolve,
     ),
   );
 }

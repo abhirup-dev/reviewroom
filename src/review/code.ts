@@ -110,8 +110,8 @@ export function displayTools(app: ReviewApp, mode: 'diff' | 'file'): HTMLElement
   const sets = [
     mode === 'diff'
       ? seg([
-          { label: 'Split', title: 'Side-by-side: old on the left, new on the right', on: p.diffStyle === 'split', onclick: () => app.setPref('diffStyle', 'split'), keys: 's' },
-          { label: 'Unified', title: 'One column: removed lines above the lines that replace them', on: p.diffStyle === 'unified', onclick: () => app.setPref('diffStyle', 'unified'), keys: 's' },
+          { label: 'Split', title: 'Side-by-side diff', on: p.diffStyle === 'split', onclick: () => app.setPref('diffStyle', 'split'), keys: 's' },
+          { label: 'Unified', title: 'Single-column diff', on: p.diffStyle === 'unified', onclick: () => app.setPref('diffStyle', 'unified'), keys: 's' },
         ])
       : null,
     mode === 'diff' ? focusMenu(app) : null,
@@ -351,11 +351,11 @@ class CodePanel implements PanelInstance {
     } else if (this.mode === 'file' && this.fileView) {
       const fv = this.fileView;
       left.push(
-        h('button', { class: 'rr-tool rr-tool--back', title: 'Back to the diff', onclick: () => this.setMode('diff') }, icon('chevron', 14), h('span', null, 'Diff')),
+        h('button', { class: 'rr-tool rr-tool--back', title: 'Back to diff', onclick: () => this.setMode('diff') }, icon('chevron', 14), h('span', null, 'Diff')),
         h('span', { class: 'rr-toolbar__path', title: fv.path }, fv.path),
         seg([
-          { label: 'base', title: 'Show the file before the change', on: !fv.rev && fv.side === 'base', onclick: () => this.openFile(fv.path, 'base') },
-          { label: 'head', title: 'Show the file after the change', on: !fv.rev && fv.side === 'head', onclick: () => this.openFile(fv.path, 'head') },
+          { label: 'base', title: 'Original file', on: !fv.rev && fv.side === 'base', onclick: () => this.openFile(fv.path, 'base') },
+          { label: 'head', title: 'Updated file', on: !fv.rev && fv.side === 'head', onclick: () => this.openFile(fv.path, 'head') },
         ]),
         fv.rev ? h('span', { class: 'rr-pill' }, '@' + fv.rev.slice(0, 7)) : null,
       );
@@ -371,7 +371,7 @@ class CodePanel implements PanelInstance {
   private summary() {
     const vis = this.app.visibleFiles();
     return [
-      h('span', { class: 'rr-toolbar__title', title: vis.length === this.app.files.length ? 'Files changed in this range' : `${vis.length} shown, ${this.app.files.length - vis.length} hidden by the Files filters` }, plural(vis.length, 'file')),
+      h('span', { class: 'rr-toolbar__title', title: vis.length === this.app.files.length ? 'Changed files' : `${vis.length} shown, ${this.app.files.length - vis.length} hidden by the Files filters` }, plural(vis.length, 'file')),
       diffstat(vis),
       this.app.range && this.app.range.key !== 'all' ? h('span', { class: 'rr-pill rr-pill--accent', title: 'Showing one commit: ' + this.app.range.label + '. Pick “All changes” in Files to see the whole PR.' }, this.app.range.label.split(' · ')[0]) : null,
     ];
@@ -381,7 +381,7 @@ class CodePanel implements PanelInstance {
   private changeNav() {
     return set(
       h('button', { class: 'rr-tool', title: 'Previous change', 'data-keys': 'k', 'aria-label': 'Previous change', onclick: () => this.jumpChange(-1) }, icon('arrowUp', 14)),
-      h('button', { class: 'rr-tool', title: 'Next change (moves to the next file at the end)', 'data-keys': 'j', 'aria-label': 'Next change', onclick: () => this.jumpChange(1) }, icon('arrowDown', 14)),
+      h('button', { class: 'rr-tool', title: 'Next change', 'data-keys': 'j', 'aria-label': 'Next change', onclick: () => this.jumpChange(1) }, icon('arrowDown', 14)),
     );
   }
 
@@ -408,7 +408,7 @@ class CodePanel implements PanelInstance {
       h('span', { class: 'rr-toolbar__spacer' }),
       ...threadCounts(threads, 'in this file'),
       diffstat([f]),
-      link ? h('button', { class: 'rr-icon-btn', title: 'Copy a link to this file (paste it into any comment)', 'aria-label': 'Copy link to file', onclick: () => { void copyText(formatRef({ type: 'code', path: f.path, rev: 'head' })); this.app.toast(`Link to ${f.path.split('/').pop()} copied \u2014 paste it into any comment`); } }, icon('link', 14)) : null,
+      link ? h('button', { class: 'rr-icon-btn', title: 'Copy file link', 'aria-label': 'Copy link to file', onclick: () => { void copyText(formatRef({ type: 'code', path: f.path, rev: 'head' })); this.app.toast(`Link to ${f.path.split('/').pop()} copied \u2014 paste it into any comment`); } }, icon('link', 14)) : null,
       extra,
       h('label', { class: 'rr-viewed', title: viewedTitle, 'data-keys': 'v' }, cb, 'Viewed'),
     ];
@@ -426,7 +426,7 @@ class CodePanel implements PanelInstance {
       cb.addEventListener('change', () => this.app.setViewed(path, cb.checked));
       return this.fileTrail(f, cb, view === 'diff' ? this.tourViewSeg() : null, 'Mark this file as viewed', false);
     };
-    const lead = f ? this.fileLead(f, { title: 'Open the whole file (after the change)', onclick: () => this.browseView(view, defaultSide(f)) }) : [h('span', { class: 'rr-file__path' }, path)];
+    const lead = f ? this.fileLead(f, { title: 'Open whole file', onclick: () => this.browseView(view, defaultSide(f)) }) : [h('span', { class: 'rr-file__path' }, path)];
     return {
       left: [...lead, this.head ?? null, this.viewSeg(f, view)],
       // quiet: the slide decides how the diff is drawn unless the reader picks a view; no link (the slide's ref is one)
@@ -438,9 +438,9 @@ class CodePanel implements PanelInstance {
   private tourViewSeg() {
     const v = this.app.prefs.tourView;
     return seg([
-      { label: 'Auto', title: 'Each slide picks split or unified for its change', on: v === 'auto', onclick: () => this.app.setPref('tourView', 'auto') },
-      { label: 'Split', title: 'Side-by-side on every slide: old on the left, new on the right', on: v === 'split', onclick: () => this.app.setPref('tourView', 'split') },
-      { label: 'Unified', title: 'One column on every slide: removed lines above the lines that replace them', on: v === 'unified', onclick: () => this.app.setPref('tourView', 'unified') },
+      { label: 'Auto', title: 'Automatic diff layout', on: v === 'auto', onclick: () => this.app.setPref('tourView', 'auto') },
+      { label: 'Split', title: 'Side-by-side diff', on: v === 'split', onclick: () => this.app.setPref('tourView', 'split') },
+      { label: 'Unified', title: 'Single-column diff', on: v === 'unified', onclick: () => this.app.setPref('tourView', 'unified') },
     ], { class: 'rr-seg rr-tour__view' });
   }
 
@@ -454,9 +454,9 @@ class CodePanel implements PanelInstance {
   private viewSeg(f: ChangedFile | undefined, view: string | undefined) {
     return seg(
       [
-        { label: 'Diff', title: 'Diff of this file', on: view === 'diff', disabled: !f, onclick: () => this.browseView(view, 'diff') },
-        { label: 'Before', title: 'Whole file before the change', on: view === 'base', disabled: f?.status === 'added', onclick: () => this.browseView(view, 'base') },
-        { label: 'After', title: 'Whole file after the change', on: view === 'head', disabled: f?.status === 'deleted', onclick: () => this.browseView(view, 'head') },
+        { label: 'Diff', title: 'File diff', on: view === 'diff', disabled: !f, onclick: () => this.browseView(view, 'diff') },
+        { label: 'Before', title: 'Original file', on: view === 'base', disabled: f?.status === 'added', onclick: () => this.browseView(view, 'base') },
+        { label: 'After', title: 'Updated file', on: view === 'head', disabled: f?.status === 'deleted', onclick: () => this.browseView(view, 'head') },
       ],
       { 'aria-label': 'View' },
     );
@@ -542,11 +542,11 @@ class CodePanel implements PanelInstance {
         // double-click the bar (not its buttons) to open this file big
         ondblclick: (e: MouseEvent) => !(e.target as Element).closest('button, input, a') && !this.pin && openCentered(app, { type: 'file', path: f.path, rev: 'head' }),
       },
-      h('button', { class: 'rr-icon-btn rr-file__chev', 'aria-label': 'Collapse file', title: 'Collapse or expand this file', onclick: () => this.toggleCollapse(f.path) }, icon('chevronDown', 14)),
+      h('button', { class: 'rr-icon-btn rr-file__chev', 'aria-label': 'Collapse file', title: 'Toggle file', onclick: () => this.toggleCollapse(f.path) }, icon('chevronDown', 14)),
       ...this.fileLead(f, list
-        ? { title: 'Jump to another file', 'aria-haspopup': 'menu', onclick: (e: Event) => this.fileList(e.currentTarget as HTMLElement, f.path) }
-        : { title: 'Open the whole file (after the change)', onclick: () => this.openFile(f.path, defaultSide(f)) }),
-      list ? h('button', { class: 'rr-file__pos', title: 'Jump to another file', 'aria-haspopup': 'menu', onclick: (e: Event) => this.fileList(e.currentTarget as HTMLElement, f.path) }, `${[...this.files.keys()].indexOf(f.path) + 1} / ${this.files.size}`, icon('chevronDown', 12)) : null,
+        ? { title: 'Jump to file', 'aria-haspopup': 'menu', onclick: (e: Event) => this.fileList(e.currentTarget as HTMLElement, f.path) }
+        : { title: 'Open whole file', onclick: () => this.openFile(f.path, defaultSide(f)) }),
+      list ? h('button', { class: 'rr-file__pos', title: 'Jump to file', 'aria-haspopup': 'menu', onclick: (e: Event) => this.fileList(e.currentTarget as HTMLElement, f.path) }, `${[...this.files.keys()].indexOf(f.path) + 1} / ${this.files.size}`, icon('chevronDown', 12)) : null,
       entry.diff ? null : h('span', { class: 'rr-pill' }, f.binary ? 'Binary file' : 'Could not load file contents'),
       // what identifies the file on the left; its threads, size and actions on the right
       ...this.fileTrail(f, cb, this.pin ? null : popoutButton(app, f, this.panelId), 'Mark as viewed: collapses the file and counts toward your progress'),
@@ -921,7 +921,7 @@ class CodePanel implements PanelInstance {
   // ------------------------------------------------------------ the file rail
   private mountRail() {
     // a slider (focusable): a finger's touch lands on it, not on the code beside it
-    const el = h('div', { class: 'rr-code-rail', role: 'slider', tabindex: '-1', 'aria-label': 'Files: drag to scrub through them', 'aria-orientation': 'vertical', title: 'Files: drag to scrub through them' });
+    const el = h('div', { class: 'rr-code-rail', role: 'slider', tabindex: '-1', 'aria-label': 'Files: drag to scrub through them', 'aria-orientation': 'vertical', title: 'Scrub files' });
     const thumb = h('div', { class: 'rr-code-rail__thumb' });
     this.rail = { el, thumb, sig: '' };
     this.element.append(el);
@@ -1009,7 +1009,7 @@ export function openInNewPanel(app: ReviewApp, path: string, view: PopoutView = 
 }
 
 function popoutButton(app: ReviewApp, f: ChangedFile, panelId: string) {
-  const b = h('button', { class: 'rr-icon-btn', title: 'Open this file in a new panel', 'aria-label': 'Open this file in a new panel', 'aria-haspopup': 'menu' }, icon('popout', 14));
+  const b = h('button', { class: 'rr-icon-btn', title: 'Open in panel', 'aria-label': 'Open this file in a new panel', 'aria-haspopup': 'menu' }, icon('popout', 14));
   b.onclick = () =>
     popMenu(b, (close) => {
       const place = app.prefs.popoutPlacement;

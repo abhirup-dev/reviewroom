@@ -1,4 +1,5 @@
-// Report contents, description headings, and pins.
+// Report contents and description headings.
+import { trackScrollEdges } from '../kernel/scroll-edges';
 import { h, icon, threadDot } from '../kernel/dom';
 import { cssPathWithin } from '../kernel/refs/browser';
 import { PR_DESCRIPTION } from '../kernel/refs/refs.shared';
@@ -26,6 +27,9 @@ export function provideContentsLead(app: ReviewApp, make: () => ContentsLead | n
   leadByApp.set(app, make);
 }
 
+/** The walkthrough card's height as a pill, its slot's padding included, less a margin (slides.css). */
+const LEAD_PILL = 40;
+
 class TocPanel implements PanelInstance {
   element: HTMLElement;
   private body: HTMLElement;
@@ -37,6 +41,8 @@ class TocPanel implements PanelInstance {
     const lead = leadByApp.get(app)?.() ?? null;
     if (lead) this.offs.push(() => lead.dispose());
     this.element = h('div', { class: 'rr-side' }, lead?.element ?? null, this.body);
+    this.offs.push(trackScrollEdges(this.body)); // its fades at the edges
+    if (lead) this.compactLead(lead.element);
     const r = () => this.render();
     this.offs.push(
       app.bus.on('state', r),
@@ -46,6 +52,24 @@ class TocPanel implements PanelInstance {
       app.bus.on('active-section', () => this.mark()),
     );
     this.render();
+  }
+
+  /** The lead (the walkthrough card) narrows to a pill once the outline is well scrolled, and opens out again back at
+   *  the top. The outline holds still meanwhile: the room the card gives up comes off the scroll, so no line jumps. */
+  private compactLead(lead: HTMLElement) {
+    const b = this.body;
+    let compact = false;
+    const onScroll = () => {
+      // narrow once scrolled past the room the card gives back (so the scroll it leaves is still above 0: no flip back)
+      const next = compact ? b.scrollTop >= 1 : b.scrollTop > lead.offsetHeight - LEAD_PILL;
+      if (next === compact) return;
+      const before = lead.offsetHeight;
+      compact = next;
+      this.element.classList.toggle('is-scrolled', compact);
+      if (compact) b.scrollTop = Math.max(2, b.scrollTop + lead.offsetHeight - before); // never quite the top: that opens it
+    };
+    b.addEventListener('scroll', onScroll, { passive: true });
+    this.offs.push(() => b.removeEventListener('scroll', onScroll));
   }
 
   private isExpanded(docId: string, groupCount: number) {
@@ -82,7 +106,7 @@ class TocPanel implements PanelInstance {
           app,
           { id: s.id },
           title,
-          { class: 'rr-toc-item', 'data-id': s.id, 'data-trail': s.id, title: `Jump to “${title}” (double-click to open it big)`, 'data-keys': 'n,p' },
+          { class: 'rr-toc-item', 'data-id': s.id, 'data-trail': s.id, title, 'data-keys': 'n,p' },
           added(s),
           dot(own.get(s)!),
         ),
@@ -117,7 +141,7 @@ class TocPanel implements PanelInstance {
       else if (depth === 1) descMid = el.tagName === 'H3' ? key : '';
       const trail = depth === 0 ? [key] : depth === 1 ? [descTop, key] : [descTop, descMid, key];
       const cls = 'rr-toc-item' + (depth >= 1 ? ' rr-toc-item--sub' : '') + (depth === 2 ? ' rr-toc-item--deep' : '');
-      return tocItem(app, { id: PR_DESCRIPTION, path }, title, { class: cls, 'data-id': key, 'data-trail': trail.join(' '), title: `Jump to “${title}” in the PR description (double-click to open it big)` });
+      return tocItem(app, { id: PR_DESCRIPTION, path }, title, { class: cls, 'data-id': key, 'data-trail': trail.join(' '), title });
     });
 
     const groups = [
@@ -128,14 +152,6 @@ class TocPanel implements PanelInstance {
     ];
 
     this.body.replaceChildren(
-      ...app.state.pins.map((ref) =>
-        h(
-          'div',
-          { class: 'rr-toc-item rr-toc-item--pin' },
-          h('button', { class: 'rr-pin-btn', 'aria-label': 'Unpin', title: 'Double-click to unpin', onclick: (e: MouseEvent) => e.detail === 0 && app.togglePin(ref), ondblclick: () => app.togglePin(ref) }, icon('pin', 12)),
-          h('button', { class: 'rr-toc-item__title', title: 'Open (double-click to open it big)', onclick: () => app.open(ref), ondblclick: () => openCentered(app, ref) }, app.label(ref)),
-        ),
-      ),
       ...groups.map((g) =>
         h(
           'div',
@@ -145,7 +161,7 @@ class TocPanel implements PanelInstance {
             { class: 'rr-toc-group__head' },
             h(
               'button',
-              { type: 'button', class: 'rr-toc-group__title', title: `Switch to ${g.title}`, onclick: () => { this.peek.clear(); ensurePanel(app, g.panel); app.bus.emit('active-doc', g.id); } },
+              { type: 'button', class: 'rr-toc-group__title', title: g.title, onclick: () => { this.peek.clear(); ensurePanel(app, g.panel); app.bus.emit('active-doc', g.id); } },
               g.title,
             ),
             h(

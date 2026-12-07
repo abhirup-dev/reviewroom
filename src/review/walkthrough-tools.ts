@@ -13,8 +13,6 @@ interface Capabilities {
   /** only when the assistant is registered (src/assistant/panel.ts) */
   ask?: (block: WalkthroughBlock) => void;
   copy: (block: WalkthroughBlock) => void;
-  pin: (block: WalkthroughBlock) => void;
-  pinned(block: WalkthroughBlock): boolean;
   isPicking(): boolean;
   stopPicking(): void;
   alt(on: boolean): void;
@@ -165,7 +163,6 @@ export class WalkthroughTools {
       readOnly ? null : menuItem('Add comment', invoke(this.caps.comment), { icon: 'thread' }),
       this.caps.ask ? menuItem('Ask assistant about this', invoke(this.caps.ask), { icon: 'thread' }) : null,
       menuItem('Copy block reference', invoke(this.caps.copy), { icon: 'link' }),
-      !point ? menuItem(this.caps.pinned(block) ? 'Unpin from Contents' : 'Pin to Contents', invoke(this.caps.pin), { icon: 'pin' }) : null,
     ], { point, returnFocus: this.scroller, onClose: () => {
       if (closeMenu !== this.closeMenu) return;
       this.closeMenu = undefined;
