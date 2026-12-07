@@ -40,7 +40,7 @@ export function entityById(graph: EntityGraph, id: string): CodeEntity | undefin
 
 export const describe = (graph: EntityGraph, e: CodeEntity, changed?: boolean): Omit<CallNode, 'side' | 'link'> => {
   const container = e.parent ? graph.entities.get(e.parent)?.name : undefined;
-  return { id: e.id, name: e.name, kind: e.kind, path: e.path, line: e.line, ...(container && { container }), ...(changed && { changed: true }) };
+  return { id: e.id, name: e.name, kind: e.kind, path: e.path, line: e.line, ...(container && { container, owner: e.parent }), ...(changed && { changed: true }) };
 };
 
 /** A node whose own side was worked out (`expanded`) or left for a further query (`frontier`). */
@@ -81,7 +81,11 @@ export function walk(graph: EntityGraph, root: CodeEntity, dir: Direction, depth
   const expand = (f: Frame): Frame[] => {
     const links = linksOf(graph, f.id, dir, o, atBase), shown = links.slice(0, Math.min(fanout, limit - count)), next: Frame[] = [];
     count += shown.length;
-    if (links.length > shown.length) f.side.hidden = links.length - shown.length;
+    if (links.length > shown.length) {
+      f.side.hidden = links.length - shown.length;
+      const tests = links.slice(shown.length).filter((l) => isTestFile(l.e.path)).length;
+      if (tests) f.side.hiddenTests = tests;
+    }
     for (const { e, change } of shown) {
       const removed = change === 'removed', sid = stableId(e.id);
       const n: CallNode = { ...describe(removed ? o.base! : graph, e, !removed && o.changed?.(e)), link: 'proven', ...(change && { change }), side: { nodes: [] } };

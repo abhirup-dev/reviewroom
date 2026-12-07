@@ -134,6 +134,23 @@ Give it an `id` so threads can anchor on it. Pele has no animation; the walkthro
 <rr-markdown>## Markdown blocks work too</rr-markdown>
 ```
 
+**Call stacks: `<rr-calls>`.** The call graph around one declaration, from reviewroom's own index of the repository,
+drawn in top-down execution order: upstream callers funnel into the declaration above it, downstream callees branch
+below, what the diff added or changed is marked `+`/`±`, and ambiguous interface/untyped callers stay folded until
+expanded. Methods of the declaration's own struct or class read `.name`. Each stack has its own switches to leave tests
+out (the default), pass through calls inside one struct, fold what the diff didn't touch, and group callers by file;
+resting on a frame shows the line where its call happens, clicking it opens its code, and `+5` goes further from any
+edge.
+
+```html
+<rr-calls ref="rr:sym/Server.handleRequest" up="2" down="1"></rr-calls>
+```
+
+`ref` is an `rr:sym` link (qualify it as for any symbol link; `check` validates it); `up` and `down` are hops of
+callers and callees, 0 to 5 (default 2; 0 leaves that side out). Prefer it to a hand-drawn call tree: it stays true as
+the code moves. Draw a `sequenceDiagram` instead when the order of calls and returns is the point. Without the local
+server (a static or GitHub review) it shows the link alone.
+
 Each `<rr-check>` is one **flagged question**; the reviewer marks it settled or not, and the feedback
 lists them under `Flagged questions` by `id`. Always give it an `id`: without one, the first 40
 characters of its text stand in, and rewording it loses the reviewer's mark.

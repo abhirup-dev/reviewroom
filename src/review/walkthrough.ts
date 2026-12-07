@@ -11,6 +11,7 @@ import { avatarUrl, h, icon, copyText, debounce, relTime, threadBadge } from '..
 import { PR_DESCRIPTION, parseRef } from '../kernel/refs/refs.shared';
 import { cssPathWithin } from '../kernel/refs/browser';
 import { linkedSymbol } from './symbols';
+import { openCalls } from './calls';
 import { plainExcerpt } from '../kernel/markdown';
 import { resolveWalkthroughBlock, resolveWalkthroughQuote } from './walkthrough-blocks';
 import { WalkthroughTools } from './walkthrough-tools';
@@ -123,6 +124,21 @@ class WalkthroughPanel implements PanelInstance {
       copy: (block) => {
         void copyText(block.reference);
         app.toast(`Link to ${app.label(block.reference)} copied - paste it into any comment`);
+      },
+      symContext: (target) => {
+        if (!app.services.code.hasCalls()) return null;
+        const link = target.closest('a[href^="rr:sym/"], rr-ref[ref^="rr:sym/"]');
+        if (!link) return null;
+        const ref = link.getAttribute('href') || link.getAttribute('ref') || '';
+        const parsed = parseRef(ref);
+        if (parsed?.type !== 'sym') return null;
+        return {
+          name: parsed.name,
+          ref,
+          openCalls: () => openCalls(app, { name: parsed.name }),
+          openDef: () => void app.open(ref),
+          copy: () => { void copyText(ref); app.toast(`Link to ${parsed.name} copied`); },
+        };
       },
       stopPicking: () => app.bus.emit('picker', false),
       isPicking: () => !!app.picking,

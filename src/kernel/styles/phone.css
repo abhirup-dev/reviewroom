@@ -494,7 +494,7 @@
 :root:has(.is-phone) .rr-palette__item kbd {
   display: none;
 }
-:root:has(.is-phone) .rr-palette__kind {
+:root:has(.is-phone) .rr-palette__item .rr-palette__kind {
   grid-row: 1 / span 2;
   width: 32px;
   height: 32px;

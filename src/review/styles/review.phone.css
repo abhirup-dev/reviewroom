@@ -241,3 +241,26 @@
 .is-phone .rr-gen-ind .rr-dots {
   display: none;
 }
+
+/* call stacks: touch-sized rows, toggles and switches without losing the tree's density */
+.is-phone .rr-calls-embed {
+  padding: var(--rr-space-10) var(--rr-space-8) var(--rr-space-10) var(--rr-space-24);
+  border-radius: var(--rr-shape-m);
+}
+.is-phone .rr-stack__row {
+  height: var(--rr-control-lg);
+}
+.is-phone .rr-stack__switch {
+  height: var(--rr-control-lg);
+}
+.is-phone .rr-stack__toggle {
+  width: var(--rr-control-sm);
+  height: var(--rr-control-sm);
+  left: calc(var(--_x0) + var(--depth) * var(--_step) + var(--rr-space-6));
+}
+.is-phone .rr-stack__root {
+  border-radius: var(--rr-shape-s);
+}
+.is-phone .rr-stack__popout {
+  display: none;
+}

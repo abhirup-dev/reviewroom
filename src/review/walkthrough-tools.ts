@@ -13,6 +13,8 @@ interface Capabilities {
   /** only when the assistant is registered (src/assistant/panel.ts) */
   ask?: (block: WalkthroughBlock) => void;
   copy: (block: WalkthroughBlock) => void;
+  /** Right-click on a symbol link (`rr:sym/...`): returns menu items to open its call stack, or null. */
+  symContext?: (el: Element) => { name: string; ref: string; openCalls: () => void; openDef: () => void; copy: () => void } | null;
   isPicking(): boolean;
   stopPicking(): void;
   alt(on: boolean): void;
@@ -177,6 +179,21 @@ export class WalkthroughTools {
   }
 
   private context(e: MouseEvent) {
+    if (e.shiftKey) return;
+    const sym = !this.selected() && e.target instanceof Element ? this.caps.symContext?.(e.target) : null;
+    if (sym) {
+      e.preventDefault();
+      this.caps.stopPicking();
+      this.dismiss();
+      const closeMenu = popMenu(this.handle, () => [
+        menuLabel(sym.name),
+        menuItem('View call stack', () => { this.dismiss(); sym.openCalls(); }, { icon: 'symbol' }),
+        menuItem('Open definition', () => { this.dismiss(); sym.openDef(); }, { icon: 'code' }),
+        menuItem('Copy link', () => { this.dismiss(); sym.copy(); }, { icon: 'link' }),
+      ], { point: { x: e.clientX, y: e.clientY }, returnFocus: this.scroller, onClose: () => { if (closeMenu === this.closeMenu) this.closeMenu = undefined; } });
+      this.closeMenu = closeMenu;
+      return;
+    }
     const el = this.contextBlock(e.target);
     if (!el) return;
     e.preventDefault();

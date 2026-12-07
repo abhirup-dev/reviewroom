@@ -28,7 +28,7 @@ interactions, data flow, states, diffs, blocks, signatures, HTML), reduced to wh
 | Which states and transitions are allowed, and how does it recover? | state machine | `stateDiagram-v2` |
 | How does data cross a boundary, and what transforms it? | data flow | `flowchart LR` with the boundary as a `subgraph` |
 | What does this do to a real input? | worked example (before/after, casebook, call trace) | before/after flowchart (`rr-diagram-baseline` → `rr-diagram-delta`), `<table>` or `<rr-code>`; `sequenceDiagram` for a call stack |
-| What calls what, in which order? | call tree | `treeView-beta` (numbered labels) |
+| What calls what? Who reaches the changed code? | call tree | `<rr-calls ref="rr:sym/…">` (live, from the index; `authoring.md`); `treeView-beta` for a path the index can't see |
 | Where does each responsibility live? Which files move or split? | file tree | `treeView-beta` |
 | Which module or component owns the state? | component tree | `flowchart TD` with `subgraph` per owner |
 | What contract are we agreeing on (types, signatures)? | class diagram next to the real signatures | `classDiagram` + `<rr-code ref>` |

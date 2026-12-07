@@ -35,9 +35,9 @@ describe('api', () => {
   test('a call graph comes from the sem index, marked against the base, and goes on from any node', async () => {
     const g: CallGraph = await (await fetch(url + 'api/calls?path=internal/limit/bucket.go&line=31')).json();
     expect(g.error).toBeUndefined();
-    expect(g.root).toMatchObject({ name: 'Take', container: 'Uploads', changed: true });
+    expect(g.root).toMatchObject({ name: 'Take', container: 'Uploads', owner: expect.any(String), changed: true });
     const handler = g.callers.nodes.find((n) => n.name === 'ServeHTTP')!;
-    expect(handler).toMatchObject({ container: 'Handler', path: 'internal/upload/handler.go', link: 'proven' });
+    expect(handler).toMatchObject({ container: 'Handler', path: 'internal/upload/handler.go', link: 'proven', at: expect.any(Number) });
     const next: CallGraph = await (await fetch(url + 'api/calls?' + new URLSearchParams({ id: handler.id, up: '0', down: '1' }))).json();
     expect(next.root?.name).toBe('ServeHTTP');
     expect(next.callees.nodes.map((n) => n.name)).toContain('Take');

@@ -8,6 +8,26 @@ import { parseRef, type Ref } from '../kernel/refs/refs.shared';
 
 
 export type PreviewOptions = { compact?: boolean };
+
+/** A hover card for an element that isn't an `rr:` link (a call stack's frame): the link cards show it, by the same rule. */
+export interface CardContent {
+  /** The card's head, before its buttons. */
+  head: Node[];
+  /** What the head's open button opens. */
+  open: () => void;
+  body: () => Promise<HTMLElement>;
+  foot?: HTMLElement;
+  /** A modifier class for the card (its width). */
+  cls?: string;
+}
+const cards = new WeakMap<Element, () => CardContent>();
+/** Elements given a card with withCard(). */
+export const CARD_ELEMENTS = '[data-rr-card]';
+export function withCard(el: HTMLElement, content: () => CardContent) {
+  el.dataset.rrCard = '';
+  cards.set(el, content);
+}
+export const cardOf = (el: Element) => cards.get(el)?.();
 export type PreviewExtensions = {
   tour?: (app: ReviewApp, ref: Extract<Ref, { type: 'tour' }>, opts: PreviewOptions) => HTMLElement | Promise<HTMLElement>;
 };
@@ -120,6 +140,19 @@ function declEnd(lines: string[], start: number, max = 40): number {
   return end;
 }
 
+/** A declaration from its first line to its end (as a symbol's preview shows it), at `rev` (a revision or a side). */
+export async function declarationPreview(app: ReviewApp, path: string, line: number, rev = 'head'): Promise<HTMLElement> {
+  const text = await app.services.code.read(path, app.services.code.revOf(rev));
+  const endAt = text === null ? line : declEnd(text.split('\n'), line);
+  return snippet(app, { type: 'file', path, rev, start: line, end: line }, 1, { endAt });
+}
+
+/** Where a call happens: the call's line with enough around it to read (CALL_CONTEXT lines each way). */
+export function callPreview(app: ReviewApp, path: string, line: number): Promise<HTMLElement> {
+  return snippet(app, { type: 'code', path, rev: 'head', start: line, end: line }, CALL_CONTEXT);
+}
+const CALL_CONTEXT = 6;
+
 export async function renderPreview(app: ReviewApp, ref: string, opts: PreviewOptions = {}): Promise<HTMLElement> {
   const r = parseRef(ref);
   if (!r) return h('div', { class: 'rr-empty' }, 'This link is broken');
@@ -145,9 +178,7 @@ export async function renderPreview(app: ReviewApp, ref: string, opts: PreviewOp
       const hits = await app.searchSymbol(r.name);
       const d = hits.find((x) => x.kind === 'definition') ?? hits[0];
       if (!d) return h('div', { class: 'rr-empty' }, `No definition of ${r.name}`);
-      const text = await app.services.code.read(d.path, d.rev);
-      const endAt = text === null ? d.line : declEnd(text.split('\n'), d.line);
-      return h('div', null, h('div', { class: 'rr-embed__sub' }, `${d.path}:${d.line}`), await snippet(app, { type: 'file', path: d.path, rev: d.rev, start: d.line, end: d.line }, 1, { endAt }));
+      return h('div', null, h('div', { class: 'rr-embed__sub' }, `${d.path}:${d.line}`), await declarationPreview(app, d.path, d.line, d.rev));
     }
     case 'thread': {
       const t = app.services.threads.thread(r.id);
