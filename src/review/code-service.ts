@@ -1,8 +1,8 @@
-import type { ChangedFile, Commit, DiffRange, ReviewMeta, SearchHit } from '../kernel/state/model.shared';
+import type { CallGraph, CallQuery, ChangedFile, Commit, DiffRange, ReviewMeta, SearchHit, SymbolSearch } from '../kernel/state/model.shared';
 import type { CodeProvider } from '../kernel/providers/contracts';
 
 interface CodeServiceDeps {
-  provider: () => Pick<CodeProvider, 'read' | 'search'>;
+  provider: () => Pick<CodeProvider, 'read' | 'search' | 'symbols' | 'calls'>;
   range: () => DiffRange;
   meta: () => Pick<ReviewMeta, 'base' | 'head'>;
   commits: () => readonly Pick<Commit, 'sha' | 'short' | 'subject'>[];
@@ -41,13 +41,14 @@ export function createCodeService(deps: CodeServiceDeps) {
     return [all, ...deps.commits().map((c) => ({ base: c.sha + '^', head: c.sha, label: `${c.short} · ${c.subject}`, key: c.sha }))];
   }
 
-  async function search(q: string, symbol = false): Promise<SearchHit[]> {
+  async function search(q: string, symbol = false, signal?: AbortSignal): Promise<SearchHit[]> {
     const rev = deps.range().head;
     const provider = deps.provider();
     if (provider.search) {
       try {
-        return await provider.search(q, { rev, symbol, limit: 60 });
+        return await provider.search(q, { rev, symbol, limit: 60, signal });
       } catch (e) {
+        if (signal?.aborted) throw e;
         console.warn('provider search failed, falling back to changed files', e);
       }
     }
@@ -67,7 +68,22 @@ export function createCodeService(deps: CodeServiceDeps) {
     return hits.sort((a, b) => (a.kind === 'definition' ? -1 : 0) - (b.kind === 'definition' ? -1 : 0)).slice(0, 80);
   }
 
-  return { revFor, revOf, read, ranges, search };
+  /** Declarations across the repository at the range's head, ranked by the review (CodeProvider.symbols). An empty
+   *  query lists what the review touches. Null: the provider keeps no symbol index (a static or GitHub review). */
+  async function symbols(q: string, opts: { limit?: number; signal?: AbortSignal } = {}): Promise<SymbolSearch | null> {
+    const provider = deps.provider();
+    return provider.symbols ? provider.symbols(q, { range: deps.range(), ...opts }) : null;
+  }
+
+  /** Whether this review can show call graphs: its provider keeps a symbol index. */
+  const hasCalls = () => !!deps.provider().calls;
+  /** The call graph around a declaration at the range's head (CodeProvider.calls). Null: no index (see hasCalls). */
+  async function calls(q: CallQuery, opts: { signal?: AbortSignal } = {}): Promise<CallGraph | null> {
+    const provider = deps.provider();
+    return provider.calls ? provider.calls(q, { range: deps.range(), ...opts }) : null;
+  }
+
+  return { revFor, revOf, read, ranges, search, symbols, hasCalls, calls };
 }
 
 export type CodeService = ReturnType<typeof createCodeService>;

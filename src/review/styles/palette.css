@@ -24,6 +24,7 @@
 }
 .rr-palette__list {
   overflow: auto;
+  scrollbar-gutter: stable;
   padding: var(--rr-space-6);
 }
 .rr-palette__item {
@@ -55,20 +56,150 @@
 .rr-palette__kind--thread {
   color: var(--rr-comment);
 }
+/* the label hugs its text; the detail and shortcut sit at the right edge */
 .rr-palette__label {
-  flex: 1;
+  flex: 0 1 auto;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   min-width: 0;
 }
+.rr-palette__label:not(:has(+ .rr-palette__tag)),
+.rr-palette__tag {
+  margin-right: auto;
+}
+/* the query's matches in each label (CSS Highlight API) */
+::highlight(rr-palette-hit) {
+  color: var(--rr-accent);
+}
+.rr-palette__item.is-resolved .rr-palette__label {
+  color: var(--rr-muted);
+}
+/* code: the line or name in mono, its path smaller and faint */
 .rr-palette__kind--text + .rr-palette__label,
-.rr-palette__item:has(:is(.rr-palette__kind--file, .rr-palette__kind--text, .rr-palette__kind--symbol)) .rr-palette__detail {
+.rr-palette__kind--sym + .rr-palette__label {
+  font: var(--rr-text-sm) var(--rr-mono);
+}
+.rr-palette__kind--sym + .rr-palette__label {
+  font-weight: 500;
+}
+.rr-palette__item:has(:is(.rr-palette__kind--file, .rr-palette__kind--lang, .rr-palette__kind--text, .rr-palette__kind--sym)) .rr-palette__detail {
   font-family: var(--rr-mono); /* paths */
   font-size: var(--rr-text-xs);
 }
-.rr-palette__kind--symbol + .rr-palette__label {
-  font: var(--rr-text-sm) var(--rr-mono);
+.rr-palette__kind--blank {
+  background: none;
+}
+/* the desktop's marks: who or what a row is (an avatar, Clawd, reviewroom's mark, a file type, a symbol kind) */
+.rr-palette__kind:has(> img) {
+  background: none;
+}
+.rr-palette__avatar {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+}
+.rr-palette__avatar--agent {
+  border-radius: 0;
+}
+.rr-palette__kind--you {
+  border-radius: 50%;
+  color: var(--rr-ink-2);
+  font: 600 var(--rr-text-2xs) / 1 var(--rr-font);
+}
+.rr-palette__kind--mark {
+  background: var(--rr-ink);
+  color: var(--rr-bg);
+  font: 600 var(--rr-text-2xs) / 1 var(--rr-mono);
+  letter-spacing: var(--rr-tracking-tight);
+}
+.rr-palette__kind--lang {
+  font: 600 var(--rr-text-2xs) / 1 var(--rr-mono);
+  text-transform: uppercase;
+  color: var(--rr-ink-2);
+}
+.rr-palette__kind--slide {
+  color: var(--rr-accent);
+}
+.rr-palette__kind--sym {
+  font: 600 var(--rr-text-sm) / 1 var(--rr-mono);
+}
+.rr-palette__kind--fn {
+  color: var(--rr-sym-fn);
+}
+.rr-palette__kind--type {
+  color: var(--rr-sym-type);
+}
+.rr-palette__kind--value {
+  color: var(--rr-sym-value);
+}
+/* why a symbol ranks high: changed, linked by the review, or near either */
+.rr-palette__tag {
+  flex: none;
+  color: var(--rr-faint);
+  font: var(--rr-text-2xs) var(--rr-font);
+}
+/* the desktop's modes as chips (the same as typing their prefix), and what a server search is doing */
+.rr-palette__modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rr-space-4);
+  padding: var(--rr-space-4) var(--rr-space-10) var(--rr-space-6);
+  border-bottom: 1px solid var(--rr-line);
+}
+.rr-palette__mode {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rr-space-4);
+  height: var(--rr-control-sm);
+  padding: 0 var(--rr-space-8);
+  border: 1px solid var(--rr-line);
+  border-radius: var(--rr-radius);
+  background: transparent;
+  color: var(--rr-muted);
+  font: var(--rr-text-sm) var(--rr-font);
+  cursor: pointer;
+}
+.rr-palette__mode:hover {
+  background: var(--rr-hover);
+}
+.rr-palette__mode[aria-pressed='true'] {
+  border-color: var(--rr-accent);
+  background: var(--rr-accent-soft);
+  color: var(--rr-ink);
+}
+.rr-palette__mode kbd {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--rr-faint);
+  font: var(--rr-text-xs) var(--rr-mono);
+}
+.rr-palette__notice {
+  padding: var(--rr-space-8) var(--rr-space-16);
+  border-bottom: 1px solid var(--rr-line);
+  color: var(--rr-muted);
+  font-size: var(--rr-text-sm);
+}
+.rr-palette__notice.is-busy::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: var(--rr-space-8);
+  vertical-align: -1px;
+  border: 1.5px solid var(--rr-muted);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: rr-spin 0.9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rr-palette__notice.is-busy::before {
+    animation: none;
+  }
+}
+.rr-palette__keys {
+  margin-left: auto;
 }
 .rr-palette__detail {
   padding-left: var(--rr-space-12);

@@ -1,0 +1,184 @@
+/* the Calls panel: a declaration's callers and callees as two quiet trees. A diff gutter (+, minus, ±) on the left, tree
+   guides by hop, dashed ticks for possible callers; locations show on hover. */
+.rr-calls__head .rr-side-head__row {
+  min-width: 0;
+  gap: var(--rr-space-6);
+}
+.rr-calls__root {
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--rr-ink);
+  font: 500 var(--rr-text-sm) var(--rr-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.rr-calls__root:hover {
+  text-decoration: underline;
+}
+.rr-calls {
+  padding: var(--rr-space-4) var(--rr-space-6) var(--rr-space-16);
+}
+.rr-calls__label {
+  margin-top: var(--rr-space-8);
+  border-bottom: 1px solid var(--rr-line);
+}
+.rr-calls__row,
+.rr-calls__leaf {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--rr-space-4);
+  height: var(--rr-control-sm);
+  padding: 0 var(--rr-space-6) 0 calc(var(--rr-space-16) + var(--depth) * var(--rr-indent));
+  border-radius: var(--rr-radius);
+}
+.rr-calls__row {
+  cursor: pointer;
+}
+.rr-calls__row:hover {
+  background: var(--rr-hover);
+}
+.rr-calls__row.is-added {
+  background: color-mix(in srgb, var(--rr-add) var(--rr-mix-xs), transparent);
+}
+.rr-calls__row.is-removed {
+  background: color-mix(in srgb, var(--rr-del) var(--rr-mix-xs), transparent);
+}
+/* one faint guide per hop, under each ancestor's chevron */
+.rr-calls__row::before,
+.rr-calls__leaf::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 calc(var(--rr-space-16) + var(--rr-indent) / 2);
+  width: calc(var(--depth) * var(--rr-indent));
+  background: repeating-linear-gradient(to right, var(--rr-line) 0 1px, transparent 1px var(--rr-indent));
+  pointer-events: none;
+}
+.rr-calls__leaf {
+  padding-left: calc(var(--rr-space-16) + (var(--depth) + 1) * var(--rr-indent) + var(--rr-space-4));
+  color: var(--rr-faint);
+  font-size: var(--rr-text-xs);
+}
+.rr-calls__mark {
+  position: absolute;
+  left: var(--rr-space-4);
+  width: var(--rr-space-8);
+  text-align: center;
+  font: 500 var(--rr-text-xs) var(--rr-mono);
+}
+.rr-calls__head .rr-calls__mark {
+  position: static;
+  flex: none;
+}
+.rr-calls__mark.is-added {
+  color: var(--rr-add);
+}
+.rr-calls__mark.is-removed {
+  color: var(--rr-del);
+}
+.rr-calls__mark.is-changed {
+  color: var(--rr-warn);
+}
+.rr-calls__toggle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--rr-indent);
+  height: var(--rr-indent);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--rr-faint);
+  cursor: pointer;
+}
+/* a possible caller: a dashed tick where the chevron would be */
+.rr-calls__toggle.is-possible::after {
+  content: '';
+  width: 75%;
+  border-top: 1px dashed var(--rr-line-strong);
+}
+.rr-calls__name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--rr-ink-2);
+  font: var(--rr-text-sm) var(--rr-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rr-calls__row.is-touched .rr-calls__name {
+  color: var(--rr-ink);
+  font-weight: 500;
+}
+.rr-calls__row.is-possible .rr-calls__name {
+  color: var(--rr-muted);
+  font-weight: 400;
+}
+.rr-calls__row.is-removed .rr-calls__name {
+  text-decoration: line-through;
+}
+.rr-calls__hint {
+  flex: none;
+  color: var(--rr-faint);
+  font: var(--rr-text-xs) var(--rr-mono);
+}
+.rr-calls__where {
+  flex: 0 100 auto; /* the file gives way before the name */
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--rr-faint);
+  font: var(--rr-text-xs) var(--rr-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rr-calls__row .rr-calls__where {
+  visibility: hidden;
+}
+.rr-calls__row:hover .rr-calls__where {
+  visibility: visible;
+}
+.rr-calls__where--head {
+  flex: 1;
+  text-align: right;
+}
+/* five more hops past a node at the edge */
+.rr-calls__more {
+  flex: none;
+  height: 1.6em;
+  padding: 0 var(--rr-space-4);
+  border: 1px solid var(--rr-line);
+  border-radius: var(--rr-radius);
+  background: none;
+  color: var(--rr-muted);
+  font: var(--rr-text-2xs) var(--rr-mono);
+  cursor: pointer;
+}
+.rr-calls__more:hover {
+  border-color: var(--rr-line-strong);
+  color: var(--rr-ink);
+}
+.rr-calls__more.is-busy {
+  opacity: 0.5;
+  cursor: progress;
+}
+/* a symbol preview's footer: its call counts and the way to the panel */
+.rr-hovercard__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--rr-space-10);
+  padding: var(--rr-space-4) var(--rr-space-4) var(--rr-space-4) var(--rr-space-10);
+  border-top: 1px solid var(--rr-line);
+}
+.rr-calls__counts {
+  flex: 1;
+  color: var(--rr-muted);
+  font-size: var(--rr-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.rr-calls__faint {
+  color: var(--rr-faint);
+}

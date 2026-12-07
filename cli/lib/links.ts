@@ -5,30 +5,48 @@ import { REPORT_FILE, WALKTHROUGH_FILE } from '../../src/kernel/state/files.shar
 // Used by the server (on start and whenever report.html or walkthrough.json changes) and by `reviewroom check`.
 import crypto from 'node:crypto';
 import { z } from 'zod';
-import type { Provider } from './git.ts';
 import { regex } from 'regex';
 import { LINK_IN_TEXT, lineSpanOf, parseRef, symbolHits, symbolQuery, trimLink, withLineSpan } from '../../src/kernel/refs/refs.shared.ts';
 import type { Walkthrough } from '../../src/slides/model.shared.ts';
-import { lookupDeclarations } from './source/lookup';
+import { type Provider, checkRev, git, WORKTREE } from './git.ts';
+import { entityGraph, type EntityGraph } from './source/entities.ts';
+import { declarationsNamed } from './symbols.ts';
+import type { SearchHit } from '../../src/kernel/state/model.shared.ts';
 
 export type SymbolResolver = { resolveSymbol: (name: string) => ReturnType<Provider['search']> };
+type Code = Pick<Provider, 'read' | 'search'>;
 
-/** Translate authored symbol links once; source checking itself knows nothing about rr: links or reviews. */
+/** The sem index of `rev` in `repo` (a commit is cached by its sha, so a ref is resolved first), or null when it can't
+ *  be built: callers fall back to git grep. */
+export async function headGraph(repo: string, rev: string): Promise<EntityGraph | null> {
+  try {
+    return await entityGraph(repo, rev === WORKTREE ? rev : git(['rev-parse', checkRev(rev)], repo).trim());
+  } catch (e) {
+    console.error(`reviewroom: no symbol index (${(e as Error).message}); symbols fall back to git grep`);
+    return null;
+  }
+}
+
+/** The declarations an `rr:sym` name names, from the sem index: the one declaration resolver (cli/lib/source/entities.ts),
+ *  as search hits at `rev` (the declaration's line as text). */
+export function definitionHits(graph: EntityGraph, name: string, code: Pick<Provider, 'read'>, rev: string): SearchHit[] {
+  const lines = new Map<string, string[]>();
+  const text = (p: string, line: number) => (lines.get(p) ?? lines.set(p, (code.read(rev, p) ?? '').split('\n')).get(p)!)[line - 1]?.trim().slice(0, 240) ?? '';
+  return declarationsNamed(graph, name).sort((a, b) => a.path.localeCompare(b.path) || a.line - b.line)
+    .map((d) => ({ path: d.path, line: d.line, text: text(d.path, d.line), rev, kind: 'definition' as const }));
+}
+
+/** `resolveSymbol` at `rev`: the sem index's declarations; a name it doesn't list (a struct field, a test case, a file
+ *  it can't parse) falls back to git grep's definitions and references, as does a missing index. */
+export const symbolResolver = (graph: EntityGraph | null, code: Code, rev: string): SymbolResolver['resolveSymbol'] => (name) => {
+  const defs = graph ? definitionHits(graph, name, code, rev) : [];
+  return defs.length ? defs : symbolHits(code.search(symbolQuery(name).word, rev, true, 500), name);
+};
+
+/** The provider with `resolveSymbol` at its head; the index is built only when the links name a symbol. */
 export async function prepareSymbols(repo: string, prov: Provider, refs: readonly string[]): Promise<Provider & SymbolResolver> {
-  const names = [...new Set(refs.flatMap((ref) => { const r = parseRef(ref); return r?.type === 'sym' ? [r.name] : []; }))];
-  if (!names.length) return { ...prov, resolveSymbol: (name) => symbolHits(prov.search(symbolQuery(name).word, prov.head, true, 500), name) };
-  const batch = await lookupDeclarations({ repo, revision: prov.head, queries: names.map((name) => { const { word, ...rest } = symbolQuery(name); return { name: word, ...rest }; }) });
-  if (batch.coverage.issues.length) console.error(`source symbol search fell back to Git: ${batch.coverage.issues.join('; ')}`);
-  const found = new Map<string, ReturnType<Provider['search']>>();
-  return { ...prov, resolveSymbol: (name) => {
-    if (!found.has(name)) {
-      const result = batch.results[names.indexOf(name)];
-      const hits = result?.declarations.map((d) => ({ path: d.path, line: d.range.start.line + 1, text: d.signature, rev: batch.snapshot.revision, kind: 'definition' as const })) ?? [];
-      // An AST miss/partial read cannot establish absence. Preserve the existing reference fallback too.
-      found.set(name, hits.length && !batch.coverage.skippedFiles.length ? hits : symbolHits(prov.search(symbolQuery(name).word, prov.head, true, 500), name));
-    }
-    return found.get(name)!;
-  } };
+  const named = refs.some((ref) => parseRef(ref)?.type === 'sym');
+  return { ...prov, resolveSymbol: symbolResolver(named ? await headGraph(repo, prov.head) : null, prov, prov.head) };
 }
 
 const LinkStatus = z.enum(['ok', 'new', 'moved', 'changed', 'broken']);

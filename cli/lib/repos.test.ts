@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { saveSetting } from './paths.ts';
-import { clonePath, cloneState, deleteClone, ensureClone, parseProgress, reclone, reposDir, serialized } from './repos.ts';
+import { clonePath, cloneState, deleteClone, ensureClone, ensureWorktree, fetchClone, parseProgress, reclone, removeWorktree, reposDir, serialized, worktreePath } from './repos.ts';
 
 const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rr-repos-')));
 const home = path.join(tmp, 'home');
@@ -106,4 +106,39 @@ test('serialized: one key runs one at a time, in order, and a failure releases i
   const results = await Promise.allSettled([serialized('/r/a', step('a1', 30, true)), serialized('/r/a', step('a2', 5)), serialized('/r/b', step('b1', 5))]);
   expect(results.map((r) => r.status)).toEqual(['rejected', 'fulfilled', 'fulfilled']);
   expect(log).toEqual(['a1+', 'b1+', 'b1-', 'a1-', 'a2+', 'a2-']);
+});
+
+test("a PR's worktree: made at a commit, moved to the next one (dropping what was written in it), removed with the review or the clone", async () => {
+  const commit = (text: string) => {
+    fs.writeFileSync(path.join(work, 'a.txt'), text);
+    g(work, 'add', 'a.txt');
+    g(work, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', text);
+    g(work, 'push', '-q', path.join(tmp, 'remote', 'acme', 'demo.git'), 'HEAD:main');
+    return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: work, encoding: 'utf8' }).trim();
+  };
+  const one = commit('one'), two = commit('two');
+  const clone = await ensureClone('github.com', 'acme', 'demo');
+  await fetchClone('acme', 'demo');
+  const tree = await ensureWorktree('acme', 'demo', 7, one);
+  expect(tree).toBe(worktreePath('acme', 'demo', 7));
+  expect(tree).toBe(path.join(reposDir(), '.worktrees', 'acme', 'demo', '7'));
+  expect(fs.readFileSync(path.join(tree, 'a.txt'), 'utf8')).toBe('one');
+  fs.writeFileSync(path.join(tree, 'a.txt'), 'edited');
+  fs.writeFileSync(path.join(tree, 'stray.txt'), 'x');
+  await ensureWorktree('acme', 'demo', 7, two);
+  expect(fs.readFileSync(path.join(tree, 'a.txt'), 'utf8')).toBe('two');
+  expect(fs.existsSync(path.join(tree, 'stray.txt'))).toBe(false);
+  expect(execFileSync('git', ['rev-parse', 'HEAD'], { cwd: tree, encoding: 'utf8' }).trim()).toBe(two);
+  // the clone's own checkout is untouched
+  expect(execFileSync('git', ['branch', '--show-current'], { cwd: clone, encoding: 'utf8' }).trim()).toBe('main');
+  await removeWorktree('acme', 'demo', 7);
+  expect(fs.existsSync(tree)).toBe(false);
+  expect(execFileSync('git', ['worktree', 'list', '--porcelain'], { cwd: clone, encoding: 'utf8' }).match(/^worktree /gm)).toHaveLength(1);
+  // a reclone or delete takes the repository's worktrees with the clone
+  await ensureWorktree('acme', 'demo', 8, one);
+  await reclone('github.com', 'acme', 'demo');
+  expect(fs.existsSync(worktreePath('acme', 'demo', 8))).toBe(false);
+  await ensureWorktree('acme', 'demo', 8, two);
+  await deleteClone('acme', 'demo');
+  expect(fs.existsSync(path.dirname(worktreePath('acme', 'demo', 8)))).toBe(false);
 });

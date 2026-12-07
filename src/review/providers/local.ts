@@ -1,4 +1,4 @@
-import type { DiffRange, Rev } from '../../kernel/state/model.shared';
+import type { CallQuery, DiffRange, Rev } from '../../kernel/state/model.shared';
 import type { CodeProvider } from '../../kernel/providers/contracts';
 import { json } from '../../kernel/providers/fetch';
 
@@ -24,9 +24,18 @@ export class LocalProvider implements CodeProvider {
     const r = await fetch(`${this.api}/patch?base=${encodeURIComponent(range.base)}&head=${encodeURIComponent(range.head)}${ws ? '&ws=1' : ''}`);
     return r.ok ? r.text() : null;
   }
-  search(q: string, o: { rev: Rev; symbol?: boolean; limit?: number }) {
+  search(q: string, o: { rev: Rev; symbol?: boolean; limit?: number; signal?: AbortSignal }) {
     const p = new URLSearchParams({ q, rev: o.rev, symbol: o.symbol ? '1' : '', limit: String(o.limit ?? 50) });
-    return fetch(`${this.api}/search?${p}`).then(json);
+    return fetch(`${this.api}/search?${p}`, { signal: o.signal }).then(json);
+  }
+  symbols(q: string, o: { range: DiffRange; limit?: number; signal?: AbortSignal }) {
+    const p = new URLSearchParams({ q, base: o.range.base, head: o.range.head, limit: String(o.limit ?? 100) });
+    return fetch(`${this.api}/symbols?${p}`, { signal: o.signal }).then(json);
+  }
+  calls(q: CallQuery, o: { range: DiffRange; signal?: AbortSignal }) {
+    const p = new URLSearchParams({ base: o.range.base, head: o.range.head });
+    for (const [k, v] of Object.entries(q)) if (v !== undefined) p.set(k, String(v));
+    return fetch(`${this.api}/calls?${p}`, { signal: o.signal }).then(json);
   }
   tree(rev: Rev) {
     return fetch(`${this.api}/tree?rev=${encodeURIComponent(rev)}`).then(json);

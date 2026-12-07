@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { type Global, fail } from '../lib/args.ts';
-import { loadConfig, readConfig, shellArg } from '../lib/config.ts';
+import { loadConfig, needCheckout, readConfig, shellArg } from '../lib/config.ts';
 import { readState, commitOps } from '../lib/state.ts';
 import { reapAssistantGroup } from '../lib/assistant-process.ts';
 import { stopAssistantWork } from '../lib/progress.ts';
@@ -20,12 +20,12 @@ export type StartOpts = Global & { port?: string; open: boolean; browser?: boole
 export async function ensureServer(repo: string | null, dir: string, o: StartOpts): Promise<ServerRecord> {
   const live = await runningServer(dir);
   if (live) return live;
-  if (!repo) fail('not inside a git repository (use --repo <path>)');
+  const checkout = needCheckout(repo, dir);
   const args = [];
   if (o.port) args.push('--port', o.port);
   if (!o.open) args.push('--no-open');
   if (o.browser) args.push('--browser');
-  return (await startDetached(repo, dir, args)).server;
+  return (await startDetached(checkout, dir, args)).server;
 }
 
 export async function cmdStart(repo: string | null, dir: string, o: StartOpts) {
@@ -67,10 +67,10 @@ export async function cmdWait(repo: string | null, dir: string, o: StartOpts) {
   }
 }
 
-async function serve(repo: string | null, dir: string, o: StartOpts) {
+async function serve(selected: string | null, dir: string, o: StartOpts) {
   const live = await runningServer(dir);
   if (live) return live;
-  if (!repo) fail('not inside a git repository (use --repo <path>)');
+  const repo = needCheckout(selected, dir);
   const cfg = loadConfig(dir, repo);
   if (!fs.existsSync(path.join(DIST, 'reviewroom.js'))) fail(`missing build at ${DIST} - run \`bun run build\` in ${PKG}`);
   const agent = await agentAncestor(process.pid); // before the detached child's parent sees server.json and exits

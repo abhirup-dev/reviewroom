@@ -3,7 +3,7 @@ import { WALKTHROUGH_FILE, REPORT_FILE } from '../src/kernel/state/files.shared.
 import { beforeAll, describe, expect, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { SearchHit } from '../src/kernel/state/model.shared.ts';
+import type { CallGraph, SearchHit, SymbolSearch } from '../src/kernel/state/model.shared.ts';
 import { expectClientHeaders, setup } from './fixture.ts';
 import { reviewStore } from '../cli/lib/review-store.ts';
 
@@ -21,9 +21,27 @@ describe('api', () => {
   });
 
   test('the patch is a plain git diff whatever the git config', async () => expect(await (await fetch(url + 'api/patch')).text()).toStartWith('diff --git a/'));
-  test('symbol search finds the definition', async () => {
+  test("symbol search: definitions from the sem index (never a line of prose that looks like one), then references", async () => {
     const hits: SearchHit[] = await (await fetch(url + 'api/search?symbol=1&q=Take&rev=feat/upload-rate-limit')).json();
-    expect(hits.some((h) => h.kind === 'definition')).toBe(true);
+    expect(hits.filter((h) => h.kind === 'definition').map((h) => `${h.path}:${h.line}`)).toEqual(['internal/limit/bucket.go:30']);
+    expect(hits[0].text).toStartWith('func (u *Uploads) Take(');
+    expect(hits.some((h) => h.kind === 'reference')).toBe(true);
+  });
+  test('@ symbols come from the real sem index', async () => {
+    const take: SymbolSearch = await (await fetch(url + 'api/symbols?q=Take')).json();
+    expect(take.error).toBeUndefined();
+    expect(take.symbols[0]).toMatchObject({ name: 'Take', container: 'Uploads', path: 'internal/limit/bucket.go', tier: 'changed' });
+  });
+  test('a call graph comes from the sem index, marked against the base, and goes on from any node', async () => {
+    const g: CallGraph = await (await fetch(url + 'api/calls?path=internal/limit/bucket.go&line=31')).json();
+    expect(g.error).toBeUndefined();
+    expect(g.root).toMatchObject({ name: 'Take', container: 'Uploads', changed: true });
+    const handler = g.callers.nodes.find((n) => n.name === 'ServeHTTP')!;
+    expect(handler).toMatchObject({ container: 'Handler', path: 'internal/upload/handler.go', link: 'proven' });
+    const next: CallGraph = await (await fetch(url + 'api/calls?' + new URLSearchParams({ id: handler.id, up: '0', down: '1' }))).json();
+    expect(next.root?.name).toBe('ServeHTTP');
+    expect(next.callees.nodes.map((n) => n.name)).toContain('Take');
+    expect(next.callers.nodes).toEqual([]);
   });
   test('a running server is listed in the per-user session registry', () =>
     expect(sessions().some((s) => s.url === url && s.repo === fs.realpathSync(repo) && s.dir === dir)).toBe(true));

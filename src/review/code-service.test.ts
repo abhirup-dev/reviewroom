@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, mock, spyOn, test } from 'bun:test';
-import type { ChangedFile, Commit, ReviewMeta, SearchHit } from '../kernel/state/model.shared';
+import type { CallGraph, CallQuery, ChangedFile, Commit, ReviewMeta, SearchHit, SymbolSearch } from '../kernel/state/model.shared';
 import type { CodeProvider } from '../kernel/providers/contracts';
 import { createCodeService } from './code-service';
 
 function fixture() {
   const data = {
-    provider: { read: mock(async (_path: string, _rev: string): Promise<string | null> => null) } as Pick<CodeProvider, 'read' | 'search'>,
+    provider: { read: mock(async (_path: string, _rev: string): Promise<string | null> => null) } as Pick<CodeProvider, 'read' | 'search' | 'symbols' | 'calls'>,
     range: { base: 'base-1', head: 'head-1', label: 'Current', key: 'current' },
     meta: { base: 'root', head: 'tip' } as Pick<ReviewMeta, 'base' | 'head'>,
     commits: [] as Commit[],
@@ -130,5 +130,34 @@ describe('code search', () => {
     data.files = [{ path: 'other.ts', status: 'renamed' }];
     expect(await code.search('needle')).toEqual([{ path: 'other.ts', line: 1, text: 'class needle {}', rev: 'next', kind: 'definition' }]);
     expect(read).toHaveBeenLastCalledWith('other.ts', 'next');
+  });
+});
+
+describe('symbol search', () => {
+  test('asks the provider over the live range, passing the limit and signal; none without an index', async () => {
+    const { data, code } = fixture();
+    expect(await code.symbols('Parse')).toBeNull();
+    const result: SymbolSearch = { symbols: [{ name: 'Parse', kind: 'function', path: 'a.go', line: 3, endLine: 9, tier: 'changed' }], tiers: { changed: 1, documented: 0, nearby: 0, repo: 4 } };
+    const symbols = mock(async function (this: unknown, _q: string, _opts: unknown) {
+      expect(this).toBe(data.provider);
+      return result;
+    });
+    data.provider = { read: async () => null, symbols };
+    data.range = { ...data.range, head: 'head-2' };
+    const signal = new AbortController().signal;
+    expect(await code.symbols('', { limit: 50, signal })).toBe(result);
+    expect(symbols).toHaveBeenCalledWith('', { range: data.range, limit: 50, signal });
+  });
+
+  test('call graphs: over the live range, none without an index', async () => {
+    const { data, code } = fixture();
+    expect(code.hasCalls()).toBe(false);
+    expect(await code.calls({ id: 'a' })).toBeNull();
+    const graph: CallGraph = { root: null, callers: { nodes: [] }, callees: { nodes: [] }, up: 5, down: 5 };
+    const calls = mock(async (_q: CallQuery, _o: unknown) => graph);
+    data.provider = { read: async () => null, calls };
+    expect(code.hasCalls()).toBe(true);
+    expect(await code.calls({ path: 'a.go', line: 3, up: 0 })).toBe(graph);
+    expect(calls).toHaveBeenCalledWith({ path: 'a.go', line: 3, up: 0 }, { range: data.range });
   });
 });

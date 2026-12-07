@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { feedbackMarkdown } from '../../src/threads/feedback.shared.ts';
-import { isFullSha, makeProvider, remoteHost, type Provider } from './git.ts';
+import { checkRev, git, isFullSha, makeProvider, remoteHost, WORKTREE, type Provider } from './git.ts';
 import { readConfig, reviewArgs, type ReviewConfig } from './config.ts';
 import { readState, readWalkthrough, validWalkthrough, writeState } from './state.ts';
 import { defaultLayoutFile, hubLog, layoutsDir } from './paths.ts';
@@ -17,7 +17,10 @@ import { builtinLayouts, Layout, LayoutId } from '../../src/kernel/layouts/layou
 import { applyOp, OpError, ReviewroomError } from '../../src/kernel/state/ops.shared.ts';
 import { formatReviewRepository, parseReviewId, pullUrl } from './review-id.ts';
 import { makeGitHub } from './github.ts';
-import { checkLinks, problems, report } from './links.ts';
+import { checkLinks, definitionHits, extractLinks, headGraph, prepareSymbols, problems, report, uncomment } from './links.ts';
+import { reviewSymbols } from './symbols.ts';
+import { entityGraph } from './source/entities.ts';
+import { type CallSource, reviewCalls } from './calls/index.ts';
 import { exportWalkthrough } from './walkthrough-export.ts';
 import { LastLayout, REVIEW_FILES, isPrivatePath, reviewStore } from './review-store.ts';
 import { reviewSummary } from './review-summary.ts';
@@ -85,8 +88,8 @@ function diffSizer(prov: Provider) {
 }
 
 function narrativeCheck(repo: string, dir: string, cfg: ReviewConfig, commit: (ops: Op[]) => unknown) {
-  let lastReport = '';
-  return () => {
+  let lastReport = '', running = false, again = false;
+  const check = async () => {
     try {
       const html = reviewStore(dir).report.read();
       if (html === null) return;
@@ -94,7 +97,9 @@ function narrativeCheck(repo: string, dir: string, cfg: ReviewConfig, commit: (o
       // the current head, not the one this server started on: `check` must fingerprint the same code
       const w = readWalkthrough(dir);
       const tour = w?.ok ? tourText(w.value) : '';
-      const checked = checkLinks(html, makeProvider(repo, cfg), known, tour, w?.ok ? w.value : null);
+      // symbols resolve in the head's sem index, as `check` resolves them
+      const prov = await prepareSymbols(repo, makeProvider(repo, cfg), extractLinks(uncomment(html) + '\n' + tour));
+      const checked = checkLinks(html, prov, known, tour, w?.ok ? w.value : null);
       const { results } = checked;
       // a walkthrough.json that is broken for now hides its links: keep their fingerprints, or fixing it re-baselines moved code
       const links = w && !w.ok ? { ...known, ...checked.links } : checked.links;
@@ -106,6 +111,15 @@ function narrativeCheck(repo: string, dir: string, cfg: ReviewConfig, commit: (o
     } catch (e) {
       console.error(`reviewroom: link check failed: ${(e as Error).message}`);
     }
+  };
+  // one check at a time; changes during one run one more check after it
+  return () => {
+    if (running) { again = true; return; }
+    running = true;
+    void (async () => {
+      do { again = false; await check(); } while (again);
+      running = false;
+    })();
   };
 }
 
@@ -163,7 +177,33 @@ async function downloadWalkthrough(c: Context, repo: string, dir: string) {
   return c.html(html, 200, { 'content-disposition': `attachment; filename="${filename}"` });
 }
 
-/** `readOnly`: a server that only shows the review (`slide-lint`): no writes, no GitHub calls; it holds no lock. */
+/** The head's declarations and their calls, from one sem index per revision: `GET /api/symbols` ranks them by the diff
+ *  and by what the report and walkthrough link (cli/lib/symbols.ts); `GET /api/calls` walks the calls out from one. */
+function codeRoutes(app: Hono, repo: string, prov: Provider, dir: string) {
+  const reviewFile = path.join(dir, REPORT_FILE);
+  const src: CallSource = {
+    repo, patch: (b, h) => prov.patch(b, h, false),
+    added: (b, h) => prov.files(b, h).filter((f) => f.status === 'added').map((f) => f.path),
+    resolve: (rev) => (rev === WORKTREE ? rev : git(['rev-parse', checkRev(rev)], repo).trim()),
+  };
+  const symbols = reviewSymbols({
+    ...src,
+    refs: () => {
+      const w = readWalkthrough(dir), html = fs.existsSync(reviewFile) ? fs.readFileSync(reviewFile, 'utf8') : '';
+      return extractLinks(uncomment(html) + '\n' + (w?.ok ? tourText(w.value) : ''));
+    },
+  }, entityGraph);
+  app.get('/api/symbols', async (c) => {
+    const q = c.req.query();
+    return c.json(await symbols(q.q ?? '', q.base || prov.base, q.head || prov.head, Math.min(Math.max(+q.limit || 100, 1), 500)));
+  });
+  const calls = reviewCalls(src);
+  app.get('/api/calls', async (c) => {
+    const q = c.req.query(), n = (v: string | undefined) => (v === undefined || v === '' ? undefined : Number(v));
+    return c.json(await calls({ id: q.id || undefined, name: q.name || undefined, path: q.path || undefined, line: n(q.line), up: n(q.up), down: n(q.down) }, q.base || prov.base, q.head || prov.head));
+  });
+}
+
 type ServerOpts = { repo: string; dir: string; cfg: ReviewConfig; onClient?: () => void; readOnly?: boolean };
 export function startServer({ repo, dir, cfg, onClient, readOnly }: ServerOpts) {
   const prov = makeProvider(repo, cfg);
@@ -289,10 +329,17 @@ export function startServer({ repo, dir, cfg, onClient, readOnly }: ServerOpts) 
     if (text === null) return json(c, { error: 'not found' }, 404);
     return c.text(text, 200, { 'cache-control': isFullSha(rev) ? 'max-age=86400' : 'no-store' });
   });
-  app.get('/api/search', (c) => {
-    const q = c.req.query();
-    return json(c, prov.search(q.q, q.rev || prov.head, !!q.symbol, +q.limit || 60));
+  // a symbol's definitions come from the sem index (the one declaration resolver), its references from git grep; with no
+  // index, both from git grep
+  app.get('/api/search', async (c) => {
+    const q = c.req.query(), rev = q.rev || prov.head, limit = +q.limit || 60;
+    const hits = prov.search(q.q, rev, !!q.symbol, limit);
+    const graph = q.symbol && q.q ? await headGraph(repo, rev) : null;
+    if (!graph) return json(c, hits);
+    const defs = definitionHits(graph, q.q, prov, rev), at = new Set(defs.map((d) => d.path + ':' + d.line));
+    return json(c, [...defs, ...hits.filter((h) => h.kind !== 'definition' && !at.has(h.path + ':' + h.line))].slice(0, limit));
   });
+  codeRoutes(app, repo, prov, dir);
   app.get('/api/tree', (c) => json(c, prov.tree(c.req.query('rev') || prov.head)));
   // A headless audit reads incomplete artifacts on purpose; generation must not cover its player.
   app.get('/api/progress', (c) => json(c, readOnly ? { walkthrough: { state: 'idle' }, report: { state: 'idle' } } : progress()));

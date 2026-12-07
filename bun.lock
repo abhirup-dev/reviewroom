@@ -8,6 +8,7 @@
         "@ai-sdk/harness": "1.0.184",
         "@ai-sdk/harness-acp": "1.0.124",
         "@ast-grep/cli": "0.51.1",
+        "@ataraxy-labs/sem": "0.30.1",
         "ai": "7.0.173",
         "ai-sdk-sandbox-local": "0.1.2",
       },
@@ -72,6 +73,7 @@
   },
   "trustedDependencies": [
     "@ast-grep/cli",
+    "@ataraxy-labs/sem",
   ],
   "packages": {
     "@ai-sdk/gateway": ["@ai-sdk/gateway@4.0.146", "", { "dependencies": { "@ai-sdk/provider": "4.0.38", "@ai-sdk/provider-utils": "5.0.81", "@vercel/oidc": "3.2.0" }, "peerDependencies": { "zod": "^3.25.76 || ^4.1.8" } }, "sha512-rJ5NQSyjnpo6HSBEYc9Ff6k1EROUuB7KeAfHYVbVDsk68ynY0Eb8JeWflZKXlT6NhYgqyCiBDxE5blXWACXMKQ=="],
@@ -117,6 +119,8 @@
     "@ast-grep/cli-win32-ia32-msvc": ["@ast-grep/cli-win32-ia32-msvc@0.51.1", "", { "os": "win32", "cpu": "ia32" }, "sha512-Nclj/nsZmiT1bg1jfVL9sqpv0dzcZv6lZu1uk/UrjtvXw832yewmJucvmpAOd0fcb6l57SQ69Jqvt9MNzKwFSQ=="],
 
     "@ast-grep/cli-win32-x64-msvc": ["@ast-grep/cli-win32-x64-msvc@0.51.1", "", { "os": "win32", "cpu": "x64" }, "sha512-98fN1gUWJ6AMcwfFdUAQV+4haq5HAzDZWyu3W5zCZXkhhvcT3GLY9oRcACrr7yefIQohHpj5GG0rUZNlwukrMQ=="],
+
+    "@ataraxy-labs/sem": ["@ataraxy-labs/sem@0.30.1", "", { "bin": { "sem": "bin/sem.js" } }, "sha512-PTsWw5gNrE8W4h1C7MRD/tGOaLfi6OjdX7KLLvWvgjR+jF4rjorUFvAY5sCICOsHCqf8hNQbZVlA4ecXiqHljA=="],
 
     "@babel/runtime": ["@babel/runtime@7.29.14", "", {}, "sha512-Y5tqevQaUAZhhj82BpYMNC1ssvLQTVAfwKdm8iy8qwmhvC2/CpcAu8OC+QEtjM7pMk7knx83u1Qj8gzkicyelw=="],
 

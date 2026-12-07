@@ -218,7 +218,8 @@ export async function boot(root: HTMLElement | null = document.querySelector('rr
   root.classList.add('rr-root');
   mountToasts(app);
   mountTooltips(app);
-  mountPalette(app, ui.palette);
+  if (ui.mountPalette) ui.mountPalette(app);
+  else if (ui.palette) mountPalette(app, ui.palette);
   mountSelectionRelease(app);
   ui.selection?.(app);
   mountHoverCards(app);
@@ -340,16 +341,18 @@ export async function boot(root: HTMLElement | null = document.querySelector('rr
 function registerCommands(app: ReviewApp) {
   const C = app.commands;
   const pal = (q = '') => () => app.openPalette(q);
+  const prefix = app.palettePrefixes; // the palette's own (the desktop's # is threads, a phone's symbols)
   const codeCmd = (name: string) => () => {
     const scroller = (document.activeElement?.closest('.rr-code-panel') ?? document.querySelector('.rr-code-panel'));
     if (scroller && !scroller.checkVisibility({ visibilityProperty: true })) ensurePanel(app, 'code'); // on a phone, from another tab: show where it moves
     scroller?.dispatchEvent(new CustomEvent('rr-code-cmd', { detail: name }));
   };
   C.register(
-    { id: 'palette', title: 'Go to anything', group: 'Navigate', keys: ['mod+k'], run: pal('') },
-    { id: 'palette.commands', title: 'Show all commands', group: 'Navigate', keys: ['mod+shift+p', '?'], run: pal('>') },
-    { id: 'palette.symbols', title: 'Find symbol', group: 'Navigate', keys: ['mod+shift+o', '#'], run: pal('#') },
-    { id: 'palette.search', title: 'Search code', group: 'Navigate', keys: ['mod+shift+f', '/'], run: pal('/') },
+    { id: 'palette', title: 'Go to anything', group: 'Navigate', keys: ['mod+p', 'mod+k'], run: pal('') },
+    { id: 'palette.commands', title: 'Show all commands', group: 'Navigate', keys: ['mod+shift+p', '?'], run: pal(prefix.commands) },
+    { id: 'palette.symbols', title: 'Find symbol', group: 'Navigate', keys: ['mod+shift+o', prefix.symbols], run: pal(prefix.symbols) },
+    ...(prefix.threads ? [{ id: 'palette.threads', title: 'Find thread', group: 'Navigate', keys: [prefix.threads], run: pal(prefix.threads) }] : []),
+    { id: 'palette.search', title: 'Search code', group: 'Navigate', keys: ['mod+shift+f', prefix.text], run: pal(prefix.text) },
     { id: 'hub', title: 'All reviews', group: 'Navigate', hint: 'Every review running on this machine', when: () => app.backend.kind === 'server', run: () => window.open(hubHref(), '_blank') },
     { id: 'focus.narrative', title: 'Focus the report', group: 'Panels', keys: ['g n'], run: () => { ensurePanel(app, 'narrative'); (document.querySelector('.rr-narrative-scroll') as HTMLElement)?.focus(); } },
     { id: 'focus.code', title: 'Focus code', group: 'Panels', keys: ['g c'], run: () => { ensurePanel(app, 'code'); (document.querySelector('.rr-code-scroll') as HTMLElement)?.focus(); } },

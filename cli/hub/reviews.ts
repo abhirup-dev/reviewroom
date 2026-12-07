@@ -12,7 +12,7 @@ import { readConfig } from '../lib/config.ts';
 import { reviewStore } from '../lib/review-store.ts';
 import { reviewSummary, type ReviewSummary } from '../lib/review-summary.ts';
 import { allReviewFolders, formatReviewId, parseReviewId, reviewFolder, type ReviewId } from '../lib/review-id.ts';
-import { ensureClone, serialized, why } from '../lib/repos.ts';
+import { ensureClone, removeWorktree, serialized, why, worktreePath } from '../lib/repos.ts';
 import { routeId, runningServer, startDetached, type ServerRecord } from '../lib/registry.ts';
 
 const run = promisify(execFile);
@@ -34,7 +34,8 @@ export function diskReviews(): DiskReview[] {
     if (!reviewStore(dir).config.exists()) return [];
     try {
       const c = readConfig(dir);
-      return [{ dir, routeId: routeId(dir), reviewId: c.id, repo: c.repoPath ?? '', title: c.title ?? null, branch: c.headLabel ?? c.head ?? null, summary: reviewSummary(dir) }];
+      const pr = c.id ? parseReviewId(c.id) : null; // a PR reads its worktree (repos.ts); a local review its checkout
+      return [{ dir, routeId: routeId(dir), reviewId: c.id, repo: pr ? worktreePath(pr.owner, pr.repo, pr.number) : (c.repoPath ?? ''), title: c.title ?? null, branch: c.headLabel ?? c.head ?? null, summary: reviewSummary(dir) }];
     } catch {
       return [];
     }
@@ -141,8 +142,8 @@ export async function play(route: string, entry = process.argv[1]): Promise<Play
   });
 }
 
-/** Remove a stopped review: its folder is deleted (the page asked first if it held work). The repository's clone stays:
- *  other reviews may use it. A running one is refused: Close it first. */
+/** Remove a stopped review: its folder and its PR's worktree are deleted (the page asked first if it held work). The
+ *  repository's clone stays: other reviews may use it. A running one is refused: Close it first. */
 export async function remove(route: string, confirmed: boolean): Promise<{ ok: true } | { ok: false; error: string; status: 404 | 409 }> {
   const found = diskReviews().find((r) => r.routeId === route); // the folder comes from disk, never from the request
   if (!found) return { ok: false, error: 'No such review on this machine.', status: 404 };
@@ -153,6 +154,8 @@ export async function remove(route: string, confirmed: boolean): Promise<{ ok: t
     if (!current) return { ok: false, error: 'No such review on this machine.', status: 404 };
     if (current.summary.hasWork && !confirmed) return { ok: false, error: 'This review has saved work. Choose Remove again to confirm.', status: 409 };
     fs.rmSync(found.dir, { recursive: true, force: true });
+    const pr = current.reviewId ? parseReviewId(current.reviewId) : null;
+    if (pr) await removeWorktree(pr.owner, pr.repo, pr.number).catch(() => undefined); // the clone stays
     return { ok: true };
   });
 }

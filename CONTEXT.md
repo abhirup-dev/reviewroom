@@ -152,8 +152,14 @@ _Avoid_: watched repo, subscribed repo
 
 **Clone**:
 reviewroom's own full clone of a GitHub repository, in `reposDir`: every review of the repository's PRs reads its code
-there, never the reviewer's checkout. Local work (a branch, uncommitted changes) is reviewed in the checkout.
+from it, never the reviewer's checkout. Local work (a branch, uncommitted changes) is reviewed in the checkout.
 _Avoid_: mirror, cache, internal checkout
+
+**PR worktree**:
+A PR review's own git worktree of its repository's clone, detached at the PR's head
+(`<reposDir>/.worktrees/<owner>/<repo>/<n>`): the review server, the symbol index and the assistant all work there.
+`pr` makes or moves it; removing the review deletes it.
+_Avoid_: checkout (for a PR), sandbox
 
 **Returned**:
 A PR the reviewer reviewed whose author has pushed since: it is back with the reviewer.

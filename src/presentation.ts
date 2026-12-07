@@ -12,6 +12,7 @@ import { generateButton, generationIndicator, onGenerationHeader, provideLiveCha
 import { feedbackButton, githubControls, roundStatusControls, subscribeThreadHeader, threadHeaderControls } from './threads/controls';
 import type { WalkthroughExtension } from './review/walkthrough';
 import { mountQuoteComment, type PaletteHost, type PaletteVariant } from './review/overlays';
+import { mountDesktopPalette } from './review/palette.desktop';
 import type { PlayerFormFactory } from './slides/player';
 import { summarizePrereqPrompt } from './slides/prerequisites.shared';
 import type { ReviewApp } from './app';
@@ -26,8 +27,10 @@ export interface PresentationModule {
   // Each seam's part (rr-486): features never ask which presentation they're in, they take what main.ts hands them.
   /** What it adds to the walkthrough panel (not the description): the phone's Contents button. */
   walkthrough?: WalkthroughExtension;
-  /** The palette's variant; none is the desktop's ⌘K. */
+  /** The shared palette's variant (the phone's search), when the presentation has no palette of its own. */
   palette?: (app: ReviewApp, host: PaletteHost) => PaletteVariant;
+  /** A palette of its own: the desktop's ⌘P (review/palette.desktop.ts). */
+  mountPalette?: (app: ReviewApp) => void;
   /** A selection action outside the panel surface, if the presentation does not already supply one. */
   selection?: (app: ReviewApp) => void;
   /** The guided walkthrough player's form; none is the desktop's. */
@@ -36,6 +39,7 @@ export interface PresentationModule {
 
 export const desktop: PresentationModule = {
   selection: mountQuoteComment,
+  mountPalette: mountDesktopPalette,
   header: (app) =>
     buildHeader(app, {
       status: roundStatusControls,

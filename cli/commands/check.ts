@@ -4,7 +4,7 @@ import { type Global, fail, hint } from '../lib/args.ts';
 import { progressHash, readProgress, recordArtifact } from '../lib/progress.ts';
 import { liveServer } from '../lib/registry.ts';
 import { isFullSha, makeProvider, type Provider } from '../lib/git.ts';
-import { loadConfig, reviewArgs } from '../lib/config.ts';
+import { loadConfig, needCheckout, reviewArgs } from '../lib/config.ts';
 import { readState, commitOps, readWalkthrough } from '../lib/state.ts';
 import { reviewStore } from '../lib/review-store.ts';
 import { checkLinks, problems, report, applyFixes, extractLinks, uncomment, prepareSymbols, type SymbolResolver, type LinkResult } from '../lib/links.ts';
@@ -47,7 +47,7 @@ export async function runCheck(repo: string | null, dir: string, o: CheckOptions
   const value = tour?.ok ? tour.value : null; // past the schema check, a walkthrough that is there is valid
   const { selection, selected, locations } = checkScope(value, o, dir);
   const tourRaw = value ? (tourFile.read() ?? '') : '';
-  const r = repo ?? fail('not inside a git repository (use --repo)');
+  const r = needCheckout(repo, dir);
   const raw = makeProvider(r, loadConfig(dir, r));
   const known = readState(dir, { repair: o.store !== false }).links ?? {};
   const html = reportFile.read() ?? '';

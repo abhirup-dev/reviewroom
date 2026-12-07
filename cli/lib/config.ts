@@ -7,7 +7,7 @@ import {
   allReviewFolders, parseReviewId, reviewFolder, reviewFoldersForRepository, type ReviewId,
 } from './review-id.ts';
 import { ReviewroomError } from '../../src/kernel/state/ops.shared.ts';
-import { cloneState } from './repos.ts';
+import { cloneFix, clonePath, cloneState, worktreePath } from './repos.ts';
 import { type ConfigFile, reviewStore } from './review-store.ts';
 
 /** config.json, with --base/--head/--title applied (loadConfig). */
@@ -52,11 +52,26 @@ function requiredTarget(repo: string | null, target: string | undefined, command
 /** A path target, or a bare name that is a review folder here (not a branch). */
 const isFolder = (target: string) => target.startsWith('/') || target.startsWith('./') || reviewStore(path.resolve(target)).config.exists();
 
-/** A PR is read in its repository's clone (repos.ts; pr makes it), never the reviewer's checkout; a review set up before
- *  clones keeps its checkout until pr runs again. */
-function prCheckout(pr: ReviewId, command: string, before: string | null) {
-  const clone = cloneState(pr.owner, pr.repo);
-  return command === 'pr' || clone.state === 'ready' ? clone.path : before;
+/** A PR is read in its own worktree of its repository's clone (repos.ts), never the reviewer's checkout: `pr` works in
+ *  the clone, fetches the PR and makes the worktree; every other command reads the worktree (none before:
+ *  `needCheckout` says how to make it). */
+function prCheckout(pr: ReviewId, command: string) {
+  if (command === 'pr') return clonePath(pr.owner, pr.repo);
+  const tree = worktreePath(pr.owner, pr.repo, pr.number);
+  return cloneState(pr.owner, pr.repo).state === 'ready' && fs.existsSync(path.join(tree, '.git')) ? tree : null;
+}
+
+/** The review's checkout, or a failure saying why there is none: a PR review's clone or worktree isn't there, or (a local
+ *  review) no git repository was selected. */
+export function needCheckout(repo: string | null, dir: string): string {
+  if (repo) return repo;
+  const id = readConfig(dir).id;
+  const pr = id ? parseReviewId(id) : null;
+  if (!id || !pr) throw new ReviewroomError('not inside a git repository (use --repo <path>)');
+  const s = cloneState(pr.owner, pr.repo), again = `reviewroom pr ${shellArg(id)}`, name = formatReviewRepository(pr);
+  if (s.state === 'ready') throw new ReviewroomError(`${id} has no checkout yet (${worktreePath(pr.owner, pr.repo, pr.number)}). Run \`${again}\` to make it.`);
+  throw new ReviewroomError(cloneFix(s, name, { clone: `Run \`${again}\` to clone it.`, reclone: `Run \`${again} --reclone\` to replace it.` })
+    || `${name} is still being cloned into ${s.path}: try again once it is done.`);
 }
 
 export function resolveReview(repo: string | null, o: { dir?: string; repo?: string; remote?: string }, input: string | undefined, command: string) {
@@ -75,14 +90,14 @@ export function resolveReview(repo: string | null, o: { dir?: string; repo?: str
     throw new ReviewroomError(`cannot use a branch target for ${cfg.id} in ${dir}; pass its PR review ID`);
   }
   const pr = targetId ?? (cfg.id ? parseReviewId(cfg.id) : null);
-  let checkout = cfg.repoPath ? repoRoot(cfg.repoPath) : repo;
+  let checkout = !pr && cfg.repoPath ? repoRoot(cfg.repoPath) : repo; // a local review keeps its checkout
   if (pr) {
     if (o.repo) checkPullRepo(pr, repo, o.remote ?? cfg.remote ?? 'origin');
     if (command !== 'pr' && !cfg.id) {
       const id = formatReviewId(pr);
       throw new ReviewroomError(`no review for ${id} - run \`reviewroom pr ${id}\` first`);
     }
-    checkout = prCheckout(pr, command, checkout);
+    checkout = prCheckout(pr, command);
   }
   return { repo: checkout, dir, cfg, pr, isPath };
 }

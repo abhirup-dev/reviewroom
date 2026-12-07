@@ -11,10 +11,9 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { UIMessage } from 'ai';
 import type { HarnessAgent } from '@ai-sdk/harness/agent';
-import { PKG, settingsFile, assistantHome } from './paths.ts';
+import { PKG, astGrepBinary, settingsFile, assistantHome } from './paths.ts';
 import { readConfig, type ReviewConfig } from './config.ts';
 import { readState } from './state.ts';
-import { astGrepBinary } from './source/outline.ts';
 import { AskMetadata, contextPrompt, TURN_HEADER } from '../../src/assistant/context.shared.ts';
 import { bunCommand, reapAssistantGroup, spawnAssistantBridge } from './assistant-process.ts';
 import { assistantStore, type SavedAssistant } from './assistant-store.ts';
@@ -22,6 +21,7 @@ import { readProgress, requestGeneration, stopAssistantWork } from './progress.t
 import { ARTIFACTS } from '../../src/kernel/state/progress.shared.ts';
 import { errorText } from '../../src/kernel/errors.shared.ts';
 import { replayStream, type ReplayStream } from './replay-stream.ts';
+
 
 // Where the review's one conversation with the assistant stands, and what each place allows.
 /** What started a turn: the reviewer's question, or api/generate. A paused turn keeps its origin when continued. */
