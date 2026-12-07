@@ -4,7 +4,7 @@ import type { Anchor } from '../kernel/state/schema.shared';
 import { plainExcerpt } from '../kernel/markdown';
 
 export const WALKTHROUGH_BLOCKS =
-  'h1,h2,h3,h4,h5,h6,p,li,pre,table,figure,blockquote,img,svg,canvas,video,details,dl,[data-rr-block],rr-code,rr-embed,rr-callout,rr-mermaid,rr-checklist,.rr-block';
+  'h1,h2,h3,h4,h5,h6,p,li,pre,table,figure,blockquote,img,svg,canvas,video,details,dl,[data-rr-block],rr-code,rr-embed,rr-callout,rr-mermaid,rr-calls,rr-checklist,.rr-block';
 
 export function walkthroughBlock(doc: HTMLElement, target: EventTarget | null, precise = false): Element | null {
   if (!(target instanceof Element) || !doc.contains(target) || target === doc) return null;

@@ -182,3 +182,40 @@
 .rr-calls__faint {
   color: var(--rr-faint);
 }
+
+/* <rr-calls> in the report: the panel's trees in a box like rr-code's, its root line as the box's head */
+rr-calls {
+  display: block;
+  margin: 0 0 var(--rr-space-16);
+  border: 1px solid var(--rr-line);
+  border-radius: var(--rr-radius);
+  overflow: hidden;
+  font-size: var(--rr-text);
+}
+.rr-calls-embed__head {
+  display: flex;
+  align-items: center;
+  height: var(--rr-control-lg);
+  padding: 0 var(--rr-space-6) 0 var(--rr-space-10);
+  border-bottom: 1px solid var(--rr-line);
+  background: var(--rr-panel-2);
+}
+.rr-calls-embed__head .rr-side-head__row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+}
+.rr-calls-embed__open {
+  margin-left: auto;
+}
+.rr-calls-embed .rr-calls {
+  padding-bottom: var(--rr-space-8);
+}
+.rr-calls-embed .rr-calls__label:first-child {
+  margin-top: var(--rr-space-4);
+}
+.rr-calls-embed__note {
+  padding: var(--rr-space-8) var(--rr-space-10);
+  color: var(--rr-muted);
+  font-size: var(--rr-text-sm);
+}
