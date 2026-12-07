@@ -85,7 +85,8 @@ export type Mark = '' | '+' | '\u2212' | '\u00b1';
 export const mark = (n: Pick<CallNode, 'change' | 'changed'>): Mark => (n.change === 'added' ? '+' : n.change === 'removed' ? '\u2212' : n.changed ? '\u00b1' : '');
 export const fullName = (n: Pick<CallNode, 'name' | 'container'>) => (n.container ? `${n.container}.${n.name}` : n.name);
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
-const base = (p: string) => p.split('/').pop() ?? p;
+/** A path's last part. */
+export const fileName = (p: string) => p.split('/').pop() ?? p;
 const dirOf = (p: string) => { const a = p.split('/'); return a.length > 1 ? a[a.length - 2] + '/' : ''; };
 
 /** The same struct or class as the frame above it: a self call. */
@@ -175,7 +176,7 @@ export function stackRows(g: CallGraph & { root: Root }, o: StackOptions, opened
       type: 'frame', key, side, node: n, name: callName(n, above),
       via: e.via.map((x) => ({ name: callName(x, above), mark: mark(x) })),
       ...(o.skipSelf && sameOwner(n, above) && { kept: n.change === 'added' ? 'new' as const : 'changed' as const }),
-      kids, open, ...(hint && { hint }), ...(n.path !== hideFile && { file: base(n.path) }),
+      kids, open, ...(hint && { hint }), ...(n.path !== hideFile && { file: fileName(n.path) }),
       site: site(e, side, above), touched: touched(e),
     };
   };
@@ -191,8 +192,7 @@ export function stackRows(g: CallGraph & { root: Root }, o: StackOptions, opened
     return t;
   };
 
-  /** Frames under one parent: touched first; unless unfolded, only what the diff touches; then the tails. */
-  /** Where a list goes: its depth, its ancestors' guides, its parent's key, the file its parent is in, and the parent. */
+  /** Frames under one parent: touched first; unless unfolded, only what the diff touches; then the tails. Where a list goes: its depth, its ancestors' guides, its parent's key, the file its parent is in, and the parent. */
   type At = { depth: number; guides: boolean[]; key: string; side: Side; hideFile: string; above: Owner };
   const list = (out: StackRow[], L: Listed, { depth, guides, key, side, hideFile, above }: At) => {
     const all = [...L.entries.filter(touched), ...L.entries.filter((e) => !touched(e))];
@@ -218,7 +218,7 @@ export function stackRows(g: CallGraph & { root: Root }, o: StackOptions, opened
   /** One side at the root: frame by frame, or (callers) by file: a file with two or more frames becomes a group. The callers'
    *  side runs on into the root, so its last row keeps its guide. */
   const top = (s: CallSide, side: Side) => {
-    const out: StackRow[] = [], L = listed(s, root), grouped = side === 'up' && o.byFile && groupable(L);
+    const out: StackRow[] = [], L = listed(s, root), canGroup = side === 'up' && groupable(L), grouped = o.byFile && canGroup;
     type Ent = { grp: true; path: string; items: Entry[] } | { grp: false; e: Entry };
     const by = new Map<string, Entry[]>();
     for (const e of L.entries) { const k = grouped ? e.n.path : e.n.id; by.set(k, [...(by.get(k) ?? []), e]); }
@@ -251,7 +251,7 @@ export function stackRows(g: CallGraph & { root: Root }, o: StackOptions, opened
         noteTone: a ? 'new' : c || deep ? 'changed' : '', mark: a === n ? '+' : a || c ? '\u00b1' : '' }, 0, [], last);
       if (open) list(out, { entries: x.items, hidden: 0, tests: 0, selfs: 0, cut: 0, raw: null }, { depth: 1, guides: [!last], key: gk, side, hideFile: x.path, above: root });
     });
-    return { rows: out, listed: L, groupable: groupable(L) };
+    return { rows: out, listed: L, groupable: canGroup };
   };
 
   const up = top(g.callers, 'up'), down = top(g.callees, 'down');

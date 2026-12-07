@@ -6,7 +6,7 @@ import { REF_ELEMENTS, refIcon } from '../kernel/refs/browser';
 import { keyLabel } from '../kernel/commands';
 import { plainExcerpt } from '../kernel/markdown';
 import type { ReviewApp } from '../app';
-import { PREVIEW_CLOSE_MS as CLOSE_MS, PREVIEW_OPEN_MS as OPEN_MS, renderPreview } from './previews';
+import { CARD_ELEMENTS, cardOf, renderPreview } from './previews';
 import { callsFooter } from './calls';
 import { defaultSide } from './files.shared';
 import { formatRef, parseRef } from '../kernel/refs/refs.shared';
@@ -277,6 +277,10 @@ export function mountSelectionRelease(app: ReviewApp) {
 }
 
 // ================================================================ hover previews
+const OPEN_MS = 400, CLOSE_MS = 200;
+/** What has a hover card: links, and elements given one (withCard). */
+const CARD_TARGETS = `${REF_ELEMENTS}, ${CARD_ELEMENTS}`;
+
 export function mountHoverCards(app: ReviewApp) {
   const card = h('div', { class: 'rr-hovercard', popover: 'manual', role: 'dialog', 'aria-label': 'Preview' });
   document.body.append(card);
@@ -286,11 +290,11 @@ export function mountHoverCards(app: ReviewApp) {
   let hideTimer: ReturnType<typeof setTimeout> | undefined;
   let current: Element | null = null;
   app.onDispose(() => { clearTimeout(timer); clearTimeout(hideTimer); card.remove(); });
-  const target = (e: Event) => (e.composedPath()[0] as Element)?.closest?.(REF_ELEMENTS);
+  const target = (e: Event) => (e.composedPath()[0] as Element)?.closest?.(CARD_TARGETS);
   // touch: a tap navigates, a long press previews (the hover paths below stay mouse and pen only)
   app.onDispose(
     onLongPress((path) => {
-      const t = (path[0] as Element)?.closest?.(REF_ELEMENTS);
+      const t = (path[0] as Element)?.closest?.(CARD_TARGETS);
       if (t) void show(t);
       return !!t;
     }),
@@ -314,9 +318,10 @@ export function mountHoverCards(app: ReviewApp) {
   const show = async (t: Element) => {
     clearTimeout(timer);
     current = t;
-    const ref = t.getAttribute('ref') || t.getAttribute('href')!;
-    const r = parseRef(ref);
-    if (!r) return;
+    const own = cardOf(t);
+    const ref = own ? '' : t.getAttribute('ref') || t.getAttribute('href')!;
+    const r = own ? null : parseRef(ref);
+    if (!own && !r) return;
     const wrapBtn = h('button', { class: 'rr-icon-btn', title: 'Wrap long lines', 'aria-label': 'Wrap long lines', 'aria-pressed': String(wrapped), hidden: true }, icon('wrap', 14));
     wrapBtn.onclick = () => {
       wrapped = !wrapped;
@@ -325,11 +330,10 @@ export function mountHoverCards(app: ReviewApp) {
       wrapBtn.setAttribute('aria-pressed', String(wrapped));
       place(t);
     };
-    const openBtn = h('button', { class: 'rr-icon-btn', title: 'Open', 'aria-label': 'Open', onclick: () => { hide(); void app.open(ref); } }, icon('popout', 14));
-    card.replaceChildren(
-      h('div', { class: 'rr-hovercard__head' }, h('span', { class: 'rr-chip__icon' }, refIcon(r)), h('span', { class: 'rr-hovercard__title' }, app.label(ref)), wrapBtn, openBtn),
-      h('div', { class: 'rr-skeleton' }),
-    );
+    const openBtn = h('button', { class: 'rr-icon-btn', title: 'Open', 'aria-label': 'Open', onclick: () => { hide(); if (own) own.open(); else void app.open(ref); } }, icon('popout', 14));
+    const head = own ? own.head : [h('span', { class: 'rr-chip__icon' }, refIcon(r!)), h('span', { class: 'rr-hovercard__title' }, app.label(ref))];
+    card.replaceChildren(h('div', { class: 'rr-hovercard__head' }, ...head, wrapBtn, openBtn), h('div', { class: 'rr-skeleton' }));
+    card.className = own?.cls ? `rr-hovercard ${own.cls}` : 'rr-hovercard';
     card.style.width = '';
     card.classList.toggle('is-wrapped', wrapped);
     // in the top layer, over any open modal; inside the link's dialog if it's in one (outside it, it'd be inert)
@@ -337,10 +341,10 @@ export function mountHoverCards(app: ReviewApp) {
     if (card.parentElement !== host) host.append(card);
     card.showPopover();
     place(t);
-    const body = await renderPreview(app, ref, { compact: true });
+    const body = await (own ? own.body() : renderPreview(app, ref, { compact: true }));
     if (current !== t) return;
     card.lastElementChild!.replaceWith(h('div', { class: 'rr-hovercard__body' }, body));
-    const foot = r.type === 'sym' ? callsFooter(app, r.name, hide) : null;
+    const foot = own ? own.foot : r?.type === 'sym' ? callsFooter(app, r.name, hide) : null;
     if (foot) card.append(foot);
     wrapBtn.hidden = !(body.matches('.rr-snippet') || body.querySelector('.rr-snippet'));
     place(t);

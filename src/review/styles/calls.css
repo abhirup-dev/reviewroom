@@ -316,21 +316,11 @@ rr-calls {
 .rr-stack__row.is-group {
   color: var(--rr-ink);
 }
+/* the Calls panel's diff gutter (.rr-calls__mark), in the stack's left margin */
 .rr-stack__mark {
-  position: absolute;
   left: calc(-1 * var(--rr-space-24));
   width: var(--rr-space-16);
-  text-align: center;
-  font: 500 var(--rr-text-sm) var(--rr-mono);
-}
-.rr-stack__mark.is-added {
-  color: var(--rr-add);
-}
-.rr-stack__mark.is-removed {
-  color: var(--rr-del);
-}
-.rr-stack__mark.is-changed {
-  color: var(--rr-warn);
+  font-size: var(--rr-text-sm);
 }
 /* a whole-row button: a group's file, a fold */
 .rr-stack__hit {
@@ -373,26 +363,11 @@ rr-calls {
   background: var(--rr-active);
   color: var(--rr-ink);
 }
+/* the palette's symbol badge (.rr-palette__kind), at a row's size */
 .rr-stack__kind {
-  display: grid;
-  flex: none;
-  place-items: center;
   width: 15px;
   height: 15px;
-  border-radius: var(--rr-radius);
-  font: 600 var(--rr-text-2xs) var(--rr-mono);
-}
-.rr-stack__kind.is-fn {
-  background: color-mix(in srgb, var(--rr-sym-fn) var(--rr-mix-md), transparent);
-  color: var(--rr-sym-fn);
-}
-.rr-stack__kind.is-type {
-  background: color-mix(in srgb, var(--rr-sym-type) var(--rr-mix-md), transparent);
-  color: var(--rr-sym-type);
-}
-.rr-stack__kind.is-value {
-  background: color-mix(in srgb, var(--rr-sym-value) var(--rr-mix-md), transparent);
-  color: var(--rr-sym-value);
+  font-size: var(--rr-text-2xs);
 }
 .rr-stack__name {
   min-width: 0;

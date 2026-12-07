@@ -5,6 +5,7 @@ import { h, icon } from '../kernel/dom';
 import { addPanelAt, definePanel, setPanelTitle, showPanel, type PanelInstance } from '../kernel/dock';
 import type { CallGraph, CallNode, CallQuery, CallReason, CallSide } from '../kernel/state/model.shared';
 import type { ReviewApp } from '../app';
+import { fullName as label, mark, type Mark } from './call-stack.shared';
 
 const PANEL = 'calls';
 /** Hops a first look and each further step go. */
@@ -34,28 +35,23 @@ export function graft(node: CallNode, side: CallSide) {
   node.more = false;
 }
 
-const label = (n: Pick<CallNode, 'name' | 'container'>) => (n.container ? `${n.container}.${n.name}` : n.name);
 const touched = (n: Pick<CallNode, 'changed' | 'change'>) => !!(n.changed || n.change);
 /** Possible callers found beyond those listed. */
 const morePossible = (s: CallSide) => (s.unproven ? s.unproven.possible - s.nodes.filter((n) => n.link === 'possible').length : 0);
 const reasonsTitle = (u: NonNullable<CallSide['unproven']>) =>
   [unprovenText(u), ...u.reasons.map((r) => `${r.count} × ${REASONS[r.code] ?? r.code}`)].join('\n');
 
-/** The diff gutter: + a call the diff adds, - one it removes, ± a declaration it changes. */
-function diffMark(n: Pick<CallNode, 'changed' | 'change'>) {
-  const [ch, cls, title] = n.change === 'added' ? ['+', 'is-added', 'The diff adds this call'] : n.change === 'removed' ? ['\u2212', 'is-removed', 'The diff removes this call'] : n.changed ? ['±', 'is-changed', 'The diff changes this declaration'] : ['', '', ''];
-  return h('span', { class: `rr-calls__mark ${cls}`, ...(title && { title }) }, ch);
+const MARKS: Record<Mark, [state: string, title: string]> = {
+  '+': ['is-added', 'The diff adds this call'],
+  '\u2212': ['is-removed', 'The diff removes this call'],
+  '\u00b1': ['is-changed', 'The diff changes this declaration'],
+  '': ['', ''],
+};
+/** The diff gutter: + a call the diff adds, - one it removes, \u00b1 a declaration it changes. `cls` places it. */
+export function diffMark(m: Mark, cls = '') {
+  const [state, title] = MARKS[m];
+  return h('span', { class: ['rr-calls__mark', state, cls].filter(Boolean).join(' '), ...(title && { title }) }, m);
 }
-
-/** A quiet ? when callers may be missing and none are listed as possible. */
-function unknownMark(s: CallSide) {
-  return s.unproven && !s.unproven.possible ? h('span', { class: 'rr-calls__hint', title: reasonsTitle(s.unproven) }, '?') : null;
-}
-
-/** A muted line in the tree: what isn't listed, or that nothing is there. */
-const leaf = (depth: number, text: string, title: string) => h('div', { class: 'rr-calls__leaf', style: `--depth: ${depth}`, title }, text);
-
-type Dir = 'callers' | 'callees';
 
 /** Open a line of a call graph in the code view: in the diff when the diff touches it (`changed`) and its file is in the
  *  diff, else in the read-only file (the base for a removed call). */
@@ -65,20 +61,55 @@ export function revealNode(app: ReviewApp, n: Pick<CallNode, 'path' | 'line' | '
   app.bus.emit('reveal-code', { path: n.path, side, start: n.line, end: n.line, view });
 }
 
-/** The Calls panel's rows: a root line, then a quiet tree per
- *  side. Clicking a row opens its code; a node at the edge goes `STEP` hops further; `rerender` draws it again. */
-export class CallTree {
+export const failure = (e: unknown) => 'Could not load the call graph: ' + (e instanceof Error ? e.message : String(e));
+export const noGraph = (g: CallGraph | null) => (!g ? 'This review has no symbol index: call graphs need the local server' : (g.error ?? 'No declaration there'));
+
+/** A quiet ? when callers may be missing and none are listed as possible. */
+function unknownMark(s: CallSide) {
+  return s.unproven && !s.unproven.possible ? h('span', { class: 'rr-calls__hint', title: reasonsTitle(s.unproven) }, '?') : null;
+}
+
+/** A muted line in the tree: what isn't listed, or that nothing is there. */
+const leaf = (depth: number, text: string, title: string) => h('div', { class: 'rr-calls__leaf', style: `--depth: ${depth}`, title }, text);
+
+class CallsPanel implements PanelInstance {
+  element: HTMLElement;
+  private head = h('div', { class: 'rr-side-head rr-calls__head' });
+  private body = h('div', { class: 'rr-scroll rr-calls' });
+  private graph: CallGraph | null = null;
   private folded = new WeakSet<CallNode>();
-  constructor(private app: ReviewApp, private rerender: () => void) {}
+  private ctl?: AbortController;
+
+  constructor(private app: ReviewApp, query: CallQuery) {
+    this.element = h('div', { class: 'rr-side' }, this.head, this.body);
+    void this.load(query);
+  }
+
+  /** Root the panel at a declaration. */
+  async load(query: CallQuery) {
+    this.ctl?.abort();
+    const ctl = (this.ctl = new AbortController());
+    this.head.replaceChildren();
+    this.body.replaceChildren(h('div', { class: 'rr-empty' }, 'Finding calls… the first look indexes the repository'));
+    try {
+      const g = await this.app.services.code.calls({ ...query, up: STEP, down: STEP }, { signal: ctl.signal });
+      if (ctl.signal.aborted) return;
+      this.graph = g;
+      if (g?.root) setPanelTitle(this.app, PANEL, 'Calls · ' + g.root.name);
+      this.render();
+    } catch (e) {
+      if (!ctl.signal.aborted) this.body.replaceChildren(h('div', { class: 'rr-empty' }, failure(e)));
+    }
+  }
 
   /** Five more hops past a node, on its side. */
-  private async further(node: CallNode, dir: Dir, btn: HTMLButtonElement) {
+  private async further(node: CallNode, dir: 'callers' | 'callees', btn: HTMLButtonElement) {
     btn.disabled = true;
     btn.classList.add('is-busy');
     try {
       const g = await this.app.services.code.calls({ id: node.id, up: dir === 'callers' ? STEP : 0, down: dir === 'callees' ? STEP : 0 });
       if (g && !g.error) graft(node, g[dir]);
-      this.rerender();
+      this.render();
     } catch {
       btn.disabled = false;
       btn.classList.remove('is-busy');
@@ -86,15 +117,12 @@ export class CallTree {
     }
   }
 
-  reveal(n: Pick<CallNode, 'path' | 'line' | 'change'>) {
-    revealNode(this.app, n);
-  }
 
-  private row(n: CallNode, depth: number, dir: Dir): HTMLElement[] {
+  private row(n: CallNode, depth: number, dir: 'callers' | 'callees'): HTMLElement[] {
     const kids = n.side.nodes.length > 0 || !!n.side.hidden || morePossible(n.side) > 0;
     const open = kids && !this.folded.has(n);
     const toggle = kids
-      ? h('button', { class: 'rr-calls__toggle', 'aria-expanded': String(open), title: open ? 'Collapse' : 'Expand', onclick: (e: Event) => { e.stopPropagation(); if (open) this.folded.add(n); else this.folded.delete(n); this.rerender(); } }, icon(open ? 'chevronDown' : 'chevron', 10))
+      ? h('button', { class: 'rr-calls__toggle', 'aria-expanded': String(open), title: open ? 'Collapse' : 'Expand', onclick: (e: Event) => { e.stopPropagation(); if (open) this.folded.add(n); else this.folded.delete(n); this.render(); } }, icon(open ? 'chevronDown' : 'chevron', 10))
       : h('span', { class: 'rr-calls__toggle' + (n.link === 'possible' ? ' is-possible' : '') });
     const why = n.link === 'possible' ? `possible: the index could not resolve this use (${(n.sites ?? []).map((s) => SITES[s] ?? s).join(', ')}), so it is not followed` : '';
     const more = n.more
@@ -109,9 +137,9 @@ export class CallTree {
         'aria-level': String(depth + 1),
         ...(kids && { 'aria-expanded': String(open) }),
         title: [`${n.kind} · ${n.path}:${n.line}`, why].filter(Boolean).join('\n'),
-        onclick: () => this.reveal(n),
+        onclick: () => revealNode(this.app, n),
       },
-      diffMark(n),
+      diffMark(mark(n)),
       toggle,
       h('span', { class: 'rr-calls__name' }, label(n)),
       n.cycle ? h('span', { class: 'rr-calls__hint', title: 'Recursion: already further in on this branch, not followed again' }, '⇄') : null,
@@ -122,7 +150,7 @@ export class CallTree {
     return [el, ...(open ? this.side(n.side, depth + 1, dir) : [])];
   }
 
-  private side(s: CallSide, depth: number, dir: Dir): HTMLElement[] {
+  private side(s: CallSide, depth: number, dir: 'callers' | 'callees'): HTMLElement[] {
     const extra = morePossible(s);
     return [
       ...s.nodes.flatMap((n) => this.row(n, depth, dir)),
@@ -131,8 +159,7 @@ export class CallTree {
     ];
   }
 
-  /** One side under its title. */
-  section(title: string, s: CallSide, dir: Dir) {
+  private section(title: string, s: CallSide, dir: 'callers' | 'callees') {
     const rows = this.side(s, 0, dir);
     return h(
       'section',
@@ -142,62 +169,22 @@ export class CallTree {
     );
   }
 
-  /** The root's line: its diff mark, its name (opens its code), whether its callers may be incomplete, where it is. */
-  head(g: CallGraph & { root: NonNullable<CallGraph['root']> }, ...extra: (Node | null)[]) {
-    const r = g.root;
-    return h('div', { class: 'rr-side-head__row' },
-      diffMark(r),
-      h('button', { class: 'rr-calls__root', title: `${r.kind} · go to ${r.path}:${r.line}`, onclick: () => this.reveal(r) }, label(r)),
-      unknownMark(g.callers),
-      h('span', { class: 'rr-calls__where rr-calls__where--head', title: `${r.path}:${r.line}` }, `${r.path.split('/').pop()}:${r.line}`),
-      ...extra,
-    );
-  }
-}
-
-export const failure = (e: unknown) => 'Could not load the call graph: ' + (e instanceof Error ? e.message : String(e));
-export const noGraph = (g: CallGraph | null) => (!g ? 'This review has no symbol index: call graphs need the local server' : (g.error ?? 'No declaration there'));
-
-class CallsPanel implements PanelInstance {
-  element: HTMLElement;
-  private head = h('div', { class: 'rr-side-head rr-calls__head' });
-  private body = h('div', { class: 'rr-scroll rr-calls' });
-  private graph: CallGraph | null = null;
-  private tree: CallTree;
-  private ctl?: AbortController;
-
-  constructor(private app: ReviewApp, query: CallQuery) {
-    this.element = h('div', { class: 'rr-side' }, this.head, this.body);
-    this.tree = new CallTree(app, () => this.render());
-    void this.load(query);
-  }
-
-  /** Root the panel at a declaration. */
-  async load(query: CallQuery) {
-    this.ctl?.abort();
-    const ctl = (this.ctl = new AbortController());
-    this.tree = new CallTree(this.app, () => this.render());
-    this.head.replaceChildren();
-    this.body.replaceChildren(h('div', { class: 'rr-empty' }, 'Finding calls… the first look indexes the repository'));
-    try {
-      const g = await this.app.services.code.calls({ ...query, up: STEP, down: STEP }, { signal: ctl.signal });
-      if (ctl.signal.aborted) return;
-      this.graph = g;
-      if (g?.root) setPanelTitle(this.app, PANEL, 'Calls · ' + g.root.name);
-      this.render();
-    } catch (e) {
-      if (!ctl.signal.aborted) this.body.replaceChildren(h('div', { class: 'rr-empty' }, failure(e)));
-    }
-  }
-
   private render() {
     const g = this.graph;
     if (!g?.root) {
       this.body.replaceChildren(h('div', { class: 'rr-empty' }, noGraph(g)));
       return;
     }
-    this.head.replaceChildren(this.tree.head({ ...g, root: g.root }));
-    this.body.replaceChildren(this.tree.section('Callers', g.callers, 'callers'), this.tree.section('Callees', g.callees, 'callees'));
+    const r = g.root;
+    this.head.replaceChildren(
+      h('div', { class: 'rr-side-head__row' },
+        diffMark(mark(r)),
+        h('button', { class: 'rr-calls__root', title: `${r.kind} · go to ${r.path}:${r.line}`, onclick: () => revealNode(this.app, r) }, label(r)),
+        unknownMark(g.callers),
+        h('span', { class: 'rr-calls__where rr-calls__where--head', title: `${r.path}:${r.line}` }, `${r.path.split('/').pop()}:${r.line}`),
+      ),
+    );
+    this.body.replaceChildren(this.section('Callers', g.callers, 'callers'), this.section('Callees', g.callees, 'callees'));
   }
 
   dispose() {

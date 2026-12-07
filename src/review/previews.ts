@@ -7,9 +7,26 @@ import { parseRef, type Ref } from '../kernel/refs/refs.shared';
 
 
 export type PreviewOptions = { compact?: boolean };
-/** Hover previews (link cards, call stack frames): open after resting on the target this long, close this long after
- *  the pointer leaves it and the card. */
-export const PREVIEW_OPEN_MS = 400, PREVIEW_CLOSE_MS = 200;
+
+/** A hover card for an element that isn't an `rr:` link (a call stack's frame): the link cards show it, by the same rule. */
+export interface CardContent {
+  /** The card's head, before its buttons. */
+  head: Node[];
+  /** What the head's open button opens. */
+  open: () => void;
+  body: () => Promise<HTMLElement>;
+  foot?: HTMLElement;
+  /** A modifier class for the card (its width). */
+  cls?: string;
+}
+const cards = new WeakMap<Element, () => CardContent>();
+/** Elements given a card with withCard(). */
+export const CARD_ELEMENTS = '[data-rr-card]';
+export function withCard(el: HTMLElement, content: () => CardContent) {
+  el.dataset.rrCard = '';
+  cards.set(el, content);
+}
+export const cardOf = (el: Element) => cards.get(el)?.();
 export type PreviewExtensions = {
   tour?: (app: ReviewApp, ref: Extract<Ref, { type: 'tour' }>, opts: PreviewOptions) => HTMLElement | Promise<HTMLElement>;
 };

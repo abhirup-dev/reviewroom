@@ -3,24 +3,21 @@
 // switches (kept as prefs, so every stack in the report follows them) leave tests out, pass through calls inside one
 // struct, fold what the diff didn't touch, and group callers by file. Resting on a frame shows the code where its call
 // happens. The rows themselves are worked out in call-stack.shared.ts.
-import { h, icon, placeNear, seg } from '../kernel/dom';
+import { h, icon, seg } from '../kernel/dom';
 import { parseRef } from '../kernel/refs/refs.shared';
 import type { CallGraph, CallNode } from '../kernel/state/model.shared';
 import type { ReviewApp } from '../app';
-import { failure, graft, noGraph, revealNode, STEP, unprovenText } from './calls';
-import { hasSelfCalls, mark, stackRows, type FrameRow, type Mark, type Site, type StackOptions, type StackRow } from './call-stack.shared';
+import { diffMark, failure, graft, noGraph, revealNode, STEP, unprovenText } from './calls';
+import { fileName, fullName, hasSelfCalls, mark, stackRows, type FrameRow, type Site, type StackOptions, type StackRow } from './call-stack.shared';
 import { symbolGlyph } from './palette';
-import { callPreview, declarationPreview, PREVIEW_CLOSE_MS, PREVIEW_OPEN_MS } from './previews';
+import { callPreview, declarationPreview, withCard, type CardContent } from './previews';
 
-const MARK: Record<Mark, string> = { '+': 'is-added', '\u2212': 'is-removed', '±': 'is-changed', '': '' };
-const MARK_TITLE: Record<Mark, string> = { '+': 'The diff adds this call', '\u2212': 'The diff removes this call', '±': 'The diff changes this declaration', '': '' };
 type Graph = CallGraph & { root: NonNullable<CallGraph['root']> };
 
 const hops = (v: string | null, fallback: number) => (v === null || v.trim() === '' || !Number.isFinite(+v) ? fallback : Math.min(Math.max(Math.trunc(+v), 0), STEP));
-const markEl = (m: Mark) => h('span', { class: `rr-stack__mark ${MARK[m]}`, ...(m && { title: MARK_TITLE[m] }) }, m);
 const kindEl = (kind: string) => {
   const [g, fam] = symbolGlyph(kind);
-  return h('span', { class: `rr-stack__kind is-${fam}`, title: kind }, g);
+  return h('span', { class: `rr-palette__kind rr-palette__kind--sym rr-palette__kind--${fam} rr-stack__kind`, title: kind }, g);
 };
 
 /** `<rr-calls ref="rr:sym/Owner.name" up="2" down="2">` (up/down: hops of callers and callees, 0 to 5, default 2; 0
@@ -71,10 +68,6 @@ export class RRCalls extends HTMLElement {
 class CallStack {
   /** What the reader opened or folded, by row key. */
   private opened = new Map<string, boolean>();
-  private card = h('div', { class: 'rr-hovercard rr-stack__card', popover: 'manual', role: 'dialog', 'aria-label': 'Call site' });
-  private timer?: ReturnType<typeof setTimeout>;
-  private closing?: ReturnType<typeof setTimeout>;
-  private showing: Element | null = null;
   private off?: () => void;
   private self: boolean;
 
@@ -89,8 +82,6 @@ class CallStack {
   stop() {
     this.off?.();
     this.off = undefined;
-    this.hide();
-    this.card.remove();
   }
 
   private get options(): StackOptions {
@@ -99,7 +90,6 @@ class CallStack {
   }
 
   draw() {
-    this.hide();
     const o = this.options, s = stackRows(this.g, o, this.opened);
     const pref = (k: 'callsSkipTests' | 'callsSkipSelf' | 'callsOnlyChanged', label: string, title: string) =>
       h('label', { class: 'rr-stack__switch', title }, h('input', { type: 'checkbox', checked: this.app.prefs[k], onchange: () => this.app.setPref(k, !this.app.prefs[k]) }), label);
@@ -153,11 +143,11 @@ class CallStack {
       return this.placed(r, 'is-fold', h('button', { class: 'rr-stack__hit', title: 'Show them', onclick: () => this.toggle(r.key, false) }, h('span', { class: 'rr-stack__text' }, r.text)));
     if (r.type === 'group') {
       const el = this.placed(r, 'is-group',
-        markEl(r.mark),
+        diffMark(r.mark, 'rr-stack__mark'),
         h('button', { class: 'rr-stack__hit', title: r.path, 'aria-expanded': String(r.open), onclick: () => this.toggle(r.key, r.open) },
           h('span', { class: 'rr-stack__toggle' + (r.open ? ' is-open' : '') }, icon('chevron', 10)),
           icon('files', 12),
-          h('span', { class: 'rr-stack__file' }, r.path.split('/').pop()),
+          h('span', { class: 'rr-stack__file' }, fileName(r.path)),
           h('span', { class: 'rr-stack__dir' }, r.where),
           h('span', { class: 'rr-stack__note' + (r.noteTone ? ` is-${r.noteTone}` : '') }, r.note)));
       el.setAttribute('aria-expanded', String(r.open));
@@ -170,7 +160,7 @@ class CallStack {
     const n = r.node, m = mark(n);
     const unknown = n.side.unproven && !n.side.unproven.possible ? h('span', { class: 'rr-stack__hint', title: unprovenText(n.side.unproven) }, '?') : null;
     const el = this.placed(r, 'is-frame' + (n.link === 'possible' ? ' is-possible' : '') + (n.change ? ` is-${n.change}` : '') + (r.touched ? ' is-touched' : ''),
-      markEl(m),
+      diffMark(m, 'rr-stack__mark'),
       r.kids
         ? h('button', { class: 'rr-stack__toggle' + (r.open ? ' is-open' : ''), 'aria-label': r.open ? 'Collapse' : 'Expand', onclick: () => this.toggle(r.key, r.open) }, icon('chevron', 10))
         : null,
@@ -187,21 +177,20 @@ class CallStack {
       h('span', { class: 'rr-stack__where' }, r.file ?? '', h('span', { class: 'rr-stack__line' }, `:${n.line}`)),
     );
     if (r.kids) el.setAttribute('aria-expanded', String(r.open));
-    this.hoverable(el, r.site);
+    withCard(el, () => this.card(r.site));
     return el;
   }
 
   private rootBand() {
-    const r = this.g.root, m = mark(r);
+    const r = this.g.root, name = fullName(r);
     const el = h('div', { class: 'rr-stack__root' },
-      markEl(m),
+      diffMark(mark(r), 'rr-stack__mark'),
       kindEl(r.kind),
-      h('button', { class: 'rr-stack__name', onclick: () => revealNode(this.app, r) }, r.container ? `${r.container}.${r.name}` : r.name),
+      h('button', { class: 'rr-stack__name', onclick: () => revealNode(this.app, r) }, name),
       h('span', { class: 'rr-stack__note' }, r.changed ? 'changed in this diff' : 'unchanged in this diff'),
-      h('span', { class: 'rr-stack__where' }, `${r.path.split('/').pop()}:${r.line}`),
+      h('span', { class: 'rr-stack__where' }, `${fileName(r.path)}:${r.line}`),
     );
-    const name = r.container ? `${r.container}.${r.name}` : r.name;
-    this.hoverable(el, { path: r.path, line: r.line, caller: name, callee: name, declaration: true, changed: !!r.changed });
+    withCard(el, () => this.card({ path: r.path, line: r.line, caller: name, callee: name, declaration: true, changed: !!r.changed }));
     return el;
   }
 
@@ -220,59 +209,19 @@ class CallStack {
     }
   }
 
-  // ------------------------------------------------------------ the call site on hover
-  /** The link previews' rule: open after resting on the frame, close a moment after leaving it and its card (the card's
-   *  open button needs the pointer to get there). */
-  private hoverable(el: HTMLElement, site: Site) {
-    el.addEventListener('pointerenter', (e) => {
-      if (e.pointerType === 'touch') return;
-      clearTimeout(this.closing);
-      if (this.showing === el) return;
-      clearTimeout(this.timer);
-      this.timer = setTimeout(() => void this.show(el, site), PREVIEW_OPEN_MS);
-    });
-    el.addEventListener('pointerleave', () => this.leave());
-  }
-
-  private leave() {
-    clearTimeout(this.timer);
-    clearTimeout(this.closing);
-    this.closing = setTimeout(() => {
-      if (!this.card.matches(':hover') && !this.showing?.matches(':hover')) this.hide();
-    }, PREVIEW_CLOSE_MS);
-  }
-
-  private hide() {
-    clearTimeout(this.timer);
-    clearTimeout(this.closing);
-    this.showing = null;
-    if (this.card.isConnected && this.card.matches(':popover-open')) this.card.hidePopover();
-  }
-
-  private async show(el: HTMLElement, site: Site) {
-    this.showing = el;
-    const card = this.card;
-    card.onpointerenter = () => clearTimeout(this.closing);
-    card.onpointerleave = () => this.leave();
-    const who = site.declaration
-      ? [h('span', { class: 'rr-stack__card-name' }, site.callee), ' declaration']
-      : [h('span', { class: 'rr-stack__card-name' }, site.caller), ' calls ', h('span', { class: 'rr-stack__card-name' }, site.callee)];
-    // the full code view, at this line: the diff when the diff touches it, else the read-only file
-    const open = h('button', { class: 'rr-icon-btn', title: 'Open in the code view', 'aria-label': 'Open in the code view', onclick: () => { this.hide(); revealNode(this.app, site); } }, icon('popout', 14));
-    card.replaceChildren(
-      h('div', { class: 'rr-hovercard__head' }, h('span', { class: 'rr-hovercard__title' }, ...who), h('span', { class: 'rr-stack__where' }, `${site.path.split('/').pop()}:${site.line}`), open),
-      h('div', { class: 'rr-skeleton' }),
-    );
-    const host = el.closest('dialog') ?? document.body;
-    if (card.parentElement !== host) host.append(card);
-    if (!card.matches(':popover-open')) card.showPopover();
-    const place = () => void placeNear(el, card, 'bottom-start', 4, 10);
-    place();
-    const body = await (site.declaration ? declarationPreview(this.app, site.path, site.line) : callPreview(this.app, site.path, site.line));
-    if (this.showing !== el) return;
-    card.lastElementChild!.replaceWith(h('div', { class: 'rr-hovercard__body' }, body));
-    if (site.declaration && site.caller !== site.callee)
-      card.append(h('div', { class: 'rr-stack__card-foot' }, `No call to it in ${site.caller}'s code: the index links them through a type or an interface.`));
-    place();
+  /** The hover card: who calls whom, and the code around the call (or the declaration, when the caller never names it).
+   *  Its open button goes to the diff when the diff touches that line, else to the read-only file. */
+  private card(site: Site): CardContent {
+    const name = (t: string) => h('span', { class: 'rr-stack__card-name' }, t);
+    const who = site.declaration ? [name(site.callee), ' declaration'] : [name(site.caller), ' calls ', name(site.callee)];
+    return {
+      head: [h('span', { class: 'rr-hovercard__title' }, ...who), h('span', { class: 'rr-stack__where' }, `${fileName(site.path)}:${site.line}`)],
+      open: () => revealNode(this.app, site),
+      body: () => (site.declaration ? declarationPreview(this.app, site.path, site.line) : callPreview(this.app, site.path, site.line)),
+      ...(site.declaration && site.caller !== site.callee && {
+        foot: h('div', { class: 'rr-stack__card-foot' }, `No call to it in ${site.caller}'s code: the index links them through a type or an interface.`),
+      }),
+      cls: 'rr-stack__card',
+    };
   }
 }
