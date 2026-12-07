@@ -41,6 +41,8 @@ test('walk: hops each way, a few links per node, recursion cut, more past the la
 test('walk: tests come last, even the ones the diff adds', () => {
   const g = graphOf([[F('x'), 1, 2], ['a_test.go::function::TestX', 4, 5], [F('old'), 7, 8]], [['a_test.go::function::TestX', F('x')], [F('old'), F('x')]]);
   expect(lines(walk(g, g.entities.get(F('x'))!, 'callers', 1, { changed: (e) => e.name === 'TestX' }).side)).toEqual(['old', 'TestX [changed]']);
+  // the ones not listed are counted, and so are the tests among them
+  expect(walk(g, g.entities.get(F('x'))!, 'callers', 1, { fanout: 1 }).side).toMatchObject({ hidden: 1, hiddenTests: 1 });
 });
 
 test('walk against the base: new calls, removed calls (not walked), ids that moved stay the same', () => {

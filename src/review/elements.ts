@@ -8,7 +8,7 @@
 //   <rr-code lang="sql">SELECT ...</rr-code>                        highlighted inline snippet
 //   <rr-callout kind="risk" title="Latency">...</rr-callout>       info | note | risk | question | ok
 //   <rr-checklist><rr-check id="proto-compat">Proto change is append-only</rr-check></rr-checklist>  reviewer sign-off, persisted
-//   <rr-calls ref="rr:sym/Owner.name" up="2" down="2"></rr-calls>  the call graph around a declaration, as the Calls panel draws it
+//   <rr-calls ref="rr:sym/Owner.name" up="2" down="2"></rr-calls>  the call stack around a declaration
 import { File as PierreFile } from '@pierre/diffs';
 import { h, icon } from '../kernel/dom';
 import { refIcon, refLabel } from '../kernel/refs/browser';
@@ -16,7 +16,7 @@ import { renderMarkdown } from '../kernel/markdown';
 import type { ReviewApp } from '../app';
 import { codeOptions, range, renderPreview } from './previews';
 import { parseRef } from '../kernel/refs/refs.shared';
-import { RRCalls } from './calls';
+import { RRCalls } from './call-stack';
 
 let APP: ReviewApp | null = null;
 let diagramLinks: ((ref: string) => boolean) | undefined;
