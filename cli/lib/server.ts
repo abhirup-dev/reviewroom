@@ -17,7 +17,7 @@ import { builtinLayouts, Layout, LayoutId } from '../../src/kernel/layouts/layou
 import { applyOp, OpError, ReviewroomError } from '../../src/kernel/state/ops.shared.ts';
 import { formatReviewRepository, parseReviewId, pullUrl } from './review-id.ts';
 import { makeGitHub } from './github.ts';
-import { checkLinks, extractLinks, problems, report, uncomment } from './links.ts';
+import { checkLinks, definitionHits, extractLinks, headGraph, prepareSymbols, problems, report, uncomment } from './links.ts';
 import { reviewSymbols } from './symbols.ts';
 import { entityGraph } from './source/entities.ts';
 import { type CallSource, reviewCalls } from './calls/index.ts';
@@ -88,8 +88,8 @@ function diffSizer(prov: Provider) {
 }
 
 function narrativeCheck(repo: string, dir: string, cfg: ReviewConfig, commit: (ops: Op[]) => unknown) {
-  let lastReport = '';
-  return () => {
+  let lastReport = '', running = false, again = false;
+  const check = async () => {
     try {
       const html = reviewStore(dir).report.read();
       if (html === null) return;
@@ -97,7 +97,9 @@ function narrativeCheck(repo: string, dir: string, cfg: ReviewConfig, commit: (o
       // the current head, not the one this server started on: `check` must fingerprint the same code
       const w = readWalkthrough(dir);
       const tour = w?.ok ? tourText(w.value) : '';
-      const checked = checkLinks(html, makeProvider(repo, cfg), known, tour, w?.ok ? w.value : null);
+      // symbols resolve in the head's sem index, as `check` resolves them
+      const prov = await prepareSymbols(repo, makeProvider(repo, cfg), extractLinks(uncomment(html) + '\n' + tour));
+      const checked = checkLinks(html, prov, known, tour, w?.ok ? w.value : null);
       const { results } = checked;
       // a walkthrough.json that is broken for now hides its links: keep their fingerprints, or fixing it re-baselines moved code
       const links = w && !w.ok ? { ...known, ...checked.links } : checked.links;
@@ -109,6 +111,15 @@ function narrativeCheck(repo: string, dir: string, cfg: ReviewConfig, commit: (o
     } catch (e) {
       console.error(`reviewroom: link check failed: ${(e as Error).message}`);
     }
+  };
+  // one check at a time; changes during one run one more check after it
+  return () => {
+    if (running) { again = true; return; }
+    running = true;
+    void (async () => {
+      do { again = false; await check(); } while (again);
+      running = false;
+    })();
   };
 }
 
@@ -318,9 +329,15 @@ export function startServer({ repo, dir, cfg, onClient, readOnly }: ServerOpts) 
     if (text === null) return json(c, { error: 'not found' }, 404);
     return c.text(text, 200, { 'cache-control': isFullSha(rev) ? 'max-age=86400' : 'no-store' });
   });
-  app.get('/api/search', (c) => {
-    const q = c.req.query();
-    return json(c, prov.search(q.q, q.rev || prov.head, !!q.symbol, +q.limit || 60));
+  // a symbol's definitions come from the sem index (the one declaration resolver), its references from git grep; with no
+  // index, both from git grep
+  app.get('/api/search', async (c) => {
+    const q = c.req.query(), rev = q.rev || prov.head, limit = +q.limit || 60;
+    const hits = prov.search(q.q, rev, !!q.symbol, limit);
+    const graph = q.symbol && q.q ? await headGraph(repo, rev) : null;
+    if (!graph) return json(c, hits);
+    const defs = definitionHits(graph, q.q, prov, rev), at = new Set(defs.map((d) => d.path + ':' + d.line));
+    return json(c, [...defs, ...hits.filter((h) => h.kind !== 'definition' && !at.has(h.path + ':' + h.line))].slice(0, limit));
   });
   codeRoutes(app, repo, prov, dir);
   app.get('/api/tree', (c) => json(c, prov.tree(c.req.query('rev') || prov.head)));

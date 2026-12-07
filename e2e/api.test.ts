@@ -21,9 +21,11 @@ describe('api', () => {
   });
 
   test('the patch is a plain git diff whatever the git config', async () => expect(await (await fetch(url + 'api/patch')).text()).toStartWith('diff --git a/'));
-  test('symbol search finds the definition', async () => {
+  test("symbol search: definitions from the sem index (never a line of prose that looks like one), then references", async () => {
     const hits: SearchHit[] = await (await fetch(url + 'api/search?symbol=1&q=Take&rev=feat/upload-rate-limit')).json();
-    expect(hits.some((h) => h.kind === 'definition')).toBe(true);
+    expect(hits.filter((h) => h.kind === 'definition').map((h) => `${h.path}:${h.line}`)).toEqual(['internal/limit/bucket.go:30']);
+    expect(hits[0].text).toStartWith('func (u *Uploads) Take(');
+    expect(hits.some((h) => h.kind === 'reference')).toBe(true);
   });
   test('@ symbols come from the real sem index', async () => {
     const take: SymbolSearch = await (await fetch(url + 'api/symbols?q=Take')).json();

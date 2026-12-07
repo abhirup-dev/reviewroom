@@ -7,6 +7,9 @@ import { json, jsonFile } from './review-store.ts';
 
 export const PKG = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const DIST = path.join(PKG, 'dist');
+/** The shipped ast-grep binary, independent of a global install: the assistant's PATH gets it (the skill takes line
+ *  numbers from it). */
+export const astGrepBinary = () => path.join(path.dirname(Bun.resolveSync('@ast-grep/cli/package.json', PKG)), process.platform === 'win32' ? 'ast-grep.exe' : 'ast-grep');
 /** ~/.reviewroom, or REVIEWROOM_HOME. PR reviews' clones live in reposDir (repos.ts), by default its repos/. */
 export const homeDir = () => process.env.REVIEWROOM_HOME || path.join(os.homedir(), '.reviewroom');
 export const registryDir = () => path.join(homeDir(), 'sessions');

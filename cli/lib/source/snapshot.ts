@@ -19,14 +19,27 @@ function worktree(s: Snapshot, save: Save) {
   }
 }
 
+// a file larger than this is data or generated, never worth indexing; blobs are read in batches up to BATCH bytes (one
+// read of every blob at once overran the pipe's buffer on a repository with large files)
+const LARGE = 4 * 1024 * 1024, BATCH = 64 * 1024 * 1024;
+
 function commit(s: Snapshot, save: Save) {
-  const entries = git(['ls-tree', '-r', '-z', s.revision], s.repo).split('\0').filter(Boolean).flatMap((entry) => {
-    const tab = entry.indexOf('\t'), p = entry.slice(tab + 1), [mode, type, oid] = entry.slice(0, tab).split(' ');
+  const entries = git(['ls-tree', '-r', '-l', '-z', s.revision], s.repo).split('\0').filter(Boolean).flatMap((entry) => {
+    const tab = entry.indexOf('\t'), p = entry.slice(tab + 1), [mode, type, oid, size] = entry.slice(0, tab).split(/ +/);
     if (type !== 'blob' || mode === '120000') { s.skipped.push(p); return []; }
-    return [{ path: p, oid }];
+    if (Number(size) > LARGE) { s.excluded.push(p); return []; }
+    return [{ path: p, oid, size: Number(size) }];
   });
-  if (!entries.length) return;
-  const bytes = execFileSync('git', ['cat-file', '--batch'], { cwd: s.repo, input: entries.map((e) => e.oid + '\n').join(''), maxBuffer: 256 * 1024 * 1024 });
+  for (let i = 0; i < entries.length;) {
+    let total = 0, j = i;
+    while (j < entries.length && (j === i || total + entries[j].size <= BATCH)) total += entries[j++].size;
+    readBlobs(s, entries.slice(i, j), save, total);
+    i = j;
+  }
+}
+
+function readBlobs(s: Snapshot, entries: { path: string; oid: string }[], save: Save, total: number) {
+  const bytes = execFileSync('git', ['cat-file', '--batch'], { cwd: s.repo, input: entries.map((e) => e.oid + '\n').join(''), maxBuffer: total + entries.length * 100 + 1024 * 1024 });
   let offset = 0;
   for (const entry of entries) {
     const end = bytes.indexOf(10, offset), size = Number(bytes.subarray(offset, end).toString().split(' ')[2]);
@@ -65,12 +78,4 @@ export function holdSnapshot(repo: string, revision: string): { snapshot: Snapsh
     throw e;
   }
   return { snapshot, release: () => remove(dir) };
-}
-
-/** A snapshot for the length of `use`. */
-export async function withSnapshot<T>(repo: string, revision: string, use: (s: Snapshot) => Promise<T>): Promise<T> {
-  const { snapshot, release } = holdSnapshot(repo, revision);
-  try {
-    return await use(snapshot);
-  } finally { release(); }
 }
