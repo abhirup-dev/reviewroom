@@ -20,7 +20,7 @@
   color: var(--rr-faint);
 }
 
-/* the shared call stack container (embedded `<rr-calls>` or side panel `.rr-stack--panel`) */
+/* the shared call stack container (embedded `<rr-calls>` or inside the Calls side panel) */
 .rr-stack {
   --_x0: var(--rr-space-8);
   --_step: calc(var(--rr-indent) + var(--rr-space-4));

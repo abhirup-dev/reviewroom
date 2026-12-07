@@ -41,7 +41,7 @@ export class RRCalls extends HTMLElement {
     const ref = parseRef(this.getAttribute('ref') ?? '');
     const up = hops(this.getAttribute('up'), 2), down = hops(this.getAttribute('down'), 2);
     if (ref?.type !== 'sym') return this.note('<rr-calls> needs ref="rr:sym/<name>"');
-    const link = h('a', { href: `rr:sym/${ref.name}`, class: 'rr-calls-embed__link' }, ref.name);
+    const link = h('a', { href: `rr:sym/${ref.name}` }, ref.name);
     if (!app.services.code.hasCalls()) return this.note('Calls of ', link, ': the call graph needs the local server.');
     let g: CallGraph | null;
     try {

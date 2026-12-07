@@ -1,4 +1,4 @@
-// The call stack's rows, worked out from a call graph without the DOM: `<rr-calls>` draws them (calls.ts). Callers
+// The call stack's rows, worked out from a call graph without the DOM: CallStack draws them (call-stack.ts). Callers
 // hang above the root and callees below it, as indented frames with tree guides; the reader's switches decide what is
 // listed. Test files are left out (counted), calls inside the same struct or class can give way to what they reach,
 // "only changed" folds the rest away, and a side can group its callers by file.

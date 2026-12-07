@@ -27,14 +27,14 @@ const REASONS: Record<string, string> = {
 };
 
 /** Why a caller set may be incomplete, most uses first. */
-export function unprovenText(u: NonNullable<CallSide['unproven']>): string {
+function unprovenText(u: NonNullable<CallSide['unproven']>): string {
   if (!u.reasons.length) return 'The index can’t tell which declaration this is: its callers are unknown';
   const [top, ...rest] = [...u.reasons].sort((a: CallReason, b: CallReason) => b.count - a.count).map((r) => REASONS[r.code] ?? r.code);
   return 'May have more callers: ' + top + (rest.length ? `, and ${rest.length} more ${rest.length === 1 ? 'reason' : 'reasons'}` : '');
 }
 
 /** Graft a further answer's side onto the node it was rooted at. */
-export function graft(node: CallNode, side: CallSide) {
+function graft(node: CallNode, side: CallSide) {
   node.side = side;
   node.more = false;
 }
@@ -46,14 +46,14 @@ const MARKS: Record<Mark, [state: string, title: string]> = {
   '': ['', ''],
 };
 /** The diff gutter: + a call the diff adds, - one it removes, ± a declaration it changes. */
-export function diffMark(m: Mark) {
+function diffMark(m: Mark) {
   const [state, title] = MARKS[m];
   return h('span', { class: ['rr-stack__mark', state].filter(Boolean).join(' '), ...(title && { title }) }, m);
 }
 
 /** Open a line of a call graph in the code view: in the diff when the diff touches it (`changed`) and its file is in the
  *  diff, else in the read-only file (the base for a removed call). */
-export function revealNode(app: ReviewApp, n: Pick<CallNode, 'path' | 'line' | 'change' | 'changed'>) {
+function revealNode(app: ReviewApp, n: Pick<CallNode, 'path' | 'line' | 'change' | 'changed'>) {
   const side = n.change === 'removed' ? 'base' : 'head';
   const view = (n.changed || n.change) && app.files.some((f) => f.path === n.path) ? 'diff' : 'file';
   app.bus.emit('reveal-code', { path: n.path, side, start: n.line, end: n.line, view });
