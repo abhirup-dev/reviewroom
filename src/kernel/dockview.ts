@@ -11,13 +11,10 @@ export const isFloating = (g: DockviewGroupPanel) => g.api.location.type === 'fl
 /** The stand-in tab that holds a floated panel's place in the dock (see floatInPlace). */
 const slotOf = (dock: DockviewApi, id: string) => dock.getPanel('slot:' + id);
 
-/** The paper between two sheets (--rr-sheet-gap): dockview lays its groups out that far apart. */
-const sheetGap = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rr-sheet-gap')) || 0;
-
 /** Create the dock surface; saved-layout selection and persistence belong to layout.ts. */
 export function createDock(app: ReviewApp, host: HTMLElement): DockviewApi {
   const api = createDockview(host, {
-    theme: { name: 'reviewroom', className: 'dockview-theme-rr', gap: sheetGap(), dndOverlayMounting: 'absolute', dndPanelOverlay: 'group', dndTabIndicator: 'line' },
+    theme: { name: 'reviewroom', className: 'dockview-theme-rr', dndOverlayMounting: 'absolute', dndPanelOverlay: 'group', dndTabIndicator: 'line' },
     singleTabMode: 'default',
     createComponent: (opts: CreateComponentOptions): IContentRenderer => {
       const kind = opts.name;

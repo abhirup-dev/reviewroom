@@ -28,10 +28,6 @@
     justify-content: center;
     border-radius: var(--rr-radius-md);
   }
-  .rr-rail-chip::before {
-    left: -10px;
-    width: 9px;
-  }
   .rr-rail-chip__text,
   .rr-rail-chip .rr-dot {
     display: none;

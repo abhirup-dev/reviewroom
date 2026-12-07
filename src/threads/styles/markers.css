@@ -1,5 +1,5 @@
 /* ---------------------------------------------------------------- thread marker: GitHub mark or Clawd + count
-   One mark for every thread count, a thread's own (threadBadge) and a file's or section's open threads (threadCounts):
+   One mark for every thread count, a thread's own (threadBadge) and a file's open threads (threadCounts):
    the sprite and the number side by side, no fill. Small in the side panels; larger where there is room, in the
    walkthrough, the guided walkthrough and the code. Resolved, grey. */
 .rr-tbadge,
@@ -10,6 +10,16 @@
   flex: none;
   color: var(--rr-comment);
   font: 600 var(--_mark-text, var(--rr-text-2xs))/1 var(--rr-font);
+}
+.rr-count-chip {
+  padding: 0;
+  border: 0;
+  border-radius: var(--rr-radius-sm);
+  background: none;
+  cursor: pointer;
+}
+.rr-count-chip:hover {
+  background: var(--rr-hover);
 }
 :is(.rr-tbadge, .rr-count-chip) > :first-child {
   width: var(--_mark, 12px);

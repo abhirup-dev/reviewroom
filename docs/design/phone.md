@@ -25,13 +25,13 @@ moments are limited to three: the nav indicator, the code sheet, and the walkthr
 | M3 role                         | Light / dark token                 | Used for                                      |
 | ------------------------------- | ---------------------------------- | --------------------------------------------- |
 | surface-container (bars)        | `--rr-surface-paper`                          | top app bar, navigation bar                   |
-| surface (content)               | `--rr-surface-sheet` / `-nav` / `-code` | pages by kind, as on desktop               |
+| surface (content)               | `--rr-surface-paper`               | review workspace pages, as on desktop         |
 | surface-container-high          | `--rr-surface-overlay`             | sheets, drawer, search view, menus            |
 | secondary-container (indicator) | `--rr-comment-soft`                | nav indicator, selected row, active chip      |
 | on-secondary-container          | `--rr-comment`                     | icon and label on the indicator               |
 | primary (filled button)         | `--rr-ink` on `--rr-surface-paper` text       | Send, primary actions (DESIGN.md: ink fill)   |
 | tertiary (conversation)         | `--rr-comment`, `--rr-comment-soft` | thread badge, unsent count, comment marks    |
-| outline-variant                 | `--rr-line`                        | dividers, chip outlines                       |
+| outline-variant                 | `--rr-line` / `--rr-line-soft`      | chip outlines / pane and bar edges            |
 | scrim                           | `--rr-scrim`                       | behind drawer, modal sheet, search            |
 
 ## Shape (M3 shape scale, phone only)

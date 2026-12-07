@@ -12,4 +12,6 @@ export const defaultSide = (f: { status: string }) => (f.status === 'deleted' ? 
 /** A thread on lines of a file. */
 export type CodeThread = Thread & { anchor: Extract<Thread['anchor'], { kind: 'code' }> };
 /** The threads on lines of one file (open or resolved). */
-export const codeThreadsOn = (threads: Thread[], path: string) => threads.filter((t): t is CodeThread => t.anchor.kind === 'code' && t.anchor.path === path);
+export const isCodeThreadOn = (t: Thread, path: string): t is CodeThread => t.anchor.kind === 'code' && t.anchor.path === path;
+export const codeThreadsOn = (threads: Thread[], path: string) => threads.filter(t => isCodeThreadOn(t, path));
+export const openCodeThreadsOn = (threads: Thread[], path: string) => threads.filter((t): t is CodeThread => isCodeThreadOn(t, path) && t.status === 'open');

@@ -6,10 +6,10 @@ import { assertEvent, assign, fromPromise, setup } from 'xstate';
 import type { Anchor } from '../kernel/state/schema.shared';
 
 /** A thread by id, or a new comment on an anchor. */
-export type ThreadTarget = { id?: string; anchor?: Anchor; quote?: string; to?: 'agent' | 'github' };
+export type ThreadTarget = { id?: string; file?: string; anchor?: Anchor; quote?: string; to?: 'agent' | 'github' };
 
 export type ThreadEvent =
-  | { type: 'open'; id: string }
+  | { type: 'open'; id: string; file?: string }
   | { type: 'compose'; anchor: Anchor; quote?: string; to?: 'agent' | 'github' }
   /** send the comment being composed */
   | { type: 'submit'; body: string; toGitHub: boolean }
@@ -17,7 +17,7 @@ export type ThreadEvent =
   | { type: 'resolve' }
   | { type: 'close' };
 
-const target = (e: ThreadEvent): ThreadTarget | null => (e.type === 'open' ? { id: e.id } : e.type === 'compose' ? { anchor: e.anchor, quote: e.quote, to: e.to } : null);
+const target = (e: ThreadEvent): ThreadTarget | null => (e.type === 'open' ? { id: e.id, ...(e.file ? { file: e.file } : {}) } : e.type === 'compose' ? { anchor: e.anchor, quote: e.quote, to: e.to } : null);
 
 const toOpen = { open: { target: '#thread.viewing', actions: 'show' }, compose: { target: '#thread.composing', actions: 'show' } } as const;
 

@@ -1,6 +1,6 @@
 // Code panel: the whole diff as one virtualized @pierre/diffs CodeView (a file per item),
 // or one full file at base/head/any sha. Supports several instances ("code", "code:2"...).
-import { CodeView, parseDiffFromFile, parsePatchFiles, type CodeViewItem, type CodeViewOptions, type DiffLineAnnotation, type FileDiffMetadata, type SelectedLineRange } from '@pierre/diffs';
+import { CodeView, type CodeViewItem, type CodeViewOptions, type DiffLineAnnotation, type FileDiffMetadata, type SelectedLineRange } from '@pierre/diffs';
 import { authorName, copyText, diffstat, h, icon, onDrag, plural, seg, threadBadge, threadCounts } from '../kernel/dom';
 import { authorOf } from '../kernel/state/threads.shared';
 import { plainExcerpt } from '../kernel/markdown';
@@ -32,7 +32,8 @@ type Ctx = { item: { id: string } };
 import { fullName } from './call-stack.shared';
 import { openCalls } from './calls';
 import { CODE_CSS } from './previews';
-import { codeThreadsOn, defaultSide } from './files.shared';
+import { loadDiffContext, loadDiffs } from './diff-source';
+import { codeThreadsOn, defaultSide, openCodeThreadsOn } from './files.shared';
 import { formatRef } from '../kernel/refs/refs.shared';
 /** Lines a jump landed on glow a few times while the panel sets --rr-pulse (the reveal machine's glow). */
 const PULSE_CSS = `@keyframes rr-pulse{50%{background-color:color-mix(in srgb,var(--rr-ink) 12%,transparent)}}[data-selected-line]{animation:var(--rr-pulse,none) 1s ease-in-out 3}@media (prefers-reduced-motion:reduce){[data-selected-line]{animation-iteration-count:1}}`;
@@ -158,43 +159,6 @@ export type CodePanelOptions = {
 
 const fitKeyOf = (t: CodeTarget) => `${t.path}@${t.side}#${t.start}-${t.end ?? t.start}`;
 
-/** The range's patch, fetched once per set of changed files (a new set: a new fetch), range and whitespace setting:
- *  every panel and the walkthrough's plan read the same one. */
-const patches = new WeakMap<readonly ChangedFile[], Map<string, Promise<string | null>>>();
-function patchOf(app: ReviewApp, ws: boolean) {
-  const r = app.range, key = `${r.base}..${r.head}${ws ? ':ws' : ''}`;
-  const byKey = patches.get(app.files) ?? new Map<string, Promise<string | null>>();
-  patches.set(app.files, byKey);
-  if (!byKey.has(key)) byKey.set(key, app.provider.patch?.(r, ws).catch(() => null) ?? Promise.resolve(null));
-  return byKey.get(key)!;
-}
-
-/** The files' diffs as CodeView lays them out: from the range's patch where the provider has one (loadDiffFiles reads a
- *  file when its context is expanded), else from both sides read up front. */
-export async function loadDiffs(app: ReviewApp, files: ChangedFile[]): Promise<(FileDiffMetadata | null)[]> {
-  const r = app.range;
-  const ws = app.prefs.ignoreWhitespace ? { ignoreWhitespace: true } : undefined;
-  const patch = await patchOf(app, !!ws);
-  const parsed = new Map((patch ? parsePatchFiles(patch, `${r.base}..${r.head}${ws ? ':ws' : ''}`) : []).flatMap((p) => p.files).map((d) => [d.name, d]));
-  return Promise.all(
-    files.map(async (f) => {
-      if (f.binary) return null;
-      const fromPatch = parsed.get(f.path);
-      if (fromPatch) return fromPatch;
-      const [oldText, newText] = await Promise.all([
-        f.status === 'added' ? null : app.services.code.read(f.prevPath ?? f.path, r.base),
-        f.status === 'deleted' ? null : app.services.code.read(f.path, r.head),
-      ]);
-      if (oldText === null && newText === null) return null;
-      return parseDiffFromFile(
-        oldText === null ? null : { name: f.prevPath ?? f.path, contents: oldText, cacheKey: `${r.base}:${f.prevPath ?? f.path}` },
-        newText === null ? null : { name: f.path, contents: newText, cacheKey: `${r.head}:${f.path}` },
-        ws,
-      );
-    }),
-  );
-}
-
 /** What a reveal lights: the change blocks its lines touch, whole. */
 export function litFor(diff: FileDiffMetadata, rev: 'base' | 'head', start: number, end: number) {
   return touchedBlocks(changeBlocks(diff), sideOf(rev), start, end);
@@ -283,7 +247,7 @@ class CodePanel implements PanelInstance {
     this.toolbar = h('div', { class: 'rr-toolbar' });
     this.empty = h('div', { class: 'rr-empty', hidden: true });
     this.scroller = h('div', { class: 'rr-scroll rr-code-scroll', tabindex: '0' });
-    this.element = h('div', { class: 'rr-code-panel' }, this.toolbar, this.empty, this.scroller);
+    this.element = h('div', { class: this.embedded ? 'rr-code-panel' : 'rr-code-panel rr-code-panel--review' }, this.toolbar, this.empty, this.scroller);
     if (this.fitted) this.element.dataset.diffStyle = this.fitted.diffStyle; // the fitted view, for its host (tests read it)
     this.scroller.addEventListener('pointerup', (e) => (this.lastPointer = { x: e.clientX, y: e.clientY }), true);
     if (!this.embedded) this.scroller.addEventListener('contextmenu', (e) => this.onContextMenu(e));
@@ -407,10 +371,10 @@ class CodePanel implements PanelInstance {
 
   /** A file band's right side: open threads, its size, a link to it (`link`), Viewed. */
   private fileTrail(f: ChangedFile, cb: HTMLElement, extra: HTMLElement | null, viewedTitle: string, link = true) {
-    const threads = codeThreadsOn(this.app.services.threads.threads(), f.path).filter((t) => t.status === 'open');
+    const threads = openCodeThreadsOn(this.app.services.threads.threads(), f.path);
     return [
       h('span', { class: 'rr-toolbar__spacer' }),
-      ...threadCounts(threads, 'in this file'),
+      ...threadCounts(threads, (t) => this.app.bus.emit('open-thread', { id: t.id, file: threads.length > 1 ? f.path : undefined })),
       diffstat([f]),
       link ? h('button', { class: 'rr-icon-btn', title: 'Copy file link', 'aria-label': 'Copy link to file', onclick: () => { void copyText(formatRef({ type: 'code', path: f.path, rev: 'head' })); this.app.toast(`Link to ${f.path.split('/').pop()} copied \u2014 paste it into any comment`); } }, icon('link', 14)) : null,
       extra,
@@ -591,7 +555,7 @@ class CodePanel implements PanelInstance {
       // positions (scrolls, the walkthrough's centring) run 8px a fold and a file low
       itemMetrics: { diffHeaderHeight: HEADER_HEIGHT, spacing: 0 },
       // Extra scroll room lets the last lines rise above a covering element.
-      // files run edge to edge and meet at a hairline (CodeView's documented layout option)
+      // CodeView items still use the full width and meet without a gap.
       layout: { paddingTop: this.room.above, paddingBottom: (this.padBottom ?? 16) + this.room.below, gap: 0 },
       lineHoverHighlight: 'number',
       enableLineSelection: true,
@@ -612,12 +576,7 @@ class CodePanel implements PanelInstance {
       },
       onLineSelected: (r: SelectedLineRange | null, ctx: Ctx) => !this.readOnly && !fv?.rev && (r ? this.onSelect(ctx.item.id, side(r)) : this.onDeselect(ctx.item.id)),
       onGutterUtilityClick: (r: SelectedLineRange, ctx: Ctx) => !this.readOnly && !fv?.rev && this.onGutter(ctx.item.id, side(r)),
-      loadDiffFiles: async (d: FileDiffMetadata) => {
-        const { base, head } = this.app.range;
-        const old = this.files.get(d.name)?.file.prevPath ?? d.name; // our file list knows renames GitHub's hunks don't say
-        const [o, n] = await Promise.all([this.app.services.code.read(old, base), this.app.services.code.read(d.name, head)]);
-        return { oldFile: { name: old, contents: o ?? '', cacheKey: `${base}:${old}` }, newFile: { name: d.name, contents: n ?? '', cacheKey: `${head}:${d.name}` } };
-      },
+      loadDiffFiles: loadDiffContext,
     };
   }
 
@@ -1044,7 +1003,7 @@ class CodePanel implements PanelInstance {
     popMenu(anchor, (close) => [
       menuLabel(`${this.files.size} files`),
       ...[...this.files.values()].map(({ file: f }) => {
-        const open = codeThreadsOn(threads, f.path).filter((t) => t.status === 'open').length;
+        const open = openCodeThreadsOn(threads, f.path).length;
         return menuItem(f.path.split('/').pop()!, () => { close(); this.reveal({ path: f.path, side: defaultSide(f) }); }, {
           checked: f.path === at,
           hint: open ? `${open} open` : this.app.state.viewed[f.path] !== undefined ? 'viewed' : STATUS[f.status],

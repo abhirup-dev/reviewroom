@@ -27,8 +27,6 @@ rr-mermaid.rr-diagram-square {
   --pele-surface-alt: var(--rr-surface-sheet-2);
   --pele-border: var(--rr-muted);
   --pele-line: var(--rr-ink);
-  border: 1px solid var(--rr-line-strong);
-  border-radius: 0;
 }
 
 rr-mermaid.rr-diagram-warm {
@@ -106,24 +104,6 @@ rr-mermaid.rr-diagram-signal {
   text-decoration: line-through;
 }
 
-/* A linked node (a `click` statement) reads as a link as links do in the walkthrough: its label at medium weight over a
-   faint underline that firms up on hover (elements.ts draws it: SVG text takes no underline colour or thickness). */
-.rr-mermaid__diagram svg a {
-  text-decoration: none; /* outranks `.rr-prose a` */
-}
-.rr-mermaid__diagram svg a text {
-  font-weight: 500;
-}
-.rr-mermaid__underline {
-  stroke: color-mix(in srgb, var(--pele-fg) var(--rr-mix-md), transparent);
-  stroke-width: 1.5;
-  pointer-events: none;
-}
-.rr-mermaid__diagram svg a:is(:hover, :focus-visible) .rr-mermaid__underline {
-  stroke: var(--pele-fg);
-}
-
-/* Hover keeps the node's geometry fixed so edges remain attached. */
 rr-mermaid .pele-node.clickable:hover,
 rr-mermaid .pele-node:has(a:focus-visible) {
   filter: drop-shadow(0 2px 3px color-mix(in srgb, var(--rr-ink) var(--rr-mix-sm), transparent));
@@ -157,5 +137,9 @@ rr-mermaid.rr-diagram-baseline {
 }
 .rr-diagram-baseline .pele-node :is(rect, polygon, circle, ellipse) {
   stroke-dasharray: 4 3;
+}
+
+.rr-panel-host rr-mermaid {
+  --pele-bg: var(--rr-panel);
 }
 

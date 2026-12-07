@@ -4,8 +4,8 @@ import type { ReviewApp } from '../app';
 
 export type ThreadsTab = 'round' | 'open' | 'resolved';
 export interface ThreadsHost {
-  /** One thread, on its own; `focusComposer` puts the caret in its reply box. */
-  open(id: string, o?: { focusComposer?: boolean }): void;
+  /** Open a thread, optionally with the list scoped to its file. */
+  open(id: string, o?: { focusComposer?: boolean; file?: string }): void;
   /** The list, on a tab (default: this round's while it has threads, else Open). */
   list(tab?: ThreadsTab): void;
 }

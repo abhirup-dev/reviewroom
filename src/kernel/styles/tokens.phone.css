@@ -22,13 +22,11 @@
   --rr-card-default: 40dvh;
   /* the phone keeps its own planes, apart from the desktop's paper and sheets */
   --rr-surface-paper: #e4e2db; /* the phone's chrome */
-  --rr-phone-nav: #f2f1ec; /* contents, files, threads */
   --rr-phone-toolbar: #f7f6f2; /* toolbars */
 }
 :root[data-rr-theme='dark']:has(.is-phone, .rr-tour[data-form='phone']) {
   --rr-surface-paper: #07080a;
   --rr-surface-sheet: #1b1e24;
   --rr-surface-code: #0e1013;
-  --rr-phone-nav: #111317;
   --rr-phone-toolbar: #1a1d23;
 }

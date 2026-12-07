@@ -30,13 +30,12 @@
   flex: none;
   max-height: 32vh;
   overflow: auto;
-  padding: var(--rr-space-10) var(--rr-space-16);
-  /* shadow at the bottom edge while there's more to scroll (scrolls away with the content's end) */
-  background:
-    linear-gradient(transparent, var(--rr-panel-2) 70%) center bottom / 100% 24px no-repeat local,
-    linear-gradient(transparent, color-mix(in srgb, var(--rr-ink) var(--rr-mix-sm), transparent)) center bottom / 100% 12px no-repeat scroll,
-    var(--rr-panel-2);
-  border-bottom: 1px solid var(--rr-line);
+  margin: var(--rr-space-8) var(--rr-space-16);
+}
+.rr-thread__ctx diffs-container {
+  --diffs-bg-context-override: var(--rr-panel);
+  --diffs-bg-context-gutter-override: var(--rr-panel);
+  --diffs-gap-style: none;
 }
 .rr-thread.is-docked .rr-thread__ctx {
   max-height: 160px;

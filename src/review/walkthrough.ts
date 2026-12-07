@@ -383,23 +383,12 @@ class WalkthroughPanel implements PanelInstance {
         'data-thread': t.id,
         title: plainExcerpt(t.messages[0]?.body ?? '', 200),
         onclick: () => this.app.bus.emit('open-thread', { id: t.id }),
-        onpointerenter: () => this.hot(t, true),
-        onpointerleave: () => this.hot(t, false),
       },
       threadBadge(t, this.app.services.threads.hasReply(t)),
       h('span', { class: 'rr-rail-chip__text' }, plainExcerpt(t.messages[0]?.body ?? '', 46)),
       last?.author === 'agent' ? h('span', { class: 'rr-dot', title: 'Agent replied' }) : null,
     );
     return el;
-  }
-
-  private hot(t: DocThread, on: boolean) {
-    const at = this.locate(t);
-    if (!at) return;
-    if (t.anchor.quote && supportsHighlights) {
-      if (on && at.range) CSS.highlights.set('rr-thread-hot', new Highlight(at.range));
-      else CSS.highlights.delete('rr-thread-hot');
-    } else at.el.toggleAttribute('data-rr-hot', on);
   }
 
   private focusChip(id: string) {

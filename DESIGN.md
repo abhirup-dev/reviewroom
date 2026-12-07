@@ -307,7 +307,7 @@ sessions stay calm.
   ring; only floating layers cast real shadows.
 - Three corners (`--rr-radius-sm/-md/-lg`, 4/6/10px, and `-full` for pills): marks inside a control, controls, sheets
   and what floats. Lint refuses any other radius.
-- No blue on links, chips or highlights: links are ink, set apart by weight and underline.
+- No blue on links, chips or highlights. Links use neutral ink and a cue suited to their context.
 - Every value from a token, every derived colour from one mix scale, enforced by lint.
 
 ## Colors
@@ -320,13 +320,14 @@ A warm neutral palette with one conversational colour (orange) and a handful of 
   the feedback count. It marks talk, never navigation.
 - **Planes** (`surface-*`), three layers in `tokens.css`: base values, the planes below, and `--rr-panel`/`-2` (the
   current surface a panel sets). `surface-paper` is the ground: the header, the status bar, the gaps between sheets,
-  and the navigation panels (Contents, Files, Threads, CI, Calls) that sit on it without a sheet; `surface-paper-2` for
-  inputs and hovers on paper. `surface-sheet` is the report, the walkthrough and a thread; `surface-sheet-2` for
+  and the workspace panels; `surface-paper-2` for inputs and hovers on paper. `surface-sheet` is used by the
+  walkthrough and thread dialogs; `surface-sheet-2` for
   figures, file bands and snippets on a sheet; `surface-code` the code sheet; `surface-well` recessed areas;
   `surface-overlay` menus, dialogs and the palette. The phone keeps its own planes (`tokens.phone.css`).
 - **Hairlines** (`line`, `line-strong`, `line-soft`): borders, dividers, guide lines; strong for control outlines and
-  active guides; `line-soft` (the hairline at half) for a bar's edge. Where each goes: the Quiet Chrome Rule.
-  A panel resize handle draws nothing until hovered: then a 2px `faint` line down its middle (`muted` while dragged).
+  active guides; `line-soft` for the 1px edges of panes and bars. It uses `mix-lg` in light mode and 20% more of the
+  theme's line colour in dark mode.
+  The dock's resize handles extend beyond the visible 1px line so the split stays easy to grab.
 - **Solid** (`solid`, `solid-2` its hover, `on-solid` its text): the filled controls, the walkthrough card and the
   Threads pill. In light stone (#dcd8cf) with black text (never light text in light mode), in dark grey (#353a42)
   with light text. Send, the one call to action, is the same shape in **Send** (`send`, `send-2`, `on-send`):
@@ -363,8 +364,8 @@ diff or state. Nothing is coloured for decoration.
 
 **The Quiet Chrome Rule.** Chrome draws only what you need to find your place. Five parts:
 1. Space sets groups and sections apart; no rule runs between them (Contents' groups, a toolbar's sets, headings).
-2. A bar's edge (a pane's tabs, a dialog's, card's or the walkthrough's head, foot or bottom bar) is `line-soft`, the
-   hairline at half; a panel's toolbar (the code panel's) draws none.
+2. Pane edges, split dividers, and bar edges (including tab strips and title bars) share a 1px `line-soft` hairline.
+   A panel's toolbar (the code panel's) draws none.
 3. A selected row anywhere (Files, Contents, the Threads list, the hub's rail and tabs) is the `active` fill alone: no
    ring, no card, no bold.
 4. Guide lines show only where the reader is: Contents draws its guide on the section being read, Files none (the indent alone).
@@ -378,8 +379,8 @@ diff or state. Nothing is coloured for decoration.
 `scripts/quiet-chrome.ts` (in `bun run lint`) checks parts 2, 3 and 5 on the desktop's CSS; the phone keeps its own
 (`docs/design/phone.md`).
 
-**The Ink Link Rule.** A link is ink at medium weight over a faint 2px underline that firms up on hover. In a diagram
-the label is medium weight with a drawn faint underline (SVG text takes no underline colour).
+**The Ink Link Rule.** Prose links use medium-weight ink and a soft neutral fill that follows wrapped lines.
+Linked diagram nodes carry a small circular arrow badge tucked into the upper-right corner.
 
 ## Typography
 
@@ -425,14 +426,15 @@ each row copying its value (and a PR opens on GitHub), not in the header. Every 
 floating window's title bar) is 36px with 8px padding at its ends and 6px between controls. A file's band, its status,
 path, size and Viewed above its code, is 38px and is the same component in the code panel and the report. In the code
 panel it is a small toolbar: a bar inset 4px by 8px, `radius-lg`, a hairline ring, on the code's own surface, with no
-hairlines between files; its fold chevron sits over the diff's expand chevrons. The phone keeps a full-width band.
+hairlines between files. The expanded diff uses the same 8px side inset and `radius-lg` corners, including where inline
+threads interrupt the diff. The band’s fold chevron
+lines up with the diff’s expand chevrons. The phone keeps its full-width band and diff.
 
-The dock is a desk: each group is a sheet (`--rr-radius-lg`, 10px, `sheet-shadow` hairline ring), `sheet-gap` (6px)
-apart and from the window's edges, with no separators; its tab bar sits on the paper above the sheet. Panels pick
-their surface by kind (`data-rr-kind`): navigation on `surface-paper` with no sheet, the report and threads on
-`surface-sheet`, code on `surface-code`, any other kind on the sheet. That mapping lives in one place
-(`review/styles/panel-surfaces.css`): it sets `--rr-panel` and `--rr-panel-2` on both the panel and its dock group,
-which paints its frame from them, so frame and body cannot disagree. A floating window is a rounded frame with the sheet square inside it. A component paints `--rr-panel` and `--rr-panel-2`, which the panel holding it
+Docked panes meet at a single straight 1px `line-soft` divider, with matching rules under the tab bars. Panels pick
+their secondary surface by kind (`data-rr-kind`). The report, diagram canvases, code, and sidebar share
+`surface-paper` in both themes. The panel mapping lives in one place
+(`review/styles/panel-surfaces.css`): it sets `--rr-panel` and `--rr-panel-2` on both the panel and its dock group.
+A floating window is a rounded frame with the sheet square inside it. A component paints `--rr-panel` and `--rr-panel-2`, which the panel holding it
 sets, so it fits any panel. The report column is capped at 760px, and the thread rail beside it is 232px.
 
 Spacing is a fixed scale: 2px steps up to 12 for dense controls (2, 4, 6, 8, 10, 12), then 16, 24, 32, 48 for layout.
@@ -494,14 +496,14 @@ Reduced motion leaves the stage still and swaps pages immediately.
 **The assistant** (`src/assistant/`) is something to watch, not a console: the same transcript on the loading screen and in its panel, from one set of measures (the `--rr-assistant-*` tokens), and calm. In the panel it is edgeless on the panel's sheet; read-only on the loading screen it is a sheet of its own with a title bar (Generation loading), its height fixed. Its identity is Margin Orange and Clawd: Clawd on the header's "Claude" button and the loading screen's head, a robot (`bot`) on the panel's tab, Send (`rr-btn--agent`). **The busy signal** (`.rr-dots`, `.rr-clawd.is-working`, `controls.css`): Clawd bobs and three `comment` squares cycle; it replaces every "Working…". **The transcript**: what Claude says in `text-md` prose; each tool call a quiet row on the sheet's second step (`panel-2`, `radius-md`, no border, as the chrome has none): its verb (500), its target (`mono`, `ink-2`, cut with an ellipsis: "Read  cli/lib/upload.ts", "Ran  bun test") and a `faint` `text-xs` state word (done, failed, denied; running and needs approval in `comment`). A failed call looks like any other and an error is a `muted` line: nothing red. Scrolled, what went past fades out at the top. What you sent sits on the right, as in a chat, on the well (`surface-well`, `radius`), its first lines only when long (fading out) with Show more / Show less (`muted`, never the accent). The generate prompt is instructions, not a question: one folded line, "Generate review artifacts", across the transcript on the well, opened on request. In the panel the transcript is edgeless on the panel's surface, the shared composer under it, and at the foot, beside Send, the model and its state; the busy dots run at the transcript's foot. The panel follows the transcript while you are at its foot, and stays put once you scroll up.
 
 **The walkthrough card** tops Contents on the desktop (`src/slides/card.ts`): a `solid` card with `on-solid` text, the one
-filled block in the sidebar. A kicker ("Walkthrough · N slides") and a play circle, a title (Start, Playing or Carry on,
-with the chapter), a segment per chapter filled as far as the reader got, and a note (Not started, or Slide x of N).
-One click plays or carries on where the reader left it. Paused, the walkthrough leaves nothing floating over the
-review: the card is how it carries on. Once Contents scrolls well in, the card narrows to one line, its kicker and play circle (at once, the outline holding
-still), and opens out again at the top. The player's current slide is a taller tick, with no ring.
+filled block in the sidebar. Start shows how many chapters are ready and Resume shows how many are left. Both show the
+chapter title, a smaller label from the slide's prose, and a progress segment per chapter. The compact Finished state
+shows a full track and a Restart button. Once Contents scrolls well in, the card narrows to its status and action and
+opens out again at the top. The player's current slide is a taller tick, with no ring.
 
-**Windows open toward what opened them.** The walkthrough player (from its card) and the Threads window (from its pill or
-the thread's control) zoom in from 94%, drifting a little from that side, with a fade (220ms, ease-out); Esc, × or the
+**Windows open toward what opened them.** The walkthrough player opens from its card at the top left. The Threads
+window opens from its pill at the bottom right or from the individual thread's control. Both zoom in from 94%,
+drifting from the opener with a fade (220ms, ease-out); Esc, × or the
 backdrop zooms them back out that way (160ms). Never a stretch from the opener's box (`src/kernel/morph.ts`). Reduced
 motion: the fade alone.
 
@@ -520,11 +522,13 @@ viewed. The selected row is the `active` fill (the Quiet Chrome Rule).
 `ok-soft`, changed is neutral (`ink-2` on `surface-sheet-2`), removed is dashed `del` on `risk-soft`; the baseline preset
 is dashed and faint. The other presets (soft, square, warm, blueprint, raised, signal) differ in form only: corners,
 stroke weight, dashes and shadows over neutral surfaces and ink or `muted` edges, never a state, talk or focus colour.
-The walkthrough's focused node is outlined in `focus`. The `rr-diagram-*` names are the agents': restyle them, never
-rename them.
+The canvas has no frame. Diagrams in the review, desktop walkthrough and Hub show their controls at the top right on hover or keyboard focus, and keep
+them visible on touch. The source button opens the Mermaid text. Expand opens the diagram at its natural size, fits
+it to the viewport when needed, and supports zoom. The walkthrough's focused node is outlined in `focus`.
+The `rr-diagram-*` names are the agents': restyle them, never rename them.
 
-**A thread on a report block** is marked by its chip in the thread rail alone; a quote is highlighted in the text. No
-rule runs down the block's edge.
+**A thread on a report block** is marked by its chip in the thread rail. Quoted text keeps its highlight. Hovering over
+the chip shows its preview without changing the report.
 
 **Rounds stay out of the way.** A section added in a later round shows nothing until hovered: then its heading, and its
 row in Contents, say "added in round N" in `faint` italics on the right. Thread views draw no round dividers or round tags.
@@ -536,15 +540,15 @@ hover fill: it folds the current document and opens another. Its entries sit in,
 ## Elevation & Depth
 
 Flat at rest. Depth comes from two planes: the paper, and the sheets on it, each set apart by a hairline ring
-(`--rr-sheet-shadow`, a 1px ring and a 3px blur at low opacity in light; the ring alone in dark). Real shadows appear
+(`--rr-sheet-shadow`, a 1px `line-soft` ring in both themes). Real shadows appear
 only on layers that float above the page.
 
 - **Small** (`--rr-shadow-sm`): a slight lift for cards inside a panel, the block handle.
 - **Floating** (`--rr-shadow`): menus, hover cards, tooltips.
 - **Modal** (`--rr-shadow-lg`) over a `--rr-scrim` backdrop: dialogs, the palette, the walkthrough player.
 
-A floating thread window is the thread panel it docks into, on the same surfaces, with the dock's tab bar as its title
-bar.
+The Threads window keeps the dock's tab indicator, paper surface and single pane dividers inside its rounded outer frame. Existing threads and the new-comment dialog show their anchor preview on the conversation surface. Code anchors
+in changed files show a single unified excerpt from the same diff as the Code pane, with the referenced lines marked in the gutter.
 
 ### Named rules
 **The Float-Only Shadow Rule.** If it doesn't float, it has no shadow beyond the sheet's ring.
@@ -579,7 +583,7 @@ hairline border; a filter or search field in a bar (`rr-input--quiet`) drops the
 focus adds the blue ring.
 
 ### Links and reference chips
-- **Link:** ink, medium weight, 2px underline at `--rr-mix-md` that turns solid on hover.
+- **Prose link:** ink, medium weight, `surface-well` fill, `radius-sm` corners, and `solid` fill on hover or keyboard focus.
 - **Symbol link:** mono, with a one-letter kind badge in its symbol-kind colour (ƒ function, S struct, T type, v value).
 - **Ref chip:** 22px, `surface-sheet-2` fill, ink text, hairline border that darkens on hover; mono when it names code.
 
@@ -601,7 +605,8 @@ One place for threads on the desktop: the Threads window, opened from its pill.
   in team review, your GitHub drafts): the send icon, "Send", the count in a badge (the fill's colours swapped), and the glow. One click sends the round; a note or an approval
   goes through Finish round (its menu, or the palette). A queued message carries a `queued` tag (`comment-soft`).
 - **Window:** the list on paper (420px; 320px on a laptop) beside the thread on its sheet. Text tabs (Round N while it
-  has threads, Open, Resolved), the active one underlined in ink. Round N groups Answered (with Resolve all) and Needs
+  has threads, Open, Resolved), the active one underlined in ink. The top bar and list share the paper, around the
+  rounded conversation sheet with the workspace's sheet gap. Round N groups Answered (with Resolve all) and Needs
   you; Open and Resolved group by where (Code, Report, Walkthrough, PR). One Filter menu (Where, Started by), search
   behind an icon. No round tags, round dividers or summaries.
 - **List row:** an unread dot (filled in `comment` when the agent answered this round), where it is as a jump link (mono

@@ -1,22 +1,20 @@
-/* Each panel kind's surface, set here and nowhere else. A panel's body paints --rr-panel and --rr-panel-2; its dock
-   group (dockview.css) paints --rr-panel behind it and takes its frame from --_frame-radius and --_frame-shadow (a sheet
-   by default; navigation is the paper itself), so frame and body can't disagree. A thread in its own window is the
-   thread panel it docks into. The phone swaps navigation's plane for its own (phone.css). */
+/* A panel's body paints --rr-panel and --rr-panel-2. The dock group paints --rr-panel behind it. */
 .rr-panel-host,
 .dockview-theme-rr .dv-groupview,
+.rr-tw:not(.is-one),
+.rr-tw:not(.is-one) > .rr-tw__thread {
+  --rr-panel: var(--rr-surface-paper);
+  --rr-panel-2: var(--rr-surface-sheet-2);
+}
 .rr-modal:has(> .rr-thread) {
   --rr-panel: var(--rr-surface-sheet);
   --rr-panel-2: var(--rr-surface-sheet-2);
 }
 .rr-panel-host[data-rr-kind='code'],
 .dockview-theme-rr .dv-groupview:has(.rr-panel-host[data-rr-kind='code']) {
-  --rr-panel: var(--rr-surface-code);
   --rr-panel-2: var(--rr-surface-well);
 }
 .rr-panel-host:is([data-rr-kind='files'], [data-rr-kind='toc'], [data-rr-kind='ci'], [data-rr-kind='calls']),
 .dockview-theme-rr .dv-groupview:has(.rr-panel-host:is([data-rr-kind='files'], [data-rr-kind='toc'], [data-rr-kind='ci'], [data-rr-kind='calls'])) {
-  --rr-panel: var(--rr-surface-paper);
   --rr-panel-2: var(--rr-surface-paper-2);
-  --_frame-radius: 0; /* the paper itself, not a sheet: one continuous column, nothing clipped at its corners */
-  --_frame-shadow: none;
 }

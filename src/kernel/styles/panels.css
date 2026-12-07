@@ -17,6 +17,19 @@
   outline: none;
 }
 
+/* Desktop pane and window chrome share the edge and selected tab treatment. */
+:is(.dockview-theme-rr .dv-tabs-and-actions-container, .rr-tw__head) {
+  border-bottom: 1px solid var(--rr-line-soft);
+}
+:is(.dockview-theme-rr .dv-tab.dv-active-tab, .rr-tw-tab[aria-selected='true'])::after {
+  content: '';
+  position: absolute;
+  inset: auto var(--rr-space-8) 0;
+  height: 2px;
+  border-radius: var(--rr-radius-sm);
+  background: var(--rr-ink);
+}
+
 /* ---------------------------------------------------------------- toolbar */
 .rr-toolbar {
   height: var(--rr-bar-h);

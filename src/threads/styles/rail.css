@@ -25,14 +25,6 @@
   pointer-events: auto;
   transition: transform 0.12s, border-color 0.12s;
 }
-.rr-rail-chip::before {
-  content: '';
-  position: absolute;
-  left: -16px;
-  top: 13px;
-  width: 15px;
-  border-top: 1px dashed var(--rr-line-strong);
-}
 .rr-rail-chip:hover {
   transform: translateX(-2px);
 }

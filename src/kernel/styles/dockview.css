@@ -1,5 +1,4 @@
-/* dockview theme mapped onto reviewroom tokens: panels are sheets laid on the paper, a gap apart (dockview.ts sets the
-   gap to --rr-sheet-gap); navigation (contents, files, threads) sits on the paper itself. Floating windows lift further. */
+/* Dockview's split dividers mark the shared edges of the docked panes. Floating windows have their own frames. */
 .dockview-theme-rr {
   --dv-floating-titlebar-height: 24px; /* floating windows: a real, visible move handle (below) */
   --dv-paneview-active-outline-color: var(--rr-focus);
@@ -12,26 +11,24 @@
   --dv-tabs-container-scrollbar-color: var(--rr-line-strong);
   --dv-icon-hover-background-color: var(--rr-hover);
   --dv-floating-box-shadow: var(--rr-shadow-lg);
-  --dv-floating-border: 1px solid var(--rr-line);
+  --dv-floating-border: 1px solid var(--rr-line-soft);
   --dv-overlay-z-index: 999;
   --dv-tab-font-size: inherit;
   --dv-border-radius: 0px;
   --dv-tab-margin: 0;
   --dv-sash-color: transparent;
-  --dv-active-sash-color: transparent; /* the line is drawn thin below */
-  --dv-active-sash-transition-duration: 0.1s;
-  --dv-active-sash-transition-delay: 0.3s;
+  --dv-active-sash-color: transparent;
   --dv-spacing-padding: 0px;
   --dv-tab-border-radius: 0px;
   --dv-sash-border-radius: var(--rr-radius-sm);
   --dv-dropdown-border-radius: var(--rr-radius-lg);
   --dv-tab-close-icon-size: 9px;
-  --dv-floating-group-border: 1px solid var(--rr-line);
+  --dv-floating-group-border: 1px solid var(--rr-line-soft);
   --dv-floating-group-dragging-opacity: 0.6;
   --dv-floating-titlebar-background-color: var(--rr-panel-2);
   --dv-floating-titlebar-border-bottom: 1px solid var(--rr-line-soft);
 
-  --dv-group-view-background-color: var(--rr-surface-sheet);
+  --dv-group-view-background-color: var(--rr-surface-paper);
   --dv-tabs-and-actions-container-background-color: transparent;
   --dv-activegroup-visiblepanel-tab-background-color: transparent;
   --dv-activegroup-hiddenpanel-tab-background-color: transparent;
@@ -42,22 +39,17 @@
   --dv-activegroup-hiddenpanel-tab-color: var(--rr-muted);
   --dv-inactivegroup-visiblepanel-tab-color: var(--rr-ink-2);
   --dv-inactivegroup-hiddenpanel-tab-color: var(--rr-faint);
-  --dv-separator-border: transparent;
-  --dv-paneview-header-border-color: var(--rr-line);
+  --dv-separator-border: var(--rr-line-soft);
+  --dv-paneview-header-border-color: var(--rr-line-soft);
   --dv-scrollbar-background-color: var(--rr-line-strong);
   color: var(--rr-ink);
   font-family: var(--rr-font);
 }
 .dockview-theme-rr .dv-groupview {
   overflow: hidden;
-  /* every group is a sheet in its panel's surface; navigation groups are the paper itself (review/styles/panel-surfaces.css) */
-  border-radius: var(--_frame-radius, var(--rr-radius-lg));
   background: var(--rr-panel);
-  box-shadow: var(--_frame-shadow, var(--rr-sheet-shadow));
 }
-/* the rule under a pane's tabs: the hairline at half, so the tabs sit on the content without boxing it off */
 .dockview-theme-rr .dv-tabs-and-actions-container {
-  border-bottom: 1px solid var(--rr-line-soft);
   padding-left: var(--rr-space-4);
 }
 .dockview-theme-rr .dv-tab {
@@ -76,16 +68,6 @@
 }
 .dockview-theme-rr .dv-tab.dv-active-tab .rr-tab-icon {
   color: var(--rr-ink);
-}
-.dockview-theme-rr .dv-tab.dv-active-tab::after {
-  content: '';
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 0;
-  height: 2px;
-  border-radius: var(--rr-radius-sm);
-  background: var(--rr-ink);
 }
 .dockview-theme-rr .dv-inactive-group .dv-tab.dv-active-tab::after {
   background: var(--rr-line-strong);
@@ -114,7 +96,7 @@
   border-radius: var(--rr-radius-lg);
   overflow: hidden;
   box-shadow: var(--rr-shadow-lg);
-  border: 1px solid var(--rr-line);
+  border: 1px solid var(--rr-line-soft);
 }
 .rr-group-actions {
   display: flex;
@@ -149,15 +131,10 @@
   cursor: grabbing;
 }
 
-/* behind the sheets is the paper: dockview paints its grid with the group colour, which shows at every rounded corner */
 .dockview-theme-rr .dv-dockview {
   background: transparent;
 }
-.dockview-theme-rr .dv-resize-container .dv-groupview {
-  border-radius: 0;
-  box-shadow: none;
-}
-/* resize handles: grab them anywhere within a few px of the line (the drawn line stays 4px) */
+/* Resize handles are wider than the visible divider. */
 .dv-split-view-container > .dv-sash-container > .dv-sash::before {
   content: '';
   position: absolute;
@@ -167,27 +144,4 @@
 }
 .dv-split-view-container.dv-vertical > .dv-sash-container > .dv-sash::before {
   inset: -4px 0;
-}
-
-/* a resize handle shows, on hover or drag, as a thin grey line down its middle (the grab area stays wide) */
-.dv-split-view-container > .dv-sash-container > .dv-sash.dv-enabled::after {
-  content: '';
-  position: absolute;
-  background: var(--rr-faint);
-  opacity: 0;
-  transition: opacity 0.1s ease-out;
-}
-.dv-split-view-container > .dv-sash-container > .dv-sash.dv-enabled:is(:hover, :active)::after {
-  opacity: 1;
-  transition-delay: 0.3s;
-}
-.dv-split-view-container > .dv-sash-container > .dv-sash.dv-enabled:active::after {
-  background: var(--rr-muted);
-  transition-delay: 0s;
-}
-.dv-split-view-container.dv-horizontal > .dv-sash-container > .dv-sash::after {
-  inset: 0 calc(50% - 1px);
-}
-.dv-split-view-container.dv-vertical > .dv-sash-container > .dv-sash::after {
-  inset: calc(50% - 1px) 0;
 }
