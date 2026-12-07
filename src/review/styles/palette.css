@@ -15,12 +15,12 @@
   margin: var(--rr-space-10) var(--rr-space-10) var(--rr-space-4);
   padding: var(--rr-space-8) var(--rr-space-12);
   border: 1px solid var(--rr-line-strong);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: var(--rr-panel-2);
   outline: none;
 }
 .rr-palette > .rr-palette__input:focus {
-  border-color: var(--rr-accent);
+  border-color: var(--rr-focus);
 }
 .rr-palette__list {
   overflow: auto;
@@ -33,7 +33,7 @@
   gap: var(--rr-space-10);
   height: var(--rr-control);
   padding: 0 var(--rr-space-10);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   cursor: pointer;
 }
 .rr-palette__item.is-sel {
@@ -42,7 +42,7 @@
 .rr-palette__kind {
   width: 20px;
   height: 20px;
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-sm);
   display: grid;
   place-items: center;
   background: var(--rr-hover);
@@ -51,12 +51,12 @@
   flex: none;
 }
 .rr-palette__kind--section {
-  color: var(--rr-accent);
+  color: var(--rr-ink-2);
 }
 .rr-palette__kind--thread {
   color: var(--rr-comment);
 }
-/* the label hugs its text; the detail and shortcut sit at the right edge */
+/* the label hugs its text; the detail sits at the right edge */
 .rr-palette__label {
   flex: 0 1 auto;
   white-space: nowrap;
@@ -69,8 +69,12 @@
   margin-right: auto;
 }
 /* the query's matches in each label (CSS Highlight API) */
+/* in ink, underlined in blue: blue text on the selected row reads too faint */
 ::highlight(rr-palette-hit) {
-  color: var(--rr-accent);
+  color: var(--rr-ink);
+  text-decoration-line: underline;
+  text-decoration-color: var(--rr-focus);
+  text-decoration-thickness: from-font;
 }
 .rr-palette__item.is-resolved .rr-palette__label {
   color: var(--rr-muted);
@@ -99,9 +103,6 @@
   height: 18px;
   border-radius: 50%;
 }
-.rr-palette__avatar--agent {
-  border-radius: 0;
-}
 .rr-palette__kind--you {
   border-radius: 50%;
   color: var(--rr-ink-2);
@@ -109,7 +110,7 @@
 }
 .rr-palette__kind--mark {
   background: var(--rr-ink);
-  color: var(--rr-bg);
+  color: var(--rr-surface-paper);
   font: 600 var(--rr-text-2xs) / 1 var(--rr-mono);
   letter-spacing: var(--rr-tracking-tight);
 }
@@ -119,7 +120,7 @@
   color: var(--rr-ink-2);
 }
 .rr-palette__kind--slide {
-  color: var(--rr-accent);
+  color: var(--rr-ink-2);
 }
 .rr-palette__kind--sym {
   font: 600 var(--rr-text-sm) / 1 var(--rr-mono);
@@ -145,7 +146,7 @@
   flex-wrap: wrap;
   gap: var(--rr-space-4);
   padding: var(--rr-space-4) var(--rr-space-10) var(--rr-space-6);
-  border-bottom: 1px solid var(--rr-line);
+  border-bottom: 1px solid var(--rr-line-soft);
 }
 .rr-palette__mode {
   display: inline-flex;
@@ -153,8 +154,8 @@
   gap: var(--rr-space-4);
   height: var(--rr-control-sm);
   padding: 0 var(--rr-space-8);
-  border: 1px solid var(--rr-line);
-  border-radius: var(--rr-radius);
+  border: 0;
+  border-radius: var(--rr-radius-md);
   background: transparent;
   color: var(--rr-muted);
   font: var(--rr-text-sm) var(--rr-font);
@@ -164,8 +165,7 @@
   background: var(--rr-hover);
 }
 .rr-palette__mode[aria-pressed='true'] {
-  border-color: var(--rr-accent);
-  background: var(--rr-accent-soft);
+  background: var(--rr-focus-soft);
   color: var(--rr-ink);
 }
 .rr-palette__mode kbd {
@@ -210,20 +210,6 @@
   text-overflow: ellipsis;
   max-width: 50%;
   flex-shrink: 1;
-}
-/* shortcuts: one right-aligned column of plain keys */
-.rr-palette__item kbd {
-  flex: none;
-  min-width: 4em;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--rr-faint);
-  font: var(--rr-text-xs) var(--rr-mono);
-  text-align: right;
-}
-.rr-palette__item.is-sel kbd {
-  color: var(--rr-muted);
 }
 /* headings over each group (.rr-group-label): the name centred on a hairline across the list */
 .rr-palette__group {

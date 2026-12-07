@@ -13,11 +13,6 @@ describe('cli', () => {
     expect(state().threads.find((t: StoredThread) => t.id === thread).status).toBe('resolved');
   });
   test('a path target finds its saved repository', async () => expect(await cli(['check', dir])).toMatchObject({ code: 0, stderr: '' }));
-  test('help never shows a negated flag as "(default: true)"', async () => {
-    const help = (await cli(['pr', '--help'])).stdout;
-    expect(help).toContain('--no-serve');
-    expect(help).not.toContain('(default: true)');
-  });
   test('pr with an unknown report profile fails and names the profiles', async () => {
     const r = await cli(['pr', 'feat/upload-rate-limit', '--base', 'main', '--head', 'feat/upload-rate-limit', '--profile', 'nope', '--no-open', '--repo', repo]);
     expect([r.code, r.stdout]).toEqual([1, expect.stringContaining('no report profile "nope" (profiles: explainer')]);

@@ -2,7 +2,7 @@
 // Shared by the CLI/server (the single writer) and the browser (optimistic apply).
 // No DOM or Node imports, so both the client bundle and the CLI can import it.
 //
-// Ops are absolute (setPin {pinned}, not a toggle) and creates are keyed by
+// Ops are absolute (setViewed {viewed}, not a toggle) and creates are keyed by
 // client-made ids, so re-applying an op that already landed changes nothing.
 
 import type { ReviewState, Thread } from './model.shared';
@@ -73,10 +73,6 @@ export function applyOp(state: ReviewState, input: Op): ReviewState {
     case 'setViewed':
       if (op.viewed) s.viewed[op.path] = s.round;
       else delete s.viewed[op.path];
-      break;
-    case 'setPin':
-      s.pins = (s.pins ?? []).filter((p) => p !== op.ref);
-      if (op.pinned) s.pins.push(op.ref);
       break;
     case 'setCheck':
       s.checks = { ...s.checks, [op.id]: op.value };

@@ -11,7 +11,7 @@
   min-width: 18px;
   height: 18px;
   padding: 0 var(--rr-space-6);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-sm);
   background: var(--rr-comment);
   color: var(--rr-comment-ink);
   font: 600 var(--rr-text-xs)/18px var(--rr-font);
@@ -22,20 +22,12 @@
   place-items: center;
   width: var(--rr-control);
   height: var(--rr-control);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   border: 0;
   background: transparent;
   color: var(--rr-muted);
   cursor: pointer;
   flex: none;
-}
-.rr-icon-btn:hover {
-  background: var(--rr-hover);
-  color: var(--rr-ink);
-}
-.rr-icon-btn[aria-pressed='true'] {
-  background: var(--rr-active);
-  color: var(--rr-ink);
 }
 .rr-icon-btn--label {
   width: auto;
@@ -47,7 +39,7 @@
   border: 0;
   background: none;
   padding: 0;
-  color: var(--rr-accent);
+  color: var(--rr-ink-2); /* links are ink (the Ink Link Rule) */
   font: inherit;
   cursor: pointer;
   display: inline-flex;
@@ -62,7 +54,7 @@
   align-items: center;
   height: 20px;
   padding: 0 var(--rr-space-8);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   border: 1px solid var(--rr-line);
   background: var(--rr-panel);
   color: var(--rr-muted);
@@ -79,11 +71,29 @@
   background: var(--rr-warn-soft);
   border-color: transparent;
 }
+/* yours this round, waiting to go to the agent with it (messages.ts) */
+.rr-pill--queued {
+  color: var(--rr-comment);
+  background: var(--rr-comment-soft);
+  border-color: transparent;
+}
 .rr-unsaved {
   display: none;
 }
 .is-unsaved .rr-unsaved {
   display: inline-flex;
+}
+/* open threads on a contents entry or a file (dom.ts, threadDot): a ring in the talk colour, filled for a new answer */
+.rr-talk-dot {
+  display: inline-block;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--rr-comment);
+}
+.rr-talk-dot.is-new {
+  background: var(--rr-comment);
 }
 .rr-pill--gh {
   color: var(--rr-ink-2);
@@ -92,8 +102,8 @@
   color: var(--rr-warn);
 }
 .rr-pill--accent {
-  color: var(--rr-accent);
-  background: var(--rr-accent-soft);
+  color: var(--rr-focus);
+  background: var(--rr-focus-soft);
   border-color: transparent;
 }
 .rr-muted {
@@ -125,12 +135,11 @@
   display: inline-block;
   vertical-align: -2px;
 }
+/* borderless: the segments sit on the bar, the chosen one in the active fill */
 .rr-seg {
   display: inline-flex;
-  border: 1px solid var(--rr-line);
-  border-radius: var(--rr-radius);
-  overflow: hidden;
-  background: var(--rr-panel);
+  gap: var(--rr-space-2);
+  border-radius: var(--rr-radius-md);
   flex: none;
 }
 .rr-seg > button {
@@ -138,6 +147,7 @@
   min-width: var(--rr-control);
   padding: 0 var(--rr-space-8);
   border: 0;
+  border-radius: var(--rr-radius-md);
   background: transparent;
   color: var(--rr-muted);
   font: 500 var(--rr-text-sm) / 1 var(--rr-font);
@@ -145,17 +155,6 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-}
-.rr-seg > button + button {
-  border-left: 1px solid var(--rr-line);
-}
-.rr-seg > button:hover {
-  background: var(--rr-hover);
-  color: var(--rr-ink);
-}
-.rr-seg > button.is-on {
-  background: var(--rr-active);
-  color: var(--rr-ink);
 }
 .rr-seg--small > button {
   height: var(--rr-control-sm);
@@ -171,21 +170,36 @@
   height: var(--rr-control);
   padding: 0 var(--rr-space-8);
   border: 1px solid var(--rr-line);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: var(--rr-panel);
   color: var(--rr-ink);
   font: inherit;
   min-width: 0;
 }
+/* who wrote a message (dom.ts authorMark): a GitHub avatar is round; no avatar, an initial in the same circle */
+.rr-author-avatar {
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.rr-author-initial {
+  flex: none;
+}
+
+/* a filter or search field in a bar: borderless, a shade off the surface it sits on, like the bar's other tools */
+.rr-input--quiet {
+  border-color: transparent;
+  background: var(--rr-panel-2);
+}
 .rr-input:focus,
 .rr-composer__input:focus {
-  outline: 2px solid var(--rr-accent-soft);
-  border-color: var(--rr-accent);
+  outline: 2px solid var(--rr-focus-soft);
+  border-color: var(--rr-focus);
 }
 .rr-root :focus-visible,
 .rr-modal :focus-visible,
 .rr-palette :focus-visible {
-  outline: 2px solid var(--rr-accent);
+  outline: 2px solid var(--rr-focus);
   outline-offset: 1px;
 }
 .rr-empty {
@@ -212,22 +226,33 @@
 }
 .rr-skeleton {
   height: 12px;
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-sm);
   background: linear-gradient(90deg, var(--rr-hover), var(--rr-active), var(--rr-hover));
   background-size: 200% 100%;
   animation: rr-shimmer 1.2s infinite linear;
   margin: var(--rr-space-10) var(--rr-space-12);
 }
+/* Send while replies wait (send-pill.desktop.ts): a slow warm ring. The element may set --_shadow to keep
+   its own shadow under the ring. */
+@keyframes rr-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--rr-send-glow) var(--rr-mix-lg), transparent), var(--_shadow, 0 0 transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 1px var(--rr-send-glow), 0 0 0 6px color-mix(in srgb, var(--rr-send-glow) var(--rr-mix-md), transparent), var(--_shadow, 0 0 transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rr-send-pill {
+    animation: none !important;
+    box-shadow: 0 0 0 1px var(--rr-send-glow), var(--_shadow, 0 0 transparent);
+  }
+}
 @keyframes rr-shimmer {
   to {
     background-position: -200% 0;
   }
-}
-/* the round a thread or section is from (R2): plain semibold text, no fill */
-.rr-round-badge {
-  font: 600 var(--rr-text-xs)/1 var(--rr-mono);
-  color: var(--rr-ink-2);
-  flex: none;
 }
 .rr-delta {
   white-space: nowrap;
@@ -245,7 +270,7 @@
 .rr-diffstat > span {
   width: 7px;
   height: 7px;
-  border-radius: 1px;
+  border-radius: var(--rr-radius-sm);
   background: var(--rr-line-strong);
 }
 .rr-diffstat > .is-add {
@@ -267,7 +292,7 @@
 .rr-status {
   width: 16px;
   height: 16px;
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   display: inline-grid;
   place-items: center;
   font: 600 var(--rr-text-2xs)/1 var(--rr-mono);
@@ -294,20 +319,18 @@
   background: color-mix(in srgb, var(--rr-del) var(--rr-mix-sm), transparent);
 }
 
-@media (max-width: 1480px) {
-  .rr-search-btn {
-    width: 180px;
-  }
-}
 @media (max-width: 1280px) {
-  .rr-search-btn {
-    width: auto;
-  }
-  .rr-search-btn span {
-    display: none;
+  .rr-header__home > span:last-child {
+    display: none; /* the mark and the building say it */
   }
   .rr-header__title {
     max-width: 44vw;
+  }
+}
+/* only on a narrow window does search drop its label */
+@media (max-width: 960px) {
+  .rr-search-btn span {
+    display: none;
   }
 }
 
@@ -341,10 +364,10 @@
 .rr-dots > i:nth-child(3) {
   animation-delay: 0.3s;
 }
-.rr-clawd {
+.rr-agent-mark {
   flex: none;
 }
-.rr-clawd.is-working {
+.rr-agent-mark.is-working {
   animation: rr-bob 1.6s ease-in-out infinite;
 }
 @keyframes rr-dot {
@@ -364,10 +387,49 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .rr-dots > i,
-  .rr-clawd.is-working {
+  .rr-agent-mark.is-working {
     animation: none;
   }
   .rr-dots > i {
     opacity: 1;
+  }
+}
+
+/* Scrollbars (DESIGN.md, the Quiet Chrome Rule): a 6px lane with no track; the thumb 2px and almost gone at rest,
+   4px and clear in the panel that holds focus (or a dialog), 5px and firmer while it scrolls (kernel/scrollbars.ts
+   marks .is-scrolling). One rule for every scroller: --_thumb inherits, so nothing else sets a colour (the diffs'
+   own horizontal bars read it too, CODE_CSS in previews.ts). Drawn with
+   ::-webkit-scrollbar (Chrome and Safari), which the browser ignores wherever scrollbar-width or -color is set, so
+   those are only Firefox's (below). */
+:root {
+  --_thumb: color-mix(in srgb, var(--rr-thumb) var(--rr-mix-md), transparent);
+  --_thumb-inset: 2px;
+}
+:where(.dv-groupview:focus-within, .rr-modal, .rr-palette) {
+  --_thumb: var(--rr-thumb);
+  --_thumb-inset: 1px;
+}
+.is-scrolling {
+  --_thumb: var(--rr-thumb-scroll);
+  --_thumb-inset: 0.5px;
+}
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+  background: transparent;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  border: var(--_thumb-inset) solid transparent;
+  border-radius: var(--rr-radius-full);
+  background: var(--_thumb) padding-box;
+}
+@supports not selector(::-webkit-scrollbar) {
+  :where(*) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--_thumb) transparent;
   }
 }

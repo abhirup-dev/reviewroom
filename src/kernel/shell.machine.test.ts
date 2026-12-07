@@ -9,7 +9,6 @@ function shell() {
   send(
     { type: 'pages', area: 'read', ids: ['narrative', 'description'] },
     { type: 'pages', area: 'code', ids: ['code'] },
-    { type: 'pages', area: 'threads', ids: ['threads', 'threads:resolved'] },
     { type: 'pages', area: 'files', ids: ['files', 'toc'] },
   );
   const c = () => a.getSnapshot().context;
@@ -25,15 +24,15 @@ test('Back closes the newest layer, then returns to earlier areas', () => {
   const s = shell();
   s.send({ type: 'show', id: 'narrative' });
   expect(s.stack()).toEqual([]);
-  s.send({ type: 'nav', area: 'threads' }, { type: 'nav', area: 'files' });
+  s.send({ type: 'nav', area: 'code' }, { type: 'nav', area: 'files' });
   s.send({ type: 'show', id: 'thread:t1' });
-  expect(s.stack()).toEqual(['area:read', 'area:threads', 'sheet:thread:t1']);
+  expect(s.stack()).toEqual(['area:read', 'area:code', 'sheet:thread:t1']);
   expect(front(s.c())).toBe('thread:t1');
   s.back();
   expect(s.c().sheets).toEqual([]);
   expect(front(s.c())).toBe('files');
   s.back();
-  expect(s.c().area).toBe('threads');
+  expect(s.c().area).toBe('code');
   s.back();
   expect(s.c().area).toBe('read');
   expect(s.stack()).toEqual([]);
@@ -41,7 +40,7 @@ test('Back closes the newest layer, then returns to earlier areas', () => {
 
 test('an area left for the one before it is the same as Back', () => {
   const s = shell();
-  s.send({ type: 'nav', area: 'code' }, { type: 'nav', area: 'threads' });
+  s.send({ type: 'nav', area: 'code' }, { type: 'nav', area: 'files' });
   expect(s.stack()).toEqual(['area:read', 'area:code']);
   s.send({ type: 'nav', area: 'code' });
   expect(s.stack()).toEqual(['area:read']);

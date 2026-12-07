@@ -6,9 +6,9 @@ docking panels, contents, a file tree, symbol search, anchored comment threads, 
 **review rounds** with the agent.
 
 ```
-┌ header: PR · round · ⌘P · pick · layout · theme · Send feedback ──────────────────────────┐
+┌ header: PR · ⌘P · Agent / Team · Claude · pick · layout · theme ──────────────────────────┐
 │ Contents  │ Review (agent's HTML)                       ┊ │ Code (@pierre/diffs)           │
-│ Pinned    │   prose, Mermaid diagrams, widgets,       ┊ │   all files, split/unified,    │
+│           │   prose, Mermaid diagrams, widgets,       ┊ │   all files, split/unified,    │
 │───────────│   live <rr-code> snippets, rr: links        ┊ │   ws, +/− focus, wrap,         │
 │ Files     │   highlights + thread chips in the margin → ┊ │   inline threads, base/head    │
 │ Threads   │                                             ┊ │   full file, commit ranges     │
@@ -33,7 +33,7 @@ Contributing to reviewroom itself: [AGENTS.md](AGENTS.md).
 ## The review loop
 
 1. The agent writes the report and waits for you.
-2. You read, jump into code, comment on anything, and press **Send feedback** (or **Approve**).
+2. You read, jump into code, comment on anything, and press **Send** (or **Approve**).
 3. The agent gets structured feedback, replies per thread, adds `data-round="2"` sections for bigger
    answers, changes code, and waits again. Your open tab reconnects and shows round 2.
 
@@ -71,12 +71,12 @@ anchored to it. It tells the main story; the report is where the reviewer digs i
 and a slide that draws questions gets a report section of its own with the slide embedded
 (`<rr-embed ref="rr:tour/…">`).
 The agent plays every slide in a headless browser to check it fits the screen. A PR author can ship one
-with the PR, and a review of that PR pulls it. The demo has one (**Guided walkthrough** in the header).
+with the PR, and a review of that PR pulls it. The demo has one (its card tops **Contents**).
 
 ## GitHub threads and team reviews
 
 For a GitHub PR review (with `gh` logged in), the PR's own comment threads show
-up in the diff and in **Threads › GitHub**, with avatars, drafts, outdated markers and links to
+up in the diff and in the **Threads** window, with avatars, drafts, outdated markers and links to
 github.com. Reply, edit, delete and resolve there as on GitHub. The header's **Agent / Team** switch
 picks where your new code and general comments go: to the agent (round by round), or into your
 pending GitHub review, posted with **Submit review** (comment, approve or request changes).
@@ -93,9 +93,9 @@ last commit on the PR that passed; while checks run it refreshes every 30 second
 
 ## Commenting
 
-- **Select text** in the report → Comment / Copy link / Pin.
+- **Select text** in the report → Comment.
 - **Hover any block** (paragraph, list item, table, diagram, widget) → gutter handle → comment on the whole block.
-- **Hold Alt** (or press `x`, or the target button) to pick **any element**, devtools-style.
+- **Hold Alt** (or the target button) to pick **any element**, devtools-style.
 - **Code:** click/drag line numbers to select a range, or the `+` in the gutter.
 - Threads render as passive highlights + chips in the margin (report) or compact rows (code),
   open as a centred markdown popup, and can be **docked** as a panel.
@@ -104,19 +104,16 @@ last commit on the PR that passed; while checks run it refreshes every 30 second
 
 ## Keyboard
 
+No shortcuts: everything is a click, or the palette.
+
 | | |
 |---|---|
 | `⌘P` / `Ctrl P` (or `⌘K`) | Go to anything (files, sections, threads, slides, commands; `@` symbols, `#` threads, `>` commands, `/` search code) |
-| `g n` `g c` `g f` `g t` `g o` | Focus report / code / files / threads / contents |
-| `n` `p` or `]` `[` | Next / previous section (report) |
-| `j` `k`, `J` `K` / `] f` `[ f` | Next / previous change, file (code) |
-| `s` `w` `i` `+` `-` `v` | Split/unified, wrap, ignore whitespace, focus new/old, mark viewed (code) |
-| `c` | Comment on current selection |
-| `x` / hold `Alt` | Pick an element to comment on |
-| `Alt 1–4` | Layouts: reading, wide code, code focus, report focus (`narrative-focus`) |
-| `⌘⇧↵` | Finish round & send feedback |
-| hover anything | Tooltip explaining it, with its shortcut |
-| double-click a file, diff header, section or pin | Open it big in a centred window (`Esc` puts it back) |
+| `Esc` | Close what is open, or clear the selection |
+| `⌘↵` | Send a reply from the composer |
+| `←` `→` | Previous / next slide in the walkthrough |
+| hold `Alt` | Pick an element to comment on |
+| double-click a file, diff header or section | Open it big in a centred window (`Esc` puts it back) |
 
 ## Code sources
 

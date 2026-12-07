@@ -8,7 +8,7 @@ rr-ref {
   height: 22px;
   padding: 0 var(--rr-space-8);
   border: 1px solid var(--rr-line);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: var(--rr-panel-2);
   color: var(--rr-ink);
   font: 500 var(--rr-text-sm)/1 var(--rr-font);
@@ -62,7 +62,7 @@ rr-embed {
   display: block;
   margin: var(--rr-space-10) 0;
   border: 1px solid var(--rr-line);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: var(--rr-panel);
   overflow: hidden;
 }
@@ -74,7 +74,7 @@ rr-embed {
   height: var(--rr-control-lg);
   padding: 0 var(--rr-space-10);
   border: 0;
-  border-bottom: 1px solid var(--rr-line);
+  border-bottom: 1px solid var(--rr-line-soft);
   background: var(--rr-panel-2);
   color: var(--rr-ink-2);
   font: 500 var(--rr-text-sm) / 1 var(--rr-font);
@@ -91,7 +91,7 @@ rr-embed {
   display: inline-flex;
   align-items: center;
   gap: var(--rr-space-2);
-  color: var(--rr-accent);
+  color: var(--rr-muted);
   font-size: var(--rr-text-xs);
 }
 .rr-embed__body {

@@ -23,10 +23,11 @@ import type { LastLayout } from './kernel/layouts/layout.shared';
 import { hubHref, saveLayoutDialog } from './kernel/header';
 import type { PresentationModule } from './presentation';
 import { restoreShell, watchShell } from './kernel/device';
+import { markScrolling } from './kernel/scrollbars';
 import { currentForm } from './kernel/form';
 import { presentationFor } from './kernel/presentation';
 import { keepScroll, reloadOnChunkError, restoreScroll, startUpdates, wantReload } from './kernel/pwa';
-import { sendDialog, submitReviewDialog, onGitHub } from './threads/controls';
+import { sendAction, onGitHub } from './threads/controls';
 import type { CodeProvider, StateBackend } from './kernel/providers/contracts';
 import { BrowserState } from './kernel/providers/browser-state';
 import { ServerState } from './kernel/providers/server-state';
@@ -34,7 +35,7 @@ import { GitHubProvider } from './review/providers/github';
 import { LocalProvider } from './review/providers/local';
 import { StaticProvider, type Fixture } from './review/providers/static';
 import { defineElements, provideApp } from './review/elements';
-import { loadEditor, mountThreadPopup } from './threads/view';
+import { loadEditor, mountThreadPopup, setEmojiBase } from './threads/view';
 import { errorText } from './kernel/errors.shared';
 import { mountHoverCards, mountPalette, mountSelectionRelease } from './review/overlays';
 import { mountToasts } from './kernel/toasts';
@@ -49,9 +50,8 @@ import { mountGeneration } from './review/generation';
 import './review/code';
 import './review/files';
 import './review/contents';
-import './threads/panels';
 import './threads/ci';
-import { recapOnNewRound } from './threads/recap';
+import { threadsHost } from './threads/host';
 
 export { ReviewApp, definePanel, parseRef, formatRef, renderMarkdown, renderPreview, LocalProvider, GitHubProvider, StaticProvider, ServerState, BrowserState };
 export type { CodeProvider, StateBackend, PanelDef, Fixture, ReviewMeta, ReviewState };
@@ -95,11 +95,25 @@ async function pickProvider(root: HTMLElement, meta: Partial<ReviewMeta>, fx: Fi
   throw new Error('No code source: run `reviewroom pr` or `reviewroom review`, or set repo/base/head for GitHub, or embed #rr-fixture.');
 }
 
-/** Agent-supplied colours: { "theme": { "light": { "surface-doc": "#fffdf8" }, "dark": { "bg": "#000" } } } in #rr-meta. */
+/** Agent-supplied colours: { "theme": { "light": { "surface-sheet": "#fffdf8" }, "dark": { "surface-paper": "#000" } } } in #rr-meta. */
 export type ThemeOverrides = { light?: Record<string, string>; dark?: Record<string, string> };
+/** Surface names older reports use, and the token each maps to: an override of one lands on that token, unless it
+ *  names that token too. */
+const LEGACY_SURFACES: Record<string, string> = {
+  bg: 'surface-paper',
+  'surface-nav': 'surface-paper',
+  'surface-nav-2': 'surface-paper-2',
+  'surface-doc': 'surface-sheet',
+  'surface-doc-2': 'surface-sheet-2',
+};
 function applyThemeOverrides(t: ThemeOverrides) {
+  const bare = (k: string) => k.replace(/^--rr-/, '');
+  const renamed = (o: Record<string, string>) => {
+    const named = new Set(Object.keys(o).map(bare));
+    return Object.entries(o).map(([k, v]): [string, string] => (LEGACY_SURFACES[bare(k)] && !named.has(LEGACY_SURFACES[bare(k)]) ? [LEGACY_SURFACES[bare(k)], v] : [k, v]));
+  };
   const decl = (o: Record<string, string> = {}) =>
-    Object.entries(o)
+    renamed(o)
       .filter(([k, v]) => /^[\w-]+$/.test(k) && !/[;{}<]/.test(v))
       .map(([k, v]) => `${k.startsWith('--') ? k : '--rr-' + k}:${v};`)
       .join('');
@@ -213,7 +227,7 @@ export async function boot(root: HTMLElement | null = document.querySelector('rr
   app.bus.on('selection', (s) => { if (s && app.picking) app.bus.emit('picker', false); });
   app.listen(window, 'keyup', (e) => { if (e.key === 'Alt') app.setAnnotationAlt(false); });
   app.listen(window, 'blur', () => app.setAnnotationAlt(false));
-  root.replaceChildren(ui.header(app), dockHost);
+  root.replaceChildren(ui.header(app), dockHost, ...(ui.statusBar ? [ui.statusBar(app)] : []));
   registerWalkthroughExtension(ui.walkthrough); // before the surface creates the panel
   root.classList.add('rr-root');
   mountToasts(app);
@@ -223,6 +237,7 @@ export async function boot(root: HTMLElement | null = document.querySelector('rr
   mountSelectionRelease(app);
   ui.selection?.(app);
   mountHoverCards(app);
+  setEmojiBase(import.meta.url);
   mountThreadPopup(app);
   mountGeneration(app); // first: the headers, the player and the report read where it stands
   const tour = mountWalkthrough(app, {
@@ -239,8 +254,8 @@ export async function boot(root: HTMLElement | null = document.querySelector('rr
   });
   ui.mountSurface(app, dockHost, { lastLayout });
   watchShell(app);
+  app.onDispose(markScrolling());
   registerCommands(app);
-  app.commands.scopeOf = (t) => ((t as Element | null)?.closest?.('[data-rr-scope]')?.getAttribute('data-rr-scope') as 'code' | 'narrative' | null) ?? 'global';
   app.onDispose(app.commands.attach(document));
 
   const reloadReview = () => {
@@ -279,7 +294,6 @@ export async function boot(root: HTMLElement | null = document.querySelector('rr
   restoreShell(app);
   app.bus.emit('state', app.state);
   app.bus.emit('prefs', app.prefs);
-  recapOnNewRound(app);
   // the composer's editor stays out of the first paint, then loads while the reviewer reads
   const idle = setTimeout(() => loadEditor().catch(() => {}), 1500);
   app.onDispose(() => clearTimeout(idle));
@@ -348,18 +362,18 @@ function registerCommands(app: ReviewApp) {
     scroller?.dispatchEvent(new CustomEvent('rr-code-cmd', { detail: name }));
   };
   C.register(
-    { id: 'palette', title: 'Go to anything', group: 'Navigate', keys: ['mod+p', 'mod+k'], run: pal('') },
-    { id: 'palette.commands', title: 'Show all commands', group: 'Navigate', keys: ['mod+shift+p', '?'], run: pal(prefix.commands) },
-    { id: 'palette.symbols', title: 'Find symbol', group: 'Navigate', keys: ['mod+shift+o', prefix.symbols], run: pal(prefix.symbols) },
-    ...(prefix.threads ? [{ id: 'palette.threads', title: 'Find thread', group: 'Navigate', keys: [prefix.threads], run: pal(prefix.threads) }] : []),
-    { id: 'palette.search', title: 'Search code', group: 'Navigate', keys: ['mod+shift+f', prefix.text], run: pal(prefix.text) },
+    { id: 'palette', title: 'Go to anything', group: 'Navigate', run: pal('') },
+    { id: 'palette.commands', title: 'Show all commands', group: 'Navigate', run: pal(prefix.commands) },
+    { id: 'palette.symbols', title: 'Find symbol', group: 'Navigate', run: pal(prefix.symbols) },
+    ...(prefix.threads ? [{ id: 'palette.threads', title: 'Find thread', group: 'Navigate', run: pal(prefix.threads) }] : []),
+    { id: 'palette.search', title: 'Search code', group: 'Navigate', run: pal(prefix.text) },
     { id: 'hub', title: 'All reviews', group: 'Navigate', hint: 'Every review running on this machine', when: () => app.backend.kind === 'server', run: () => window.open(hubHref(), '_blank') },
-    { id: 'focus.narrative', title: 'Focus the report', group: 'Panels', keys: ['g n'], run: () => { ensurePanel(app, 'narrative'); (document.querySelector('.rr-narrative-scroll') as HTMLElement)?.focus(); } },
-    { id: 'focus.code', title: 'Focus code', group: 'Panels', keys: ['g c'], run: () => { ensurePanel(app, 'code'); (document.querySelector('.rr-code-scroll') as HTMLElement)?.focus(); } },
-    { id: 'focus.files', title: 'Show files', group: 'Panels', keys: ['g f'], run: () => ensurePanel(app, 'files') },
-    { id: 'focus.threads', title: 'Show threads', group: 'Panels', keys: ['g t'], run: () => ensurePanel(app, 'threads') },
-    { id: 'focus.toc', title: 'Show contents', group: 'Panels', keys: ['g o'], run: () => ensurePanel(app, 'toc') },
-    { id: 'walkthrough.play', title: 'Play the walkthrough', group: 'Navigate', keys: ['g w'], run: () => app.bus.emit('walkthrough-open', {}) },
+    { id: 'focus.narrative', title: 'Focus the report', group: 'Panels', run: () => { ensurePanel(app, 'narrative'); (document.querySelector('.rr-narrative-scroll') as HTMLElement)?.focus(); } },
+    { id: 'focus.code', title: 'Focus code', group: 'Panels', run: () => { ensurePanel(app, 'code'); (document.querySelector('.rr-code-scroll') as HTMLElement)?.focus(); } },
+    { id: 'focus.files', title: 'Show files', group: 'Panels', run: () => ensurePanel(app, 'files') },
+    { id: 'focus.threads', title: 'Show threads', group: 'Panels', when: () => !!threadsHost(app), run: () => threadsHost(app)?.list() },
+    { id: 'focus.toc', title: 'Show contents', group: 'Panels', run: () => ensurePanel(app, 'toc') },
+    { id: 'walkthrough.play', title: 'Play the walkthrough', group: 'Navigate', run: () => app.bus.emit('walkthrough-open', {}) },
     { id: 'layout.saveDefault', title: 'Save layout as default…', group: 'Layout', hint: 'Reviews without a layout of their own open like this', when: () => app.presentation.canArrange, run: () => saveLayoutDialog(app, true) },
     { id: 'layout.undo', title: 'Undo layout change', group: 'Layout', hint: 'Back to the layout before the last change', when: () => app.layout.canUndo(), run: () => app.layout.undo() },
     { id: 'layout.reset', title: 'Reset layout', group: 'Layout', hint: 'Every panel back where it started', when: () => app.presentation.canArrange, run: () => app.layout.reset() },
@@ -369,29 +383,29 @@ function registerCommands(app: ReviewApp) {
     { id: 'theme.system', title: 'Theme: follow system', group: 'View', run: () => app.setPref('theme', 'system') },
     { id: 'type.github', title: 'Typography: default', group: 'View', hint: 'Inter text, Mona Sans headings, code in the system monospace', when: () => app.prefs.typeface !== 'github', run: () => app.setPref('typeface', 'github') },
     { id: 'type.classic', title: 'Typography: classic serif', group: 'View', hint: 'A Source Serif walkthrough between Inter and JetBrains Mono', when: () => app.prefs.typeface !== 'classic', run: () => app.setPref('typeface', 'classic') },
-    { id: 'diff.split', title: 'Toggle split / unified diff', group: 'Code', keys: ['s'], scope: 'code', run: () => app.setPref('diffStyle', app.prefs.diffStyle === 'split' ? 'unified' : 'split') },
-    { id: 'diff.wrap', title: 'Toggle line wrap', group: 'Code', keys: ['w'], scope: 'code', run: () => app.setPref('wrap', !app.prefs.wrap) },
-    { id: 'diff.ws', title: 'Toggle ignore whitespace', group: 'Code', keys: ['i'], scope: 'code', run: () => app.setPref('ignoreWhitespace', !app.prefs.ignoreWhitespace) },
-    { id: 'diff.focus.add', title: 'Focus on new code', group: 'Code', keys: ['+'], scope: 'code', run: () => app.setPref('focus', app.prefs.focus === 'additions' ? 'all' : 'additions') },
-    { id: 'diff.focus.del', title: 'Focus on old code', group: 'Code', keys: ['-'], scope: 'code', run: () => app.setPref('focus', app.prefs.focus === 'deletions' ? 'all' : 'deletions') },
-    { id: 'diff.next', title: 'Next change', group: 'Code', keys: ['j'], scope: 'code', run: codeCmd('next') },
-    { id: 'diff.prev', title: 'Previous change', group: 'Code', keys: ['k'], scope: 'code', run: codeCmd('prev') },
-    { id: 'diff.nextFile', title: 'Next file', group: 'Code', keys: ['] f', 'shift+j'], scope: 'code', run: codeCmd('nextFile') },
-    { id: 'diff.prevFile', title: 'Previous file', group: 'Code', keys: ['[ f', 'shift+k'], scope: 'code', run: codeCmd('prevFile') },
-    { id: 'diff.viewed', title: 'Mark current file viewed', group: 'Code', keys: ['v'], scope: 'code', run: () => app.activeFile && app.setViewed(app.activeFile, app.state.viewed[app.activeFile] === undefined) },
+    { id: 'diff.split', title: 'Toggle split / unified diff', group: 'Code', run: () => app.setPref('diffStyle', app.prefs.diffStyle === 'split' ? 'unified' : 'split') },
+    { id: 'diff.wrap', title: 'Toggle line wrap', group: 'Code', run: () => app.setPref('wrap', !app.prefs.wrap) },
+    { id: 'diff.ws', title: 'Toggle ignore whitespace', group: 'Code', run: () => app.setPref('ignoreWhitespace', !app.prefs.ignoreWhitespace) },
+    { id: 'diff.focus.add', title: 'Focus on new code', group: 'Code', run: () => app.setPref('focus', app.prefs.focus === 'additions' ? 'all' : 'additions') },
+    { id: 'diff.focus.del', title: 'Focus on old code', group: 'Code', run: () => app.setPref('focus', app.prefs.focus === 'deletions' ? 'all' : 'deletions') },
+    { id: 'diff.next', title: 'Next change', group: 'Code', run: codeCmd('next') },
+    { id: 'diff.prev', title: 'Previous change', group: 'Code', run: codeCmd('prev') },
+    { id: 'diff.nextFile', title: 'Next file', group: 'Code', run: codeCmd('nextFile') },
+    { id: 'diff.prevFile', title: 'Previous file', group: 'Code', run: codeCmd('prevFile') },
+    { id: 'diff.viewed', title: 'Mark current file viewed', group: 'Code', run: () => app.activeFile && app.setViewed(app.activeFile, app.state.viewed[app.activeFile] === undefined) },
     { id: 'files.tests', title: 'Toggle test files', group: 'Files', run: () => app.setPref('hideTests', !app.prefs.hideTests) },
-    { id: 'doc.next', title: 'Next section', group: 'Report', keys: [']', 'n'], scope: 'narrative', run: () => stepSection(app, 1) },
-    { id: 'doc.prev', title: 'Previous section', group: 'Report', keys: ['[', 'p'], scope: 'narrative', run: () => stepSection(app, -1) },
-    { id: 'pick', title: 'Pick an element to comment on', group: 'Comments', keys: ['x'], run: () => app.bus.emit('picker', !app.picking) },
-    { id: 'comment.selection', title: 'Comment on selection', group: 'Comments', keys: ['c'], when: () => !!app.selection, run: () => {
+    { id: 'doc.next', title: 'Next section', group: 'Report', run: () => stepSection(app, 1) },
+    { id: 'doc.prev', title: 'Previous section', group: 'Report', run: () => stepSection(app, -1) },
+    { id: 'pick', title: 'Pick an element to comment on', group: 'Comments', run: () => app.bus.emit('picker', !app.picking) },
+    { id: 'comment.selection', title: 'Comment on selection', group: 'Comments', when: () => !!app.selection, run: () => {
       const s = app.selection!;
       app.compose(s.kind === 'code' ? { kind: 'code', path: s.path, rev: s.side, start: s.start, end: s.end } : s.anchor, s.kind === 'doc' ? s.label : undefined);
     } },
     { id: 'comment.general', title: 'New general comment', group: 'Comments', run: () => app.compose({ kind: 'general' }) },
-    { id: 'round.send', title: 'Finish round & send feedback (Team review: submit your GitHub review)', group: 'Rounds', keys: ['mod+shift+enter'], run: () => (app.services.threads.teamMode ? submitReviewDialog(app) : sendDialog(app)) },
+    { id: 'round.send', title: 'Finish round & send feedback (Team review: submit your GitHub review)', group: 'Rounds', run: () => sendAction(app).run() },
     { id: 'github.refresh', title: 'Refresh GitHub comments', group: 'GitHub', when: () => onGitHub(app), run: () => app.services.github.refresh() },
     { id: 'round.current', title: 'Back to current round', group: 'Rounds', run: () => app.bus.emit('round-view', 0) },
-    { id: 'escape', title: 'Close / clear selection', group: 'View', keys: ['escape'], run: () => {
+    { id: 'escape', title: 'Close / clear selection', group: 'View', run: () => {
       // innermost first: overlays (newest first), then the selection, then pick mode
       if (app.escape()) return;
       if (app.picking) return app.bus.emit('picker', false);

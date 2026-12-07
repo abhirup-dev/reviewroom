@@ -4,12 +4,11 @@
 // the bus's `generation` event.
 import { createActor, fromPromise } from 'xstate';
 import type { ReviewApp } from '../app';
-import { avatarUrl, h, icon, relTime } from '../kernel/dom';
-import { CLAWD } from '../kernel/clawd';
+import { agentMark, avatarUrl, h, icon, relTime } from '../kernel/dom';
 import { awaitingApproval, generateOffered, generationMachine, generationSteps, indicatorShown, remembered, screenShown, stageIn, statusText, type GenerationSnapshot, type GenStep, type Remembered } from './generation.machine';
 
 /** Clawd, the built-in assistant's mark; bobbing while it works. */
-export const clawdMark = (size: number, working = false) => h('img', { class: `rr-clawd${working ? ' is-working' : ''}`, src: CLAWD, width: size, height: size, alt: '' });
+export const clawdMark = (size: number, working = false) => agentMark(size, { working });
 /** The one busy signal: three dots in Margin Orange (controls.css). */
 export const busyDots = () => h('span', { class: 'rr-dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));
 /** The steps as a list: numbered square markers joined by a line, each step's detail as its tooltip, pass rows under checking (the
@@ -62,8 +61,8 @@ function paintIndicator(el: HTMLButtonElement, s: GenerationSnapshot) {
   const stage = stageIn(s), stopped = stage === 'stopped' || stage === 'report-stopped';
   const label = stage === 'report-stopped' ? 'Report not finished' : stage === 'stopped' ? 'Generation stopped' : stage === 'playable' ? 'Writing the report' : 'Generating';
   el.classList.toggle('is-stopped', stopped);
-  el.querySelector('.rr-clawd')?.classList.toggle('is-working', !stopped);
-  el.title = `${statusText(s)}. ${stage === 'playable' ? 'Play the walkthrough' : stage === 'report-stopped' ? 'Show the report' : 'Show the progress'}`;
+  el.querySelector('.rr-agent-mark')?.classList.toggle('is-working', !stopped);
+  el.title = stage === 'playable' ? 'Play walkthrough' : stage === 'report-stopped' ? 'Open report' : 'Generation progress';
   if (el.classList.contains('rr-hbtn--icon')) el.setAttribute('aria-label', label);
   else el.querySelector('.rr-gen-ind__label')!.textContent = label;
 }
@@ -252,7 +251,7 @@ export function generationIndicator(app: ReviewApp, iconOnly = false): HTMLEleme
 /** Generate, in the header: offered for unfinished artifacts, where the server can generate. The same element every time. */
 export function generateButton(app: ReviewApp, iconOnly = false): HTMLElement | null {
   if (!app.generation || !generateOffered(app.generation)) return null;
-  const all = headerOf(app).generate, title = 'Generate unfinished artifacts with the built-in assistant';
+  const all = headerOf(app).generate, title = 'Generate review';
   const run = () => app.commands.run('generation.generate');
   return (all[iconOnly ? 'icon' : 'full'] ??= (iconOnly
     ? h('button', { class: 'rr-hbtn rr-hbtn--icon rr-gen-btn', 'aria-label': 'Generate', title, onclick: run }, icon('bolt', 24))

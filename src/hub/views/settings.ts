@@ -43,7 +43,7 @@ export function settings(s: State, a: Actions) {
             <span class="rr-hb-dim">then approve single sign-on for ${o.org} at the link <code>gh</code> prints.</span>`),
         )}
       </ul>
-      <p><button class="rr-btn rr-btn--small" type="button" ?disabled=${t.syncing} title="Ask GitHub again: after gh auth refresh, or a new team" @click=${() => void a.refresh()}>${t.syncing ? 'Checking…' : 'Check again'}</button></p>
+      <p><button class="rr-btn rr-btn--small" type="button" ?disabled=${t.syncing} title="Refresh GitHub access" @click=${() => void a.refresh()}>${t.syncing ? 'Checking…' : 'Check again'}</button></p>
 
       <h2 class="rr-hb-h2">Teams you’re in <span class="rr-hb-dim">· from GitHub</span></h2>
       ${id.teams.length
@@ -68,7 +68,7 @@ export function settings(s: State, a: Actions) {
       <h2 class="rr-hb-h2">Storage</h2>
       <p>Each tracked repository has a full clone in <code class="rr-hb-mono rr-hb-path">${t.reposDir}</code>; every review of its pull requests reads the code there.</p>
       <details>
-        <summary class="rr-btn rr-btn--small" title="Choose another folder for clones">Edit</summary>
+        <summary class="rr-btn rr-btn--small" title="Change clone folder">Edit</summary>
         <form class="rr-hb-form" @submit=${(e: SubmitEvent) => {
           e.preventDefault();
           void a.setReposDir(((e.target as HTMLFormElement).elements.namedItem('dir') as HTMLInputElement).value);

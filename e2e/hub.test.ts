@@ -193,7 +193,7 @@ describe('hub with a public origin', () => {
     expect(await post(pub, [{ op: 'createThread', id: 't_pub', anchor: { kind: 'general' }, msgId: 'm_pub', body: 'from the phone', author: 'you' }])).toBe(200);
     expect(await post('https://evil.com', [])).toBe(403);
     expect((await fetch(hub, { headers: { host: 'other.tailnet.ts.net' } })).status).toBe(403);
-    expect((await fetch(hub)).status).toBe(200); // loopback as before
+    expect((await fetch(hub)).status).toBe(200); // loopback passes too
   });
 
   test('`--public-origin none` clears it', async () => {

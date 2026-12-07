@@ -1,16 +1,14 @@
 // One tooltip system for the whole app (and the agent's own HTML).
 //
-// Any element with `title` or `data-tip` gets a styled tooltip; `data-keys="mod+k"` adds a
-// shortcut hint. Native `title` is migrated to `data-tip` on first hover so the browser's own
-// slow, unstyled tooltip never doubles up. Works inside shadow DOM and for keyboard focus.
+// Any element with `title` or `data-tip` gets a styled tooltip.
+// Native `title` is cached and removed on hover so the browser's own tooltip
+// never doubles up. Works inside shadow DOM and for keyboard focus.
 import { h, placeNear, onLongPress } from './dom';
 import { REF_ELEMENTS } from './refs/browser';
-import { keyLabel } from './commands';
 import type { ReviewApp } from '../app';
 
-export function tip(el: HTMLElement, text: string, keys?: string) {
+export function tip(el: HTMLElement, text: string) {
   el.dataset.tip = text;
-  if (keys) el.dataset.keys = keys;
   if (!el.getAttribute('aria-label') && !el.textContent?.trim()) el.setAttribute('aria-label', text);
   return el;
 }
@@ -28,29 +26,31 @@ export function mountTooltips(app?: Pick<ReviewApp, 'registerEscape' | 'onDispos
   let target: HTMLElement | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let warmUntil = 0;
+  const titles = new WeakMap<HTMLElement, string>();
+  const textOf = (el: HTMLElement) => el.dataset.tip || titles.get(el);
 
   const find = (e: Event): HTMLElement | null => {
     for (const n of e.composedPath()) {
       if (!(n instanceof HTMLElement) && !(n instanceof SVGElement)) continue;
       const el = n as HTMLElement;
       if (el === document.body || el.classList?.contains('rr-tooltip')) return null;
-      if (el.hasAttribute?.('title') || el.dataset?.tip) {
+      if (el.hasAttribute('title') || textOf(el)) {
         if (el.hasAttribute('title')) {
           const t = el.getAttribute('title')!;
           el.removeAttribute('title');
-          if (t && !el.dataset.tip) el.dataset.tip = t;
+          titles.set(el, t);
           if (t && !el.getAttribute('aria-label') && !el.textContent?.trim()) el.setAttribute('aria-label', t);
         }
-        return el.dataset.tip ? el : null;
+        return textOf(el) ? el : null;
       }
     }
     return null;
   };
 
   const show = (el: HTMLElement) => {
-    const text = el.dataset.tip!;
-    const keys = el.dataset.keys;
-    box.replaceChildren(h('span', null, text), ...(keys ? keys.split(',').map((k) => h('kbd', null, keyLabel(k.trim()))) : []));
+    const text = textOf(el);
+    if (!text) return;
+    box.replaceChildren(h('span', null, text));
     box.showPopover();
     void placeNear(el, box, 'top', 8, 6);
   };

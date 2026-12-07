@@ -34,6 +34,12 @@
 .rr-tour .rr-tour__player:focus-visible {
   outline: none;
 }
+.rr-tour[data-mode='leaving'] .rr-tour__scrim {
+  opacity: 0;
+}
+.rr-tour[data-mode='leaving'] :is(.rr-tour__scrim, .rr-tour__player) {
+  pointer-events: none;
+}
 .rr-tour[data-mode='paused'] .rr-tour__scrim {
   opacity: 0;
   pointer-events: none;
@@ -53,7 +59,7 @@
   min-height: var(--rr-bar-h);
   gap: var(--rr-bar-gap);
   padding: 0 var(--rr-bar-pad);
-  border-bottom: 1px solid var(--rr-line);
+  border-bottom: 1px solid var(--rr-line-soft);
   background: var(--rr-surface-overlay-2);
   min-width: 0;
 }
@@ -75,7 +81,7 @@
   padding: 0 var(--rr-space-8);
   border: 0;
   background: transparent;
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   cursor: pointer;
   font: 600 var(--rr-text-md) var(--rr-font);
   color: var(--rr-ink);
@@ -112,6 +118,11 @@
   --_narration: minmax(var(--_least), max(var(--_share), min(50%, 100% - var(--_code, 100%))));
   grid-template-columns: var(--rr-tour-split, var(--_narration)) minmax(0, 1fr);
   grid-template-rows: [toolbar] auto [chapter] auto [narration] minmax(0, 1fr) [bottom] var(--_footer-height, 52px);
+  inset: var(--rr-space-12);
+  border: 0;
+  border-radius: var(--rr-radius-lg);
+  background: var(--rr-surface-sheet);
+  --_footer-height: 64px;
 }
 /* the chapter's shape (player.ts, fit.ts): the narration's width stop, unless the reader dragged one; short slides read
    at the lede size */
@@ -143,19 +154,23 @@
 }
 .rr-tour[data-form='desktop'] .rr-tour__top {
   grid-area: toolbar / 1 / auto / -1;
-  justify-content: flex-end;
+  justify-content: flex-start;
+  gap: var(--rr-space-4);
+  padding: 0 var(--rr-space-10) 0 var(--rr-space-12);
+  background: var(--rr-surface-sheet);
 }
 /* The chapter heading sits on the narration's surface, in line with its text and as tall as the file band beside it.
    The title wraps. */
 .rr-tour[data-form='desktop'] .rr-tour__chapter-head {
   grid-area: chapter / 1;
-  flex-wrap: wrap;
-  row-gap: 0;
   min-height: var(--rr-band-h);
   padding: var(--rr-space-8) var(--rr-space-24) var(--rr-space-8) calc(var(--rr-space-24) - var(--rr-space-8));
   border: 0;
   border-right: 1px solid var(--rr-line);
-  background: var(--rr-surface-doc);
+  background: var(--rr-surface-sheet);
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: 0 var(--rr-space-8);
 }
 /* The chapter arrows and position share a line, with the title the full width under them. */
 .rr-tour[data-form='desktop'] .rr-tour__chapter {
@@ -165,6 +180,58 @@
   min-height: var(--rr-control-lg);
   text-align: left;
   font: 600 var(--rr-text-2xl) / 1.25 var(--rr-font-display); /* the prose's h2 */
+}
+/* the desktop's frame: one sheet over the review, its strip on top (chapter arrows, position, tools), the chapter's title
+   heading the narration with its threads beside it, the timeline at its foot */
+.rr-tour[data-form='desktop'] .rr-tour__top > .rr-tour__pos {
+  margin-left: var(--rr-space-6);
+}
+.rr-tour[data-form='desktop'] .rr-tour__chapter-head > .rr-tour__badge {
+  flex: none;
+  margin-top: var(--rr-space-8);
+  background: var(--rr-comment-soft);
+  color: var(--rr-comment);
+}
+.rr-tour[data-form='desktop'] .rr-tour__chapter-head > .rr-tour__badge[hidden] {
+  display: none;
+}
+.rr-tour[data-form='desktop'] .rr-tour__bottom > .rr-icon-btn {
+  width: var(--rr-control-lg);
+  height: var(--rr-control-lg);
+  border: 1px solid var(--rr-line-strong);
+}
+.rr-tour[data-form='desktop'] .rr-tour__seg.is-on {
+  flex: calc(var(--rr-steps, 1) + 3); /* the current chapter takes room for its name */
+}
+.rr-tour[data-form='desktop'] .rr-tour__seg-label {
+  font-size: var(--rr-text-xs);
+  color: var(--rr-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rr-tour[data-form='desktop'] .rr-tour__seg.is-on .rr-tour__seg-label {
+  font-weight: 600;
+  color: var(--rr-ink);
+}
+.rr-tour[data-form='desktop'] .rr-tour__ticks {
+  align-items: center;
+  gap: var(--rr-space-2);
+}
+.rr-tour[data-form='desktop'] .rr-tour__tick {
+  height: 4px;
+  border-radius: var(--rr-radius-sm);
+  background: var(--rr-line-strong);
+}
+.rr-tour[data-form='desktop'] .rr-tour__tick:hover {
+  background: var(--rr-faint);
+}
+.rr-tour[data-form='desktop'] .rr-tour__tick.is-done {
+  background: var(--rr-focus);
+}
+.rr-tour[data-form='desktop'] .rr-tour__tick.is-on {
+  height: 6px; /* the current slide: taller, nothing more */
+  background: var(--rr-focus);
 }
 /* Auto / Split / Unified is one pref for every file: stacked files show it once, in the first band */
 .rr-tour__chunk + .rr-tour__chunk .rr-tour__view {
@@ -189,6 +256,9 @@
 }
 .rr-tour[data-form='desktop'] .rr-tour__bottom {
   grid-area: bottom / 1 / auto / -1;
+  gap: var(--rr-space-16);
+  padding: 0 var(--rr-space-12);
+  background: var(--rr-surface-sheet);
 }
 .rr-tour[data-form='desktop'] .rr-tour__player:has(.is-solo) :is(.rr-tour__chapter-head, .rr-tour__left) {
   grid-column: 1 / -1;
@@ -219,7 +289,7 @@
 }
 .rr-tour__left {
   contain: paint; /* author prose (maybe from a PR) can't paint over the controls, even position: fixed */
-  background: var(--rr-surface-doc);
+  background: var(--rr-surface-sheet);
   border-right: 1px solid var(--rr-line);
   overflow: auto;
   padding: var(--rr-space-24) var(--rr-space-24) var(--rr-space-16);
@@ -300,10 +370,11 @@
   opacity: 0.4;
 }
 .rr-tour rr-mermaid .pele-node.is-focus {
-  filter: drop-shadow(0 0 1px var(--rr-ink-2)) drop-shadow(0 2px 8px color-mix(in srgb, var(--rr-ink) var(--rr-mix-md), transparent));
+  filter: drop-shadow(0 2px 6px color-mix(in srgb, var(--rr-focus) var(--rr-mix-md), transparent));
 }
 .rr-tour rr-mermaid .pele-node.is-focus :is(rect, polygon, circle, ellipse, path) {
-  stroke: var(--rr-ink-2);
+  stroke: var(--rr-focus);
+  stroke-width: 1.5;
 }
 @media (prefers-reduced-motion: no-preference) {
   .rr-tour rr-mermaid .pele-edge.is-focus > path:first-child {
@@ -318,7 +389,7 @@
   height: 20px;
   padding: 0 var(--rr-space-8);
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--rr-radius-lg);
   background: var(--rr-comment);
   color: var(--rr-comment-ink);
   font: 600 var(--rr-text-xs) var(--rr-font);
@@ -337,7 +408,7 @@
   margin-top: auto;
   margin-bottom: calc(-1 * var(--rr-space-16));
   padding: var(--rr-space-16) 0;
-  background: var(--rr-surface-doc);
+  background: var(--rr-surface-sheet);
 }
 .rr-tour__actions:not(:has(> :not([hidden]))) {
   display: none;
@@ -351,8 +422,8 @@
   margin-bottom: var(--rr-space-12);
   padding: var(--rr-space-2) var(--rr-space-4) var(--rr-space-2) var(--rr-space-8);
   border: 1px solid var(--rr-line);
-  border-radius: var(--rr-radius);
-  background: var(--rr-surface-doc-2);
+  border-radius: var(--rr-radius-md);
+  background: var(--rr-surface-sheet-2);
 }
 .rr-tour__return[hidden] {
   display: none;
@@ -440,7 +511,7 @@
   margin: 0 calc(-1 * var(--rr-space-8));
   padding: var(--rr-space-4) var(--rr-space-6) var(--rr-space-4) var(--rr-space-8);
   border: 1px solid transparent;
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   color: var(--rr-ink-2);
   font: 400 var(--rr-text-md) / 1.45 var(--rr-font);
   transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
@@ -503,7 +574,7 @@
   height: var(--rr-control-sm);
   padding: 0 var(--rr-space-4) 0 var(--rr-space-6);
   border: 1px solid var(--rr-line-strong);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: var(--rr-panel);
   color: var(--rr-ink);
   font: 500 var(--rr-text-sm) var(--rr-font);
@@ -648,9 +719,9 @@
   padding: var(--rr-space-4) var(--rr-space-8);
   font: var(--rr-text-xs) var(--rr-mono);
   color: var(--rr-muted);
-  background: var(--rr-surface-doc-2);
+  background: var(--rr-surface-sheet-2);
   border: 1px solid var(--rr-line);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   cursor: pointer;
 }
 .rr-tour__ref:hover {
@@ -669,15 +740,14 @@
   min-width: 0;
   min-height: 0;
   /* one sheet: the code on the narration's paper, in both themes; no well, card edges or band fill */
-  --rr-panel: var(--rr-surface-doc);
-  --rr-panel-2: var(--rr-surface-doc);
+  --rr-panel: var(--rr-surface-sheet);
+  --rr-panel-2: var(--rr-surface-sheet);
   background: var(--rr-panel);
 }
 .rr-tour__right .rr-code-scroll diffs-container {
   box-shadow: none;
 }
 .rr-tour__right .rr-file__head {
-  --rr-panel: var(--rr-surface-doc); /* a toolbar's own surface is the bar's: the band stays on the sheet */
   background: var(--rr-panel);
   border-bottom-color: transparent;
 }
@@ -722,6 +792,20 @@
   position: relative;
   border-bottom: 1px solid var(--rr-line-strong);
 }
+/* stacked files: each band names its file; its own switches (Diff / Before / After, Viewed) show while it is pointed
+   at or holds focus. The one Auto / Split / Unified stays. */
+.rr-tour[data-form='desktop'] .rr-tour__chunk.is-stacked .rr-file__head :is(.rr-seg[aria-label='View'], .rr-viewed) {
+  opacity: 0;
+  transition: opacity 0.12s ease-out;
+}
+.rr-tour[data-form='desktop'] .rr-tour__chunk.is-stacked:is(:hover, :focus-within) .rr-file__head :is(.rr-seg[aria-label='View'], .rr-viewed) {
+  opacity: 1;
+}
+@media (hover: none) {
+  .rr-tour[data-form='desktop'] .rr-tour__chunk.is-stacked .rr-file__head :is(.rr-seg[aria-label='View'], .rr-viewed) {
+    opacity: 1;
+  }
+}
 .rr-tour__chunk > .rr-code-panel {
   flex: 1;
   min-height: 0;
@@ -732,7 +816,7 @@
   gap: var(--rr-space-6);
   padding: var(--rr-space-4) var(--rr-space-12);
   border: 0;
-  border-bottom: 1px solid var(--rr-line);
+  border-bottom: 1px solid var(--rr-line-soft);
   background: var(--rr-surface-overlay-2);
   font: 600 var(--rr-text-xs) var(--rr-mono);
   color: var(--rr-muted);
@@ -769,7 +853,7 @@ button.rr-tour__chunk-head:hover {
   align-items: center;
   gap: var(--rr-space-12);
   padding: 0 var(--rr-space-12);
-  border-top: 1px solid var(--rr-line);
+  border-top: 1px solid var(--rr-line-soft);
   background: var(--rr-surface-overlay-2);
 }
 .rr-tour__progress {
@@ -795,7 +879,7 @@ button.rr-tour__chunk-head:hover {
   border: 0;
   padding: 0;
   background: var(--rr-active);
-  border-radius: 1px;
+  border-radius: var(--rr-radius-sm);
   cursor: pointer;
   transition: background 0.2s ease;
 }
@@ -803,79 +887,14 @@ button.rr-tour__chunk-head:hover {
   background: var(--rr-line-strong);
 }
 .rr-tour__tick.is-done {
-  background: color-mix(in srgb, var(--rr-accent) var(--rr-mix-lg), transparent);
+  background: color-mix(in srgb, var(--rr-focus) var(--rr-mix-lg), transparent);
 }
 .rr-tour__tick.is-on {
-  background: var(--rr-accent);
-  box-shadow: 0 0 0 2px var(--rr-flash);
-}
-.rr-tour__tick.has-threads::after {
-  content: '';
-  position: absolute;
-  right: -1px;
-  top: -5px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--rr-comment);
-  border: 1px solid var(--rr-surface-overlay-2);
+  background: var(--rr-focus);
 }
 .rr-tour__next svg {
   width: 14px;
   height: 14px;
-}
-
-/* paused: a pill bottom-left, clear of the side panels on the right */
-.rr-tour__pill {
-  position: absolute;
-  left: 18px;
-  bottom: 18px;
-  display: flex;
-  align-items: center;
-  gap: var(--rr-space-10);
-  padding: var(--rr-space-6) var(--rr-space-16) var(--rr-space-8) var(--rr-space-6);
-  font: 500 var(--rr-text-sm) var(--rr-font);
-  color: var(--rr-ink);
-  background: var(--rr-surface-overlay);
-  border: 1px solid var(--rr-line-strong);
-  border-radius: 20px;
-  box-shadow: var(--rr-shadow);
-  cursor: pointer;
-  opacity: 0;
-  transform: translateY(8px);
-  transition: opacity 0.25s ease 0.1s, transform 0.25s ease 0.1s;
-}
-.rr-tour[data-mode='paused'] .rr-tour__pill {
-  opacity: 1;
-  transform: none;
-  pointer-events: auto;
-}
-.rr-tour__pill:hover {
-  border-color: var(--rr-accent);
-}
-.rr-tour__pill-play {
-  display: grid;
-  place-items: center;
-  width: var(--rr-control);
-  height: var(--rr-control);
-  border-radius: 50%;
-  background: var(--rr-ink); /* the primary button's ink, not the accent: the bar under it shows the progress */
-  color: var(--rr-surface-overlay);
-}
-.rr-tour__pill-bar {
-  position: absolute;
-  left: 40px;
-  right: 14px;
-  bottom: 3px;
-  height: 2px;
-  background: var(--rr-active);
-  border-radius: 1px;
-  overflow: hidden;
-}
-.rr-tour__pill-bar i {
-  display: block;
-  height: 100%;
-  background: var(--rr-accent);
 }
 
 /* a short screen (a phone on its side): the player takes all of it, still side by side */
@@ -975,4 +994,76 @@ button.rr-tour__chunk-head:hover {
   font-family: var(--rr-mono);
   font-size: var(--rr-text-xs);
   color: var(--rr-muted);
+}
+
+/* ---------------------------------------------------------------- the walkthrough's card (card.ts), atop Contents */
+.rr-wt-card-slot:not(:empty) {
+  flex: none;
+  padding: var(--rr-space-6) var(--rr-space-6) var(--rr-space-2);
+}
+.rr-wt-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rr-space-6);
+  width: 100%;
+  padding: var(--rr-space-12) var(--rr-space-12) var(--rr-space-10);
+  border: 0;
+  border-radius: var(--rr-radius-lg);
+  background: var(--rr-solid);
+  color: var(--rr-on-solid);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  --_muted: color-mix(in srgb, var(--rr-on-solid) var(--rr-mix-lg), var(--rr-solid));
+  --_track: color-mix(in srgb, var(--rr-on-solid) var(--rr-mix-md), var(--rr-solid));
+}
+/* Contents scrolled well in (contents.ts): the card narrows to a pill, its kicker and play circle; in full at the top */
+.rr-side.is-scrolled .rr-wt-card:not(.is-broken) {
+  padding: var(--rr-space-6) var(--rr-space-6) var(--rr-space-6) var(--rr-space-12);
+}
+.rr-side.is-scrolled .rr-wt-card:not(.is-broken) :is(.rr-wt-card__title, .rr-wt-card__track, .rr-wt-card__note) {
+  display: none;
+}
+.rr-wt-card:hover .rr-wt-card__play {
+  transform: scale(1.08);
+}
+.rr-wt-card.is-broken {
+  cursor: default;
+}
+.rr-wt-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rr-space-8);
+}
+.rr-wt-card__kicker,
+.rr-wt-card__note {
+  font-size: var(--rr-text-xs);
+  color: var(--_muted);
+}
+.rr-wt-card__play {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--rr-control-sm);
+  height: var(--rr-control-sm);
+  border-radius: 50%;
+  background: var(--rr-focus); /* blue: where the reader is, like the track */
+  color: var(--rr-on-focus);
+  transition: transform 0.12s ease-out;
+}
+.rr-wt-card__title {
+  font: 600 var(--rr-text-md) / 1.25 var(--rr-font-display);
+  text-wrap: pretty;
+}
+.rr-wt-card__track {
+  display: flex;
+  gap: var(--rr-space-2);
+  margin-top: var(--rr-space-2);
+}
+.rr-wt-card__seg {
+  flex: 1;
+  height: 3px;
+  border-radius: var(--rr-radius-sm);
+  background: linear-gradient(to right, var(--rr-focus) calc(var(--_done) * 100%), var(--_track) 0);
 }

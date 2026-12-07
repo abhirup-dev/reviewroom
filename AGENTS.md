@@ -59,8 +59,8 @@ By default in `~/.reviewroom/reviews/`, never inside the reviewed repo. What the
 
 ## Conventions
 
-- Panels via `definePanel()`; UI coordination goes through `ReviewApp` and its event bus. Palette commands and shortcuts go
-  through the registry in `src/kernel/commands.ts`.
+- Panels via `definePanel()`; UI coordination goes through `ReviewApp` and its event bus. Palette commands go through the
+  registry in `src/kernel/commands.ts`. No keyboard shortcuts: only ⌘K / ⌘P and Esc are bound there.
 - Domain services take narrow typed capabilities and live getters, never `ReviewApp` or DOM dependencies.
   `src/services.ts` composes code, thread and GitHub services; boot supplies the factory to the app; callers use
   `app.services.*`. `rr.app` is internal and may change; review pages use only the documented `window.rr` API. Provider contracts live in `src/kernel/providers/contracts.ts`, separate from implementations.
@@ -78,10 +78,10 @@ By default in `~/.reviewroom/reviews/`, never inside the reviewed repo. What the
   `stylelint-disable` comment saying why. The phone CSS follows it too (sizes from the role table in `DESIGN.md`, Phone).
 - The design system is `DESIGN.md` (Google's DESIGN.md format: tokens in its front matter, the rules in prose); the phone's
   is `docs/design/phone.md`. Change a token, a shared component or a design rule, and update `DESIGN.md` with it.
-- Controls whose purpose isn't obvious get a `title` (add `data-keys` for a shortcut hint).
+- Controls whose purpose isn't obvious get a `title`.
 - No raw `rr:` strings, ids or CSS paths in visible text: use `app.label()` / `describeElement()`.
 
-- Code identifiers predate the vocabulary: `src/review/walkthrough.ts` and the `narrative` panel are the report, and
+- Some code identifiers differ from the vocabulary: `src/review/walkthrough.ts` and the `narrative` panel are the report, and
   `slides` modules (`src/slides/`) are the walkthrough. Preserve the existing `narrative`
   panel/scope/CSS identifiers, `narrative-focus` layout key, the walkthrough's file name, `rr:tour` links and public API names
   for compatibility.
@@ -96,7 +96,7 @@ By default in `~/.reviewroom/reviews/`, never inside the reviewed repo. What the
 ## Working on it
 
 Bun (>= 1.3.12) installs, builds, tests and runs the built CLI. Libraries are bundled into `dist/` (not
-committed). The AST-grep CLI remains a runtime dependency for platform-specific binary selection; so are the
+committed). The AST-grep CLI is a runtime dependency for platform-specific binary selection; so are the
 assistant's server packages (`ai`, `@ai-sdk/harness*`, `ai-sdk-sandbox-local`), which the CLI bundle leaves external
 (the harness reads its bridge files beside its module); other libraries are `devDependencies`.
 

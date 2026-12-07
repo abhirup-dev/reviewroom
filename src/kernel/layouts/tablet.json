@@ -3,7 +3,7 @@
   "hint": "Two panes: the report and its tabs, code beside",
   "root": {
     "row": [
-      { "tabs": ["narrative", "toc", "files", "threads", "description", "ci"], "active": "narrative" },
+      { "tabs": ["narrative", "toc", "files", "description", "ci"], "active": "narrative" },
       { "size": 0.5, "tabs": ["code"] }
     ]
   }

@@ -1,76 +1,56 @@
-/* contents: foldable document groups (Description, Report, and future reports) separated by hairlines.
-   The active document expands automatically while inactive ones fold; the right-hand chevron peeks without leaving
-   the current document. Group titles, section titles and sub-section guides share the same left edge. */
+/* contents: foldable document groups (Description, Report, and future reports) set apart by space.
+   The active document expands automatically while inactive ones fold. A group's title is one button, its chevron in
+   front: the current document's folds and unfolds, another opens. Its entries sit in, under the title's text. */
 .rr-toc {
   padding-top: var(--rr-space-8);
 }
 .rr-toc-group {
-  margin-top: var(--rr-space-8);
-  padding-top: var(--rr-space-8);
-  border-top: 1px solid var(--rr-line);
+  margin-top: var(--rr-space-12); /* groups part by space, not a rule */
 }
 .rr-toc-group:first-child {
   margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
 }
 .rr-toc-group__head {
   display: flex;
-  align-items: center;
-  gap: var(--rr-space-2);
-  padding: 0 var(--rr-space-4) 0 0;
 }
 .rr-toc-group__title {
   flex: 1;
   min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--rr-space-8);
   min-height: var(--rr-control-sm);
-  padding: var(--rr-space-4) var(--rr-space-6) var(--rr-space-4) var(--rr-space-12);
+  padding: var(--rr-space-4) var(--rr-space-6) var(--rr-space-4) var(--rr-space-4);
   border: 0;
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: transparent;
   font: 600 var(--rr-text) / 1.4 var(--rr-font);
   color: var(--rr-muted);
   text-align: left;
+  cursor: pointer;
+}
+.rr-toc-group__label {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  cursor: pointer;
-}
-.rr-toc-group__title:hover {
-  background: var(--rr-hover);
-  color: var(--rr-ink);
 }
 .rr-toc-group.is-current .rr-toc-group__title,
 .rr-toc-group:not(.is-folded) .rr-toc-group__title {
   color: var(--rr-ink);
 }
-.rr-toc-group__toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.rr-toc-group__title .rr-icon {
   flex: none;
-  width: var(--rr-control-sm);
-  height: var(--rr-control-sm);
-  padding: 0;
-  border: 0;
-  border-radius: var(--rr-radius);
-  background: transparent;
-  color: var(--rr-muted);
-  cursor: pointer;
-}
-.rr-toc-group__toggle:hover {
-  background: var(--rr-hover);
-  color: var(--rr-ink);
-}
-.rr-toc-group__toggle .rr-icon {
   transform: rotate(90deg);
   transition: transform 0.12s ease-out;
 }
-.rr-toc-group.is-folded .rr-toc-group__toggle .rr-icon {
+.rr-toc-group.is-folded .rr-toc-group__title .rr-icon {
   transform: none;
 }
+/* the entries in by the chevron and its gap, so their text lines up under the title's */
 .rr-toc-group__body {
   padding-top: var(--rr-space-2);
+  padding-left: var(--rr-space-12);
 }
 .rr-toc-group.is-folded .rr-toc-group__body {
   display: none;
@@ -90,17 +70,26 @@
   overflow: hidden;
   text-wrap: pretty;
 }
-.rr-toc-item .rr-count-chip,
-.rr-toc-item .rr-round-badge {
-  margin-top: 1px;
+/* the round a section was added in: faint italics, on hover only */
+.rr-toc-item__round {
+  display: none;
+  flex: none;
+  font: italic 400 var(--rr-text-xs) / 1.6 var(--rr-font);
+  color: var(--rr-faint);
+}
+.rr-toc-item:hover .rr-toc-item__round {
+  display: inline;
+}
+.rr-toc-item .rr-talk-dot {
+  margin-top: 0.5em;
 }
 .rr-toc-item--sub {
   width: calc(100% - var(--rr-space-12));
   margin-left: var(--rr-space-12); /* the guide under the section titles' first letter */
   padding: var(--rr-space-4) var(--rr-space-8);
   min-height: var(--rr-control-sm);
-  border-left: 1px solid var(--rr-line-strong);
-  border-radius: 0 var(--rr-radius) var(--rr-radius) 0; /* square on the guide, so consecutive rows draw one line */
+  border-left: 1px solid transparent; /* the guide shows only where the reader is (.is-in) */
+  border-radius: 0 var(--rr-radius-md) var(--rr-radius-md) 0; /* square on the guide, so consecutive rows draw one line */
   font-size: var(--rr-text-sm);
   color: var(--rr-muted);
 }
@@ -114,10 +103,10 @@
   position: absolute;
   inset: 0 auto 0 var(--rr-space-12);
   width: 1px;
-  background: var(--rr-line-strong);
+  background: transparent;
 }
 /* where the reader is (contents.ts, mark()): the section's guide firms up, and its h3's for an h4; the headings down to
-   the one being read are bold, that one underlined too (files.css, .is-active) */
+   the one being read in ink, that one highlighted (files.css, .is-active) */
 .rr-toc-item--sub.is-in {
   border-left-color: var(--rr-ink-2);
 }
@@ -126,32 +115,7 @@
 }
 .rr-toc-item.is-trail {
   color: var(--rr-ink);
-  font-weight: 600;
 }
-/* a pinned row holds two buttons (unpin, open): the row takes the hover like every other Contents row, and its title
-   button is the row's text, filling it, with no hover of its own */
-.rr-toc-item--pin {
-  cursor: default;
-}
-.rr-toc-item--pin .rr-toc-item__title {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.rr-pin-btn {
-  display: inline-flex;
-  flex: none;
-  margin-top: var(--rr-space-4);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--rr-muted);
-  cursor: pointer;
-}
-.rr-pin-btn:hover {
-  color: var(--rr-ink);
+.rr-toc-item.is-trail:not(.is-active) {
+  font-weight: 500;
 }

@@ -8,7 +8,7 @@
   min-height: var(--rr-control);
   padding: var(--rr-space-4) var(--rr-space-6) var(--rr-space-4) calc(var(--rr-space-6) + var(--_depth, 0) * var(--rr-indent));
   border: 0;
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: transparent;
   color: var(--rr-ink-2);
   font: inherit;
@@ -21,66 +21,68 @@
   background: var(--rr-hover);
   color: var(--rr-ink);
 }
-/* the selected row (the open file, the current section): no fill, its name bold and underlined, so it reads apart from
-   hover in either theme */
+/* the selected row (the open file, the current section): a highlight, nothing more (no ring, no weight) */
 .rr-file-row.is-active,
 .rr-toc-item.is-active {
   color: var(--rr-ink);
-  font-weight: 600;
-}
-.rr-file-row.is-active .rr-file-row__name,
-.rr-toc-item.is-active .rr-toc-item__title {
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.25em;
+  background: var(--rr-active);
 }
 .rr-file-row.is-deleted .rr-file-row__name {
   text-decoration: line-through;
 }
-/* tree: file names line up with sibling folder names (past the chevron), and faint guides mark each level */
+/* tree: file names line up with sibling folder names (past the chevron); no guide lines, the indent alone marks a level */
 .rr-files.is-tree .rr-file-row {
-  color: var(--rr-ink); /* file names in full ink; folders a step down */
   --_pad: calc(var(--rr-space-24) + var(--_depth, 0) * var(--rr-indent));
 }
 .rr-files.is-tree .rr-dir-row {
   position: relative;
 }
-.rr-files.is-tree :is(.rr-file-row, .rr-dir-row)::before {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 var(--rr-space-12);
-  width: calc(var(--_depth, 0) * var(--rr-indent));
-  background: repeating-linear-gradient(to right, var(--rr-line) 0 1px, transparent 1px var(--rr-indent));
-  pointer-events: none;
-}
 .rr-file-row.is-viewed .rr-file-row__name {
   color: var(--rr-faint);
 }
+/* names in the interface face, the extension faint: a column of stems reads faster than a column of mono paths */
 .rr-file-row__name {
   flex: 1;
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-family: var(--rr-mono);
-  font-size: var(--rr-text-sm);
+}
+.rr-file-row__ext {
+  color: var(--rr-faint);
+}
+/* the counts, small, in add and del; a tick once viewed */
+.rr-file-row__stat {
+  flex: none;
+  font-size: var(--rr-text-xs);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--rr-faint);
+  white-space: nowrap;
+}
+.rr-file-row__stat.is-viewed {
+  color: var(--rr-ok);
 }
 .rr-file-row {
-  color: var(--rr-ink); /* file names in full ink; folders a step down */
+  min-height: var(--rr-control-sm);
   --_pad: calc(var(--rr-space-6) + var(--_depth, 0) * var(--rr-indent));
   position: relative;
   padding-left: var(--_pad);
 }
-/* thread badges follow the name, before the line counts, so names line up at every depth */
-.rr-file-row__threads {
-  display: inline-flex;
-  flex: none;
-  gap: var(--rr-space-4);
-}
 .rr-dir-row {
-  color: var(--rr-ink-2);
-  font: 500 var(--rr-text-sm)/1.2 var(--rr-font); /* folders in the interface face; file names stay mono */
+  color: var(--rr-muted);
+  font: 500 var(--rr-text-xs)/1.2 var(--rr-font); /* folders a step below the files they hold */
   min-height: var(--rr-control-sm);
+}
+.rr-dir-row__name {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rr-dir-row__parent {
+  font-weight: 400;
+  color: var(--rr-faint);
 }
 .rr-dir-row .rr-icon {
   transition: transform 0.15s;

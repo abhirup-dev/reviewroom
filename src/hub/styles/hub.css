@@ -19,8 +19,8 @@
   --_soft: var(--rr-risk-soft);
 }
 .rr-hb .is-accent {
-  --_tone: var(--rr-accent);
-  --_soft: var(--rr-accent-soft);
+  --_tone: var(--rr-focus);
+  --_soft: var(--rr-focus-soft);
 }
 .rr-hb .is-comment {
   --_tone: var(--rr-comment);
@@ -127,9 +127,9 @@
 
 /* ------------------------------------------------------------ the frame: header, banners, the view */
 .rr-hb {
-  --rr-panel: var(--rr-surface-doc);
-  --rr-panel-2: var(--rr-surface-doc-2);
-  background: var(--rr-surface-nav);
+  --rr-panel: var(--rr-surface-sheet);
+  --rr-panel-2: var(--rr-surface-sheet-2);
+  background: var(--rr-surface-paper);
   font-variant-numeric: tabular-nums;
 }
 .rr-hb-main {
@@ -144,7 +144,7 @@
   font-family: var(--rr-mono);
 }
 .rr-hb a:not([class]) {
-  color: var(--rr-accent);
+  color: var(--rr-ink);
 }
 /* between the lists and the setup pages: takes the slack, so no text in it moves the links */
 .rr-hb-header__meta {
@@ -152,15 +152,14 @@
   text-align: right;
 }
 .rr-hb-nav__link[aria-current='page'] {
-  background: var(--rr-surface-doc);
-  border-color: var(--rr-line-strong);
+  background: var(--rr-active); /* a highlight, no card */
   color: var(--rr-ink);
 }
 .rr-hb-banner {
   flex: none;
   padding: var(--rr-space-8) var(--rr-space-16);
   border-bottom: 1px solid var(--rr-line);
-  background: var(--_soft, var(--rr-surface-doc));
+  background: var(--_soft, var(--rr-surface-sheet));
   color: var(--_tone);
   font-size: var(--rr-text-sm);
 }
@@ -200,7 +199,7 @@
 .rr-hb-pill__x {
   margin: 0 calc(-1 * var(--rr-space-4)) 0 var(--rr-space-2);
   padding: var(--rr-space-2);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-sm);
 }
 /* long logins give way: the table never scrolls sideways at laptop widths */
 .rr-hb-person {
@@ -229,8 +228,8 @@
 .rr-hb-cmd code {
   padding: var(--rr-space-2) var(--rr-space-6);
   border: 1px solid var(--rr-line);
-  border-radius: var(--rr-radius);
-  background: var(--rr-surface-doc-2);
+  border-radius: var(--rr-radius-sm);
+  background: var(--rr-surface-sheet-2);
   font-family: var(--rr-mono);
   font-size: var(--rr-text-sm);
 }
@@ -293,7 +292,7 @@
   flex: none;
   width: 28px;
   height: 16px;
-  border-radius: 8px;
+  border-radius: var(--rr-radius-md);
   background: var(--rr-line-strong);
   transition: background-color 0.15s;
 }
@@ -307,7 +306,7 @@
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: var(--rr-surface-doc);
+  background: var(--rr-surface-sheet);
   box-shadow: var(--rr-shadow-sm);
   transition: translate 0.15s;
 }
@@ -329,8 +328,8 @@
   border-right: 1px solid var(--rr-line);
 }
 .rr-hb-tile[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--rr-accent) var(--rr-mix-sm), var(--rr-surface-doc));
-  box-shadow: inset 3px 0 0 var(--rr-accent);
+  background: color-mix(in srgb, var(--rr-focus) var(--rr-mix-sm), var(--rr-surface-sheet));
+  box-shadow: inset 3px 0 0 var(--rr-focus);
 }
 /* an empty list's ways out; a repo just tracked, lit once */
 .rr-hb-exits {
@@ -394,7 +393,7 @@
 .rr-hb-rail__check {
   height: var(--rr-control-sm);
   padding: 0 var(--rr-space-6);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   color: var(--rr-ink-2);
   font-size: var(--rr-text-sm);
   cursor: pointer;
@@ -402,7 +401,6 @@
 .rr-hb-rail__item.is-on {
   background: var(--rr-active);
   color: var(--rr-ink);
-  font-weight: 600;
 }
 .rr-hb-rail__item.is-dim {
   color: var(--rr-muted);
@@ -420,12 +418,12 @@
   width: 14px;
   height: 14px;
   border: 1px solid var(--rr-line-strong);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-sm);
 }
 .rr-hb-tick.is-on {
   border-color: var(--rr-team);
   background: var(--rr-team);
-  color: var(--rr-surface-doc);
+  color: var(--rr-surface-sheet);
 }
 
 .rr-hb-list {
@@ -434,7 +432,7 @@
 }
 .rr-hb-list,
 .rr-hb-pagewrap {
-  background: var(--rr-surface-doc);
+  background: var(--rr-surface-sheet);
 }
 .rr-hb-bar {
   flex: none;
@@ -445,7 +443,7 @@
   min-height: var(--rr-bar-h);
   padding: var(--rr-space-4) var(--rr-space-12);
   border-bottom: 1px solid var(--rr-line-strong);
-  background: var(--rr-surface-bar-active);
+  background: var(--rr-surface-sheet-2);
 }
 .rr-hb-bar__count {
   font-weight: 500;
@@ -464,8 +462,6 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--rr-line-strong) transparent;
 }
 
 /* ------------------------------------------------------------ tables */
@@ -488,7 +484,7 @@
   z-index: 2;
   height: var(--rr-control);
   border-bottom-color: var(--rr-line-strong);
-  background: var(--rr-surface-doc-2);
+  background: var(--rr-surface-sheet-2);
   color: var(--rr-muted);
   font-size: var(--rr-text-xs);
   font-weight: 600;
@@ -504,20 +500,20 @@
   content: ' ▼';
 }
 .rr-hb-row:hover td {
-  background: var(--rr-surface-doc-2);
+  background: var(--rr-surface-sheet-2);
 }
 .rr-hb-row:is([aria-selected='true'], .is-selected) td {
-  background: var(--rr-accent-soft);
+  background: var(--rr-focus-soft);
 }
 .rr-hb-row.is-selected td.c-sel {
-  box-shadow: inset 2px 0 var(--rr-accent);
+  box-shadow: inset 2px 0 var(--rr-focus);
 }
 .rr-hb-row.is-down td {
   color: var(--rr-muted);
 }
 .rr-hb-table .rr-hb-group th {
   height: var(--rr-control);
-  background: var(--rr-surface-nav);
+  background: var(--rr-surface-paper);
   color: var(--rr-ink-2);
   font-weight: 500;
 }
@@ -585,7 +581,7 @@
   color: var(--rr-ink);
 }
 .rr-hb-review.is-busy {
-  color: var(--rr-accent);
+  color: var(--rr-comment); /* Claude at work: its colour */
 }
 .rr-hb-split__main {
   border-top-right-radius: 0;
@@ -627,7 +623,7 @@
   width: 3em;
   height: 4px;
   overflow: hidden;
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-sm);
   background: var(--rr-line);
 }
 .rr-hb-threads__track > span {
@@ -647,13 +643,13 @@
 /* the prompt for your own agent (a dialog) */
 .rr-hb-prompt {
   padding: var(--rr-space-8);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   font-family: var(--rr-mono);
   font-size: var(--rr-text-xs);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   margin: var(--rr-space-8) 0 0;
-  background: var(--rr-surface-bar);
+  background: var(--rr-surface-paper-2);
   user-select: all;
 }
 
@@ -666,7 +662,7 @@
   overflow-y: auto;
   padding: var(--rr-space-16);
   border-left: 1px solid var(--rr-line-strong);
-  background: var(--rr-surface-doc);
+  background: var(--rr-surface-sheet);
   box-shadow: var(--rr-shadow);
 }
 .rr-hb-drawer:focus {
@@ -707,7 +703,7 @@
 }
 .rr-hb-clone progress {
   inline-size: 6em;
-  accent-color: var(--rr-accent);
+  accent-color: var(--rr-focus);
 }
 /* a box on the page: the drawer's progress, a settings column, a tracked repo */
 .rr-hb-box {
@@ -715,7 +711,7 @@
   padding: var(--rr-space-12);
   border: 1px solid var(--rr-line);
   border-radius: var(--rr-radius-lg);
-  background: var(--rr-surface-doc-2);
+  background: var(--rr-surface-sheet-2);
 }
 .rr-hb-h2 {
   font-size: var(--rr-text-md);
@@ -769,12 +765,12 @@
   border: 1px solid var(--_tone, var(--rr-line-strong));
   border-radius: 50%;
   background: var(--_tone);
-  color: var(--rr-surface-doc);
+  color: var(--rr-surface-sheet);
   font-size: var(--rr-text-2xs);
   font-weight: 600;
 }
 .is-now > .rr-hb-checks__mark {
-  border-color: transparent var(--rr-accent) var(--rr-accent);
+  border-color: transparent var(--rr-focus) var(--rr-focus);
   animation: rr-hb-spin 0.9s linear infinite;
 }
 @keyframes rr-hb-spin {

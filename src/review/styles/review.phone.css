@@ -4,6 +4,9 @@
 .is-phone .rr-progress {
   display: block;
 }
+.is-phone .rr-file-row {
+  min-height: var(--rr-control); /* a finger's row */
+}
 .is-phone .rr-file-row.is-active {
   border-radius: var(--rr-shape-full);
 }
@@ -74,9 +77,9 @@
 .is-phone .rr-rail-chip .rr-tbadge.is-resolved .rr-tbadge__n {
   background: var(--rr-faint);
 }
-.is-phone .rr-rail-chip .rr-tbadge.has-agent .rr-tbadge__n {
-  background: var(--rr-accent);
-  color: var(--rr-accent-ink);
+.is-phone .rr-rail-chip .rr-tbadge.has-reply .rr-tbadge__n {
+  background: var(--rr-comment);
+  color: var(--rr-comment-ink);
 }
 /* Contents: a button at the bottom right, its sheet the Contents panel */
 .is-phone .rr-narrative {
@@ -113,6 +116,9 @@
 .rr-toc-sheet .rr-toc-group {
   counter-reset: rr-toc;
 }
+.rr-toc-sheet .rr-toc-group__body {
+  padding-left: 0; /* the sheet numbers its entries instead */
+}
 .rr-toc-sheet .rr-toc .rr-toc-item--sub {
   width: calc(100% - var(--rr-space-16));
   margin-left: var(--rr-space-16);
@@ -121,7 +127,19 @@
 }
 /* ---------------------------------------------------------------- code area: file cards, sticky header, rail */
 .is-phone .rr-file__head {
-  background: var(--rr-bg);
+  background: var(--rr-surface-paper);
+}
+/* the phone's files stay full-width bands between hairlines, not the computer's rounded bar (code.css) */
+.is-phone .rr-code-scroll diffs-container {
+  box-shadow: 0 -1px 0 var(--rr-line), 0 1px 0 var(--rr-line);
+}
+.is-phone .rr-code-scroll .rr-file__head:not(.rr-toolbar) {
+  padding: 0 var(--rr-space-8) 0 var(--rr-space-4);
+  border-bottom: 1px solid var(--rr-line);
+  background: var(--rr-surface-paper);
+}
+.is-phone .rr-code-scroll .rr-file__head:not(.rr-toolbar)::before {
+  content: none;
 }
 .rr-file__pos {
   flex: none;
@@ -171,7 +189,7 @@
 }
 .rr-code-rail__seg.is-current {
   opacity: 1;
-  background: var(--rr-accent);
+  background: var(--rr-comment);
 }
 .rr-code-rail__thumb {
   display: none;

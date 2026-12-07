@@ -5,7 +5,7 @@ import path from 'node:path';
 import { until } from '../src/testing/wait.ts';
 import { progressLines } from '../cli/lib/progress.ts';
 import { reviewStore } from '../cli/lib/review-store.ts';
-import { field, setup } from './fixture.ts';
+import { browser, field, setup } from './fixture.ts';
 import { reviewEvents } from './transport.ts';
 
 const { tmp, repo, dir, d, cli } = setup({ repo: 'tiny', scaffold: false });
@@ -35,7 +35,6 @@ test('pr requests only on creation/force; watcher pushes progress without reload
   } finally { await stream.close(); }
 });
 
-const browser = process.platform === 'darwin' || !!(process.env.BUN_CHROME_PATH || Bun.which('chromium') || Bun.which('google-chrome'));
 test.skipIf(!browser)('only a passing full lint validates the requested walkthrough under the writing screen', async () => {
   expect((await cli(prArgs)).code).toBe(0);
   const read = await cli(['progress', ...d, 'read']); // the agent has read the diff, then writes

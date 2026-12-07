@@ -12,8 +12,7 @@ const root = new URL('..', import.meta.url).pathname;
 // RR_DIST: build somewhere other than dist/ (e2e/build.test.ts, so it never wipes the dist/ parallel tests run)
 const at = (p: string) => (process.env.RR_DIST && /^dist(\/|$)/.test(p) ? process.env.RR_DIST + p.slice(4) : root + p);
 
-// Each group preserves one original stylesheet byte for byte. Fragments within a group
-// must stay interleaved: regrouping them by owner would change the cascade.
+// Fragments within a group must stay interleaved in this order: regrouping them by owner would change the cascade.
 const shellStyles = [
   'src/kernel/styles/shell.css',
   'src/threads/styles/feedback-status.css',
@@ -26,13 +25,11 @@ const shellStyles = [
 const panelsStyles = [
   'src/review/styles/panel-surfaces.css',
   'src/kernel/styles/panels.css',
-  'src/threads/styles/conversation-button.css',
   'src/kernel/styles/side-head.css',
   'src/threads/styles/filter-author.css',
   'src/review/styles/sidebar.css',
   'src/review/styles/files.css',
   'src/review/styles/toc.css',
-  'src/threads/styles/list.css',
   'src/review/styles/chip-icon.css',
   'src/review/styles/code.css',
   'src/review/styles/diffs.css',
@@ -46,13 +43,13 @@ const panelsStyles = [
   'src/review/styles/description.css',
   'src/threads/styles/markers.css',
   'src/kernel/styles/slot.css',
-  'src/threads/styles/recap.css',
   'src/assistant/assistant.css',
 ];
 
 const overlaysStyles = [
   'src/kernel/styles/dialogs.css',
   'src/threads/styles/thread.css',
+  'src/threads/styles/window.css',
   'src/threads/styles/composer.css',
   'src/review/styles/references.css',
   'src/threads/styles/embeds.css',

@@ -3,7 +3,6 @@
 import { single } from 'fuzzysort';
 import { h, icon, debounce, placeNear, backdropCloses, onLongPress } from '../kernel/dom';
 import { REF_ELEMENTS, refIcon } from '../kernel/refs/browser';
-import { keyLabel } from '../kernel/commands';
 import { plainExcerpt } from '../kernel/markdown';
 import type { ReviewApp } from '../app';
 import { CARD_ELEMENTS, cardOf, renderPreview } from './previews';
@@ -17,7 +16,6 @@ export interface PaletteItem {
   kind: 'command' | 'file' | 'section' | 'thread' | 'symbol' | 'text' | 'link';
   label: string;
   detail?: string;
-  keys?: string[];
   ref?: string;
   /** a command's id: a recent pick runs it again */
   cmd?: string;
@@ -37,7 +35,7 @@ export interface PaletteHost {
   refresh: () => void;
 }
 
-/** A presentation's palette (rr-486.12): the phone's search (the desktop has its own, palette.desktop.ts). A variant
+/** A presentation's palette: the phone's search (the desktop has its own, palette.desktop.ts). A variant
  *  browses: outside pick and the typed modes (> # /) the palette also searches symbols as you type, and the variant
  *  lays out the results. */
 export interface PaletteVariant {
@@ -114,7 +112,7 @@ export function mountPalette(app: ReviewApp, variantFor: (app: ReviewApp, host: 
       out.push({ kind: 'link', label: 'Open ' + app.label(ref), ref, score: 999, run: () => app.open(ref) });
     }
     if (!pick && (mode === '>' || !/^[#/@]/.test(q)))
-      for (const c of app.commands.all()) if (c.id !== 'palette') add({ kind: 'command', label: c.title, detail: c.group, keys: c.keys, cmd: c.id, run: c.run }, c.title + ' ' + (c.group ?? ''));
+      for (const c of app.commands.all()) if (c.id !== 'palette') add({ kind: 'command', label: c.title, detail: c.group, cmd: c.id, run: c.run }, c.title + ' ' + (c.group ?? ''));
     if (mode === '>' && !pick) return out;
     if (!/^[#/]/.test(q)) {
       for (const f of app.files) {
@@ -180,7 +178,6 @@ export function mountPalette(app: ReviewApp, variantFor: (app: ReviewApp, host: 
             h('span', { class: `rr-palette__kind rr-palette__kind--${it.kind}` }, icon(groupIcon ?? KIND_ICON[it.kind], variant.iconSize)),
             h('span', { class: 'rr-palette__label' }, it.label),
             it.detail ? h('span', { class: 'rr-palette__detail' }, it.detail) : null,
-            it.keys?.length ? h('kbd', null, keyLabel(it.keys[0])) : null,
           );
         }),
       ].filter((x) => x !== null)),
@@ -237,7 +234,7 @@ export function mountPalette(app: ReviewApp, variantFor: (app: ReviewApp, host: 
 }
 
 // ================================================================ selection release
-/** A visible route to the same quote-comment command as `c`; the phone supplies its own selection action. */
+/** Comment (and Ask assistant) beside a selected quote; the phone supplies its own selection action. */
 export function mountQuoteComment(app: ReviewApp) {
   let close: (() => void) | undefined;
   const hide = () => { close?.(); close = undefined; };
@@ -245,7 +242,7 @@ export function mountQuoteComment(app: ReviewApp) {
     app.bus.on('selection', (s) => {
       hide();
       if (s?.kind !== 'doc' || !s.anchor.quote) return;
-      const button = menuItem('Comment', () => { hide(); app.commands.run('comment.selection'); }, { icon: 'thread', hint: keyLabel('c') });
+      const button = menuItem('Comment', () => { hide(); app.commands.run('comment.selection'); }, { icon: 'thread' });
       button.setAttribute('aria-label', 'Comment on selected text');
       const ask = app.commands.get('assistant.ask') ? menuItem('Ask assistant', () => { hide(); app.commands.run('assistant.ask'); }, { icon: 'thread' }) : null;
       for (const b of [button, ask]) if (b) b.onpointerdown = (e) => e.preventDefault(); // keep the native quote while approaching its action

@@ -28,8 +28,8 @@ const RULES: Record<RepoShow, string> = { all: 'All', 'my-teams': 'My teams', mi
 
 const GROUPS: { value: InboxGroup; label: string; title: string }[] = [
   { value: 'repo', label: 'Repo', title: 'Group by repository' },
-  { value: 'team', label: 'Team', title: 'Group by the team review is asked of' },
-  { value: 'author', label: 'Author', title: 'Group by pull request author' },
+  { value: 'team', label: 'Team', title: 'Group by team' },
+  { value: 'author', label: 'Author', title: 'Group by author' },
   { value: 'none', label: 'None', title: 'One list, no groups' },
 ];
 
@@ -74,8 +74,8 @@ function reviewCell(r: InboxRow, s: State, a: Actions) {
   if (r.review) {
     const route = openRoute(r.review, job);
     return route
-      ? html`<a class="rr-hb-review" href="r/${route}/" target="_blank" rel="noopener" title="Open its review in reviewroom">${mark}${reviewState(r.review)}</a>`
-      : html`<button class="rr-hb-review" type="button" title="Its review is stopped: Play starts it and opens it" @click=${() => void a.play(r.review!.routeId)}>${mark}${reviewState(r.review)}</button>`;
+      ? html`<a class="rr-hb-review" href="r/${route}/" target="_blank" rel="noopener" title="Open review">${mark}${reviewState(r.review)}</a>`
+      : html`<button class="rr-hb-review" type="button" title="Start review" @click=${() => void a.play(r.review!.routeId)}>${mark}${reviewState(r.review)}</button>`;
   }
   const start = (mode: ReviewMode) => void a.startReview(r.pr.url, mode);
   return html`<span class="rr-hb-split">
@@ -120,7 +120,7 @@ function inboxRail(s: State, a: Actions) {
     railSection(
       html`Repos ${gear('#track', 'Choose which repositories to track')}`,
       repos.length
-        ? html`${railItem(!f.repos.length, html`${tick(!f.repos.length)}<span class="rr-hb-rail__name">All tracked</span>`, null, () => a.inbox({ repos: [] }), { title: 'Show every tracked repository' })}
+        ? html`${railItem(!f.repos.length, html`${tick(!f.repos.length)}<span class="rr-hb-rail__name">All tracked</span>`, null, () => a.inbox({ repos: [] }), { title: 'Show all repos' })}
             ${(f.allRepos ? repos : repos.slice(0, RAIL_REPOS)).map((r, _i, _all, total = t.rows.filter((x) => sameName(x.pr.repo, r.repo) && (x.pr.isDraft ? f.drafts : f.ready)).length) =>
               railItem(r.on, html`${tick(r.on)}<span class="rr-hb-rail__name rr-hb-mono">${r.repo.split('/')[1]}</span>`, r.count, () => a.inbox({ repos: toggled(f.repos, r.repo, !r.on) }),
                 { title: `${r.count} in ${TILES[f.bucket].label} · ${total} open. ${r.on ? 'Stop showing' : 'Show'} ${r.repo}; its rule lists ${r.show === 'all' ? 'all its PRs' : r.show === 'mine' ? 'only yours' : 'only your teams’'} under Tracked repos`, total }))}
@@ -166,7 +166,7 @@ function bar(s: State, a: Actions, count: number) {
     <span class="rr-toolbar__spacer"></span>
     ${findInput('Filter by title, repo, branch, author…', 'Show only pull requests containing this text', f.query, (query) => a.inbox({ query }))}
     ${search
-      ? html`<a class="rr-btn rr-btn--small" href=${search} target="_blank" rel="noopener" title="The same search on GitHub">${icon('github', 14)}Open on GitHub</a>`
+      ? html`<a class="rr-btn rr-btn--small" href=${search} target="_blank" rel="noopener" title="Open on GitHub">${icon('github', 14)}Open on GitHub</a>`
       : html`<button class="rr-btn rr-btn--small" type="button" disabled title="One GitHub search can’t list several teams: pick one in the rail">${icon('github', 14)}Open on GitHub</button>`}
     <button class="rr-btn rr-btn--small" type="button" title=${t.syncing ? 'Asking GitHub now…' : 'Ask GitHub again now'} ?disabled=${t.syncing} @click=${() => void a.refresh()}>${t.syncing ? 'Syncing…' : 'Refresh'}</button>`;
 }
@@ -184,7 +184,7 @@ export function inbox(s: State, a: Actions) {
       'Buckets',
       BUCKETS.map((b) => ({
         ...TILES[b],
-        title: `${TILES[b].tip}. Click to show them`,
+        title: TILES[b].tip,
         on: f.bucket === b,
         n: t.totals[b] ?? 0,
         sub: tileSub(b, t.rows, t.config, t.identity?.teams ?? [], now),

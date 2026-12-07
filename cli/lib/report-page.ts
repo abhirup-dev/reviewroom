@@ -10,7 +10,7 @@ ${PWA_HEAD}<script type="module" src="_rr/reviewroom.js"></script>
 
 /** The review page for `report`: report.html's text, '' before there is one. No <title>: the client sets the review's. */
 export function reportPage(report: string): string {
-  if (report.includes('</head>')) return withHead(report); // a whole page, as reports were before the shell moved here
+  if (report.includes('</head>')) return withHead(report); // a whole page: an older report that carries the shell itself
   const review = /<rr-review[\s>]/.test(report) ? report : `<rr-review>\n${report}\n</rr-review>`;
   const app = /<rr-app[\s>]/.test(report) ? report : `<rr-app>\n${review}\n</rr-app>`;
   return `<!doctype html>\n<html lang="en">\n<head>\n${HEAD}</head>\n<body>\n${app}\n</body>\n</html>\n`;

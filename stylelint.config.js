@@ -10,6 +10,8 @@ export default {
         '/^(padding|margin|gap|row-gap|column-gap)/': ['/(^|[^\\w.-])([2-9]|\\d{2,})(\\.\\d+)?px/', '/\\d\\.\\d+px/', '/\\d(rem|pt)/'],
         // type: var(--rr-text-*), var(--rr-read-*), or relative to the context
         'font-size': ['/\\d(px|rem|pt)/'],
+        // corners: var(--rr-radius-sm/-md/-lg) (the phone: --rr-shape-*); 0 and 50% are fine
+        '/radius$/': ['/(^|[^\\w.-])[1-9]\\d*(\\.\\d+)?(px|rem|pt)/', '/(^|[^\\w.-])0?\\.\\d+(px|rem)/'],
         font: ['/(?<!\\/\\s*)(^|\\s)\\d+(\\.\\d+)?(px|rem|pt)\\b/'],
         'font-weight': ['/^(100|200|300|700|800|900|bold|bolder|lighter)$/'],
         // derived colours: a step of var(--rr-mix-*), not a literal percentage
@@ -21,7 +23,7 @@ export default {
       { 'letter-spacing': ['0', 'normal', '/^var\\(--rr-tracking-/'] },
       { message: (prop, value) => `"${prop}: ${value}": use var(--rr-tracking-*)` },
     ],
-    // the phone's looks live in its own CSS (phone.css, *.phone.css): no phone selectors in the core's (rr-486)
+    // the phone's looks live in its own CSS (phone.css, *.phone.css): no phone selectors in the core's
     'selector-disallowed-list': [[/\.is-phone\b/, /\[data-form=['"]?phone/], { message: (s) => `"${s}" styles the phone: put it in the phone CSS (phone.css, *.phone.css)` }],
     // correctness: what a typo or a leftover leaves behind
     'block-no-empty': true,
@@ -44,7 +46,7 @@ export default {
   },
   overrides: [
     // the palette itself
-    { files: ['src/kernel/styles/tokens.css', 'src/kernel/styles/tokens.phone.css'], rules: { 'color-no-hex': null, 'function-disallowed-list': null } },
+    { files: ['src/kernel/styles/tokens.css', 'src/kernel/styles/tokens.phone.css'], rules: { 'color-no-hex': null, 'function-disallowed-list': null, 'declaration-property-value-disallowed-list': null } },
     { files: ['src/**/*.phone.css', 'src/kernel/styles/phone.css'], rules: { 'selector-disallowed-list': null } },
   ],
 };

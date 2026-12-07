@@ -6,8 +6,10 @@ import { tick } from '../../testing/wait';
 import { fixture, type Fixture } from '../../testing/fixture';
 import type { Op } from '../state/schema.shared.ts';
 
-const pin = (ref: string): Op => ({ op: 'setPin', ref, pinned: true });
-const at = (rev: number, pins: string[] = []): ReviewState => ({ ...emptyState(), rev, pins });
+// any op will do: marking a file viewed is the simplest
+const pin = (path: string): Op => ({ op: 'setViewed', path, viewed: true });
+const at = (rev: number, viewed: string[] = []): ReviewState => ({ ...emptyState(), rev, viewed: Object.fromEntries(viewed.map((v) => [v, 1])) });
+const viewedOf = (s: ReviewState | undefined) => Object.keys(s!.viewed);
 const T0 = '2026-10-17T10:00:00.000Z';
 const S = T0; // when the server started
 
@@ -55,7 +57,7 @@ test('one send in flight; ops queued meanwhile go next and only what went out is
   // the server's broadcast at rev 3 settles both; what's shown is the server's state
   t.a.send({ type: 'state', state: at(3, ['a', 'b']) });
   expect(t.ctx().queue).toEqual([]);
-  expect(t.out.at(-1)!.state!.pins).toEqual(['a', 'b']);
+  expect(viewedOf(t.out.at(-1)!.state)).toEqual(['a', 'b']);
 });
 
 test('until the server has them, what is shown is its state plus the unsent ops; older broadcasts are ignored', () => {
@@ -64,7 +66,7 @@ test('until the server has them, what is shown is its state plus the unsent ops;
   t.a.send({ type: 'op', op: pin('a') });
   t.a.send({ type: 'state', state: at(0, ['old']) });
   expect(t.ctx().base.rev).toBe(1);
-  expect(view(t.ctx()).pins).toEqual(['a']);
+  expect(viewedOf(view(t.ctx()))).toEqual(['a']);
 });
 
 test('a stall is said once, retried on the timer, and said again after the next success', async () => {
@@ -106,7 +108,7 @@ test('an op that can never apply is dropped and said; the rest of its batch stil
   t.clock.increment(3000);
   expect(t.posts[0].ops).toEqual([pin('a'), pin('b')]);
   await t.reply({ rejected: 0, error: 'thread t1 not found' });
-  expect(t.out.at(-1)!.state!.pins).toEqual(['b']);
+  expect(viewedOf(t.out.at(-1)!.state)).toEqual(['b']);
   expect(t.out.at(-2)!.text).toBe('Not saved: thread t1 not found');
   expect(t.posts.map((p) => p.ops)).toEqual([[pin('b')]]);
 });
@@ -121,7 +123,7 @@ test('the stream reconnects after a drop and catches up; a new run reloads once 
   t.refetch(at(5, ['agent']));
   t.a.send({ type: 'hello', hash: 'h1', started: S });
   await tick();
-  expect(t.out.at(-1)!.state!.pins).toEqual(['agent']);
+  expect(viewedOf(t.out.at(-1)!.state)).toEqual(['agent']);
 
   t.a.send({ type: 'op', op: pin('a') });
   t.a.send({ type: 'down' });
@@ -202,5 +204,5 @@ test('first contact catches up on what changed since the page loaded; the round 
   t.a.send({ type: 'hello', hash: 'h1', started: S });
   expect(t.a.getSnapshot().hasTag('catchingUp')).toBe(true);
   await tick();
-  expect([t.a.getSnapshot().hasTag('catchingUp'), t.out.at(-1)!.state!.pins]).toEqual([false, ['other tab']]);
+  expect([t.a.getSnapshot().hasTag('catchingUp'), viewedOf(t.out.at(-1)!.state)]).toEqual([false, ['other tab']]);
 });

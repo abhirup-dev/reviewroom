@@ -3,7 +3,7 @@
   "hint": "Just the report and description; code opens on demand",
   "root": {
     "row": [
-      { "size": 264, "tabs": ["toc", "threads", "files", "ci"], "active": "toc" },
+      { "size": 264, "tabs": ["toc", "files", "ci"], "active": "toc" },
       { "tabs": ["narrative", "description", "code"], "active": "narrative" }
     ]
   }

@@ -4,22 +4,4 @@
   flex-direction: column;
   gap: var(--rr-space-8);
   padding: var(--rr-space-10);
-  border-bottom: 1px solid var(--rr-line);
-}
-.rr-side-head__row {
-  display: flex;
-  align-items: center;
-  gap: var(--rr-space-6);
-}
-.rr-side-head__row > .rr-seg {
-  flex: 1;
-  min-width: 0;
-}
-.rr-side-head__row > .rr-seg > button {
-  white-space: nowrap;
-}
-.rr-side-head__count {
-  flex: 1;
-  color: var(--rr-muted);
-  font-size: var(--rr-text-sm);
 }

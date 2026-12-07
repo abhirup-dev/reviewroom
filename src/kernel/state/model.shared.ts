@@ -228,5 +228,4 @@ export const emptyState = (): ReviewState => ({
   rounds: [{ n: 1, status: 'open', startedAt: new Date().toISOString() }],
   threads: [],
   viewed: {},
-  pins: [],
 });

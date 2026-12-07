@@ -12,7 +12,7 @@
   width: 100%;
   padding: var(--rr-space-6) var(--rr-space-10);
   border: 1px solid var(--rr-line);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: var(--rr-panel);
   color: var(--rr-ink);
   font: var(--rr-text-sm) / 1.4 var(--rr-font);
@@ -34,3 +34,81 @@
   max-width: 40%;
 }
 
+
+/* the desktop's card (threads/inline.ts): the conversation under its lines, a Reply field, a tick that resolves */
+.rr-ithread {
+  max-width: 720px;
+  padding: var(--rr-space-10) var(--rr-space-12) var(--rr-space-10);
+  border: 1px solid var(--rr-line);
+  border-radius: var(--rr-radius-lg);
+  background: var(--rr-surface-sheet);
+  color: var(--rr-ink);
+  font: var(--rr-text-sm) / 1.45 var(--rr-font);
+  white-space: normal;
+}
+.rr-ithread__resolve {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--rr-control-lg);
+  height: var(--rr-control);
+  border: 1px solid var(--rr-line-strong);
+  border-radius: var(--rr-radius-md);
+  background: var(--rr-surface-sheet);
+  color: var(--rr-ok);
+  cursor: pointer;
+}
+.rr-ithread__resolve:hover {
+  border-color: var(--rr-ok);
+  background: var(--rr-ok-soft);
+}
+.rr-ithread__resolve.is-on {
+  background: var(--rr-ok-soft);
+  border-color: transparent;
+}
+/* resolved: one faded line, the tick reopens */
+.rr-ithread.is-resolved {
+  display: flex;
+  align-items: center;
+  gap: var(--rr-space-8);
+  padding: var(--rr-space-4) var(--rr-space-4) var(--rr-space-4) var(--rr-space-10);
+}
+.rr-ithread__folded {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--rr-space-8);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--rr-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rr-ithread__state {
+  flex: none;
+  font-weight: 600;
+  color: var(--rr-ok);
+}
+.rr-ithread__excerpt {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rr-ithread .rr-msg__body > :first-child {
+  margin-top: 0;
+}
+.rr-ithread .rr-msg__body > :last-child {
+  margin-bottom: 0;
+}
+/* one line, cut with an ellipsis: a rail chip's text, an inline thread's text */
+.rr-rail-chip__text,
+.rr-inline-thread__text {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -1,14 +1,5 @@
 /* Threads on a phone (kernel/styles/phone.css has the shell). Loads after review.phone.css. */
 
-/* ---------------------------------------------------------------- lists: thread cards */
-.is-phone .rr-thread-item {
-  margin: 0 var(--rr-space-12) var(--rr-space-8);
-  width: auto;
-  padding: var(--rr-space-12);
-  border-radius: var(--rr-shape-m);
-  background: var(--rr-surface-doc);
-}
-
 /* ---------------------------------------------------------------- composer: the thread popup as a bottom sheet (threads/view.ts) */
 .rr-modal.rr-sheet > .rr-thread {
   max-height: none;
@@ -21,7 +12,7 @@
 }
 .rr-sheet .rr-composer__input:focus,
 .rr-sheet .rr-composer__input:focus-within {
-  outline: 2px solid var(--rr-accent);
+  outline: 2px solid var(--rr-comment);
   outline-offset: -1px;
 }
 .rr-sheet .rr-btn {
@@ -73,10 +64,4 @@
   flex-shrink: 1;
   min-height: var(--rr-touch);
   max-height: 30dvh;
-}
-
-/* recap cards keep their own size; the desktop grows them into their lane (recap.css) */
-.is-phone .rr-recap-card {
-  flex: 0 1 auto;
-  max-width: none;
 }

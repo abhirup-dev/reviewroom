@@ -24,7 +24,7 @@ const PLAN = (only: string | undefined, max: number, width?: number) => `(async 
   const s = document.querySelector('.rr-narrative-scroll:not(.rr-description)');
   if (!s) return { error: 'the layout has no Review panel' };
   const width = ${width ?? 's.clientWidth'};
-  s.style.cssText += ';position:fixed;top:0;left:0;width:' + width + 'px;height:auto;overflow:visible;z-index:2147483647;background:var(--rr-surface-doc)';
+  s.style.cssText += ';position:fixed;top:0;left:0;width:' + width + 'px;height:auto;overflow:visible;z-index:2147483647;background:var(--rr-surface-sheet)';
   await document.fonts.ready;
   // diagrams and late scripts grow the page: wait until no diagram is still rendering and its height holds for 300 ms (at most 5 s)
   for (let h = -1, t0 = Date.now(); (h !== s.offsetHeight || s.querySelector('[aria-busy="true"]')) && Date.now() - t0 < 5000; ) { h = s.offsetHeight; await new Promise((r) => setTimeout(r, 300)); }

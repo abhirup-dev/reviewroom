@@ -3,7 +3,7 @@ html,
 body {
   margin: 0;
   height: 100%;
-  background: var(--rr-bg);
+  background: var(--rr-surface-paper);
 }
 rr-app {
   display: block;
@@ -17,7 +17,7 @@ body > [hidden] {
   height: 100dvh; /* the visible height: a browser bar over an installed app (a shortcut) takes its share */
   display: flex;
   flex-direction: column;
-  background: var(--rr-bg);
+  background: var(--rr-surface-paper);
   color: var(--rr-ink);
   font: var(--rr-text) / 1.45 var(--rr-font);
   -webkit-font-smoothing: antialiased;
@@ -37,7 +37,8 @@ body > [hidden] {
   position: relative;
   /* dockview's floating groups (z-index 999+) stack inside the dock, so overlays outside it (the guided walkthrough) stay on top */
   isolation: isolate;
-  border-top: 1px solid var(--rr-line-strong);
+  /* the paper's margin around the sheets (dockview measures the content box) */
+  margin: 0 var(--rr-sheet-gap) var(--rr-sheet-gap);
 }
 .rr-icon {
   flex: none;
@@ -50,39 +51,53 @@ body > [hidden] {
   flex: none;
   display: flex;
   align-items: center;
-  gap: var(--rr-space-12);
-  padding: 0 var(--rr-space-12) 0 var(--rr-space-16);
+  gap: var(--rr-space-10);
+  padding: 0 var(--rr-space-12);
 }
 .rr-header__id {
   display: flex;
   align-items: center;
-  gap: var(--rr-space-12);
+  gap: var(--rr-space-8);
   min-width: 0;
+  flex: 0 1 auto;
+}
+/* All reviews: the mark, a building, the words; the way back to the hub */
+.rr-header__home {
+  padding: 0 var(--rr-space-8) 0 var(--rr-space-2);
+  font-size: var(--rr-text-sm);
+  font-weight: 500;
+}
+.rr-header__home .rr-mark {
+  width: 22px;
+  height: 22px;
+  margin-right: var(--rr-space-2);
+  font-size: var(--rr-text-2xs);
+}
+.rr-header__rule {
+  flex: none;
+  width: 1px;
+  height: 22px;
+  background: var(--rr-line-strong);
 }
 .rr-mark {
   width: 28px;
   height: 28px;
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: var(--rr-ink);
-  color: var(--rr-bg);
+  color: var(--rr-surface-paper);
   display: grid;
   place-items: center;
   font: 600 var(--rr-text-sm)/1 var(--rr-mono);
   letter-spacing: -0.04em; /* stylelint-disable-line declaration-property-value-allowed-list -- the logo mark */
   flex: none;
 }
-.rr-header__title {
-  font-weight: 600;
-  font-size: var(--rr-text-md);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 62vw;
-}
-/* the review's title is a button: it opens the change's details (header.ts, aboutChange) */
-button.rr-header__title {
+/* the review's title over where it is from; a button: it opens the change's details (header.ts, aboutChange) */
+.rr-header__titles {
   min-width: 0;
-  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--rr-space-2);
+  padding: 0 var(--rr-space-4);
   border: 0;
   background: none;
   color: inherit;
@@ -90,9 +105,53 @@ button.rr-header__title {
   text-align: left;
   cursor: pointer;
 }
-button.rr-header__title:hover {
+.rr-header__title {
+  font-weight: 600;
+  font-size: var(--rr-text-md);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* the title and its ⓘ, on one line */
+.rr-header__line {
+  display: flex;
+  align-items: center;
+  gap: var(--rr-space-6);
+  min-width: 0;
+}
+.rr-header__info {
+  display: inline-flex;
+  flex: none;
+  color: var(--rr-faint);
+}
+.rr-header__titles:hover .rr-header__info {
+  color: var(--rr-ink);
+}
+/* the author, after their avatar or GitHub's mark */
+.rr-header__by {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rr-space-4);
+  vertical-align: bottom;
+}
+.rr-header__by > .rr-avatar {
+  width: 14px;
+  height: 14px;
+}
+.rr-header__titles:hover .rr-header__title {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+.rr-header__from {
+  font: var(--rr-text-xs) / 1.2 var(--rr-mono);
+  color: var(--rr-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rr-faint {
+  color: var(--rr-faint);
 }
 /* the author in the change's details, beside their avatar */
 .rr-who {
@@ -108,6 +167,7 @@ button.rr-header__title:hover {
   display: flex;
   align-items: center;
   gap: var(--rr-space-6);
+  flex: none;
 }
 .rr-hbtn {
   white-space: nowrap;
@@ -115,27 +175,33 @@ button.rr-header__title:hover {
   display: inline-flex;
   align-items: center;
   gap: var(--rr-space-6);
-  height: var(--rr-control-lg);
-  padding: 0 var(--rr-space-10);
-  border-radius: var(--rr-radius);
+  height: var(--rr-control);
+  padding: 0 var(--rr-space-6);
+  border-radius: var(--rr-radius-md);
   border: 1px solid transparent;
   background: transparent;
-  color: var(--rr-ink-2);
+  color: var(--rr-muted);
   font: inherit;
+  font-size: var(--rr-text-sm);
   text-decoration: none; /* also on links: All reviews */
   cursor: pointer;
 }
+/* quiet controls: the hover fill, and the active fill while on */
 .rr-hbtn:hover,
-.rr-hbtn[aria-expanded='true'] {
+.rr-hbtn[aria-expanded='true'],
+.rr-icon-btn:hover,
+.rr-seg > button:hover {
   background: var(--rr-hover);
   color: var(--rr-ink);
 }
-.rr-hbtn.is-on {
-  background: var(--rr-accent-soft);
-  color: var(--rr-accent);
+.rr-hbtn.is-on,
+.rr-icon-btn[aria-pressed='true'],
+.rr-seg > button.is-on {
+  background: var(--rr-active);
+  color: var(--rr-ink);
 }
 .rr-hbtn--icon {
-  width: 32px;
+  width: var(--rr-control);
   padding: 0;
   justify-content: center;
 }
@@ -143,27 +209,81 @@ button.rr-header__title:hover {
   display: inline-flex;
   align-items: center;
   gap: var(--rr-space-8);
-  height: var(--rr-control-lg);
-  width: 240px;
-  padding: 0 var(--rr-space-6) 0 var(--rr-space-10);
-  border-radius: var(--rr-radius);
-  border: 1px solid var(--rr-line);
-  background: var(--rr-panel);
-  color: var(--rr-muted);
+  height: var(--rr-control);
+  flex: 0 1 320px;
+  min-width: 200px;
+  margin: 0 auto; /* the middle of what the title and the controls leave */
+  padding: 0 var(--rr-space-4) 0 var(--rr-space-10);
+  border-radius: var(--rr-radius-md);
+  border: 1px solid var(--rr-line-strong);
+  background: var(--rr-surface-sheet);
+  color: var(--rr-muted); /* faint reads under 4.5:1 at this size */
   font: inherit;
+  font-size: var(--rr-text-sm);
   cursor: pointer;
 }
 .rr-search-btn span {
   flex: 1;
   text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.rr-search-btn:hover {
-  border-color: var(--rr-line-strong);
+/* ---------------------------------------------------------------- status bar (statusbar.desktop.ts) */
+.rr-statusbar {
+  flex: none;
+  height: var(--rr-status-h);
+  display: flex;
+  align-items: center;
+  gap: var(--rr-space-12);
+  padding: 0 var(--rr-space-12);
+  font-size: var(--rr-text-xs);
+  color: var(--rr-muted);
+  white-space: nowrap;
+  overflow: hidden;
 }
+.rr-statusbar__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rr-space-6);
+}
+.rr-statusbar__mono {
+  font-family: var(--rr-mono);
+}
+.rr-statusbar__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rr-ok);
+}
+/* replies queued for the agent (controls.ts, queueStatus) */
+.rr-statusbar__queue .rr-statusbar__dot {
+  background: var(--rr-comment);
+}
+.rr-statusbar .rr-round-status--offline .rr-statusbar__dot,
+.rr-statusbar .rr-unsaved .rr-statusbar__dot {
+  background: var(--rr-warn);
+}
+.is-offline .rr-statusbar__live,
+.is-unsaved .rr-statusbar__live {
+  display: none;
+}
+.is-offline .rr-statusbar .rr-unsaved {
+  display: none; /* disconnected says it */
+}
+.rr-statusbar .rr-hbtn {
+  height: var(--rr-control-sm);
+  padding: 0 var(--rr-space-4);
+  font-size: inherit;
+}
+.rr-statusbar .rr-pill {
+  font-size: inherit;
+}
+
 kbd {
   font: 500 var(--rr-text-xs)/1 var(--rr-mono);
   padding: var(--rr-space-4) var(--rr-space-6);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-sm);
   border: 1px solid var(--rr-line);
   background: var(--rr-panel-2);
   color: var(--rr-muted);

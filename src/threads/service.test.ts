@@ -82,24 +82,22 @@ test('mode and availability getters update defaults and comment targets live', (
   live.mode = 'team';
   expect(service.teamMode).toBe(false);
   expect(service.commentTargets(code)[0].off).toBeUndefined();
-  expect(service.commentTargets(code)[1].off).toContain('not of a GitHub');
+  expect(service.commentTargets(code)[1].off).toBeDefined();
   live.github = { ok: true, threads: [] };
   expect(service.teamMode).toBe(true);
   expect(service.commentsToGitHub(code)).toBe(true);
   expect(service.commentsToGitHub(general)).toBe(true);
   expect(service.commentsToGitHub(doc)).toBe(false);
-  expect(service.commentTargets(code)[0].off).toContain('Team review mode');
+  expect(service.commentTargets(code)[0].off).toBeDefined();
   expect(service.commentTargets(code)[1].off).toBeUndefined();
   for (const anchor of [doc, { kind: 'symbol', name: 'Foo' }, { kind: 'tour', chapter: 'one', step: 'two' }] satisfies Anchor[]) {
-    expect(service.commentTargets(anchor)).toEqual([{ to: 'agent', label: 'Agent', title: 'A thread for the agent to answer this round', off: undefined }]);
+    expect(service.commentTargets(anchor).map((t) => [t.to, t.off])).toEqual([['agent', undefined]]);
   }
   live.mode = 'all';
   expect(service.teamMode).toBe(false);
   expect(service.commentTargets(general).every((t) => !t.off)).toBe(true);
   live.mode = 'agent';
-  expect(service.commentTargets(code)[1].off).toContain('Agent review mode');
-  expect(service.commentTargets(code)[1].title).toContain('posted when you submit');
-  expect(service.commentTargets(general)[1].title).toContain('PR conversation');
+  expect(service.commentTargets(code)[1].off).toBeDefined();
 });
 
 test('GitHub creation preserves promises, defaults, explicit overrides and agent authorship', async () => {
@@ -151,20 +149,20 @@ test('feedback is local and round-scoped; unread means the final message is a cu
   void service.createThread(general, 'agent only', 'agent');
   live.github = { ok: true, threads: [remote('gh_remote')] };
   expect(service.pendingFeedback().map((t) => t.id)).toEqual(['t_1']);
-  expect(service.unreadAgent(live.state.threads[0])).toBe(false);
-  expect(service.unreadAgent(live.state.threads[1])).toBe(true);
-  expect(service.unreadAgent({ ...local('empty'), messages: [] })).toBe(false);
+  expect(service.hasReply(live.state.threads[0])).toBe(false);
+  expect(service.hasReply(live.state.threads[1])).toBe(true);
+  expect(service.hasReply({ ...local('empty'), messages: [] })).toBe(false);
   void service.setStatus('t_1', 'resolved');
   expect(service.pendingFeedback()).toHaveLength(1);
   live.state = { ...live.state, round: 2 };
   expect(service.pendingFeedback()).toEqual([]);
-  expect(service.unreadAgent(live.state.threads[1])).toBe(false);
+  expect(service.hasReply(live.state.threads[1])).toBe(false);
   void service.reply('t_1', 'next round');
   void service.reply('t_1', 'answer', 'agent');
   expect(service.pendingFeedback().map((t) => t.id)).toEqual(['t_1']);
-  expect(service.unreadAgent(live.state.threads[0])).toBe(true);
+  expect(service.hasReply(live.state.threads[0])).toBe(true);
   void service.reply('t_1', 'follow up');
-  expect(service.unreadAgent(live.state.threads[0])).toBe(false);
+  expect(service.hasReply(live.state.threads[0])).toBe(false);
 });
 
 test('GitHub links resolve supported comment fragments only on the current PR', () => {

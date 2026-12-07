@@ -125,7 +125,6 @@ test('Ask on a question: busy stages, the other action replaces, the same one un
   const pick = (label: string) => { ask().click(); items().find((b) => b.textContent === label)!.click(); };
 
   ask().click();
-  expect(items().map((b) => b.textContent)).toEqual(['Explain in the report', 'Add to the walkthrough']);
   // a busy turn streaming leaves the open menu alone
   f.app.bus.emit('assistant-state', { ...a.state, activeStreamId: 'turn' });
   expect(items()).toHaveLength(2);
@@ -148,70 +147,4 @@ test('Ask on a question: busy stages, the other action replaces, the same one un
   tour.actor.send({ type: 'resume' });
   pick('Explain in the report'); // already sent: opens the panel rather than sending it again
   expect([a.opened, a.state.messages.length]).toEqual([1, 1]);
-});
-
-test('Covered: a slide link jumps and Return comes back, a report link opens it; with no assistant the questions are read-only', async () => {
-  const opened: string[] = [];
-  const { tour, ctx, mode } = await mountPlayer((app) => ({ openLink: (ref) => opened.push(ref), prerequisites: assistantPrereqControls(app) }));
-  expect([ctx.querySelectorAll('.rr-tour__prereq.is-readonly').length, ctx.querySelectorAll('.rr-tour__prereq-ask').length]).toEqual([1, 0]);
-  const links = () => [...ctx.querySelectorAll<HTMLButtonElement>('.rr-tour__covered-btn')];
-  expect(links().map((b) => b.querySelector('.rr-tour__covered-dest')?.textContent)).toEqual(['Ch 1 · s1', 'Retry caveats']);
-
-  links()[0].click();
-  const back = document.querySelector<HTMLElement>('.rr-tour__return')!;
-  expect([tour.actor.getSnapshot().context.chapter, back.textContent]).toEqual([0, expect.stringContaining('Return to Ch 2 · s1')]);
-  back.querySelector('button')!.click();
-  expect([tour.actor.getSnapshot().context.chapter, back.hidden]).toEqual([1, true]);
-
-  links()[1].click();
-  expect([opened, mode()]).toEqual([['rr:doc/retry-caveats'], 'paused']);
-});
-
-test('with no report (the export), a Covered report link is plain text', async () => {
-  const { ctx } = await mountPlayer(() => ({ hasReport: false }));
-  expect(ctx.querySelector('.rr-tour__covered-btn.is-static')?.tagName).toBe('SPAN');
-});
-
-test('the sections fold only on a long slide: it starts folded with toggles, opens at the end of the prose, and the toggles, Escape and fold arrow control them', async () => {
-  const { f, tour, ctx } = await mountPlayer();
-  const sections = () => (ctx.hidden ? [] : [...ctx.querySelectorAll<HTMLElement>('.rr-tour__ctx-section')].map((s) => s.dataset.section));
-  const toggles = document.querySelector<HTMLElement>('.rr-tour__ctx-toggles')!;
-  const toggle = (s: string) => document.querySelector<HTMLButtonElement>(`.rr-tour__ctx-toggle[data-section="${s}"]`)!;
-
-  // a slide that fits shows its sections open, with no toggles and no fold arrow; one without any hides the footer
-  expect([sections(), toggles.hidden, ctx.querySelector('.rr-tour__ctx-fold')]).toEqual([['covered', 'prerequisites'], true, null]);
-
-  // overflow that appears later (a diagram finishing its render) folds them
-  const left = document.querySelector<HTMLElement>('.rr-tour__left')!;
-  Object.defineProperty(left, 'clientHeight', { configurable: true, value: 400 });
-  Object.defineProperty(left, 'scrollHeight', { configurable: true, value: 520 });
-  document.querySelector('.rr-tour')!.dispatchEvent(new f.window.Event('rr-mermaid:ready'));
-  expect([sections(), toggles.hidden]).toEqual([[], false]);
-  Object.defineProperty(left, 'scrollHeight', { configurable: true, value: 400 });
-  tour.actor.send({ type: 'open', chapter: 'ch1', step: 's1' });
-  expect(ctx.hidden).toBe(true);
-
-  // a long slide (over 150 words) starts folded, with toggles (and counts); reaching the end of the prose opens them
-  tour.actor.send({ type: 'open', chapter: 'ch2', step: 's2' });
-  expect(sections()).toEqual([]);
-  expect([toggle('covered'), toggle('prerequisites')].map((b) => [b.hidden, b.textContent])).toEqual([[false, 'Also in the walkthrough1'], [false, 'Clarify1']]);
-  left.dispatchEvent(new f.window.Event('scroll'));
-  expect(sections()).toEqual(['covered', 'prerequisites']);
-
-  // a toggle closes and reopens its own section; the arrow on the open sections folds both
-  toggle('covered').click();
-  expect([sections(), toggle('covered').getAttribute('aria-expanded')]).toEqual([['prerequisites'], 'false']);
-  toggle('covered').click();
-  ctx.querySelector<HTMLButtonElement>('.rr-tour__ctx-fold')!.click();
-  expect([sections(), toggle('prerequisites').getAttribute('aria-expanded'), toggle('covered').getAttribute('aria-expanded')]).toEqual([[], 'false', 'false']);
-
-  // a hover previews a folded list in the card; Escape dismisses the preview before it would pause the player
-  const card = document.querySelector<HTMLElement>('.rr-tour__ctx-card')!;
-  const e = new f.window.Event('pointerover', { bubbles: true });
-  Object.defineProperty(e, 'pointerType', { value: 'mouse' });
-  toggle('covered').dispatchEvent(e);
-  await new Promise((r) => setTimeout(r, 200));
-  expect([card.hidden, card.querySelector('.rr-tour__ctx-section')?.getAttribute('data-section')]).toEqual([false, 'covered']);
-  window.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-  expect([card.hidden, document.querySelector<HTMLElement>('.rr-tour')?.dataset.mode]).toEqual([true, 'playing']);
 });

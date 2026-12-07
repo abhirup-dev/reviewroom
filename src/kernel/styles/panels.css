@@ -12,8 +12,6 @@
 .rr-scroll {
   overflow: auto;
   min-height: 0;
-  scrollbar-width: thin;
-  scrollbar-color: var(--rr-line-strong) transparent;
 }
 .rr-scroll:focus {
   outline: none;
@@ -21,17 +19,16 @@
 
 /* ---------------------------------------------------------------- toolbar */
 .rr-toolbar {
-  --rr-panel: var(--rr-surface-bar-active);
   height: var(--rr-bar-h);
   flex: none;
   display: flex;
   align-items: center;
   gap: var(--rr-bar-gap);
-  padding: 0 var(--rr-bar-pad);
-  border-bottom: 1px solid var(--rr-line);
+  padding: 0 var(--rr-bar-pad); /* no rule under it: the content starts below (the Quiet Chrome Rule) */
   background: var(--rr-panel);
   overflow: hidden;
 }
+
 .rr-toolbar__group {
   display: flex;
   align-items: center;
@@ -57,7 +54,7 @@
   min-width: var(--rr-control);
   padding: 0 var(--rr-space-6);
   border: 1px solid transparent;
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: transparent;
   color: var(--rr-muted);
   font: 500 var(--rr-text-sm) / 1 var(--rr-font);
@@ -69,8 +66,8 @@
   color: var(--rr-ink);
 }
 .rr-tool.is-on {
-  background: var(--rr-accent-soft);
-  color: var(--rr-accent);
+  background: var(--rr-active);
+  color: var(--rr-ink);
 }
 .rr-tool--back .rr-icon {
   transform: scaleX(-1);
@@ -83,8 +80,7 @@
   gap: var(--rr-space-2);
 }
 .rr-toolbar__set + .rr-toolbar__set {
-  padding-left: var(--rr-bar-gap);
-  border-left: 1px solid var(--rr-line-strong);
+  padding-left: var(--rr-bar-gap); /* sets part by space, not rules */
 }
 .rr-toolbar .rr-tool {
   height: var(--rr-bar-tool);
@@ -94,7 +90,6 @@
 .rr-toolbar__menu {
   height: var(--rr-control);
   gap: var(--rr-space-4);
-  font-weight: 500;
 }
 .rr-toolbar__menu[aria-expanded='true'] {
   background: var(--rr-active);
@@ -108,4 +103,14 @@
 }
 .rr-side > .rr-scroll {
   flex: 1;
+}
+/* a side list that goes on past its edge fades there, rather than cutting a line in half (kernel/scroll-edges.ts) */
+.rr-side > .rr-scroll.is-more-below {
+  mask-image: linear-gradient(to bottom, var(--rr-ink) calc(100% - var(--rr-space-32)), transparent);
+}
+.rr-side > .rr-scroll.is-more-above {
+  mask-image: linear-gradient(to top, var(--rr-ink) calc(100% - var(--rr-space-16)), transparent);
+}
+.rr-side > .rr-scroll.is-more-above.is-more-below {
+  mask-image: linear-gradient(transparent, var(--rr-ink) var(--rr-space-16), var(--rr-ink) calc(100% - var(--rr-space-32)), transparent);
 }

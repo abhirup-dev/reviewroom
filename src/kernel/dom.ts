@@ -1,7 +1,8 @@
 // Tiny DOM helpers. No framework on purpose: author content is plain HTML and
 // every shell part is a plain element you can restyle or replace.
 import { computePosition, flip, offset, shift, type Placement, type VirtualElement } from '@floating-ui/dom';
-import { CLAWD, CLAWD_RESOLVED } from './clawd';
+import { AGENT } from './agent';
+import { authorLabel, type MessageAuthor } from './state/threads.shared';
 
 type Child = Node | string | number | null | undefined | false | Child[];
 export type Attrs = Record<string, unknown> & { class?: string; style?: string | Partial<CSSStyleDeclaration> };
@@ -24,11 +25,11 @@ export function h(tag: string, attrs?: Attrs | null, ...children: Child[]): HTML
   return el;
 }
 
-/** One choice of a segmented control: `on` is the one chosen; `keys` its shortcut hint. */
-export type Segment = { label: Child; title?: string; on: boolean; onclick: () => void; keys?: string; disabled?: boolean };
+/** One choice of a segmented control: `on` is the one chosen. */
+export type Segment = { label: Child; title?: string; on: boolean; onclick: () => void; disabled?: boolean };
 /** A segmented control (`.rr-seg`): a group of buttons, one of them on. */
 export const seg = (segments: Segment[], attrs?: Attrs) =>
-  h('div', { class: 'rr-seg', role: 'group', ...attrs }, ...segments.map(({ label, on, keys, ...b }) => h('button', { ...b, class: on ? 'is-on' : '', 'data-keys': keys, 'aria-pressed': String(on) }, label)));
+  h('div', { class: 'rr-seg', role: 'group', ...attrs }, ...segments.map(({ label, on, ...b }) => h('button', { ...b, class: on ? 'is-on' : '', 'aria-pressed': String(on) }, label)));
 
 export function append(el: Node, children: Child[]) {
   for (const c of children.flat(Infinity as 1)) {
@@ -115,8 +116,8 @@ export const icons = {
   share: P('M8 9.5V2M5.5 4.5 8 2l2.5 2.5M5.5 7H3.5v6.5h9V7h-2'),
   // copy something to the clipboard: a clipboard
   copy: P('M6 2h4v2.5H6zM6 3.25H4v10.25h8V3.25h-2'),
-  // the web: a globe (All reviews, the hub's page)
-  globe: P('M8 13.5a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11zM2.5 8h11M8 2.5c-1.5 1.5-2.3 3.3-2.3 5.5s.8 4 2.3 5.5c1.5-1.5 2.3-3.3 2.3-5.5S9.5 4 8 2.5z'),
+  // All reviews (the hub's page): a building of reviews
+  building: P('M3 13.5V3.5L8.5 2v11.5M8.5 6H13v7.5M2 13.5h12M5.25 5.5v.01M5.25 8v.01M5.25 10.5v.01M10.75 8.5v.01M10.75 11v.01'),
   maximize: P('M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10'),
   // remove something for good: a bin
   // settings for a list: a gear
@@ -126,17 +127,28 @@ export const icons = {
 
 export const icon = (name: keyof typeof icons, size = 16) => svg(icons[name], size);
 
-const clawd = (resolved: boolean, size: number) => h('img', { class: 'rr-clawd', src: resolved ? CLAWD_RESOLVED : CLAWD, width: size, height: size, alt: '' });
+/** The agent's mark (kernel/agent.ts): greyed once its thread is resolved, animated while it works. */
+export const agentMark = (size: number, o: { resolved?: boolean; working?: boolean } = {}) =>
+  h('img', { class: 'rr-agent-mark' + (o.working ? ' is-working' : ''), src: o.resolved ? AGENT.markDone : AGENT.mark, width: size, height: size, alt: '' });
+const clawd = (resolved: boolean, size: number) => agentMark(size, { resolved });
+
+/** A message author's name (state/threads.shared authorOf): the agent's, a GitHub login, or You. */
+export const authorName = (a: MessageAuthor) => authorLabel(a, AGENT.name);
+/** Their mark at `size`: the agent's, a GitHub avatar, else an initial. */
+export const authorMark = (a: MessageAuthor, size: number) =>
+  a.kind === 'agent' ? agentMark(size)
+  : a.avatar ? h('img', { class: 'rr-author-avatar', src: avatarUrl(a.avatar, size * 2), width: size, height: size, alt: '', loading: 'lazy' })
+  : h('span', { class: 'rr-author-initial', 'aria-hidden': 'true' }, authorName(a)[0].toUpperCase());
 
 /** A thread's marker: GitHub's mark (on the PR) or Clawd (with the agent) and its message count, in the chip
  *  threadCounts uses too, sized by where it sits (markers.css); greyed out once resolved. */
-export function threadBadge(t: { gh?: { conversation?: boolean }; status: string; messages: { gh?: { login: string; avatar?: string } }[] }, agentReplied = false) {
+export function threadBadge(t: { gh?: { conversation?: boolean }; status: string; messages: { gh?: { login: string; avatar?: string } }[] }, replied = false) {
   const resolved = t.status === 'resolved';
   // a GitHub thread shows who started it; the PR conversation (everyone's) keeps GitHub's mark
   const starter = t.gh && !t.gh.conversation ? t.messages[0]?.gh : undefined;
   return h(
     'span',
-    { class: 'rr-tbadge ' + (t.gh ? 'is-gh' : 'is-agent') + (resolved ? ' is-resolved' : agentReplied ? ' has-agent' : '') },
+    { class: 'rr-tbadge ' + (t.gh ? 'is-gh' : 'is-agent') + (resolved ? ' is-resolved' : replied ? ' has-reply' : '') },
     starter?.avatar
       ? h('img', { class: 'rr-tbadge__avatar', src: avatarUrl(starter.avatar, 40), alt: '', title: starter.login, loading: 'lazy' })
       : t.gh ? icon('github', 18) : clawd(resolved, 18), // sized by markers.css
@@ -172,6 +184,15 @@ export function threadCounts(ts: { gh?: unknown }[], where: string) {
     gh ? h('span', { class: 'rr-count-chip is-gh', title: `${plural(gh, 'open GitHub thread')} ${where}` }, icon('github', 18), String(gh)) : null,
     agent ? h('span', { class: 'rr-count-chip', title: `${plural(agent, 'open thread')} with the agent ${where}` }, clawd(false, 18), String(agent)) : null,
   ];
+}
+
+/** Open threads on a contents entry or a file, as one quiet mark in the talk colour: a ring, filled when the agent
+ *  answered one of them this round. No agent or GitHub mark: the Threads window and the code have those. */
+export function threadDot(ts: { gh?: unknown }[], where: string, unread: number) {
+  if (!ts.length) return null;
+  const gh = ts.filter((t) => t.gh).length, agent = ts.length - gh;
+  const title = [agent ? `${plural(agent, 'open thread')} with the agent` : '', gh ? plural(gh, 'open GitHub thread') : ''].filter(Boolean).join(' and ') + ` ${where}` + (unread ? ` · ${unread} answered this round` : '');
+  return h('span', { class: 'rr-talk-dot' + (unread ? ' is-new' : ''), title, role: 'img', 'aria-label': title });
 }
 
 export function debounce<A extends unknown[]>(fn: (...a: A) => void, ms: number): (...a: A) => void {
@@ -282,4 +303,11 @@ export function backdropCloses(e: MouseEvent) {
   if (e.target !== e.currentTarget) return;
   e.preventDefault();
   (e.currentTarget as HTMLDialogElement).close();
+}
+
+/** The browser's chrome (the PWA's title bar, Safari's tint) in the page's paper, once the theme resolves: the
+ *  server's <meta name="theme-color"> (cli/lib/pwa.ts) only guesses it from the system's mode. */
+export function syncThemeColor() {
+  const paper = getComputedStyle(document.documentElement).getPropertyValue('--rr-surface-paper').trim();
+  if (paper) document.head.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => (m.content = paper));
 }

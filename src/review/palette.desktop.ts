@@ -1,8 +1,7 @@
 // The desktop's palette (⌘P, ⌘K): go to anything in the review, or narrow it by a prefix (@ symbols, # threads,
 // > commands, / code text). Rows come from palette.ts; the phone keeps the shared palette (overlays.ts) and its variant.
-import { h, icon, debounce, backdropCloses, avatarUrl, plural } from '../kernel/dom';
-import { CLAWD } from '../kernel/clawd';
-import { keyLabel } from '../kernel/commands';
+import { h, icon, debounce, backdropCloses, avatarUrl, plural, agentMark } from '../kernel/dom';
+import { AGENT } from '../kernel/agent';
 import { ensurePanel } from '../kernel/dock';
 import { plainExcerpt } from '../kernel/markdown';
 import { parseRef } from '../kernel/refs/refs.shared';
@@ -29,7 +28,7 @@ function rowMark(it: Target): HTMLElement {
   const o = it.origin;
   if (o?.kind === 'github')
     return h('span', { class: 'rr-palette__kind', title: o.login ?? 'GitHub' }, o.avatar ? h('img', { class: 'rr-palette__avatar', src: avatarUrl(o.avatar, 36), alt: '', loading: 'lazy' }) : icon('github', 14));
-  if (o?.kind === 'agent') return h('span', { class: 'rr-palette__kind', title: 'The agent' }, h('img', { class: 'rr-palette__avatar rr-palette__avatar--agent', src: CLAWD, alt: '' }));
+  if (o?.kind === 'agent') return h('span', { class: 'rr-palette__kind', title: AGENT.name }, agentMark(18));
   if (o?.kind === 'you') return h('span', { class: 'rr-palette__kind rr-palette__kind--you', title: 'You' }, 'Y');
   // a command's heading says what it is: an empty slot keeps its label in line with the others
   if (it.kind === 'command') return h('span', { class: 'rr-palette__kind rr-palette__kind--blank' });
@@ -107,7 +106,7 @@ export function mountDesktopPalette(app: ReviewApp) {
   /** Symbols for `text` (empty: what the review touches), and a line saying what the list is or why it's empty. */
   const findSymbols = async (text: string, signal: AbortSignal): Promise<[Target[], string]> => {
     const res = await app.services.code.symbols(text, { limit: 60, signal });
-    // no symbol index (a static or GitHub review): the code search's definitions-first hits, as before ⌘P
+    // no symbol index (a static or GitHub review): the code search's definitions-first hits
     if (!res) {
       const rows = text ? textTargets((await app.services.code.search(text, true, signal)).slice(0, 40), at) : [];
       return [rows, rows.length ? '' : text ? 'No matches.' : 'This review has no symbol index: type a name to search the code.'];
@@ -162,7 +161,6 @@ export function mountDesktopPalette(app: ReviewApp) {
       h('span', { class: 'rr-palette__label' }, it.label),
       tier ? h('span', { class: 'rr-palette__tag', title: tier[1] }, tier[0]) : null,
       it.detail && !command ? h('span', { class: 'rr-palette__detail', title: it.detail }, it.detail) : null,
-      it.keys?.length ? h('kbd', null, keyLabel(it.keys[0])) : null,
     );
   };
 
@@ -210,7 +208,7 @@ export function mountDesktopPalette(app: ReviewApp) {
       ...(['all', ...PREFIXES.map(([, m]) => m)] as Mode[])
         .filter((m) => !pick || m !== 'commands')
         .map((m) =>
-          h('button', { class: 'rr-palette__mode', type: 'button', 'aria-pressed': String(m === mode), title: PREFIX_OF[m] ? `Type ${PREFIX_OF[m]} to search ${MODE_LABEL[m].toLowerCase()}` : 'Files, sections, threads, slides and commands', onclick: () => setMode(m) },
+          h('button', { class: 'rr-palette__mode', type: 'button', 'aria-pressed': String(m === mode), title: `Search ${MODE_LABEL[m].toLowerCase()}`, onclick: () => setMode(m) },
             PREFIX_OF[m] ? h('kbd', null, PREFIX_OF[m]) : null,
             MODE_LABEL[m],
           ),

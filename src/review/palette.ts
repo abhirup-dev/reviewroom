@@ -7,9 +7,11 @@ import type { Anchor } from '../kernel/state/schema.shared';
 import type { Command } from '../kernel/commands';
 import type { Walkthrough } from '../slides/model.shared';
 import type { icons } from '../kernel/dom';
+import { AGENT } from '../kernel/agent';
+import { authorLabel, authorOf } from '../kernel/state/threads.shared';
 
 export type Mode = 'all' | 'symbols' | 'threads' | 'commands' | 'text';
-/** Typed first, a prefix narrows the palette to one mode. `#` was symbols before ⌘P; it is threads now. */
+/** Typed first, a prefix narrows the palette to one mode. */
 export const PREFIXES: [string, Exclude<Mode, 'all'>][] = [['@', 'symbols'], ['#', 'threads'], ['>', 'commands'], ['/', 'text']];
 
 export function parseQuery(q: string): { mode: Mode; text: string } {
@@ -28,7 +30,6 @@ export interface Target {
   hay: string;
   /** The rr: link a pick (link picker) returns; rows without one can't be linked. */
   ref?: string;
-  keys?: string[];
   /** Rows of one group (a thread's messages) show once: the best match. */
   group?: string;
   origin?: Origin;
@@ -158,8 +159,8 @@ const threadTargets = (src: Sources): Target[] =>
     const ref = formatRef({ type: 'thread', id: t.id });
     const where = src.anchorLabel(t.anchor), resolved = t.status === 'resolved';
     return t.messages.map((m): Target => {
-      const who = m.author === 'github' ? (m.gh?.login ?? 'GitHub') : m.author === 'agent' ? 'Agent' : 'You';
-      const origin: Origin = m.author === 'github' || m.gh ? { kind: 'github', login: m.gh?.login, avatar: m.gh?.avatar } : { kind: m.author === 'agent' ? 'agent' : 'you' };
+      const a = authorOf(m), who = authorLabel(a, AGENT.name);
+      const origin: Origin = a.kind === 'github' ? { kind: 'github', login: a.login, avatar: a.avatar } : { kind: a.kind };
       const text = src.plain(m.body);
       const hay = `${text} ${who} ${where}` + (resolved ? ' resolved' : '');
       return { kind: 'thread', label: excerpt(text || '(empty)', 90), detail: `${who} · ${where}`, hay, ref, group: t.id, origin, resolved, run: () => src.open(ref) };
@@ -176,7 +177,7 @@ const slideTargets = (src: Sources): Target[] =>
   );
 
 const commandTargets = (src: Sources): Target[] =>
-  src.commands.filter((c) => !c.id.startsWith('palette')).map((c) => ({ kind: 'command', label: c.title, detail: c.group, keys: c.keys, hay: c.title + ' ' + (c.group ?? ''), run: c.run }));
+  src.commands.filter((c) => !c.id.startsWith('palette')).map((c) => ({ kind: 'command', label: c.title, detail: c.group, hay: c.title + ' ' + (c.group ?? ''), run: c.run }));
 
 /** Every local target for a mode (symbols and code text come from the server: symbolTargets, textTargets). */
 export function catalogue(src: Sources, mode: Mode): Target[] {

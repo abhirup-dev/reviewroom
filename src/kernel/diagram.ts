@@ -23,14 +23,16 @@ export function mountDiagram(element: HTMLElement, source: string, onRender?: ()
     images: false,
     linkSchemes: ['http', 'https', 'rr'],
     fontSize: 14,
-    sanitize: allowLink ? (svg) => {
+    sanitize: (svg) => {
       const clean = sanitizeDiagram(svg);
       clean.querySelectorAll('a').forEach((link) => {
         const href = link.getAttribute('href') ?? link.getAttribute('xlink:href');
-        if (!href || !allowLink(href)) link.replaceWith(...link.childNodes);
+        if (allowLink && (!href || !allowLink(href))) return link.replaceWith(...link.childNodes);
+        // a web link opens a new tab, as one in the prose does, instead of replacing the review
+        if (href && /^https?:/i.test(href)) { link.setAttribute('target', '_blank'); link.setAttribute('rel', 'noopener noreferrer'); }
       });
       return clean;
-    } : sanitizeDiagram,
+    },
     ...(zoomable && { zoom: true }),
     ...(natural && { maxWidth: Infinity }), // Pele adapts the layout only to a width under the natural one
   });

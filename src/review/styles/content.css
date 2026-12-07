@@ -1,11 +1,3 @@
-/* Mermaid diagrams follow the active review theme. */
-rr-mermaid { display: block; min-width: 0; margin: var(--rr-space-12) 0 var(--rr-space-24); --pele-bg: var(--rr-panel); --pele-fg: var(--rr-ink); --pele-muted: var(--rr-muted); --pele-line: var(--rr-ink-2); --pele-surface: var(--rr-panel-2); --pele-surface-alt: var(--rr-panel); --pele-border: var(--rr-line); --pele-accent: var(--rr-accent); --pele-font: var(--rr-font); --pele-font-mono: var(--rr-mono); --pele-radius: var(--rr-radius); }
-.rr-mermaid__diagram { width: 100%; min-width: 0; overflow: hidden; }
-.rr-mermaid__diagram svg { display: block; max-width: 100%; height: auto; margin-inline: auto; } /* a narrow diagram sits in the middle of a wide panel */
-.rr-mermaid__source { font: var(--rr-text-sm)/1.5 var(--rr-font); margin-top: var(--rr-space-8); color: var(--rr-muted); }
-.rr-mermaid__source summary { cursor: pointer; width: fit-content; }
-.rr-mermaid__source pre { overflow: auto; max-height: 280px; white-space: pre-wrap; font-family: var(--rr-mono); color: var(--rr-ink); }
-.rr-mermaid__foot { display: flex; align-items: flex-start; gap: var(--rr-space-8); }
 .rr-mermaid__foot > .rr-mermaid__source { flex: 1; min-width: 0; }
 .rr-mermaid__expand { flex: none; margin-top: var(--rr-space-4); color: var(--rr-muted); }
 /* one diagram, full screen: the whole dialog is its zoom frame, the diagram fit inside it both ways */
@@ -47,7 +39,7 @@ rr-mermaid { display: block; min-width: 0; margin: var(--rr-space-12) 0 var(--rr
   text-decoration: none;
   white-space: nowrap;
   padding: 1px var(--rr-space-6) 1px 0;
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: color-mix(in srgb, var(--_sym) var(--rr-mix-xs), transparent);
   box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--_sym) var(--rr-mix-lg), transparent);
 }
@@ -62,9 +54,9 @@ rr-mermaid { display: block; min-width: 0; margin: var(--rr-space-12) 0 var(--rr
   text-align: center;
   font-weight: 600;
   font-size: 0.85em;
-  color: var(--rr-surface-doc);
+  color: var(--rr-surface-sheet);
   background: var(--_sym);
-  border-radius: var(--rr-radius) 0 0 var(--rr-radius);
+  border-radius: var(--rr-radius-sm) 0 0 var(--rr-radius-sm);
 }
 .rr-prose a[data-rr-symbol] :where(code) {
   padding: 0;
@@ -96,40 +88,18 @@ rr-mermaid { display: block; min-width: 0; margin: var(--rr-space-12) 0 var(--rr
   --_sym: var(--rr-sym-value);
   --_glyph: 'v';
 }
-.rr-doc .rr-lede {
-  font-size: var(--rr-text-xl);
-  color: var(--rr-ink-2);
-}
-
-/* section round markers: <section data-round="2"> */
-.rr-doc section[data-round]:not([data-round='1']) > :is(h2, h3):first-child:not([data-rr-pinned], [data-rr-pinned] > *)::after {
-  content: 'new in R' attr(data-round);
+/* a later round's section (<section data-round="2">): its heading says so in faint italics, on hover only
+   (walkthrough.ts, decorate(), copies the round onto the heading) */
+.rr-doc [data-rr-added]:hover::after {
+  content: attr(data-rr-added);
   margin-left: var(--rr-space-10);
-  vertical-align: 3px;
-  font: 600 var(--rr-text-2xs)/1 var(--rr-mono);
-  padding: var(--rr-space-4) var(--rr-space-6);
-  border-radius: var(--rr-radius);
-  background: var(--rr-active);
-  color: var(--rr-ink-2);
-}
-/* pinned to Contents (walkthrough.ts, decorate()): a small pin after it, in its own colour; a pinned section shows it on
-   its heading. On a later round's heading it takes the place of the round marker (Contents shows the round too). */
-.rr-doc :is(h1, h2, h3, h4, h5, h6, p, li)[data-rr-pinned]::after,
-.rr-doc section[data-rr-pinned] > :is(h1, h2, h3, h4):first-child::after {
-  content: '';
-  display: inline-block;
-  width: 0.62em;
-  height: 0.62em;
-  margin-left: 0.3em;
-  vertical-align: 0.06em;
-  background: var(--rr-pin);
-  /* the pin icon (kernel/dom.ts) */
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 2.5 13.5 6 11 7.5 9 11.5 4.5 7 8.5 5zM6.5 9.5 3 13'/%3E%3C/svg%3E") center / contain no-repeat;
+  font: italic 400 var(--rr-text-sm) / 1 var(--rr-font);
+  color: var(--rr-faint);
 }
 /* baseline: [data-baseline] blocks describe what already existed before the change */
 .rr-doc [data-baseline] {
   border: 1px dashed var(--rr-line-strong);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   padding: var(--rr-space-10) var(--rr-space-16);
   color: var(--rr-ink-2);
   background: var(--rr-panel-2);
@@ -155,7 +125,7 @@ rr-callout {
   display: block;
   margin: 0 0 var(--rr-space-16);
   padding: var(--rr-space-10) var(--rr-space-16) var(--rr-space-12);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: var(--rr-panel-2);
   border: 1px solid var(--rr-line);
   border-left: 3px solid var(--_tone);
@@ -190,17 +160,14 @@ rr-checklist {
   display: flex;
   flex-direction: column;
   gap: var(--rr-space-2);
-  margin: 0 0 var(--rr-space-16);
-  padding: var(--rr-space-6);
-  border: 1px solid var(--rr-line);
-  border-radius: var(--rr-radius);
+  margin: 0 0 var(--rr-space-16); /* no frame: the questions sit in the text, each row its own hover fill */
 }
 rr-check {
   display: flex;
   align-items: flex-start;
   gap: var(--rr-space-10);
   padding: var(--rr-space-6) var(--rr-space-8);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   font-size: var(--rr-text-lg);
 }
 rr-check:hover {
@@ -214,12 +181,12 @@ rr-check:hover {
   display: grid;
   place-items: center;
   border: 1.5px solid var(--rr-line-strong);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-sm);
   background: var(--rr-panel);
   cursor: pointer;
   padding: 0;
   font: inherit;
-  color: var(--rr-surface-doc);
+  color: var(--rr-surface-sheet);
 }
 rr-check[data-state='pass'] .rr-check__box {
   background: var(--rr-ok);
@@ -238,7 +205,7 @@ rr-code {
   display: block;
   margin: 0 0 var(--rr-space-16);
   border: 1px solid var(--rr-line);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   overflow: hidden;
   font-size: var(--rr-text);
 }
@@ -249,7 +216,7 @@ rr-code {
   gap: var(--rr-space-8);
   height: var(--rr-control-lg);
   padding: 0 var(--rr-space-10);
-  border-bottom: 1px solid var(--rr-line);
+  border-bottom: 1px solid var(--rr-line-soft);
   background: var(--rr-panel-2);
   font: 500 var(--rr-text-sm)/1 var(--rr-mono);
   color: var(--rr-muted);

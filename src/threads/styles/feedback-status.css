@@ -2,7 +2,8 @@
   opacity: 0.6;
 }
 /* beats .rr-pill's display; the root class for the status shows one */
-.rr-header .rr-round-status {
+.rr-header .rr-round-status,
+.rr-statusbar .rr-round-status {
   display: none;
   font-size: var(--rr-text-sm);
   color: var(--rr-muted);

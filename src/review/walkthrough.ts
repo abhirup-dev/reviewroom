@@ -15,6 +15,7 @@ import { openCalls } from './calls';
 import { plainExcerpt } from '../kernel/markdown';
 import { resolveWalkthroughBlock, resolveWalkthroughQuote } from './walkthrough-blocks';
 import { WalkthroughTools } from './walkthrough-tools';
+import { reportSubsections } from './contents';
 import type { Thread } from '../kernel/state/model.shared';
 
 type DocThread = Thread & { anchor: Extract<Anchor, { kind: 'doc' }> };
@@ -93,7 +94,7 @@ class WalkthroughPanel implements PanelInstance {
     this.rail = h('div', { class: 'rr-rail', 'aria-label': 'Comment threads' });
     this.banner = h('div', { class: 'rr-banner', hidden: true });
     this.wrap = h('div', { class: 'rr-doc-wrap' }, this.head, this.current, this.rail);
-    this.scroller = h('div', { class: 'rr-scroll rr-narrative-scroll' + (isDesc ? ' rr-description' : ''), 'data-rr-scope': isDesc ? null : 'narrative', tabindex: '-1' }, this.banner, this.wrap);
+    this.scroller = h('div', { class: 'rr-scroll rr-narrative-scroll' + (isDesc ? ' rr-description' : ''), tabindex: '-1' }, this.banner, this.wrap);
     const writing = h('div', { class: 'rr-empty' }, 'The report is being written');
     // a stop of the report alone (the walkthrough validated): said here, not on the loading screen (generation.machine.ts)
     const retry = h('button', { class: 'rr-btn rr-btn--primary', onclick: () => app.commands.run('generation.generate') }, 'Retry');
@@ -123,11 +124,6 @@ class WalkthroughPanel implements PanelInstance {
       copy: (block) => {
         void copyText(block.reference);
         app.toast(`Link to ${app.label(block.reference)} copied - paste it into any comment`);
-      },
-      pinned: (block) => app.state.pins.includes(block.pinReference),
-      pin: (block) => {
-        app.togglePin(block.pinReference);
-        app.toast(`${app.label(block.pinReference)} ${app.state.pins.includes(block.pinReference) ? 'pinned to' : 'unpinned from'} Contents`);
       },
       symContext: (target) => {
         if (!app.services.code.hasCalls()) return null;
@@ -210,7 +206,7 @@ class WalkthroughPanel implements PanelInstance {
         d.avatar ? h('img', { class: 'rr-avatar rr-avatar--gh', src: avatarUrl(d.avatar, 48), alt: '', loading: 'lazy' }) : null,
         h('strong', null, d.login),
         h('span', { class: 'rr-muted' }, relTime(d.at)),
-        g.url ? h('a', { class: 'rr-link-btn rr-description__open', href: g.url, target: '_blank', rel: 'noopener', title: 'Open this PR on GitHub (the description is edited there)' }, 'Open on GitHub') : null,
+        g.url ? h('a', { class: 'rr-link-btn rr-description__open', href: g.url, target: '_blank', rel: 'noopener', title: 'Open on GitHub' }, 'Open on GitHub') : null,
       ].filter((x): x is HTMLElement => !!x),
     );
   }
@@ -249,7 +245,7 @@ class WalkthroughPanel implements PanelInstance {
       let sec = secs[0];
       for (const s of secs) if (atEnd || s.getBoundingClientRect().top <= line) sec = s;
       cur = sec?.id;
-      for (const sub of sec?.querySelectorAll(':scope section[id], :scope h3[id], :scope h4[id]') ?? []) if (sub.getBoundingClientRect().top <= line) cur = sub.id;
+      for (const sub of sec ? reportSubsections(sec) : []) if (sub.getBoundingClientRect().top <= line) cur = sub.id;
     }
     if (cur && cur !== this.activeId) {
       this.activeId = cur;
@@ -335,21 +331,18 @@ class WalkthroughPanel implements PanelInstance {
   }
 
   private decorate() {
-    this.current.querySelectorAll('[data-rr-anchored]').forEach((el) => el.removeAttribute('data-rr-anchored'));
-    // what's pinned to Contents carries a pin beside it (content.css), so pinned reads apart from unpinned
-    this.current.querySelectorAll('[data-rr-pinned]').forEach((el) => el.removeAttribute('data-rr-pinned'));
-    for (const pin of this.app.state.pins) {
-      const r = parseRef(pin);
-      const el = r?.type === 'doc' ? this.app.docElement(r.id, r.path) : null;
-      if (el && this.current.contains(el)) el.setAttribute('data-rr-pinned', '');
+    // a later round's section: its heading says so, faintly and on hover only (content.css)
+    for (const s of this.current.querySelectorAll<HTMLElement>('section[data-round]')) {
+      const head = s.querySelector(':scope > :is(h2, h3, h4):first-child');
+      const r = s.getAttribute('data-round');
+      if (head && r && r !== '1') head.setAttribute('data-rr-added', `added in round ${r}`);
     }
     const ranges: Range[] = [];
     for (const t of this.docThreads()) {
       if (t.status === 'resolved') continue;
       const at = this.locate(t);
-      if (!at) continue;
-      if (at.range && supportsHighlights) ranges.push(at.range);
-      else at.el.setAttribute('data-rr-anchored', ''); // no quote, a quote no longer found, or no Highlight API
+      // a quote highlights its words; a whole block is marked by its chip in the thread rail alone
+      if (at?.range && supportsHighlights) ranges.push(at.range);
     }
     if (supportsHighlights) {
       // Docking reparents the document: live Ranges collapse when an ancestor is removed. Keep node endpoints.
@@ -386,14 +379,14 @@ class WalkthroughPanel implements PanelInstance {
     const el = h(
       'button',
       {
-        class: 'rr-rail-chip' + (t.status === 'resolved' ? ' is-resolved' : '') + (this.app.services.threads.unreadAgent(t) ? ' has-agent' : ''),
+        class: 'rr-rail-chip' + (t.status === 'resolved' ? ' is-resolved' : '') + (this.app.services.threads.hasReply(t) ? ' has-reply' : ''),
         'data-thread': t.id,
         title: plainExcerpt(t.messages[0]?.body ?? '', 200),
         onclick: () => this.app.bus.emit('open-thread', { id: t.id }),
         onpointerenter: () => this.hot(t, true),
         onpointerleave: () => this.hot(t, false),
       },
-      threadBadge(t, this.app.services.threads.unreadAgent(t)),
+      threadBadge(t, this.app.services.threads.hasReply(t)),
       h('span', { class: 'rr-rail-chip__text' }, plainExcerpt(t.messages[0]?.body ?? '', 46)),
       last?.author === 'agent' ? h('span', { class: 'rr-dot', title: 'Agent replied' }) : null,
     );

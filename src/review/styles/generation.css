@@ -1,7 +1,7 @@
 /* Generation (src/review/generation.ts): the loading screen over the review, and the header's indicator.
    One accent, Margin Orange, on the stage; everything else ink and grey (DESIGN.md, Generation loading).
 
-   The layout is the mock's (Loading C). Its measures are the --rr-gen-* tokens (tokens.css); the two derived here are
+   The layout's measures are the --rr-gen-* tokens (tokens.css); the two derived here are
    --_drafts and --_steps-h. In those terms:
      one block, --rr-gen-width wide, centred on the stage; its rows --rr-gen-row-gap apart
      head, across both columns, on a hairline
@@ -10,9 +10,10 @@
        half the drafts' room (--_drafts / 2)  |
                                               | --rr-assistant-gap, Claude's line: Clawd, "Claude", the busy dots, Stop
                                               | --rr-assistant-gap, the actions, sharing the row's width (always a row tall)
-   --_steps-h is the four steps with their most draft rows, so the steps never reach past Claude's line,
-   and every part keeps its height: the centred block never moves as the work goes on. The steps are the screen's
-   subject (larger type); the transcript is background, in the assistant's own smaller type. */
+   --_steps-h is the four steps with their most draft rows, and Claude's sheet (its title bar and the transcript) is
+   exactly that tall, so every part keeps its height: the centred block never moves as the work goes on. The screen
+   is paper, as the workspace behind it; Claude's column is a sheet laid on it, as the dock's panels are. The steps
+   are the screen's subject (larger type); the transcript is background, in the assistant's own smaller type. */
 .rr-gen {
   /* the room the draft rows can take: at most three (generation.ts shows the last two and a count) */
   --_drafts: calc(var(--rr-space-6) + 3 * var(--rr-gen-draft));
@@ -25,7 +26,7 @@
   justify-items: center;
   padding: var(--rr-space-48) var(--rr-space-32);
   overflow: auto;
-  background: var(--rr-surface-stage);
+  background: var(--rr-surface-paper);
   color: var(--rr-ink);
   outline: none;
 }
@@ -51,7 +52,7 @@
   display: grid;
   gap: var(--rr-gen-head-gap);
   padding-bottom: var(--rr-gen-head-pad);
-  border-bottom: 1px solid var(--rr-line);
+  border-bottom: 1px solid var(--rr-line-soft);
 }
 .rr-gen__repo {
   display: flex;
@@ -85,9 +86,9 @@
   place-items: center;
   width: var(--rr-gen-avatar);
   height: var(--rr-gen-avatar);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: var(--rr-ink-2);
-  color: var(--rr-surface-stage);
+  color: var(--rr-surface-paper);
   font: 600 var(--rr-text-2xs) / 1 var(--rr-font);
 }
 .rr-gen__sep {
@@ -116,9 +117,8 @@ p.rr-gen__agent,
 
 /* the steps: square markers joined by a line, titles only (DESIGN.md, Generation steps). Four of them, with their
    most pass rows, are exactly --_steps-h tall */
-/* lowered by half the drafts' room: the edgeless transcript reads as starting at its first line, so steps level
-   with its top look taller. This way the four steps sit centred against it, and with every draft row they reach at
-   most Claude's line. A fixed offset: nothing moves as they grow */
+/* lowered by half the drafts' room, so the four steps sit centred against Claude's sheet, and with every draft row
+   they reach at most its foot. A fixed offset: nothing moves as they grow */
 .rr-gen-steps {
   margin: calc(var(--_drafts) / 2) 0 0;
   padding: 0;
@@ -153,14 +153,14 @@ p.rr-gen__agent,
   height: var(--rr-gen-mark);
   box-sizing: border-box;
   border: 1.5px solid var(--rr-line-strong);
-  background: var(--rr-surface-stage);
+  background: var(--rr-surface-paper);
   color: var(--rr-muted);
   font: 600 var(--rr-text-sm) var(--rr-mono);
 }
 .rr-gen-step.is-done .rr-gen-step__mk {
   border-color: var(--rr-ink);
   background: var(--rr-ink);
-  color: var(--rr-surface-stage);
+  color: var(--rr-surface-paper);
 }
 /* the current step: a dashed orange outline that marches, a square at its centre */
 .rr-gen-step.is-current .rr-gen-step__mk {
@@ -172,7 +172,7 @@ p.rr-gen__agent,
     var(--_d) repeat-x 0 100% / 0.6em 0.15em,
     var(--_v) repeat-y 0 0 / 0.15em 0.6em,
     var(--_v) repeat-y 100% 0 / 0.15em 0.6em,
-    var(--rr-surface-stage);
+    var(--rr-surface-paper);
   animation: rr-gen-march 0.8s linear infinite;
 }
 .rr-gen-step__dot {
@@ -235,27 +235,23 @@ p.rr-gen__agent,
   }
 }
 
-/* Claude's column: the transcript from the top of the steps' label to the foot of their reserved height (thread.tsx
-   draws it, Claude's line and the actions under it) */
+/* Claude's column: its sheet (thread.tsx draws the title bar and the transcript) exactly as tall as the steps' reserved
+   height, the actions under it */
 .rr-gen__live .rr-assistant__thread {
   height: auto;
 }
-.rr-gen__live .rr-assistant__box,
-.rr-gen__live .rr-assistant__viewport {
+.rr-gen__live .rr-assistant__box {
   flex: none;
-}
-.rr-gen__live .rr-assistant__viewport {
   height: var(--_steps-h);
-  padding-block: 0;
 }
 
-/* the actions: under Claude's foot (thread.tsx), or under the steps without Claude's column */
+/* the actions: under Claude's sheet (thread.tsx), or under the steps without Claude's column */
 .rr-gen__actions {
   display: flex;
   gap: var(--rr-space-8);
   min-height: var(--rr-control); /* a row tall while no button shows yet: nothing above it moves */
 }
-/* under Claude's line: the buttons share the column's width, so the row ends square with the transcript */
+/* under Claude's sheet: the buttons share the column's width, so the row ends square with it */
 .rr-gen__live .rr-gen__actions > .rr-btn {
   flex: 1;
 }

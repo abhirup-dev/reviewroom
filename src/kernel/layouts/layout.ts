@@ -15,7 +15,7 @@ export interface PanelAvailability {
   isAvailable(id: string): boolean;
 }
 export interface MountDockOptions {
-  /** kernel/dockview.ts, handed in by the presentations that have a dock: the phone never loads dockview (Refactor 3.0) */
+  /** kernel/dockview.ts, handed in by the presentations that have a dock: the phone never loads dockview */
   dock: typeof Dockview;
   panelAvailability?: PanelAvailability;
   /** false: never save over the reviewer's last layout (a phone turned on its side, device.ts) */
@@ -48,7 +48,7 @@ export class Layouts {
   constructor(private app: ReviewApp) {}
 
   // ---------------------------------------------------------------- layout files
-  /** Every layout by name: the shipped ones, then the reviewer's saved ones (in menu and alt+N order). */
+  /** Every layout by name: the shipped ones, then the reviewer's saved ones (in menu order). */
   all(): Record<string, Layout> {
     return { ...builtinLayouts, ...this.saved };
   }
@@ -130,11 +130,10 @@ export class Layouts {
     this.app.toast(`Deleted layout “${title}”`);
   }
 
-  /** The palette command for layout `id` (alt+N for the first nine). */
+  /** The palette command for layout `id`. */
   command(id: string) {
-    const i = Object.keys(this.all()).indexOf(id);
     const l = this.all()[id];
-    return { id: 'layout.' + id, title: `Layout: ${l.title}`, group: 'Layout', hint: l.hint, keys: i >= 0 && i < 9 ? [`alt+${i + 1}`] : undefined, when: () => this.app.presentation.canArrange && !!this.all()[id], run: () => this.apply(id) };
+    return { id: 'layout.' + id, title: `Layout: ${l.title}`, group: 'Layout', hint: l.hint, when: () => this.app.presentation.canArrange && !!this.all()[id], run: () => this.apply(id) };
   }
 
   private isPassing() {
@@ -189,7 +188,7 @@ export class Layouts {
       }
     }
     if (restored) {
-      // a saved dock keeps the tab titles it was saved with: a renamed panel ("Review", now "Report") takes its current one
+      // a saved dock keeps the tab titles it was saved with (an older one calls the report "Review"): the report's tab takes its current title
       const report = panelDef('narrative');
       if (report) api.getPanel('narrative')?.api.setTitle(report.title);
       this.setCurrent(saved!.layout && this.all()[saved!.layout] ? saved!.layout : this.startId());

@@ -19,7 +19,7 @@ the report and reference them relatively (`diagram.svg`, never `/diagram.svg`: t
 
 `<script type="application/json" id="rr-meta">{…}</script>` anywhere in the report is optional JSON; leave it out
 unless you need it. The CLI supplies the repo, PR and revisions. `"title"` replaces the review's title. `"theme"` overrides colour tokens per mode, without the
-`--rr-` prefix: `{ "theme": { "light": { "accent": "#7a3cff" }, "dark": { … } } }`.
+`--rr-` prefix: `{ "theme": { "light": { "focus": "#7a3cff" }, "dark": { … } } }`.
 
 ## Structure the tooling understands
 
@@ -27,10 +27,9 @@ unless you need it. The CLI supplies the repo, PR and revisions. `"title"` repla
 |---|---|
 | `<section id="request-path"><h2>Request path</h2>…</section>` | Contents entry, scroll-spy, `rr:doc/request-path` links, section-level comments |
 | `<h3 id="retry-policy">Retry policy</h3>` or `<h4 id>` inside a section | Contents sub-entry, scroll tracking and `rr:doc/retry-policy` links. Without an `id`, the heading is styled but has no navigation entry. |
-| `<section … data-round="2">` | "new in R2" marker (use the round you are writing for) |
+| `<section … data-round="2">` | a faint "added in round 2" beside its heading on hover (use the round you are writing for) |
 | `data-baseline` on any block | "what already exists" context, set apart visually from the diff |
 | `id` or `data-rr-block` on any element | A stable, linkable block (the reviewer can comment on anything anyway) |
-| `<p class="rr-lede">` | Larger summary paragraph |
 
 ## Links: `rr:` refs
 
@@ -51,8 +50,8 @@ Every addressable thing has a durable link. Use them in `<a href>`, `<rr-ref ref
 | `rr:round/2` | The report as it was at the end of round 2 |
 | `rr:tour/latency/s3` | A walkthrough slide; `<rr-embed>` shows it as a slide card (its text, its code, a play button) |
 
-A file in the diff opens in the diff view; any other file opens whole. (`rr:file/<path>@<rev>` is the
-older spelling and still works.) Line numbers are the **head** revision's unless you add `@base`. The head is a sha from
+A file in the diff opens in the diff view; any other file opens whole. (`rr:file/<path>@<rev>` is
+accepted too.) Line numbers are the **head** revision's unless you add `@base`. The head is a sha from
 `reviewroom status <review>`, not your checkout: verify the lines at that head revision (with
 `git show <head>:<path>` or `ast-grep`, Step 3).
 
@@ -179,7 +178,7 @@ Interactive widgets can drive the reviewer straight into the code:
 | `rr.files()` / `rr.search(q, symbol?)` | Changed files / repo search hits |
 | `rr.comment(ref, body?)` | Open the composer on (or create) a thread |
 | `rr.on(event, fn)` | `state`, `theme`, `active-section`, `active-file`, `selection`… |
-| `rr.commands.register({ id, title, keys, run })` | Add palette commands / shortcuts |
+| `rr.commands.register({ id, title, run })` | Add palette commands (`keys` is accepted and ignored: there are no shortcuts) |
 | `rr.definePanel({ id, title, create })` + `rr.addPanel(id)` | Add a whole dockable panel |
 | `rr.layout('reading' \| 'wide-code' \| 'code-focus' \| 'narrative-focus' \| 'tablet' \| <saved name>)` | Switch layout (false if there's no such layout) |
 | `rr.theme()` | `'light'` or `'dark'` |
@@ -261,7 +260,7 @@ inside `<rr-review>` are already styled: write plain semantic HTML. In your own 
   `--rr-text-prose` (16, the body), `--rr-text-xl` (19), `--rr-text-2xl` (23), `--rr-text-3xl` (32). Or `em`, relative to the
   text around it.
 - Spacing: `--rr-space-2`, `-4`, `-6`, `-8`, `-10`, `-12`, `-16`, `-24`, `-32`, `-48` (px).
-- Colours: `--rr-ink`, `--rr-muted`, `--rr-line`, `--rr-surface-doc-2` (figure background), `--rr-accent` (links only), `--rr-add`, `--rr-del`, `--rr-comment`.
+- Colours: `--rr-ink`, `--rr-muted`, `--rr-line`, `--rr-surface-sheet-2` (figure background), `--rr-focus` (blue: the current item, progress), `--rr-add`, `--rr-del`, `--rr-comment` (orange: talk only). Older reports' `--rr-surface-doc-2` and `--rr-accent` keep working.
 
 They switch with light and dark mode, so widgets built on them follow the theme.
 

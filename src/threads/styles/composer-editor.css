@@ -6,8 +6,8 @@ div.rr-composer__input {
   cursor: text;
 }
 div.rr-composer__input:focus-within {
-  border-color: var(--rr-accent);
-  box-shadow: 0 0 0 3px var(--rr-accent-soft);
+  border-color: var(--rr-focus);
+  box-shadow: 0 0 0 3px var(--rr-focus-soft);
 }
 div.rr-composer__input .cm-editor {
   outline: none;
@@ -72,8 +72,8 @@ rr-ref .rr-icon {
   --input-font-color: var(--rr-ink);
   --input-placeholder-color: var(--rr-faint);
   --category-font-color: var(--rr-muted);
-  --indicator-color: var(--rr-accent);
-  --outline-color: var(--rr-accent);
+  --indicator-color: var(--rr-focus);
+  --outline-color: var(--rr-focus);
   --button-hover-background: var(--rr-hover);
   --button-active-background: var(--rr-hover);
 }

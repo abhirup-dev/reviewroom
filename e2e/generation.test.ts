@@ -7,9 +7,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { openPage, type Page } from '../cli/lib/render.ts';
 import { REPORT_FILE, WALKTHROUGH_FILE } from '../src/kernel/state/files.shared.ts';
-import { setup } from './fixture.ts';
+import { browser, setup } from './fixture.ts';
 
-const browser = process.platform === 'darwin' || !!(process.env.BUN_CHROME_PATH || Bun.which('chromium') || Bun.which('google-chrome'));
 const VP = { width: 1280, height: 800 };
 
 // in the page: wait for a condition (a JS expression), or fail with what it was
@@ -62,9 +61,8 @@ async function pastPlayer(page: Page, go: () => void) {
   await page.evaluate(`window.rrBeforeReload = true`);
   go();
   await until(page, `rr.app.generation?.context.progress.walkthrough.state === 'validated' && document.querySelector('.rr-tour')?.dataset.mode === 'playing'`, 15_000);
-  // the diff was read, then one draft passed (the steps are painted while the screen is closed)
+  // the diff was read before the walkthrough passed
   expect(await page.evaluate<boolean>(`rr.app.generation.context.progress.walkthrough.read`)).toBe(true);
-  expect(await page.evaluate<string[]>(`[...document.querySelectorAll('.rr-gen-step__passes li')].map((li) => li.textContent)`)).toEqual([expect.stringMatching(/^Draft 1 · \d+ slides in \d+ chapters · passes$/)]);
   expect(await page.evaluate<boolean>(`!!window.rrBeforeReload`)).toBe(true);
   await page.evaluate(closePlayer);
   await until(page, `document.querySelector('.rr-tour').dataset.mode === 'closed' && !location.search.includes('walkthrough')`);

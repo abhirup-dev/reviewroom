@@ -6,9 +6,22 @@ const dom = installDOM();
 afterAll(() => dom.restore());
 const { proseRemoved, renderMarkdown, sanitizeProse } = await import('./markdown.ts');
 
-test('a bare rr: line embeds', () => {
-  expect(renderMarkdown('see\n\nrr:code/a.go#L1\t\n\nafter')).toContain('<rr-embed ref="rr:code/a.go#L1"></rr-embed>');
-});
+// rr: links become chips and embeds, bare or backticked; placeholders and link labels stay as written; outside links
+// open in a new tab
+test.each([
+  ['see\n\nrr:code/a.go#L1\t\n\nafter', '<rr-embed ref="rr:code/a.go#L1"></rr-embed>'],
+  ['[x](rr:code/a.go#L1)', '<rr-ref ref="rr:code/a.go#L1">x</rr-ref>'],
+  ['![cap](rr:doc/s)', '<rr-embed ref="rr:doc/s" caption="cap"></rr-embed>'],
+  ['Added `rr:tour/convergence/merge`.', '<p>Added <rr-ref ref="rr:tour/convergence/merge"></rr-ref>.</p>\n'],
+  ['On rr:tour/convergence/s1, see rr:code/a.go#L1-5.', '<p>On <rr-ref ref="rr:tour/convergence/s1"></rr-ref>, see <rr-ref ref="rr:code/a.go#L1-5"></rr-ref>.</p>\n'],
+  ['Did you check rr:tour/convergence/s1? See rr:doc/overview! Also rr:doc/notes…', '<p>Did you check <rr-ref ref="rr:tour/convergence/s1"></rr-ref>? See <rr-ref ref="rr:doc/overview"></rr-ref>! Also <rr-ref ref="rr:doc/notes"></rr-ref>…</p>\n'],
+  ['Format: `rr:tour/<chapter>/<step>` or `rr:doc/`.', '<p>Format: <code>rr:tour/&lt;chapter&gt;/&lt;step&gt;</code> or <code>rr:doc/</code>.</p>\n'],
+  ['[`rr:doc/topic`](https://example.com)', '<p><a href="https://example.com" target="_blank" rel="noopener"><code>rr:doc/topic</code></a></p>\n'],
+  ['[see rr:doc/topic](https://example.com)', '<p><a href="https://example.com" target="_blank" rel="noopener">see rr:doc/topic</a></p>\n'],
+  ['[`rr:doc/x`](rr:doc/y)', '<p><rr-ref ref="rr:doc/y"><code>rr:doc/x</code></rr-ref></p>\n'],
+  ['[a](https://x.dev)', '<p><a href="https://x.dev" target="_blank" rel="noopener">a</a></p>\n'],
+  ['<a href="https://x.dev">a</a>', 'target="_blank"'],
+])('%p renders', (md, html) => expect(renderMarkdown(md)).toContain(html));
 
 test('Mermaid fences become inert diagram elements with escaped source; other code stays code', () => {
   const html = renderMarkdown('```mermaid\nflowchart TD\nA["<img src=x onerror=alert(1)>"] --> B\n```');
@@ -19,37 +32,11 @@ test('Mermaid fences become inert diagram elements with escaped source; other co
   expect(sanitizeProse('<rr-mermaid>flowchart TD\nA --> B</rr-mermaid>')).toContain('<rr-mermaid>');
 });
 
-test('rr: links and images become chips and embeds', () => {
-  expect(renderMarkdown('[x](rr:code/a.go#L1)')).toContain('<rr-ref ref="rr:code/a.go#L1">x</rr-ref>');
-  expect(renderMarkdown('![cap](rr:doc/s)')).toContain('<rr-embed ref="rr:doc/s" caption="cap"></rr-embed>');
-});
-
-test('backticked and bare inline rr: refs become chips while placeholders stay code', () => {
-  expect(renderMarkdown('Added `rr:tour/convergence/merge`.')).toBe('<p>Added <rr-ref ref="rr:tour/convergence/merge"></rr-ref>.</p>\n');
-  expect(renderMarkdown('On rr:tour/convergence/s1, see rr:code/a.go#L1-5.')).toBe('<p>On <rr-ref ref="rr:tour/convergence/s1"></rr-ref>, see <rr-ref ref="rr:code/a.go#L1-5"></rr-ref>.</p>\n');
-  expect(renderMarkdown('Did you check rr:tour/convergence/s1? See rr:doc/overview! Also rr:doc/notes…')).toBe(
-    '<p>Did you check <rr-ref ref="rr:tour/convergence/s1"></rr-ref>? See <rr-ref ref="rr:doc/overview"></rr-ref>! Also <rr-ref ref="rr:doc/notes"></rr-ref>…</p>\n',
-  );
-  expect(renderMarkdown('Format: `rr:tour/<chapter>/<step>` or `rr:doc/`.')).toBe('<p>Format: <code>rr:tour/&lt;chapter&gt;/&lt;step&gt;</code> or <code>rr:doc/</code>.</p>\n');
-});
-
-test('inline rr: refs inside explicit Markdown link labels never nest <rr-ref>', () => {
-  expect(renderMarkdown('[`rr:doc/topic`](https://example.com)')).toBe(
-    '<p><a href="https://example.com" target="_blank" rel="noopener"><code>rr:doc/topic</code></a></p>\n',
-  );
-  expect(renderMarkdown('[see rr:doc/topic](https://example.com)')).toBe(
-    '<p><a href="https://example.com" target="_blank" rel="noopener">see rr:doc/topic</a></p>\n',
-  );
-  expect(renderMarkdown('[`rr:doc/x`](rr:doc/y)')).toBe('<p><rr-ref ref="rr:doc/y"><code>rr:doc/x</code></rr-ref></p>\n');
-});
-
 test('only rr-ref and rr-embed survive sanitising; javascript: links go', () => {
   expect(renderMarkdown('<rr-check id="t">x</rr-check>[a](javascript:alert(1))')).not.toMatch(/rr-check|javascript/);
 });
 
-test('outside links open in a new tab, raw HTML ones too; rr: links stay', () => {
-  expect(renderMarkdown('[a](https://x.dev)')).toBe('<p><a href="https://x.dev" target="_blank" rel="noopener">a</a></p>\n');
-  expect(renderMarkdown('<a href="https://x.dev">a</a>')).toContain('target="_blank"');
+test('rr: links never open in a new tab', () => {
   expect(renderMarkdown('<a href="rr:doc/s">a</a>')).not.toContain('target');
 });
 

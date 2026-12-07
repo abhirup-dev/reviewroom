@@ -46,7 +46,7 @@ export function phonePlayer({ app, actor, root, player, split, left, right, pane
   // (unfolded for that slide only)
   leadToggle.remove();
   let leadOpen = true;
-  const more = h('button', { class: 'rr-link-btn rr-tour__more', hidden: true, title: 'Show the whole chapter intro', onclick: () => { leadOpen = true; paintLead(); } }, 'More');
+  const more = h('button', { class: 'rr-link-btn rr-tour__more', hidden: true, title: 'Expand intro', onclick: () => { leadOpen = true; paintLead(); } }, 'More');
   lead.after(more);
   const paintLead = () => {
     const fold = ctx().step > 0 && !leadOpen;
@@ -67,9 +67,9 @@ export function phonePlayer({ app, actor, root, player, split, left, right, pane
       h(
         'section',
         { class: 'rr-tour-toc__chapter' + (ci === at ? ' is-on' : '') },
-        h('button', { class: 'rr-tour-toc__head', title: `Go to ${c.title}`, 'aria-current': ci === at ? 'true' : undefined, onclick: () => jump(ci, 0) }, h('span', { class: 'rr-tour-toc__num' }, String(ci + 1)), h('span', null, c.title), h('small', null, plural(c.steps.length, 'slide'))),
+        h('button', { class: 'rr-tour-toc__head', title: c.title, 'aria-current': ci === at ? 'true' : undefined, onclick: () => jump(ci, 0) }, h('span', { class: 'rr-tour-toc__num' }, String(ci + 1)), h('span', null, c.title), h('small', null, plural(c.steps.length, 'slide'))),
         ci === at || all
-          ? h('ol', { class: 'rr-tour-toc__slides' }, ...c.steps.map((s, si) => h('li', null, h('button', { class: 'rr-tour-toc__slide', title: `Go to slide ${si + 1}`, 'aria-current': ci === at && si === on ? 'step' : undefined, onclick: () => jump(ci, si) }, h('span', { class: 'rr-tour-toc__num' }, String(si + 1)), h('span', null, gist(s.text))))))
+          ? h('ol', { class: 'rr-tour-toc__slides' }, ...c.steps.map((s, si) => h('li', null, h('button', { class: 'rr-tour-toc__slide', title: `Slide ${si + 1}`, 'aria-current': ci === at && si === on ? 'step' : undefined, onclick: () => jump(ci, si) }, h('span', { class: 'rr-tour-toc__num' }, String(si + 1)), h('span', null, gist(s.text))))))
           : null,
       ),
     );
@@ -125,7 +125,7 @@ export function phonePlayer({ app, actor, root, player, split, left, right, pane
   const paintCard = (s: SnapshotFrom<typeof cardMachine>) => {
     const d = s.context.detent;
     left.dataset.detent = DETENTS[d];
-    grip.title = d ? 'Collapse the slide to two lines (or drag)' : 'Show the whole slide (or drag up)';
+    grip.title = d ? 'Collapse slide' : 'Expand slide';
     grip.setAttribute('aria-label', grip.title);
     grip.setAttribute('aria-expanded', String(d > 0));
     left.classList.remove('is-settling');

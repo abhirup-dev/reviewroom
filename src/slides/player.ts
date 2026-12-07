@@ -1,11 +1,12 @@
 import { WALKTHROUGH_FILE } from '../kernel/state/files.shared';
-// The guided walkthrough player: an overlay over the workbench (narration left, the step's code right), or a pill while
-// paused. walkthroughMachine and its paneMachine child (src/slides/player.machine.ts) own every state and transition;
+// The guided walkthrough player: an overlay over the workbench (narration left, the step's code right), hidden while
+// paused (the desktop's Contents card or the phone's play button carries on). walkthroughMachine and its paneMachine child (src/slides/player.machine.ts) own every state and transition;
 // this file renders snapshots and implements the pane's actions (resolve links, mount, glide, settle, unmount); what the
 // desktop and a phone do differently is in player.desktop.ts and player.phone.ts.
 // A chunk is a code panel pinned to one file (the same CodeView setup as the dock); several stack, under one set of
 // display toggles (split/unified, focus, whitespace, wrap, inline threads). Prose is the
 // author's HTML, sanitized: a walkthrough can come from a PR.
+import { canAnimate, grow, opener, shrink } from '../kernel/morph';
 import { pendingArtifact } from '../kernel/state/progress.shared';
 import { createActor, fromPromise, waitFor, type Actor } from 'xstate';
 import { h, icon, onDrag } from '../kernel/dom';
@@ -13,7 +14,7 @@ import { proseRemoved, sanitizeProse } from '../kernel/markdown';
 import { REF_ELEMENTS, refIcon } from '../kernel/refs/browser';
 import { renderPreview, type PreviewOptions } from '../review/previews';
 import { paneMachine, walkthroughMachine, type CodeAt, type PaneShown, type Slot } from './player.machine';
-import type { ReviewApp } from '../app';
+import type { AppEvents, ReviewApp } from '../app';
 import { desktopPlayer } from './player.desktop';
 import { loadJSON, saveLocal } from '../kernel/store';
 import type { PanelInstance } from '../kernel/dock';
@@ -65,6 +66,12 @@ export type PlayerParts = {
   /** The form places the shared Reset code control. */
   reset: HTMLButtonElement;
   chapterHead: HTMLElement;
+  /** The chapter arrows and "Chapter n of N" (in chapterHead until a form moves them) */
+  chapterPrev: HTMLElement;
+  chapterNext: HTMLElement;
+  position: HTMLElement;
+  /** The slide's threads, a count to open the first (in the divider row until a form moves it) */
+  badge: HTMLElement | null;
   bottom: HTMLElement;
   progress: HTMLElement;
   lead: HTMLElement;
@@ -127,8 +134,8 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
   let disposed = false;
   let proseAudit = false;
   let audits = 0; // headless audits avoid speculative work and deferred focus painting
-  const btn = (ic: Parameters<typeof icon>[0], title: string, onclick: () => void, keys?: string) =>
-    h('button', { class: 'rr-icon-btn', title, 'aria-label': title, 'data-keys': keys, onclick }, icon(ic, 14));
+  const btn = (ic: Parameters<typeof icon>[0], title: string, onclick: () => void) =>
+    h('button', { class: 'rr-icon-btn', title, 'aria-label': title, onclick }, icon(ic, 14));
 
   // ------------------------------------------------------------ the code pane (paneMachine's actions)
   const pane = h('div', { class: 'rr-tour__pane' });
@@ -215,7 +222,7 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
   const chunk = (slot: Slot, n: number): HTMLElement => {
     const many = n > 1;
     const id = `code:tour-${++panes}`;
-    const head = many ? h('button', { class: 'rr-tour__chunk-head', title: 'Show only this in the pane' }) : null;
+    const head = many ? h('button', { class: 'rr-tour__chunk-head', title: 'Focus file' }) : null;
     if (head) nameHead(head, slot.ref);
     // the walkthrough draws each file by its fit rule (fit.ts), under Auto / Split / Unified as it was when built (a
     // switch rebuilds the slide; the code leaving doesn't redraw itself first), and centres what its slide is about
@@ -315,7 +322,7 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     lead.hidden = !has || !leadOpen;
     leadToggle.hidden = !has;
     leadToggle.classList.toggle('is-closed', !leadOpen);
-    leadToggle.title = leadOpen ? 'Hide the chapter intro' : 'Show the chapter intro';
+    leadToggle.title = leadOpen ? 'Hide intro' : 'Show intro';
     leadToggle.setAttribute('aria-label', leadToggle.title);
     leadToggle.setAttribute('aria-expanded', String(leadOpen));
   };
@@ -389,8 +396,8 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
   });
   if (prereqs?.subscribe) app.onDispose(prereqs.subscribe(() => slideContext.repaint()));
   // the step's threads go through the usual composer and thread popup (threadMachine), and the feedback round
-  const comment = threads && h('button', { class: 'rr-btn rr-btn--small rr-tour__comment', title: 'Comment on this slide: the agent gets it with your comment', onclick: () => threads.compose(anchor()) }, icon('thread', 12), h('span', null, 'Comment'));
-  const badge = threads && h('button', { class: 'rr-tour__badge', title: 'Open the thread on this slide' });
+  const comment = threads && h('button', { class: 'rr-btn rr-btn--small rr-tour__comment', title: 'Comment on slide', onclick: () => threads.compose(anchor()) }, icon('thread', 12), h('span', null, 'Comment'));
+  const badge = threads && h('button', { class: 'rr-tour__badge', title: 'Open thread' });
   const paintThreads = () => {
     if (!ctx().doc) return;
     slideContext.repaint();
@@ -400,7 +407,6 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     badge.hidden = !ts.length;
     badge.replaceChildren(icon('thread', 12), String(ts.length));
     badge.onclick = () => ts[0] && threads.open(ts[0]);
-    progress.querySelectorAll<HTMLElement>('.rr-tour__tick').forEach((t) => t.classList.toggle('has-threads', threads.onSlide(t.dataset.chapter!, t.dataset.step!).length > 0));
   };
   const left = h('div', { class: 'rr-tour__left' }, slideContext.returnBar, lead, h('div', { class: 'rr-tour__divider-row' }, divider, badge ?? null, leadToggle), stepBox, slideContext.contextEl, h('div', { class: 'rr-tour__actions' }, comment ?? null, slideContext.toggles));
   // reading a long slide to its end opens the sections it folded, and brings them into view above the actions row
@@ -425,9 +431,9 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     end: (dx) => dx && saveLocal(splitKey, share),
   });
   const right = h('div', { class: 'rr-tour__right' }, resize, pane);
-  const prev = btn('chevron', 'Previous slide', () => actor.send({ type: 'prev' }), '←');
+  const prev = btn('chevron', 'Previous slide', () => actor.send({ type: 'prev' }));
   prev.classList.add('rr-tour__flip');
-  const next = h('button', { class: 'rr-btn rr-btn--primary rr-tour__next', 'data-keys': '→', onclick: () => (current(ctx()).isLast ? dismiss('close') : actor.send({ type: 'next' })) });
+  const next = h('button', { class: 'rr-btn rr-btn--primary rr-tour__next', onclick: () => (current(ctx()).isLast ? dismiss('close') : actor.send({ type: 'next' })) });
   const progress = h('div', { class: 'rr-tour__progress' });
   const bottom = h('div', { class: 'rr-tour__bottom' }, prev, progress, next);
   const dismiss = (type: 'pause' | 'close') => { if (form.dismissible !== false) actor.send({ type }); };
@@ -441,12 +447,9 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     bottom,
   );
   splitAt(loadJSON(splitKey)); // on the player: on the desktop its grid holds the columns, so the chapter bar spans only the narration
-  const pillText = h('span', { class: 'rr-tour__pill-text' });
-  const pillBar = h('i');
-  const pill = h('button', { class: 'rr-tour__pill', title: 'Resume the walkthrough at this slide', onclick: () => actor.send({ type: 'resume' }) }, h('span', { class: 'rr-tour__pill-play' }, icon('play', 12)), pillText, h('span', { class: 'rr-tour__pill-bar' }, pillBar));
   // slides' text rendered ahead (below: prose)
   const stash = h('div', { class: 'rr-tour__stash rr-prose', 'aria-hidden': 'true', inert: true });
-  const root = h('div', { class: 'rr-tour', 'data-mode': 'closed' }, h('div', { class: 'rr-tour__scrim', onclick: () => dismiss('pause') }), player, pill, stash);
+  const root = h('div', { class: 'rr-tour', 'data-mode': 'closed' }, h('div', { class: 'rr-tour__scrim', onclick: () => dismiss('pause') }), player, stash);
   root.addEventListener('rr-mermaid:ready', () => { paintFocus(); slideContext.syncOverflow(); });
   if (typeof ResizeObserver !== 'undefined') {
     const leftResize = new ResizeObserver(() => { if (playing()) slideContext.syncOverflow(); });
@@ -457,7 +460,7 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
   // the chapter button's list and the step buttons' faces differ: a phone's sheet and icons, the desktop's menu and labels.
   // The phone player goes by the device, either way up, under either shell: composition hands it in
   const form: PlayerForm = (opts.formFactory ?? desktopPlayer)({
-    app, actor, root, player, split, left, right, pane, codeAt: resolveCode, browseCode, reset, chapterHead,
+    app, actor, root, player, split, left, right, pane, codeAt: resolveCode, browseCode, reset, chapterHead, chapterPrev, chapterNext, position, badge: badge ?? null,
     bottom, progress, lead, leadToggle, prev, next, comment: comment ?? null, close, chapterBtn,
   });
 
@@ -589,12 +592,28 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
       player.focus();
     } else if (player.contains(document.activeElement)) back?.focus();
   };
+  // where the player is, for what shows it outside the player (the sidebar's walkthrough card), once per change
+  let announced = 'null';
+  const announce = (at: AppEvents['walkthrough-at']) => {
+    if (JSON.stringify(at) === announced) return;
+    announced = JSON.stringify(at);
+    app.bus.emit('walkthrough-at', at);
+  };
+  let openedFrom: DOMRect | null = null;
   actor.subscribe((s) => {
     paintReset();
     const mode = s.matches({ open: 'paused' }) ? 'paused' : s.matches('open') ? 'playing' : 'closed';
     const was = root.dataset.mode;
-    root.dataset.mode = mode; // first: the player can't take focus while hidden
-    pill.inert = mode !== 'paused'; // transparent, not hidden: keep it out of the tab order
+    // it grows out of what opened it (the walkthrough card) and, closed, shrinks back into it before it hides
+    if (mode === 'closed' && was === 'playing' && canAnimate()) {
+      root.dataset.mode = 'leaving';
+      void shrink(player, openedFrom).then(() => { if (root.dataset.mode === 'leaving') root.dataset.mode = 'closed'; });
+    } else root.dataset.mode = mode; // first: the player can't take focus while hidden
+    if (mode === 'playing' && (was === 'closed' || was === 'leaving')) {
+      // its box, not the element: the card repaints while the walkthrough plays
+      openedFrom = opener()?.getBoundingClientRect() ?? null;
+      grow(player, openedFrom);
+    }
     if ((mode === 'playing') !== (was === 'playing')) {
       if (mode !== 'playing') slideContext.close();
       modal(mode === 'playing');
@@ -602,15 +621,12 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     if (!s.matches('open')) {
       slideContext.clearReturn();
       last = { chapter: -1, step: -1, doc: null };
+      announce(null);
       return;
     }
     const { chapter, step, doc: d } = s.context;
     const cur = current(s.context);
-    const ch = cur.chapter, n = ch.steps.length;
-    const total = d!.chapters.reduce((a, c) => a + c.steps.length, 0);
-    const done = d!.chapters.slice(0, chapter).reduce((a, c) => a + c.steps.length, 0) + step + 1;
-    pillText.textContent = `Resume · ${ch.title} · ${step + 1}/${n}`;
-    pillBar.style.width = `${(done / total) * 100}%`;
+    announce({ chapter: cur.chapter.id, step: cur.step.id, paused: mode === 'paused' });
     if (chapter === last.chapter && step === last.step && d === last.doc) return;
     const prior = last;
     last = { chapter, step, doc: d };
@@ -658,8 +674,8 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     paintFocus();
     const refs = stepRefs(cur.step);
     chips.replaceChildren(
-      ...refs.map((ref) => h('button', { class: 'rr-tour__ref', title: refs.length > 1 ? 'Show only this in the code pane' : 'Show this in the code pane', onclick: () => actor.send({ type: 'focus', refs: [ref] }) }, refIcon(parseRef(ref)!), h('span', null, app.label(ref)))),
-      ...(refs.length > 1 ? [h('button', { class: 'rr-tour__ref', title: 'Show all of this slide\'s code again', onclick: resetCode }, icon('split', 12), h('span', null, `All ${refs.length}`))] : []),
+      ...refs.map((ref) => h('button', { class: 'rr-tour__ref', title: refs.length > 1 ? 'Focus code' : 'Show code', onclick: () => actor.send({ type: 'focus', refs: [ref] }) }, refIcon(parseRef(ref)!), h('span', null, app.label(ref)))),
+      ...(refs.length > 1 ? [h('button', { class: 'rr-tour__ref', title: 'Show all code', onclick: resetCode }, icon('split', 12), h('span', null, `All ${refs.length}`))] : []),
     );
     slideContext.paint(d, chapter, step);
     prev.toggleAttribute('disabled', cur.isFirst);
@@ -669,6 +685,7 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
         h(
           'div',
           { class: 'rr-tour__seg' + (ci === chapter ? ' is-on' : ''), style: `--rr-steps:${c.steps.length}` },
+          h('span', { class: 'rr-tour__seg-label', 'aria-hidden': 'true' }, `${ci + 1} · ${c.title}`),
           h(
             'div',
             { class: 'rr-tour__ticks' },
@@ -685,21 +702,23 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     align(was);
   };
   // A slide's text sits centred on the code pane (where placement.ts centres its focus), or on the narration with no code;
-  // lifted by a quarter of the prerequisites and covered under it, at most 48px. Under an intro, the slides walk one
-  // context: the text stays at the top. The drop gives way before the text would scroll (slides.css). Offsets, not
-  // boxes: the player's scale as it opens doesn't count.
+  // lifted by a quarter of the prerequisites and covered under it, at most 48px. A chapter's intro and the text under
+  // it centre as one block. The drop gives way before the text would scroll (slides.css). Offsets, not boxes: the
+  // player's scale as it opens doesn't count.
   function align(was = textY()) {
     const text = stepText.querySelector<HTMLElement>(':scope > .rr-tour__prose:not(.is-leaving)');
     const spacer = getComputedStyle(left, '::before');
     const beside = right.offsetHeight > 0 && right.offsetLeft >= left.offsetLeft + left.offsetWidth - 1;
     let drop = 0;
-    if (ctx().doc && text && spacer.display !== 'none' && (beside || split.classList.contains('is-solo')) && !current(ctx()).chapter.lead) {
+    if (ctx().doc && text && spacer.display !== 'none' && (beside || split.classList.contains('is-solo'))) {
       const band = parseFloat(getComputedStyle(right).getPropertyValue('--rr-band-h')) || 0;
       const middle = beside ? right.offsetTop + (right.offsetHeight + band) / 2 - left.offsetTop : left.clientHeight / 2;
-      const top = stepText.offsetTop - (parseFloat(spacer.height) || 0); // the text's top with no drop
+      const first = lead.hidden ? stepText : lead;
+      const top = first.offsetTop - (parseFloat(spacer.height) || 0); // the block's top with no drop
+      const height = stepText.offsetTop - first.offsetTop + text.offsetHeight;
       const c = slideContext.contextEl;
       const lift = c.hidden ? 0 : Math.min(48, Math.round((c.offsetHeight + (parseFloat(getComputedStyle(c).marginTop) || 0)) / 4));
-      drop = Math.max(0, Math.round(middle - top - text.offsetHeight / 2 - lift));
+      drop = Math.max(0, Math.round(middle - top - height / 2 - lift));
     }
     if (drop !== dropped) left.style.setProperty('--_drop', `${(dropped = drop)}px`);
     const moved = was - textY(); // the text fading out stays where it was
@@ -707,14 +726,14 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
   }
   if (root.dataset.form === 'desktop') {
     const sized = new ResizeObserver(() => align());
-    [left, right, stepText, slideContext.contextEl, slideContext.returnBar].forEach((el) => sized.observe(el));
+    [left, right, lead, stepText, slideContext.contextEl, slideContext.returnBar].forEach((el) => sized.observe(el));
     app.onDispose(() => sized.disconnect());
   }
   app.bus.on('state', paintThreads);
   app.bus.on('code-landed', ({ panel }) => views.some((v) => v.id === panel) && actor.send({ type: 'landed' }));
 
   // ← → while playing (not while typing or in a menu or dialog; toasts and tooltips are manual popovers, never in the way);
-  // Esc pauses. The workbench's own shortcuts are held meanwhile (mod chords still run: the palette opens above the player)
+  // Esc pauses. The workbench's own Esc is held meanwhile (⌘K / ⌘P still open the palette, above the player)
   const playing = () => actor.getSnapshot().matches({ open: 'playing' });
   opts.holdCommands?.(playing);
   app.listen(window, 
@@ -868,7 +887,7 @@ export async function renderWalkthroughPreview(app: ReviewApp, r: Extract<Ref, {
   const code = opts.compact
     ? refs.length ? [h('div', { class: 'rr-slide__refs' }, ...refs.map((x) => h('span', { class: 'rr-slide__ref' }, refIcon(parseRef(x)!), app.label(x))))] : []
     : await Promise.all(refs.map((x) => renderPreview(app, x, { compact: true })));
-  const title = 'Play the walkthrough from this slide';
+  const title = 'Play from here';
   const play = h('button', {
     class: 'rr-icon-btn',
     title,

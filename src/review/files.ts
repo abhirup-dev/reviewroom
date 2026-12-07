@@ -1,5 +1,6 @@
 // Changed files panel.
-import { diffstat, h, icon, plural, threadCounts } from '../kernel/dom';
+import { trackScrollEdges } from '../kernel/scroll-edges';
+import { h, icon, plural, threadDot } from '../kernel/dom';
 import { popMenu, menuItem, menuLabel } from '../kernel/menus';
 import { openCentered } from './focus';
 import type { ChangedFile } from '../kernel/state/model.shared';
@@ -8,6 +9,18 @@ import type { ReviewApp } from '../app';
 import { codeThreadsOn, defaultSide, fileType, isTestFile, reviewOrder } from './files.shared';
 
 const TYPE_LABEL: Record<string, string> = { go: 'Go', ts: 'TypeScript', tsx: 'TSX', js: 'JavaScript', py: 'Python', proto: 'Protobuf', sql: 'SQL', md: 'Markdown', yaml: 'YAML', yml: 'YAML', json: 'JSON', java: 'Java', kt: 'Kotlin', rs: 'Rust', sh: 'Shell', css: 'CSS', html: 'HTML' };
+
+/** A file's name: its stem, the extension faint (a dotfile is all stem). */
+const fileName = (label: string) => {
+  const dot = label.lastIndexOf('.'), slash = label.lastIndexOf('/');
+  const ext = dot > slash + 1 ? label.slice(dot) : '';
+  return h('span', { class: 'rr-file-row__name' }, ext ? label.slice(0, -ext.length) : label, ext ? h('span', { class: 'rr-file-row__ext' }, ext) : null);
+};
+/** A folder: where it sits, faint, then the folder itself (a compressed run of folders keeps its last). */
+const dirName = (name: string) => {
+  const cut = name.lastIndexOf('/');
+  return h('span', { class: 'rr-dir-row__name' }, cut > 0 ? h('span', { class: 'rr-dir-row__parent' }, name.slice(0, cut + 1)) : null, name.slice(cut + 1));
+};
 
 // ======================================================================= Files
 class FilesPanel implements PanelInstance {
@@ -22,6 +35,7 @@ class FilesPanel implements PanelInstance {
     this.head = h('div', { class: 'rr-side-head' });
     this.list = h('div', { class: 'rr-scroll rr-files', role: 'tree', 'aria-label': 'Changed files' });
     this.element = h('div', { class: 'rr-side' }, this.head, this.list);
+    this.offs.push(trackScrollEdges(this.list));
     const r = () => this.render();
     this.offs.push(app.bus.on('files', r), app.bus.on('prefs', r), app.bus.on('state', r), app.bus.on('range', r), app.bus.on('active-file', () => this.markActive()));
     this.render();
@@ -33,7 +47,7 @@ class FilesPanel implements PanelInstance {
     const types = [...new Set(app.files.map((f) => fileType(f.path)))].sort();
     const hasTests = app.files.some((f) => isTestFile(f.path));
     const ranges = app.range ? app.services.code.ranges() : [];
-    const search = h('input', { class: 'rr-input', type: 'search', placeholder: 'Filter', value: this.q, 'aria-label': 'Filter files' });
+    const search = h('input', { class: 'rr-input rr-input--quiet', type: 'search', placeholder: 'Filter', value: this.q, 'aria-label': 'Filter files' });
     search.addEventListener('input', () => {
       this.q = search.value;
       this.renderList();
@@ -42,7 +56,7 @@ class FilesPanel implements PanelInstance {
     const range = app.range;
     const scope =
       ranges.length > 1 && range
-        ? h('button', { class: 'rr-btn rr-btn--small rr-files__menu', 'aria-haspopup': 'menu', title: 'Diff range: ' + range.label, onclick: (e: MouseEvent) => popMenu(e.currentTarget as HTMLElement, (close) => [menuLabel('Diff range'), ...ranges.map((r) => menuItem(r.label, () => { close(); void app.setRange(r); }, { checked: r.key === range.key }))]) }, range.key === 'all' ? 'All' : range.label.split(' · ')[0], icon('chevronDown', 12))
+        ? h('button', { class: 'rr-btn rr-btn--small rr-btn--ghost rr-files__menu', 'aria-haspopup': 'menu', title: 'Diff range: ' + range.label, onclick: (e: MouseEvent) => popMenu(e.currentTarget as HTMLElement, (close) => [menuLabel('Diff range'), ...ranges.map((r) => menuItem(r.label, () => { close(); void app.setRange(r); }, { checked: r.key === range.key }))]) }, range.key === 'all' ? 'All' : range.label.split(' · ')[0], icon('chevronDown', 12))
         : null;
     const GROUPS = { tree: ['By folder', 'Tree'], type: ['By file type, tests apart', 'Type'], flat: ['Plain list of paths', 'Flat'] } as const;
     const grouping = h('button', { class: 'rr-icon-btn rr-files__menu', 'aria-haspopup': 'menu', 'aria-label': 'Group files', title: 'Group files: ' + GROUPS[p.fileGroup][0], onclick: (e: MouseEvent) => popMenu(e.currentTarget as HTMLElement, (close) => [menuLabel('Group files'), ...(['tree', 'type', 'flat'] as const).map((g) => menuItem(GROUPS[g][0], () => { close(); app.setPref('fileGroup', g); }, { checked: p.fileGroup === g }))]) }, icon(p.fileGroup === 'tree' ? 'toc' : 'menu', 16));
@@ -77,13 +91,16 @@ class FilesPanel implements PanelInstance {
         role: 'treeitem',
         'data-path': f.path,
         style: `--_depth:${depth}`,
-        title: f.path + (viewed ? ' · viewed' : '') + ' (double-click to open it big)',
+        title: f.path + (viewed ? ' · viewed' : ''),
         onclick: () => app.bus.emit('reveal-code', { path: f.path, side: defaultSide(f) }),
         ondblclick: () => openCentered(app, { type: 'file', path: f.path, rev: 'head' }),
       },
-      h('span', { class: 'rr-file-row__name' }, label),
-      threads.length ? h('span', { class: 'rr-file-row__threads' }, ...threadCounts(threads, 'in this file')) : null,
-      diffstat([f], { small: true, bars: false }),
+      fileName(label),
+      threadDot(threads, 'in this file', threads.filter((t) => app.services.threads.hasReply(t)).length),
+      // viewed: a tick in place of the counts; otherwise the counts, quiet
+      viewed
+        ? h('span', { class: 'rr-file-row__stat is-viewed', 'aria-hidden': 'true' }, '✓')
+        : h('span', { class: 'rr-file-row__stat', title: `${f.additions} lines added, ${f.deletions} removed` }, f.additions ? h('span', { class: 'rr-add' }, `+${f.additions}`) : null, f.additions && f.deletions ? ' ' : null, f.deletions ? h('span', { class: 'rr-del' }, `\u2212${f.deletions}`) : null),
     );
   }
 
@@ -144,7 +161,7 @@ class FilesPanel implements PanelInstance {
                 },
               },
               icon('chevronDown', 12),
-              h('span', null, name),
+              dirName(name),
             ),
           );
           if (!closed) walk(node, depth + 1, key + '/');

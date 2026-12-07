@@ -17,23 +17,22 @@ const code = (fn: () => unknown) => {
 
 test('ops apply, bump rev, and leave the input alone', () => {
   const s0 = build.state();
-  const s = run(s0, create, { op: 'addMessage', threadId: 't_1', id: 'm_2', body: 'reply', author: 'agent' }, { op: 'setViewed', path: 'a.go', viewed: true }, { op: 'setPin', ref: 'rr:doc/x', pinned: true }, { op: 'setCheck', id: 'c1', value: 'pass' }, { op: 'setThreadStatus', threadId: 't_1', status: 'resolved' });
+  const s = run(s0, create, { op: 'addMessage', threadId: 't_1', id: 'm_2', body: 'reply', author: 'agent' }, { op: 'setViewed', path: 'a.go', viewed: true }, { op: 'setCheck', id: 'c1', value: 'pass' }, { op: 'setThreadStatus', threadId: 't_1', status: 'resolved' });
   expect(s0.threads).toEqual([]);
   expect(s0.rev).toBeUndefined();
-  expect(s.rev).toBe(6);
+  expect(s.rev).toBe(5);
   expect(s.threads[0].messages.map((m) => [m.author, m.round, m.body])).toEqual([['you', 1, 'hi'], ['agent', 1, 'reply']]);
   expect(s.threads[0].status).toBe('resolved');
   expect(s.viewed).toEqual({ 'a.go': 1 });
-  expect(s.pins).toEqual(['rr:doc/x']);
   expect(s.checks).toEqual({ c1: 'pass' });
 });
 
 test('re-applying ops is a no-op (safe to resend)', () => {
-  const ops: Op[] = [create, { op: 'addMessage', threadId: 't_1', id: 'm_2', body: 'r', author: 'you' }, { op: 'setPin', ref: 'p', pinned: true }, { op: 'deleteMessage', threadId: 't_1', msgId: 'm_2' }];
+  const ops: Op[] = [create, { op: 'addMessage', threadId: 't_1', id: 'm_2', body: 'r', author: 'you' }, { op: 'setViewed', path: 'p', viewed: true }, { op: 'deleteMessage', threadId: 't_1', msgId: 'm_2' }];
   const once = run(build.state(), ...ops);
   const twice = run(once, ...ops);
   expect(twice.threads).toEqual(once.threads);
-  expect(twice.pins).toEqual(['p']);
+  expect(twice.viewed).toEqual({ p: 1 });
 });
 
 test('edit, delete, and deleting the last message removes the thread', () => {
@@ -41,9 +40,8 @@ test('edit, delete, and deleting the last message removes the thread', () => {
   expect(s.threads[0].messages[1].body).toBe('y');
   s = run(s, { op: 'deleteMessage', threadId: 't_1', msgId: 'm_2' });
   expect(s.threads[0].messages.length).toBe(1);
-  s = run(s, { op: 'deleteMessage', threadId: 't_1', msgId: 'm_1' }, { op: 'setPin', ref: 'p', pinned: false });
+  s = run(s, { op: 'deleteMessage', threadId: 't_1', msgId: 'm_1' });
   expect(s.threads).toEqual([]);
-  expect(s.pins).toEqual([]);
 });
 
 test('typed errors for unknown targets and bad input', () => {

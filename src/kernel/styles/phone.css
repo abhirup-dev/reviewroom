@@ -29,7 +29,7 @@
   display: flex;
   flex-direction: column;
   visibility: hidden;
-  background: var(--rr-bg);
+  background: var(--rr-surface-paper);
 }
 .rr-phone-area.is-current {
   visibility: visible;
@@ -40,7 +40,7 @@
   height: var(--rr-phone-bar);
   gap: 0;
   padding: 0 var(--rr-space-8) 0 var(--rr-space-4);
-  background: var(--rr-bg);
+  background: var(--rr-surface-paper);
 }
 .rr-phonebar .rr-hbtn--icon {
   width: var(--rr-touch);
@@ -103,16 +103,13 @@
 .rr-phonebar .rr-send-btn > span:not(.rr-badge) {
   display: none;
 }
-.rr-phonebar .rr-send-btn .rr-badge,
-.rr-phone-tab__badge {
+.rr-phonebar .rr-send-btn .rr-badge {
   position: absolute;
   padding: 0 var(--rr-space-4);
-  border: 2px solid var(--rr-bg);
+  border: 2px solid var(--rr-surface-paper);
   border-radius: var(--rr-shape-full);
   box-sizing: content-box;
   font: 600 var(--rr-text-2xs) / 18px var(--rr-font);
-}
-.rr-phonebar .rr-send-btn .rr-badge {
   top: calc(-1 * var(--rr-space-2));
   right: calc(-1 * var(--rr-space-2));
 }
@@ -126,7 +123,7 @@
   scrollbar-width: none;
   padding: 0 var(--rr-space-8);
   border-bottom: 1px solid var(--rr-line);
-  background: var(--rr-bg);
+  background: var(--rr-surface-paper);
 }
 .rr-phone-toptab {
   flex: 1 0 auto;
@@ -149,7 +146,7 @@
   bottom: 0;
   height: 3px;
   border-radius: var(--rr-shape-xs) var(--rr-shape-xs) 0 0;
-  background: var(--rr-accent);
+  background: var(--rr-comment);
   pointer-events: none;
 }
 /* the pages side by side: a sideways swipe scrolls (and snaps) between them */
@@ -173,7 +170,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--rr-panel, var(--rr-bg)); /* by kind, as on desktop: paper, notebook, code */
+  background: var(--rr-panel, var(--rr-surface-paper)); /* by kind, as on desktop: paper, notebook, code */
 }
 .rr-phone-page > :last-child {
   flex: 1;
@@ -191,7 +188,7 @@
   z-index: 2;
   display: flex;
   flex-direction: column;
-  background: var(--rr-panel, var(--rr-bg));
+  background: var(--rr-panel, var(--rr-surface-paper));
   overflow: hidden;
 }
 .rr-phone-panel > :last-child {
@@ -223,7 +220,7 @@
   display: flex;
   height: calc(var(--rr-phone-bar) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
-  background: var(--rr-bg);
+  background: var(--rr-surface-paper);
 }
 .rr-phone-tab {
   flex: 1 0 64px;
@@ -249,15 +246,8 @@
   border-radius: var(--rr-shape-full);
 }
 .rr-phone-tab[aria-current='true'] .rr-phone-tab__pill {
-  background: var(--rr-accent-soft);
-  color: var(--rr-accent);
-}
-.rr-phone-tab__badge {
-  top: calc(-1 * var(--rr-space-4));
-  right: var(--rr-space-6);
-  min-width: 12px;
-  height: 16px;
-  line-height: 16px;
+  background: var(--rr-comment-soft);
+  color: var(--rr-comment);
 }
 /* the indicator grows from the centre on the fast spring */
 .rr-phone-tab.is-new .rr-phone-tab__pill {
@@ -272,7 +262,7 @@
   }
 }
 
-/* Comment, for a selection (no c key on a phone) */
+/* Comment, for a selection */
 .rr-phone-comment {
   position: absolute;
   right: var(--rr-space-16);
@@ -352,7 +342,7 @@
   flex: none;
   padding: var(--rr-space-4) var(--rr-space-8);
   border-radius: var(--rr-shape-s);
-  background: var(--rr-surface-nav-2);
+  background: var(--rr-surface-paper-2);
   color: var(--rr-muted);
   font: 500 var(--rr-text-sm) / 1 var(--rr-mono);
 }
@@ -408,7 +398,7 @@
   margin: var(--rr-space-8) var(--rr-space-12);
   padding: 0 var(--rr-space-4);
   border-radius: var(--rr-shape-full);
-  background: var(--rr-surface-nav-2);
+  background: var(--rr-surface-paper-2);
 }
 .rr-palette__bar .rr-icon-btn {
   width: var(--rr-touch);
@@ -458,8 +448,8 @@
 .rr-palette__chip.is-on {
   padding-left: var(--rr-space-8);
   border-color: transparent;
-  background: var(--rr-accent-soft);
-  color: var(--rr-accent);
+  background: var(--rr-comment-soft);
+  color: var(--rr-comment);
 }
 .rr-palette__group {
   font-size: var(--rr-text-xs);
@@ -489,22 +479,19 @@
   font-size: var(--rr-text-sm);
 }
 :root:has(.is-phone) .rr-palette__item.is-sel {
-  background: var(--rr-accent-soft);
-}
-:root:has(.is-phone) .rr-palette__item kbd {
-  display: none;
+  background: var(--rr-comment-soft);
 }
 :root:has(.is-phone) .rr-palette__item .rr-palette__kind {
   grid-row: 1 / span 2;
   width: 32px;
   height: 32px;
   border-radius: var(--rr-shape-s);
-  background: var(--rr-surface-nav-2);
+  background: var(--rr-surface-paper-2);
   color: var(--rr-ink-2);
 }
 :root:has(.is-phone) .rr-palette__item.is-sel .rr-palette__kind {
   background: var(--rr-surface-overlay);
-  color: var(--rr-accent);
+  color: var(--rr-comment);
 }
 
 /* ---------------------------------------------------------------- bottom sheet (the thread popup, Contents) */
@@ -555,7 +542,7 @@
   height: 40px;
   padding: 0 var(--rr-space-12);
   border-radius: var(--rr-shape-full);
-  color: var(--rr-accent-soft);
+  color: var(--rr-comment-soft);
 }
 
 /* ---------------------------------------------------------------- menu drawer (modal navigation drawer) */
@@ -645,23 +632,31 @@
   color: var(--rr-muted);
 }
 .rr-drawer__item:active {
-  background: var(--rr-accent-soft);
-  color: var(--rr-accent);
+  background: var(--rr-comment-soft);
+  color: var(--rr-comment);
 }
 /* a segmented button: full pill outside, three segments */
 .rr-drawer__row .rr-seg {
   height: 40px;
+  gap: 0;
+  border: 1px solid var(--rr-line);
   border-radius: var(--rr-shape-full);
+  overflow: hidden;
+  background: var(--rr-panel);
+}
+.rr-drawer__row .rr-seg > button + button {
+  border-left: 1px solid var(--rr-line);
 }
 .rr-drawer__row .rr-seg > button {
+  border-radius: 0;
   min-width: var(--rr-touch);
   height: 100%;
   padding: 0 var(--rr-space-10);
   font-weight: 600;
 }
 .rr-drawer__row .rr-seg > button.is-on {
-  background: var(--rr-accent-soft);
-  color: var(--rr-accent);
+  background: var(--rr-comment-soft);
+  color: var(--rr-comment);
 }
 
 /* ---------------------------------------------------------------- reduced motion: movement becomes a fade */
@@ -677,4 +672,15 @@
 }
 .rr-drawer:focus {
   outline: none;
+}
+
+/* the phone's own planes (tokens.phone.css): navigation panels and toolbars */
+.is-phone .rr-panel-host:is([data-rr-kind='files'], [data-rr-kind='toc'], [data-rr-kind='threads'], [data-rr-kind='ci'], [data-rr-kind='calls']) {
+  --rr-panel: var(--rr-phone-nav);
+}
+.is-phone .rr-toolbar:not(.rr-tour .rr-toolbar) {
+  --rr-panel: var(--rr-phone-toolbar);
+}
+.rr-root.is-phone > .rr-dock {
+  margin: 0; /* the phone shell is not sheets */
 }

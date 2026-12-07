@@ -1,6 +1,7 @@
 /* The assistant (src/assistant/): what Claude is doing, the same transcript on the loading screen and in its panel
-   (DESIGN.md, Assistant). Edgeless: it takes the surface it sits on. Calm: tool calls in hairline boxes with a faint
-   state word, nothing red. The composer, buttons, prose and empty state are the shared ones. */
+   (DESIGN.md, Assistant). In the panel it takes the panel's sheet; read-only (the loading screen) it is a sheet of its
+   own, with a title bar. Calm: tool calls as quiet rows with a faint state word, nothing red. The composer, buttons,
+   prose and empty state are the shared ones. */
 .rr-assistant__island {
   flex: 1;
   min-height: 0;
@@ -35,10 +36,19 @@
   min-height: 0;
   padding: var(--rr-assistant-msg-gap) var(--rr-assistant-inset);
 }
-/* read-only (the loading screen): edgeless, its text flush with the column it sits in */
+/* read-only (the loading screen): Claude's sheet, as the dock's panels and the dialogs are: a title bar, then the
+   transcript, on the sheet's surface with its corners and lift */
+.rr-assistant__thread.is-readonly .rr-assistant__box {
+  --rr-panel: var(--rr-surface-sheet);
+  --rr-panel-2: var(--rr-surface-sheet-2);
+  overflow: hidden;
+  border-radius: var(--rr-radius-lg);
+  background: var(--rr-panel);
+  box-shadow: var(--rr-sheet-shadow);
+}
 .rr-assistant__thread.is-readonly .rr-assistant__viewport {
-  padding-inline: 0;
-  scrollbar-width: none; /* it follows the newest line itself; a bar would only cut the edgeless column */
+  padding-block: var(--rr-space-12);
+  scrollbar-width: none; /* it follows the newest line itself */
 }
 /* scrolled: what went past fades out at the top instead of being cut */
 .rr-assistant__viewport[data-scrolled] {
@@ -67,7 +77,7 @@
   max-width: 85%;
   margin: var(--rr-assistant-msg-gap) 0 var(--rr-assistant-msg-gap) auto;
   padding: var(--rr-assistant-bubble-pad);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: var(--rr-surface-well);
   white-space: pre-wrap;
 }
@@ -103,7 +113,7 @@
 /* system-generated prompts (Generate, Clarify): full width on the well, folded behind one summary line */
 .rr-assistant__msg.is-prompt {
   padding: var(--rr-assistant-bubble-pad);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: var(--rr-surface-well);
 }
 .rr-assistant__prompt > summary {
@@ -114,7 +124,8 @@
 .rr-assistant__prompt[open] > summary {
   margin-bottom: var(--rr-space-6);
 }
-/* a tool call: a hairline box, its verb, target and a faint state. The one running says so in the accent */
+/* a tool call: a quiet row on the sheet's second step (no border, as the chrome has none), its verb, target and a
+   faint state. The one running says so in the accent */
 .rr-assistant__tool {
   display: flex;
   flex-wrap: wrap;
@@ -122,8 +133,8 @@
   gap: var(--rr-space-6);
   margin: var(--rr-assistant-row-gap) 0;
   padding: var(--rr-assistant-row-pad);
-  border: 1px solid var(--rr-line);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
+  background: var(--rr-panel-2);
   font-size: var(--rr-assistant-small);
 }
 .rr-assistant__tool-name {
@@ -164,9 +175,6 @@
   color: var(--rr-muted);
   font-size: var(--rr-assistant-small);
 }
-.rr-assistant__thread.is-readonly .rr-assistant__error {
-  margin-inline: 0;
-}
 /* the busy signal, at the transcript's foot */
 .rr-assistant__working {
   margin: var(--rr-space-8) 0 var(--rr-space-4);
@@ -184,25 +192,14 @@
 .rr-assistant__extra {
   flex: 1; /* the host's controls take the row's whole width */
 }
-/* the read-only foot, its own line under the transcript: Clawd, "Claude" and the busy dots, Stop at its end  */
-.rr-assistant__foot {
-  display: flex;
-  align-items: center;
+/* the read-only title bar (dialogs.css .rr-titlebar): Clawd, "Claude" and the busy dots; Stop at its end */
+.rr-assistant__head {
   justify-content: space-between;
-  height: var(--rr-control);
-  margin-top: var(--rr-assistant-gap);
-}
-.rr-assistant__stop {
-  color: var(--rr-muted);
-  font-weight: 400;
 }
 .rr-assistant__who {
   display: flex;
   align-items: center;
   gap: var(--rr-space-8);
-  color: var(--rr-ink-2);
-  font-size: var(--rr-text);
-  font-weight: 600;
 }
 /* the panel's foot, beside Send: the model and what it is doing */
 .rr-assistant__status {

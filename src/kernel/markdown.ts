@@ -113,6 +113,7 @@ export function proseRemoved(html: string): string[] {
 export function plainExcerpt(src: string, n = 90): string {
   const s = src
     .replace(/<!--[\s\S]*?(-->|$)/g, '')
+    .replace(/<\/?[a-z][^>]*>/gi, '') // HTML in a comment (bots badge theirs with <picture>): its text only
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/```[\s\S]*?```/g, '[code]')

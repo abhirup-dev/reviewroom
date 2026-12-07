@@ -8,7 +8,7 @@ import type { Commands } from './kernel/commands';
 import { Emitter, loadLocal, saveLocal } from './kernel/store';
 import { refLabel } from './kernel/refs/browser';
 import { anchorRef, symbolHits, symbolQuery, PR_DESCRIPTION, parseRef, type Ref } from './kernel/refs/refs.shared';
-import { h, uid } from './kernel/dom';
+import { h, syncThemeColor, uid } from './kernel/dom';
 import { renderMarkdown } from './kernel/markdown';
 import { describeElement, findDocElement } from './kernel/refs/describe';
 import { emptyState, type ChangedFile, type Commit, type DiffRange, type GitHubSnapshot, type ReviewMeta, type ReviewState, type SearchHit } from './kernel/state/model.shared';
@@ -116,6 +116,8 @@ export interface AppEvents extends Record<string, unknown> {
   'walkthrough-open': { chapter?: string; step?: string };
   /** walkthrough.json loaded (null: none, or invalid) */
   walkthrough: Walkthrough | null;
+  /** where the walkthrough player is (ids), playing or paused over the review; null: closed */
+  'walkthrough-at': { chapter: string; step: string; paused: boolean } | null;
   toast: { text: string; kind?: 'info' | 'error'; action?: { label: string; run: () => void } };
 }
 
@@ -296,6 +298,7 @@ export class ReviewApp {
     document.documentElement.dataset.rrTheme = t;
     document.documentElement.style.colorScheme = t;
     document.documentElement.dataset.rrType = this.prefs.typeface;
+    syncThemeColor();
     this.bus.emit('theme', t);
   }
 
@@ -427,9 +430,6 @@ export class ReviewApp {
   docElement(id: string, path?: string): Element | null {
     if (id === PR_DESCRIPTION) return findDocElement(this.descDoc, '', path);
     return this.doc && findDocElement(this.doc, id, path);
-  }
-  togglePin(ref: string) {
-    this.apply({ op: 'setPin', ref, pinned: !this.state.pins.includes(ref) });
   }
   setViewed(path: string, viewed: boolean) {
     this.apply({ op: 'setViewed', path, viewed });

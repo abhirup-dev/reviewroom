@@ -50,7 +50,7 @@ test('a dock round-trips through the layout format', () => {
 test('a missing panel goes back beside its stack-mate, else its nearest open sibling', () => {
   const open = (...xs: string[]) => (id: string) => xs.includes(id);
   const r = reading.root as LayoutNode;
-  expect(placement(r, 'ci', open('threads', 'narrative'))).toEqual({ ref: 'threads', dir: 'within' });
+  expect(placement(r, 'ci', open('files', 'narrative'))).toEqual({ ref: 'files', dir: 'within' });
   expect(placement(r, 'description', open('narrative', 'code'))).toEqual({ ref: 'narrative', dir: 'within' });
   expect(placement(r, 'code', open('narrative'))).toEqual({ ref: 'narrative', dir: 'right', size: 0.5, px: 0 });
   expect(placement(r, 'narrative', open('toc', 'code'))).toEqual({ ref: 'code', dir: 'left', size: undefined, px: 264 });
@@ -58,6 +58,6 @@ test('a missing panel goes back beside its stack-mate, else its nearest open sib
   expect(placement(r, 'toc', open('files', 'narrative'))).toEqual({ ref: 'files', dir: 'above', size: undefined, px: 0 });
   expect(placement(wideCode.root as LayoutNode, 'description', open('narrative', 'code'))).toEqual({ ref: 'narrative', dir: 'left', size: 0.33, px: 0 });
   // between a single stack and a column of two: beside the single stack, so it doesn't land inside the column
-  expect(placement(codeFocus.root as LayoutNode, 'code', open('files', 'narrative', 'threads'))).toEqual({ ref: 'files', dir: 'right', size: undefined, px: 264 });
+  expect(placement(r, 'narrative', open('toc', 'files', 'code'))).toEqual({ ref: 'code', dir: 'left', size: undefined, px: 264 });
   expect(placement(r, 'nope', open('narrative'))).toBeUndefined();
 });

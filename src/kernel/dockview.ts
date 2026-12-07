@@ -11,10 +11,13 @@ export const isFloating = (g: DockviewGroupPanel) => g.api.location.type === 'fl
 /** The stand-in tab that holds a floated panel's place in the dock (see floatInPlace). */
 const slotOf = (dock: DockviewApi, id: string) => dock.getPanel('slot:' + id);
 
+/** The paper between two sheets (--rr-sheet-gap): dockview lays its groups out that far apart. */
+const sheetGap = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rr-sheet-gap')) || 0;
+
 /** Create the dock surface; saved-layout selection and persistence belong to layout.ts. */
 export function createDock(app: ReviewApp, host: HTMLElement): DockviewApi {
   const api = createDockview(host, {
-    theme: { name: 'reviewroom', className: 'dockview-theme-rr', gap: 0, dndOverlayMounting: 'absolute', dndPanelOverlay: 'group', dndTabIndicator: 'line' },
+    theme: { name: 'reviewroom', className: 'dockview-theme-rr', gap: sheetGap(), dndOverlayMounting: 'absolute', dndPanelOverlay: 'group', dndTabIndicator: 'line' },
     singleTabMode: 'default',
     createComponent: (opts: CreateComponentOptions): IContentRenderer => {
       const kind = opts.name;
@@ -49,7 +52,7 @@ export function createDock(app: ReviewApp, host: HTMLElement): DockviewApi {
       const el = h('div', { class: 'rr-group-actions' });
       const btn = (name: Parameters<typeof icon>[0], label: string, fn: (b: HTMLElement) => void) => {
         const b = h('button', { class: 'rr-icon-btn', 'aria-label': label, title: label });
-        b.append(icon(name, 14));
+        b.append(icon(name, 12));
         b.onclick = () => fn(b);
         return b;
       };
@@ -58,9 +61,9 @@ export function createDock(app: ReviewApp, host: HTMLElement): DockviewApi {
         const kids: HTMLElement[] = [
           floating
             ? hasSlot(api, group)
-              ? btn('dock', 'Put it back where it was (Esc)', () => putBack(app, group.activePanel!.id))
+              ? btn('dock', 'Restore panel', () => putBack(app, group.activePanel!.id))
               : btn('dock', 'Dock this window', (b) => dockMenu(api, group, b))
-            : btn('popout', 'Float as a window (double-click the tab)', () => group.activePanel && floatInPlace(app, group.activePanel.id)),
+            : btn('popout', 'Float panel', () => group.activePanel && floatInPlace(app, group.activePanel.id)),
         ];
         if (!floating) kids.push(btn('maximize', group.api.isMaximized() ? 'Restore' : 'Maximise', () => (group.api.isMaximized() ? group.api.exitMaximized() : group.api.maximize())));
         el.replaceChildren(...kids);
@@ -99,7 +102,7 @@ export function createDock(app: ReviewApp, host: HTMLElement): DockviewApi {
   // dockview's own tab buttons get tooltips too, and each tab leads with its panel's icon (its title, set apart, keeps it)
   const labelTabs = () =>
     requestAnimationFrame(() => {
-      host.querySelectorAll('.dv-default-tab-action:not([data-tip])').forEach((el) => ((el as HTMLElement).dataset.tip = 'Close panel (reopen it from the layout menu)'));
+      host.querySelectorAll('.dv-default-tab-action:not([data-tip])').forEach((el) => ((el as HTMLElement).dataset.tip = 'Close panel'));
       for (const p of api.panels) {
         const el = p.view.tab.element;
         const tab = el.classList.contains('dv-default-tab') ? el : el.querySelector('.dv-default-tab');
@@ -126,16 +129,27 @@ export function addDockPanel(api: DockviewApi, id: string, ref?: { panel?: strin
 
 /** The dock as a PanelSurface: dockview's panels, groups and floating windows. */
 class DockSurface implements PanelSurface {
+  /** Each panel's latest title: a panel names itself while it is created, before dockview has it, so it is applied on add. */
+  private titles = new Map<string, string>();
   constructor(
     private app: ReviewApp,
     private api: DockviewApi,
-  ) {}
+  ) {
+    const sub = api.onDidAddPanel((p) => {
+      const t = this.titles.get(p.id);
+      if (t && p.title !== t) p.api.setTitle(t);
+    });
+    app.onDispose(() => sub.dispose());
+  }
 
   has = (id: string) => !!this.api.getPanel(id);
   /** The dock opens a panel where the layout puts it (Layouts.ensurePanel). */
   show = (id: string, params?: Record<string, unknown>) => !!this.app.layout.ensurePanel(id, params);
   close = (id: string) => this.api.getPanel(id)?.api.close();
-  setTitle = (id: string, title: string) => this.api.getPanel(id)?.api.setTitle(title);
+  setTitle = (id: string, title: string) => {
+    this.titles.set(id, title);
+    this.api.getPanel(id)?.api.setTitle(title);
+  };
   find = (match: Match) => this.api.panels.find((p) => match(p.id, p.params))?.id;
   front = () => this.api.activePanel?.id;
 
@@ -263,7 +277,7 @@ definePanel({
       'div',
       { class: 'rr-slot' },
       h('p', null, `${name} is open in a window.`),
-      h('button', { class: 'rr-btn', title: 'Back into this spot', 'data-keys': 'Escape', onclick: () => putBack(app, id) }, 'Put it back'),
+      h('button', { class: 'rr-btn', title: 'Restore panel', onclick: () => putBack(app, id) }, 'Put it back'),
     );
     const sub = dock.onDidLayoutChange(() =>
       queueMicrotask(() => {

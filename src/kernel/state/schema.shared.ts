@@ -70,7 +70,6 @@ export const StoredState = z.object({
   rounds: z.array(Round),
   threads: z.array(StoredThread),
   viewed: z.record(z.string(), int).default({}).describe('path -> round it was marked viewed'),
-  pins: z.array(z.string()).default([]),
   checks: z.record(z.string(), CheckValue).optional(),
   links: z
     .record(z.string(), z.string())
@@ -102,7 +101,6 @@ export const Op = z.discriminatedUnion('op', [
   z.object({ op: z.literal('deleteMessage'), threadId: z.string(), msgId: z.string() }),
   z.object({ op: z.literal('setThreadStatus'), threadId: nonEmpty, status: ThreadStatus }),
   z.object({ op: z.literal('setViewed'), path: nonEmpty, viewed: z.boolean() }),
-  z.object({ op: z.literal('setPin'), ref: nonEmpty, pinned: z.boolean() }),
   z.object({ op: z.literal('setCheck'), id: nonEmpty, value: CheckValue }),
   z.object({ op: z.literal('setLinks'), links: z.record(z.string(), z.string()) }),
   FinishRound,

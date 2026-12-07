@@ -1,12 +1,11 @@
-// Each presentation boots: the dock on a computer, the phone shell under ?phone. The guard for Refactor 3.0 (rr-486),
-// which moves the phone behind a contract: before/after looks are checked with scripts/snapshot.ts.
+// Each presentation boots: the dock on a computer, the phone shell under ?phone. Looks are
+// compared before and after a refactor with scripts/snapshot.ts.
 import { describe, expect, test } from 'bun:test';
 import { openPage } from '../cli/lib/render.ts';
 import { until } from '../src/testing/wait.ts';
 import { slideCases, writeSlideCase } from '../testing/slides/cases.ts';
-import { setup } from './fixture.ts';
+import { browser, setup } from './fixture.ts';
 
-const browser = process.platform === 'darwin' || !!(process.env.BUN_CHROME_PATH || Bun.which('chromium') || Bun.which('google-chrome'));
 
 const FACTS = `JSON.stringify({
   kind: rr.app.presentation.kind,

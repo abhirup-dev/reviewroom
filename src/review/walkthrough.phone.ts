@@ -1,4 +1,4 @@
-// The phone's part of the walkthrough panel (rr-486.10): the Contents panel (the desktop's, whole) a tap away, as a
+// The phone's part of the walkthrough panel: the Contents panel (the desktop's, whole) a tap away, as a
 // sheet over the walkthrough. src/phone.ts hands it to the panel (registerWalkthroughExtension).
 import { h, icon } from '../kernel/dom';
 import { panelDef } from '../kernel/dock';

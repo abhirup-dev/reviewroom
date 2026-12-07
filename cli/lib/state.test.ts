@@ -11,7 +11,7 @@ test('an older state.json reads with the defaults filled in and unknown keys kep
     const thread = { id: 't', status: 'open', createdRound: 1, anchor: { kind: 'general' }, messages: [], future: 1 };
     fs.writeFileSync(reviewStore(dir).state.file, JSON.stringify({ version: 1, round: 1, rounds: [{ n: 1, status: 'open', startedAt: 'x' }], threads: [thread], extra: true }));
     const s = readState(dir);
-    expect([s.pins, s.viewed]).toEqual([[], {}]); // the client calls state.pins.includes()
+    expect(s.viewed).toEqual({});
     expect(s).toMatchObject({ extra: true, threads: [{ future: 1 }] });
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

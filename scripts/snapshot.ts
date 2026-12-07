@@ -1,5 +1,5 @@
 // The client's computed styles on the demo, as a before/after check for refactors that must not change how anything
-// looks (Refactor 3.0, rr-486). Uses the built CLI (dist/), so build first.
+// looks. Uses the built CLI (dist/), so build first.
 //   bun scripts/snapshot.ts <out.json>          capture: phone (?phone, 390x844) and desktop (1280x800), light and dark
 //   bun scripts/snapshot.ts --diff <a> <b>      what differs, grouped by property; exits 1 if anything does
 import { $ } from 'bun';
@@ -29,7 +29,7 @@ const STILL = `(() => { const s = document.createElement('style'); s.textContent
 const STATES: [string, string][] = [
   ['start', ''],
   ['code', `rr.addPanel('code')`],
-  ['threads', `rr.addPanel('threads')`],
+  ['threads', `rr.app.commands.run('focus.threads')`],
   ['files', `rr.addPanel('files')`],
   ['guided', `rr.walkthrough()`],
 ];

@@ -1,0 +1,445 @@
+/* The Threads window (window.desktop.ts): the list on paper at the left, the thread on its sheet at the right. One
+   thread on its own (is-one) is the thread alone, narrow and centred. */
+/* the window takes focus when it opens (no control asked for it): it is not a control, so no ring */
+.rr-modal.rr-tw:focus {
+  outline: none;
+}
+.rr-modal.rr-tw[open] {
+  display: grid;
+  grid-template-columns: 420px minmax(0, 1fr);
+  grid-template-rows: var(--rr-bar-h) minmax(0, 1fr);
+  width: calc(100vw - 2 * var(--rr-space-24));
+  height: calc(100vh - 2 * var(--rr-space-24));
+  max-width: none;
+  max-height: none;
+  background: var(--rr-surface-sheet);
+}
+.rr-modal.rr-tw.is-one[open] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  width: min(720px, calc(100vw - 2 * var(--rr-space-24)));
+  height: min(88vh, calc(100vh - 2 * var(--rr-space-48)));
+}
+.rr-tw.is-closing::backdrop {
+  opacity: 0;
+  transition: opacity 0.2s ease-in;
+}
+.rr-tw.is-one > .rr-tw__head,
+.rr-tw.is-one > .rr-tw__list {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .rr-modal.rr-tw:not(.is-one)[open] {
+    grid-template-columns: 320px minmax(0, 1fr);
+  }
+}
+
+/* the window's bar: its title, the tabs as text with an underline, search and close */
+.rr-tw__head {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: stretch;
+  gap: var(--rr-space-4);
+  padding: 0 var(--rr-bar-pad) 0 var(--rr-space-16);
+  border-bottom: 1px solid var(--rr-line-soft);
+}
+.rr-tw__head > .rr-icon-btn {
+  align-self: center;
+}
+.rr-tw__title {
+  display: flex;
+  align-items: center;
+  gap: var(--rr-space-8);
+  margin-right: var(--rr-space-12);
+  font: 600 var(--rr-text-md) / 1 var(--rr-font-display);
+}
+.rr-tw__tabs {
+  display: flex;
+  align-items: stretch;
+  gap: var(--rr-space-2);
+}
+.rr-tw-tab {
+  display: flex;
+  align-items: center;
+  gap: var(--rr-space-6);
+  padding: 0 var(--rr-space-10);
+  margin-bottom: -1px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--rr-muted);
+  font: 500 var(--rr-text-sm) / 1 var(--rr-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.rr-tw-tab:hover {
+  color: var(--rr-ink);
+}
+.rr-tw-tab.is-on {
+  border-bottom-color: var(--rr-ink);
+  color: var(--rr-ink);
+  font-weight: 600;
+}
+.rr-tw-tab__n {
+  color: var(--rr-faint);
+  font-size: var(--rr-text-xs);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+/* the list */
+.rr-tw__list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--rr-line);
+  background: var(--rr-surface-paper);
+}
+.rr-tw__list-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--rr-space-8);
+  min-height: var(--rr-bar-h);
+  padding: 0 var(--rr-space-10) 0 var(--rr-space-16);
+}
+.rr-tw__filter.is-on {
+  border-color: transparent;
+  background: var(--rr-focus-soft);
+  color: var(--rr-focus);
+}
+.rr-tw__search {
+  flex: 1;
+  height: var(--rr-control-sm);
+  background: var(--rr-surface-paper-2);
+  font: var(--rr-text-sm) / 1 var(--rr-font);
+}
+.rr-tw__items {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: var(--rr-space-12);
+}
+.rr-tw-group {
+  display: flex;
+  align-items: center;
+  gap: var(--rr-space-8);
+  min-height: var(--rr-control-lg);
+  padding: var(--rr-space-4) var(--rr-space-10) 0 var(--rr-space-16);
+  color: var(--rr-muted);
+  font: 600 var(--rr-text-xs) / 1 var(--rr-font);
+}
+.rr-tw-group__n {
+  color: var(--rr-faint);
+  font-weight: 400;
+}
+.rr-tw-group__act {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rr-space-4);
+  height: var(--rr-control-sm);
+  margin-left: auto;
+  padding: 0 var(--rr-space-8);
+  border: 0;
+  border-radius: var(--rr-radius-md);
+  background: none;
+  color: var(--rr-ok);
+  font: 600 var(--rr-text-xs) / 1 var(--rr-font);
+  cursor: pointer;
+}
+.rr-tw-group__act:hover {
+  background: var(--rr-ok-soft);
+}
+.rr-tw-item {
+  display: grid;
+  grid-template-columns: var(--rr-space-10) minmax(0, 1fr);
+  gap: 0 var(--rr-space-10);
+  margin: 0 var(--rr-space-8) var(--rr-space-2);
+  padding: var(--rr-space-10) var(--rr-space-12);
+  border-radius: var(--rr-radius-lg);
+  cursor: pointer;
+}
+.rr-tw-item:hover {
+  background: var(--rr-hover);
+}
+.rr-tw-item.is-on {
+  background: var(--rr-active); /* the selected row: a highlight */
+}
+.rr-tw-item > .rr-talk-dot {
+  margin-top: var(--rr-space-6);
+}
+.rr-tw-item__main {
+  min-width: 0;
+}
+.rr-tw-item__q {
+  color: var(--rr-ink);
+  font: 500 var(--rr-text) / 1.35 var(--rr-font);
+}
+.rr-tw-item__a {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--rr-space-4);
+  margin-top: var(--rr-space-4);
+  color: var(--rr-muted);
+  font: var(--rr-text-sm) / 1.4 var(--rr-font);
+}
+/* the elbow: a reply hangs off the question */
+.rr-tw-item__a::before {
+  content: '';
+  flex: none;
+  width: var(--rr-space-8);
+  height: 0.6em;
+  margin: 0.1em var(--rr-space-2) 0 var(--rr-space-2);
+  border: solid var(--rr-line-strong);
+  border-width: 0 0 1px 1px;
+  border-bottom-left-radius: var(--rr-radius-sm);
+}
+.rr-tw-item__a > .rr-agent-mark {
+  flex: none;
+  margin-top: 0.15em;
+}
+.rr-tw-item__said {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.rr-tw-item__a b,
+.rr-ithread__latest b {
+  color: var(--rr-ink-2);
+  font-weight: 600;
+}
+
+/* where a thread is, as a link there: mono for code, the arrow on hover */
+.rr-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rr-space-4);
+  max-width: 100%;
+  min-width: 0;
+  height: var(--rr-control-sm);
+  margin-left: calc(-1 * var(--rr-space-6));
+  padding: 0 var(--rr-space-6);
+  border: 0;
+  border-radius: var(--rr-radius-sm);
+  background: none;
+  color: var(--rr-muted);
+  font: var(--rr-text-xs) / 1 var(--rr-font);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.rr-jump.is-code {
+  font-family: var(--rr-mono);
+}
+.rr-jump.is-static {
+  cursor: default;
+}
+.rr-jump:not(.is-static):hover {
+  background: var(--rr-hover);
+  color: var(--rr-ink);
+}
+.rr-jump__go {
+  opacity: 0;
+}
+.rr-jump:hover > .rr-jump__go {
+  opacity: 1;
+}
+
+/* the thread, in the window's form (threadView's `window`) */
+.rr-tw__thread {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+/* nothing picked, or nothing to pick: a quiet note in the middle of the pane */
+.rr-tw__none {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--rr-space-6);
+  margin: auto;
+  text-align: center;
+}
+.rr-tw__none > .rr-icon {
+  margin-bottom: var(--rr-space-4);
+  color: var(--rr-faint);
+}
+.rr-tw__none > p {
+  margin: 0;
+}
+.rr-tw__none-hint {
+  color: var(--rr-faint);
+  font-size: var(--rr-text-xs);
+}
+.rr-thread__head.is-window {
+  gap: var(--rr-space-6);
+  padding: 0 var(--rr-bar-pad) 0 var(--rr-space-24);
+  border-bottom: 0;
+  background: none;
+  font-weight: 400;
+}
+.rr-thread__all {
+  margin-left: calc(-1 * var(--rr-space-16));
+  color: var(--rr-muted);
+}
+.rr-thread__all + .rr-jump {
+  padding-left: var(--rr-space-10);
+  border-left: 1px solid var(--rr-line);
+  border-radius: 0;
+}
+.rr-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rr-space-2);
+  color: var(--rr-faint);
+  font: var(--rr-text-xs) / 1 var(--rr-font);
+  font-variant-numeric: tabular-nums;
+}
+.rr-pager__at {
+  min-width: 3.5em;
+  text-align: center;
+}
+/* the foot fades out above the composer, so a message cut by the edge reads as more below, not as a clipped line;
+   the padding is as tall as the fade, so the last message ends clear of it */
+.rr-tw .rr-thread__scroll {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rr-space-16);
+  padding: var(--rr-space-4) var(--rr-space-24) var(--rr-space-24);
+  mask-image: linear-gradient(to bottom, var(--rr-ink) calc(100% - var(--rr-space-24)), transparent); /* only its alpha counts */
+}
+.rr-thread__q {
+  margin: 0;
+  font: 600 var(--rr-text-xl) / 1.25 var(--rr-font-display);
+  letter-spacing: var(--rr-tracking-tight);
+}
+.rr-thread__when {
+  margin-top: var(--rr-space-6);
+  color: var(--rr-faint);
+  font-size: var(--rr-text-xs);
+}
+/* the thread scrolls as a whole: what it's about shows in full */
+.rr-tw .rr-thread__ctx {
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--rr-radius-lg);
+  background: var(--rr-surface-code);
+  box-shadow: 0 0 0 1px var(--rr-line);
+  overflow: auto;
+}
+.rr-tw .rr-thread__ctx > * {
+  padding: var(--rr-space-8) var(--rr-space-12);
+}
+.rr-tw .rr-thread__ctx.is-jump {
+  cursor: pointer;
+}
+.rr-tw .rr-thread__ctx.is-jump:hover {
+  box-shadow: 0 0 0 1.5px var(--rr-focus);
+}
+.rr-tw .rr-thread__msgs .rr-msg__body {
+  font-size: var(--rr-text-md);
+}
+.rr-tw .rr-composer {
+  margin: 0 var(--rr-space-24) var(--rr-space-16);
+}
+
+/* the row the floating pills share, bottom right: Threads, then Send */
+.rr-pill-dock {
+  position: fixed;
+  right: var(--rr-space-16);
+  bottom: calc(var(--rr-status-h) + var(--rr-space-12));
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: var(--rr-space-8);
+}
+.rr-tw-pill {
+  display: flex;
+  align-items: center;
+  gap: var(--rr-space-8);
+  height: var(--rr-control-lg);
+  padding: 0 var(--rr-space-16) 0 var(--rr-space-12);
+  border: 0;
+  border-radius: var(--rr-radius-lg); /* the walkthrough card's corner: one shape for the filled controls */
+  background: var(--rr-solid);
+  box-shadow: var(--rr-shadow-lg);
+  color: var(--rr-on-solid);
+  font: 400 var(--rr-text-xs) / 1 var(--rr-font); /* the walkthrough card's note */
+  --_shadow: var(--rr-shadow-lg);
+  cursor: pointer;
+  transition: transform 0.12s ease-out, background-color 0.2s ease-out;
+}
+.rr-tw-pill:hover {
+  background: var(--rr-solid-2);
+  transform: translateY(-1px);
+}
+/* the label in the walkthrough card's title type, the note in its note's: one type for the filled controls */
+.rr-tw-pill__label {
+  font: 600 var(--rr-text-md) / 1 var(--rr-font-display);
+}
+.rr-tw-pill__note {
+  color: color-mix(in srgb, var(--rr-on-solid) var(--rr-mix-lg), var(--rr-solid));
+  font-variant-numeric: tabular-nums;
+}
+/* the count, the fill's colours swapped */
+.rr-tw-pill .rr-badge {
+  background: var(--rr-on-solid);
+  color: var(--rr-solid);
+}
+.rr-tw-pill .rr-dots > i {
+  background: currentcolor;
+}
+
+/* Send, on the right of Threads (send-pill.desktop.ts): there only while replies are queued, the count in a badge; it
+   alone glows */
+.rr-send-pill {
+  padding-right: var(--rr-space-8);
+  background: var(--rr-send);
+  color: var(--rr-on-send);
+  animation: rr-glow 2.4s ease-in-out infinite;
+}
+.rr-send-pill:hover {
+  background: var(--rr-send-2);
+}
+.rr-send-pill .rr-badge {
+  background: var(--rr-on-send);
+  color: var(--rr-send);
+}
+.rr-send-pill[hidden] {
+  display: none;
+}
+.rr-send-pill.is-sending {
+  cursor: progress;
+  animation: none;
+}
+
+/* a thread in the code, as one row: its latest message, Open, the tick */
+.rr-ithread.is-row {
+  display: flex;
+  align-items: center;
+  gap: var(--rr-space-10);
+  padding: var(--rr-space-6) var(--rr-space-6) var(--rr-space-6) var(--rr-space-12);
+}
+.rr-ithread__latest {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--rr-ink);
+  font: var(--rr-text-sm) / 1.4 var(--rr-font);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.rr-ithread__latest > .rr-agent-mark {
+  margin-right: var(--rr-space-4);
+  vertical-align: -3px;
+}

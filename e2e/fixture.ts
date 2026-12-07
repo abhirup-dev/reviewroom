@@ -11,6 +11,8 @@ import { alive } from '../cli/lib/lock.ts';
 import { reviewStore } from '../cli/lib/review-store.ts';
 
 /** A `key: value` line of the CLI's output (`url`, `dir`, ...). */
+/** A headless browser is there to drive (macOS ships WebKit's). */
+export const browser = process.platform === 'darwin' || !!(process.env.BUN_CHROME_PATH || Bun.which('chromium') || Bun.which('google-chrome'));
 export const field = (out: string, key: string) => out.match(new RegExp(`^${key}: (\\S+)`, 'm'))?.[1] ?? '';
 
 const root = path.resolve(import.meta.dir, '..');

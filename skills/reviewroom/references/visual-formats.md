@@ -120,12 +120,12 @@ tokens and follow light and dark mode.
 
 | Class | Use for |
 |---|---|
-| (none) | the default: panel colours, the usual radius |
-| `rr-diagram-delta` | the diff: `:::added`, `:::changed`, `:::removed` nodes get the diff colours |
+| (none) | the default: nodes as small sheets on a paper well |
+| `rr-diagram-delta` | the diff: `:::added` green, `:::changed` neutral ink, `:::removed` dashed red |
 | `rr-diagram-baseline` | context that already exists, quiet, like `data-baseline` blocks |
 | `rr-diagram-soft` | rounded, green-tinted nodes: a happy path |
 | `rr-diagram-blueprint` | strong outlines, dashed edges: a plan or a proposal |
-| `rr-diagram-warm` | amber canvas: a risk, a hot path |
+| `rr-diagram-warm` | warm orange canvas: a risk, a hot path |
 | `rr-diagram-square` | monochrome boxes: a data layout, a protocol |
 | `rr-diagram-raised` | offset shadows: a few important boxes |
 | `rr-diagram-signal` | shaded nodes, heavier connectors: a signal path |

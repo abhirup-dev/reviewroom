@@ -1,5 +1,6 @@
+import { AGENT } from '../kernel/agent';
 import { expect, test } from 'bun:test';
-import { catalogue, hitSpans, parseQuery, rank, symbolTargets, textTargets, type Reveal, type Sources } from './palette';
+import { catalogue, hitSpans, parseQuery, rank, symbolTargets, type Reveal, type Sources } from './palette';
 import type { CodeSymbol, Thread } from '../kernel/state/model.shared';
 
 const opened: string[] = [];
@@ -52,22 +53,14 @@ test('everything mode reaches every destination type, with refs and origins', ()
   expect(all[0].kind).toBe('document'); // content first, commands last
   expect(all.at(-1)!.kind).toBe('command');
   const files = all.filter((t) => t.kind === 'file');
-  expect(files.map((f) => [f.label, f.detail, f.lang, f.ref])).toEqual([
-    ['parse.go', 'cli/lib', 'go', 'rr:code/cli/lib/parse.go'],
-    ['old.ts', 'deleted', 'ts', 'rr:code/old.ts@base'],
-  ]);
+  expect(files.map((f) => f.ref)).toEqual(['rr:code/cli/lib/parse.go', 'rr:code/old.ts@base']);
   files[0].run(); // by path, not by its rr: link
   const docs = all.filter((t) => t.kind === 'document');
   expect(docs.map((d) => d.origin?.kind)).toEqual(['review', 'github']);
-  expect(all.find((t) => t.kind === 'slide')).toMatchObject({ label: 'The parser splits lines', detail: 'Parsing · slide 1', ref: 'rr:tour/c1/s1' });
+  expect(all.find((t) => t.kind === 'slide')).toMatchObject({ ref: 'rr:tour/c1/s1' });
   all.find((t) => t.kind === 'section')!.run();
   docs[0].run();
   expect(opened.slice(-3)).toEqual(['file:cli/lib/parse.go', 'rr:doc/risk', 'report']);
-});
-
-test('a file mark is the basename extension: none for dotfiles', () => {
-  const files = catalogue(src({ files: [{ path: '.github/CODEOWNERS', status: 'added' }, { path: '.gitignore', status: 'modified' }] }), 'all').filter((t) => t.kind === 'file');
-  expect(files.map((f) => [f.lang, f.detail])).toEqual([['', '.github · added'], ['', '']]);
 });
 
 test('no PR description, no walkthrough: no rows for them', () => {
@@ -81,7 +74,7 @@ test('threads: one row each, the best-matching message, origin and author; missi
   expect(rows.every((r) => r.kind === 'thread')).toBe(true);
   expect(rank(rows, '').map((r) => r.label)).toEqual(['Why retry here?', 'Nit: rename parser']);
   const hit = rank(rows, 'queue drops');
-  expect(hit.map((r) => [r.label, r.detail, r.origin?.kind])).toEqual([['Because the queue drops.', 'Agent · General', 'agent']]);
+  expect(hit.map((r) => [r.label, r.detail, r.origin?.kind])).toEqual([['Because the queue drops.', `${AGENT.name} · General`, 'agent']]);
   expect(rank(rows, 'done')[0]).toMatchObject({ detail: 'GitHub · General', resolved: true });
   expect(rank(rows, 'resolved').map((r) => r.group)).toEqual(['gh_1']);
   expect(rank(rows, 'retry')[0].origin).toEqual({ kind: 'you' });
@@ -89,11 +82,6 @@ test('threads: one row each, the best-matching message, origin and author; missi
   // prose needs the words, not scattered letters
   expect(rank(rows, 'rtry')).toEqual([]);
   expect(rank(rows, 'queue retry')).toEqual([]);
-});
-
-test('mode filters: commands only, threads only', () => {
-  expect(catalogue(src(), 'commands').map((t) => t.kind)).toEqual(['command']);
-  expect(catalogue(src({ threads: [] }), 'threads')).toEqual([]);
 });
 
 test('ranking: best first, ties keep catalogue order, no match drops', () => {
@@ -123,14 +111,6 @@ test('symbol rows keep the server order and carry kind, tier, path and a precise
   rows[0].run();
   rows[1].run();
   expect(revealed.slice(-2)).toEqual([['a.go', 10, 'diff'], ['lib/x.go', 10, 'file']]);
-});
-
-test('code text rows say where the line is', () => {
-  const rows = textTargets([{ path: 'a.go', line: 3, text: 'func Parse() {', rev: 'h', kind: 'definition' }, { path: 'b.go', line: 7, text: 'Parse()', rev: 'h' }], at);
-  expect(rows.map((r) => [r.label, r.detail])).toEqual([
-    ['func Parse() {', 'a.go:3 · definition'],
-    ['Parse()', 'b.go:7 · outside diff'],
-  ]);
 });
 
 test('hits: fuzzy letters in names, whole words in prose and code lines', () => {

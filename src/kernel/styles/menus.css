@@ -17,7 +17,7 @@
   height: var(--rr-control);
   padding: 0 var(--rr-space-8);
   border: 0;
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: transparent;
   color: inherit;
   font: inherit;

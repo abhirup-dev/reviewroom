@@ -43,7 +43,7 @@ const AGENTS: Record<string, [name: string, svg?: string]> = {
 
 const GROUPS: { value: ReviewsGroup; label: string; title: string }[] = [
   { value: 'repo', label: 'Repo', title: 'Group by repository' },
-  { value: 'author', label: 'Author', title: 'Group by pull request author' },
+  { value: 'author', label: 'Author', title: 'Group by author' },
   { value: 'tool', label: 'Tool', title: 'Group by review tool' },
   { value: 'none', label: 'None', title: 'One list, no groups' },
 ];
@@ -109,8 +109,8 @@ function actionsCell(s: SessionInfo, a: Actions) {
   const remove = () => (s.hasWork ? confirmRemove(s, () => void a.remove(s, true)) : void a.remove(s, false));
   return html`<div class="rr-hb-actions">
         ${s.stopped
-          ? html`<button class="rr-icon-btn is-play" type="button" title="Play: start this review and open it; the built-in assistant writes its walkthrough and report" aria-label=${`Play ${name}`} @click=${() => void a.play(s.routeId ?? '')}>${icon('play', 14)}</button>
-              <button class="rr-icon-btn" type="button" title="Use my own agent: a prompt to paste into your agent, which writes the review instead" aria-label=${`Use my own agent for ${name}`}
+          ? html`<button class="rr-icon-btn is-play" type="button" title="Start review" aria-label=${`Play ${name}`} @click=${() => void a.play(s.routeId ?? '')}>${icon('play', 14)}</button>
+              <button class="rr-icon-btn" type="button" title="Use own agent" aria-label=${`Use my own agent for ${name}`}
                 @click=${() => ownAgent(s)}>${icon('copy', 14)}</button>`
           : nothing}
         ${s.url && s.walkthrough
@@ -122,7 +122,7 @@ function actionsCell(s: SessionInfo, a: Actions) {
           : nothing /* #rr-browser: the app hands this one to the browser instead */}
         ${s.stopped
           ? html`<button class="rr-icon-btn" type="button" title=${s.hasWork ? 'Remove this review and its artifacts (asks first)' : 'Remove this review'} aria-label=${`Remove ${name}`} @click=${remove}>${icon('trash', 14)}</button>`
-          : html`<button class="rr-icon-btn" type="button" title="Stop this session (asks first)" aria-label=${`Close ${name}`} @click=${() => confirmClose([s], (ids) => void a.close(ids))}>${icon('close', 14)}</button>`}
+          : html`<button class="rr-icon-btn" type="button" title="Stop session" aria-label=${`Close ${name}`} @click=${() => confirmClose([s], (ids) => void a.close(ids))}>${icon('close', 14)}</button>`}
       </div>`;
 }
 
@@ -134,12 +134,12 @@ function selectAll(c: Ctx) {
   const n = picked(c).length;
   const ids = new Set(c.rows.map((s) => s.id));
   const sel = c.st.reviews.selected;
-  return html`<input type="checkbox" aria-label="Select all shown" title="Select every session shown" .checked=${n === c.rows.length} .indeterminate=${n > 0 && n < c.rows.length}
+  return html`<input type="checkbox" aria-label="Select all shown" title="Select all shown" .checked=${n === c.rows.length} .indeterminate=${n > 0 && n < c.rows.length}
     @change=${(e: Event) => c.a.reviews({ selected: (e.target as HTMLInputElement).checked ? [...new Set([...sel, ...ids])] : sel.filter((id) => !ids.has(id)) })} />`;
 }
 const select = (s: SessionInfo, { st, a }: Ctx) => {
   const on = st.reviews.selected.includes(s.id);
-  return html`<input type="checkbox" .checked=${on} aria-label=${`Select ${subject(s)}`} title="Select for Open or Close" @change=${() => a.reviews({ selected: toggled(st.reviews.selected, s.id, !on) })} />`;
+  return html`<input type="checkbox" .checked=${on} aria-label=${`Select ${subject(s)}`} title="Select session" @change=${() => a.reviews({ selected: toggled(st.reviews.selected, s.id, !on) })} />`;
 };
 const statePill = (s: SessionInfo) =>
   html`<span class=${s.generation === 'ready' ? 'rr-pill rr-pill--ok' : 'rr-pill'} title=${s.stopped ? 'No server runs for this review: Play starts it' : 'Its server is running'}>${stateText(s)}</span>`;
@@ -207,7 +207,7 @@ function addForm(st: State, a: Actions) {
   return html`<form class="rr-hb-form" @submit=${submit}>
     <input class="rr-input" name="url" type="url" required placeholder="https://github.com/owner/repo/pull/123" aria-label="Pull request URL"
       title="A GitHub pull request: the hub clones (or fetches) its repository and sets up its review, stopped until you Play it. Adding one again picks up new commits" />
-    <button class="rr-btn rr-btn--small rr-btn--primary" type="submit" ?disabled=${st.reviews.adding} title="Set up a review of this pull request">${st.reviews.adding ? 'Adding…' : 'Add PR'}</button>
+    <button class="rr-btn rr-btn--small rr-btn--primary" type="submit" ?disabled=${st.reviews.adding} title="Add PR">${st.reviews.adding ? 'Adding…' : 'Add PR'}</button>
   </form>`;
 }
 
@@ -221,10 +221,10 @@ function bar(st: State, a: Actions, rows: SessionInfo[], all: SessionInfo[]) {
       : nothing}
     <span class="rr-toolbar__spacer"></span>
     ${sel.length ? html`<span class="rr-hb-dim">${sel.length} selected</span>` : nothing}
-    <button class="rr-btn rr-btn--small" type="button" ?disabled=${!sel.some((s) => s.url)} title="Open the selected sessions in new tabs" @click=${() => sel.forEach((s) => s.url && openTab(s.url))}>
+    <button class="rr-btn rr-btn--small" type="button" ?disabled=${!sel.some((s) => s.url)} title="Open selected sessions" @click=${() => sel.forEach((s) => s.url && openTab(s.url))}>
       ${icon('popout', 14)}Open
     </button>
-    <button class="rr-btn rr-btn--small" type="button" ?disabled=${!sel.some((s) => !s.stopped)} title="Stop the selected sessions (asks first)"
+    <button class="rr-btn rr-btn--small" type="button" ?disabled=${!sel.some((s) => !s.stopped)} title="Stop selected sessions"
       @click=${() => confirmClose(sel.filter((s) => !s.stopped), (ids) => void a.close(ids))}>${icon('close', 14)}Close…</button>
     ${findInput('Filter by title, PR, branch, author…', 'Show only reviews containing this text: title, PR, repository, branch, directory, kind, pid or agent', r.query, (query) => a.reviews({ query }))}`;
 }
@@ -249,7 +249,7 @@ export function reviews(st: State, a: Actions) {
       'Snapshot',
       TILES.map((t) => ({
         label: t.label,
-        title: t.id === 'all' ? t.tip : `${t.tip}. Click to show only these`,
+        title: t.tip,
         on: r.tile === t.id,
         n: t.value ? t.value(all) : all.filter(t.test).length,
         tone: t.tone ? `is-${t.tone}` : '',

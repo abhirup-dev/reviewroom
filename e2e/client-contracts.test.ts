@@ -3,10 +3,9 @@ import { describe, expect, test } from 'bun:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { openPage } from '../cli/lib/render.ts';
-import { setup } from './fixture.ts';
+import { browser, setup } from './fixture.ts';
 import { until } from '../src/testing/wait.ts';
 
-const browser = process.platform === 'darwin' || !!(process.env.BUN_CHROME_PATH || Bun.which('chromium') || Bun.which('google-chrome'));
 
 describe('built client author contract', () => {
   const { dir, serve, state } = setup();

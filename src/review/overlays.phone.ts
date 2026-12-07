@@ -1,4 +1,4 @@
-// The phone's palette (rr-486.12): a full-screen search. A pill with back and clear around the input, chips that narrow
+// The phone's palette: a full-screen search. A pill with back and clear around the input, chips that narrow
 // the results by kind, Recent and Actions before typing, then the results grouped by kind; the list kept above the
 // on-screen keyboard.
 import { h, icon } from '../kernel/dom';

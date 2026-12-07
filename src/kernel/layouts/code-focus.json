@@ -5,7 +5,7 @@
     "row": [
       { "size": 264, "tabs": ["files", "toc"], "active": "files" },
       { "tabs": ["code"] },
-      { "size": 0.3, "column": [{ "tabs": ["narrative", "description"], "active": "narrative" }, { "tabs": ["threads", "ci"] }] }
+      { "size": 0.3, "tabs": ["narrative", "description", "ci"], "active": "narrative" }
     ]
   }
 }

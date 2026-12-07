@@ -1,16 +1,17 @@
-// The phone's presentation (Refactor 3.0, rr-486): the status bar and menu drawer, the phone shell, and its part of each
+// The phone's presentation: the status bar and menu drawer, the phone shell, and its part of each
 // seam. Phone code: only main.ts reaches it (scripts/features.ts), and later only by a lazy import.
 import { h, icon } from './kernel/dom';
 import { buildPhoneBar, type PhoneBarContributions } from './kernel/header.phone';
 import { mountPhone } from './kernel/phone';
-import { githubPanelAvailability, recapAvailable } from './threads/docking';
+import { githubPanelAvailability } from './threads/docking';
 import { generateButton, generationIndicator, onGenerationHeader } from './review/generation';
-import { feedbackButton, onGitHub, reviewModeSwitch, roundMenu, roundStatusControls, subscribeThreadHeader } from './threads/controls';
+import { feedbackButton, sendAction, onGitHub, reviewModeSwitch, roundMenu, roundStatusControls, subscribeThreadHeader } from './threads/controls';
 import { contentsButton } from './review/walkthrough.phone';
 import { phonePalette } from './review/overlays.phone';
 import type { PresentationModule } from './presentation';
 import { phonePlayer } from './slides/player.phone';
 import type { ReviewApp } from './app';
+import { shows } from './kernel/state/threads.shared';
 
 
 export const phone: PresentationModule = {
@@ -18,20 +19,16 @@ export const phone: PresentationModule = {
   mountSurface: (app, host) =>
     mountPhone(app, host, {
       panelAvailability: githubPanelAvailability(app),
-      // Last round while a round has threads from the last one; the PR conversation for a GitHub PR that has one
-      available: (id) =>
-        id === 'recap' ? recapAvailable(app) : id === 'thread:gh_conversation' ? app.services.threads.threads().some((t) => t.gh?.conversation) : true,
-      openThreads: () => openThreadCount(app),
     }),
   walkthrough: contentsButton,
   palette: phonePalette,
   player: phonePlayer,
 };
 
-/** Open threads the Threads list shows by default in this review mode: the phone's Threads badge. */
+/** Open threads this review mode lists by default: the drawer's count. */
 function openThreadCount(app: ReviewApp) {
-  const mode = app.github?.ok ? app.prefs.reviewMode : 'all';
-  return app.services.threads.threads().filter((t) => !t.gh?.conversation && t.status === 'open' && (mode === 'all' || (mode === 'team') === !!t.gh)).length;
+  const listed = app.services.threads.listedSources();
+  return app.services.threads.threads().filter((t) => !t.gh?.conversation && t.status === 'open' && shows(listed, t)).length;
 }
 
 /** The phone's status bar and menu drawer: the review's rounds, walkthrough, send, GitHub and the picker. */
@@ -41,13 +38,11 @@ function phoneBar(app: ReviewApp): PhoneBarContributions {
     sub: () => (team() ? 'Team review' : `Round ${app.viewRound && app.viewRound !== app.state.round ? app.viewRound + ' of ' + app.state.round : app.state.round}`),
     titleMenu: () => (team() ? null : (anchor) => roundMenu(app, anchor)),
     status: roundStatusControls,
-    actions: () => [generationIndicator(app, true), generateButton(app, true), app.walkthrough ? h('button', { class: 'rr-hbtn rr-hbtn--icon rr-tour-btn', 'aria-label': 'Play the walkthrough', title: 'Play the walkthrough: the main story of this diff, slide by slide', onclick: () => app.commands.run('walkthrough.play') }, icon('play', 24)) : null],
+    actions: () => [generationIndicator(app, true), generateButton(app, true), app.walkthrough ? h('button', { class: 'rr-hbtn rr-hbtn--icon rr-tour-btn', 'aria-label': 'Play the walkthrough', title: 'Play walkthrough', onclick: () => app.commands.run('walkthrough.play') }, icon('play', 24)) : null],
     // a round ink icon button, its count a badge on the corner (kernel/styles/phone.css)
     send: () => {
       const b = feedbackButton(app);
-      b.title = team() ? 'Submit review' : 'Send round';
-      b.setAttribute('aria-label', b.title);
-      b.querySelector('.rr-icon')?.replaceWith(icon('send', 24));
+      b.querySelector('.rr-icon')?.replaceWith(icon(sendAction(app).icon, 24));
       return b;
     },
     facts: () => {
@@ -67,7 +62,7 @@ function phoneBar(app: ReviewApp): PhoneBarContributions {
                 g?.ok ? h('div', { class: 'rr-drawer__row' }, icon('thread', 24), h('span', null, 'Review'), reviewModeSwitch(app)) : null,
               ]
             : []),
-          item('Comment on an element', 'target', 'pick', { title: 'Pick an element to comment on' }),
+          item('Comment on an element', 'target', 'pick', { title: 'Pick element' }),
         ],
       };
     },

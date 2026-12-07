@@ -11,6 +11,7 @@
 //   <rr-calls ref="rr:sym/Owner.name" up="2" down="2"></rr-calls>  the call stack around a declaration
 import { File as PierreFile } from '@pierre/diffs';
 import { h, icon } from '../kernel/dom';
+import { modalFrame } from '../kernel/dialog';
 import { refIcon, refLabel } from '../kernel/refs/browser';
 import { renderMarkdown } from '../kernel/markdown';
 import type { ReviewApp } from '../app';
@@ -247,7 +248,7 @@ function underlineLinks(diagram: HTMLElement) {
 
 class RRMermaid extends HTMLElement {
   private generation = 0;
-  private mounted?: Awaited<ReturnType<typeof import('./markdown/diagram').mountDiagram>>;
+  private mounted?: Awaited<ReturnType<typeof import('../kernel/diagram').mountDiagram>>;
   constructor() {
     super();
     // a `click N "rr:…"` statement opens the code like any rr: link
@@ -272,7 +273,7 @@ class RRMermaid extends HTMLElement {
     // the walkthrough's diagrams (not the guided walkthrough's) open full screen, for one too big to read in the column
     const expand = !max && this.closest('rr-review') && h('button', { class: 'rr-icon-btn rr-mermaid__expand', title: 'Expand diagram', 'aria-label': 'Expand diagram', onclick: () => maximizeDiagram(this, source) }, icon('maximize', 16));
     this.replaceChildren(diagram, expand ? h('div', { class: 'rr-mermaid__foot' }, sourceView, expand) : sourceView);
-    void import('./markdown/diagram').then(async ({ mountDiagram }) => {
+    void import('../kernel/diagram').then(async ({ mountDiagram }) => {
       if (generation !== this.generation || !this.isConnected) return;
       // every render, redraws for a new width too (they replace the nodes): the guided walkthrough relights them
       // where the presentation asks (a phone), the walkthrough's diagrams keep their layout, fit to the width, and zoom:
@@ -317,14 +318,8 @@ export function refreshDiagrams(root: HTMLElement) {
  *  following one of its rr: links, which then opens the code. */
 function maximizeDiagram(from: HTMLElement, source: string) {
   const copy = h('rr-mermaid', { class: from.className, 'data-max': '', 'data-src': source });
-  const box = h(
-    'dialog',
-    { class: 'rr-modal rr-mermaid-max', 'aria-label': 'Diagram', onclose: () => box.remove() },
-    h('header', { class: 'rr-thread__head' }, h('strong', null, 'Diagram'), h('span', { class: 'rr-toolbar__spacer' }), h('button', { class: 'rr-icon-btn', 'aria-label': 'Close', title: 'Close', onclick: () => box.close() }, icon('close', 16))),
-    h('div', { class: 'rr-mermaid-max__body' }, copy),
-  );
+  const box = modalFrame({ title: 'Diagram', wide: true, class: 'rr-mermaid-max', bodyClass: 'rr-mermaid-max__body', body: [copy], backdrop: false });
   box.addEventListener('click', (e) => e.target instanceof Element && e.target.closest('a[href^="rr:"]') && box.close(), true);
-  document.body.append(box);
   box.showModal();
   box.focus(); // the dialog, not its Close button: no ring on open
 }

@@ -56,7 +56,7 @@ export async function withServer<T>(repo: string | null, dir: string, fn: (url: 
 // a ResizeObserver loop notice is the browser's, harmless, and not the author's
 const CATCH = `addEventListener('error', (e) => e.message.startsWith('ResizeObserver loop') || console.error(e.message)); addEventListener('unhandledrejection', (e) => console.error('unhandled rejection: ' + (e.reason?.message ?? e.reason)));`;
 // Zero duration rather than animation:none: CSS animationend still retires outgoing slide prose.
-const NO_MOTION = `(() => { const style = document.createElement('style'); style.textContent = '*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important}'; document.head.append(style); return true; })()`;
+const NO_MOTION = `(() => { const style = document.createElement('style'); style.textContent = '*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important}'; document.head.append(style); document.documentElement.setAttribute('data-rr-still', ''); return true; })()`; // data-rr-still: the scripted window motion too (src/kernel/morph.ts)
 
 /** `p`, or a rejection after `ms` (unref'd, so a stuck browser call can't keep the process up either). */
 const within = <T>(p: Promise<T>, ms: number, what: string) => {

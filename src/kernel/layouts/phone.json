@@ -6,21 +6,10 @@
       "icon": "book",
       "pages": [
         { "id": "narrative", "title": "Report" },
-        { "id": "description", "title": "Description" },
-        { "id": "recap", "title": "Last round" }
+        { "id": "description", "title": "Description" }
       ]
     },
     { "id": "code", "title": "Code", "icon": "code", "pages": [{ "id": "code", "title": "Code" }] },
-    {
-      "id": "threads",
-      "title": "Threads",
-      "icon": "thread",
-      "pages": [
-        { "id": "threads", "title": "Open", "params": { "filter": "open" } },
-        { "id": "threads:resolved", "title": "Resolved", "params": { "filter": "resolved" } },
-        { "id": "thread:gh_conversation", "title": "PR conversation", "params": { "id": "gh_conversation" } }
-      ]
-    },
     {
       "id": "files",
       "title": "Files",

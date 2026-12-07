@@ -8,7 +8,8 @@ import { useAISDKRuntime } from '@assistant-ui/ai-sdk';
 import { useChat } from '@ai-sdk/react';
 import { renderMarkdown } from '../kernel/markdown';
 import { h } from '../kernel/dom';
-import { CLAWD } from '../kernel/clawd';
+import { AGENT } from '../kernel/agent';
+import { errorText } from '../kernel/errors.shared';
 import type { AskContext } from './context.shared';
 import { toolTarget, toolVerb } from './tool.shared';
 import type { AssistantChat, AssistantState } from './chat';
@@ -95,7 +96,7 @@ const UserMessage = () => {
     <MessagePrimitive.Root className="rr-assistant__msg is-prompt">
       <MessagePrimitive.Quote>{(quote) => <About quote={quote} />}</MessagePrimitive.Quote>
       <details className="rr-assistant__prompt">
-        <summary title="Show the prompt the assistant was given">{prompt}</summary>
+        <summary title="Show prompt">{prompt}</summary>
         <MessagePrimitive.Parts components={{ Text }} />
       </details>
     </MessagePrimitive.Root>
@@ -107,19 +108,20 @@ const UserMessage = () => {
   );
 };
 
-/** The read-only view's signature, at its foot: Clawd, "Claude" and, while it works, Clawd's bob, the busy dots and a
- *  quiet Stop at the line's end. */
+/** The read-only view's title bar, as every sheet has one: Clawd, "Claude" and, while it works, Clawd's bob and the
+ *  busy dots; Stop at the bar's end. */
 function Who({ service, state }: { service: AssistantChat; state: AssistantState }) {
   // the server's turn counts too: a dropped stream ends the runtime's run while Claude still works (as Status does)
   const busy = useAuiState((s) => s.thread.isRunning) || !!state.activeStreamId;
   return (
-    <div className="rr-assistant__foot">
-      <span className="rr-assistant__who" role="status" aria-label={busy ? 'Claude is working' : 'Claude'}>
-        <img className={`rr-clawd${busy ? ' is-working' : ''}`} src={CLAWD} width={14} height={14} alt="" />
-        <span>Claude</span>
+    <div className="rr-titlebar rr-assistant__head">
+      <span className="rr-assistant__who" role="status" aria-label={busy ? `${AGENT.name} is working` : AGENT.name}>
+        {/* the agent's mark as everywhere else (dom.ts agentMark), bobbing while it works */}
+        <img className={`rr-agent-mark${busy ? ' is-working' : ''}`} src={AGENT.mark} width={14} height={14} alt="" />
+        <span>{AGENT.name}</span>
         {busy && <span className="rr-dots" aria-hidden="true"><i /><i /><i /></span>}
       </span>
-      {state.activeStreamId && <button type="button" className="rr-link-btn rr-assistant__stop" title="Stop Claude's current turn" disabled={!state.connected} onClick={() => void service.stop().catch(() => undefined) /* the turn's own state shows whether it stopped */}>Stop</button>}
+      {state.activeStreamId && <button type="button" className="rr-btn rr-btn--small rr-btn--ghost rr-assistant__stop" title="Stop current turn" disabled={!state.connected} onClick={() => void service.stop().catch(() => undefined) /* the turn's own state shows whether it stopped */}>Stop</button>}
     </div>
   );
 }
@@ -149,12 +151,18 @@ function useTail(always: boolean) {
   return ref;
 }
 
+/** Why a turn ended early, as text: the runtime keeps whatever the stream failed with, often an object. */
+function TurnError() {
+  const error = useAuiState((s) => (s.message.status?.type === 'incomplete' ? s.message.status.error : undefined));
+  return error === undefined ? null : <>{errorText(error)}</>;
+}
+
 const AssistantMessage = () => (
   <MessagePrimitive.Root className="rr-assistant__msg">
     <MessagePrimitive.Parts components={{ Text, tools: { Fallback: Tool } }} />
     <MessagePrimitive.Error>
       <ErrorPrimitive.Root className="rr-assistant__error">
-        <ErrorPrimitive.Message />
+        <TurnError />
       </ErrorPrimitive.Root>
     </MessagePrimitive.Error>
   </MessagePrimitive.Root>
@@ -225,15 +233,17 @@ function View({ service, host, readOnly, extra, promptSummary }: { service: Assi
   const state = useSyncExternalStore(service.subscribe, service.getState);
   const runtime = useAISDKRuntime(useChat({ chat: service.chat }));
   const tail = useTail(readOnly);
-  const stop = state.activeStreamId && <button type="button" className="rr-btn" title="Stop Claude's current turn" disabled={!state.connected} onClick={() => void service.stop().catch(console.error)}>Stop</button>;
+  const stop = state.activeStreamId && <button type="button" className="rr-btn" title="Stop current turn" disabled={!state.connected} onClick={() => void service.stop().catch(console.error)}>Stop</button>;
   return (
     <ReadOnly.Provider value={readOnly}>
     <PromptSummary.Provider value={promptSummary}>
     <AssistantRuntimeProvider runtime={runtime}>
       {!readOnly && <ComposerSync service={service} state={state} runtime={runtime} host={host} />}
       <ThreadPrimitive.Root className={`rr-assistant__thread${readOnly ? ' is-readonly' : ''}`}>
-        {state.error && <div className="rr-assistant__error" role="status">{state.error}</div>}
+        {/* read-only, the box is Claude's sheet: its title bar, then the transcript */}
         <div className="rr-assistant__box">
+        {readOnly && <Who service={service} state={state} />}
+        {state.error && <div className="rr-assistant__error" role="status">{state.error}</div>}
         <ThreadPrimitive.Viewport ref={tail} autoScroll={false} className="rr-scroll rr-assistant__viewport">
           <AuiIf condition={(s) => s.thread.isEmpty}>
             <div className="rr-empty">Ask Claude Code about this review. It runs on this machine with your login, and can read the diff and run git, gh and reviewroom.</div>
@@ -244,8 +254,7 @@ function View({ service, host, readOnly, extra, promptSummary }: { service: Assi
           </AuiIf>
         </ThreadPrimitive.Viewport>
         </div>
-        {/* read-only: Claude's line under the box, then the host's own controls (the loading screen's) */}
-        {readOnly && <Who service={service} state={state} />}
+        {/* read-only: the host's own controls (the loading screen's), under Claude's sheet */}
         {readOnly && <div className="rr-assistant__actions"><span className="rr-assistant__extra" ref={(el) => { if (el && extra && el.firstChild !== extra) el.replaceChildren(extra); }} /></div>}
         {!readOnly && <ComposerPrimitive.Root className="rr-composer rr-assistant__composer">
           <ComposerPrimitive.Quote className="rr-assistant__quote">

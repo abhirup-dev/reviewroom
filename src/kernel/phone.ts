@@ -17,20 +17,17 @@ import { onBack, watchBack } from './history';
 
 type CodeTarget = AppEvents['reveal-code'];
 export interface PhoneOptions {
-  /** Whether a page applies to this review (no Last round, no CI: left out). */
+  /** Whether a page applies to this review (no CI: left out). */
   available(id: string): boolean;
-  /** Open threads the Threads list shows by default: the Threads area's badge. */
-  openThreads(): number;
 }
 
 /** The phone shell in place of the dock (main.ts picks one at boot). */
-export function mountPhone(app: ReviewApp, host: HTMLElement, options: PhoneOptions & Pick<MountDockOptions, 'panelAvailability'>) {
+export function mountPhone(app: ReviewApp, host: HTMLElement, options: Pick<MountDockOptions, 'panelAvailability'>) {
   const availability = options.panelAvailability;
   app.root.classList.add('is-phone');
   app.root.dataset.rrDiagramFit = 'width'; // the walkthrough's diagrams keep their layout and fit the width (review/elements.ts)
   app.mountSurface(new PhoneShell(app, host, {
-    available: (id) => options.available(id) && (!availability?.ids.includes(id) || availability.isAvailable(id)),
-    openThreads: () => options.openThreads(),
+    available: (id) => !availability?.ids.includes(id) || availability.isAvailable(id),
   }));
 }
 
@@ -71,7 +68,7 @@ class PhoneShell implements PanelSurface {
     this.shell.subscribe(() => this.render());
     this.code.subscribe(() => this.render());
     app.onDispose(() => this.shell.stop());
-    // no c key on a phone: a selection (text in the narrative, lines in code) gets a button instead
+    // a selection (text in the narrative, lines in code) gets a Comment button
     const comment = this.comment;
     comment.onclick = () => { app.commands.run('comment.selection'); comment.hidden = true; };
     comment.append(icon('chat', 14), 'Comment');
@@ -113,7 +110,7 @@ class PhoneShell implements PanelSurface {
   /** The peek's handle: drag it up past 70% of the screen for the Code area, down to close; or its two buttons. */
   private peekHead(code: HTMLElement) {
     const expand = h('button', { class: 'rr-icon-btn', 'aria-label': 'Open in Code', title: 'Open in the Code area', onclick: () => this.code.send({ type: 'expand' }) }, icon('maximize', 20));
-    const close = h('button', { class: 'rr-icon-btn', 'aria-label': 'Close', title: 'Close (Esc)', onclick: () => this.code.send({ type: 'close' }) }, icon('close', 20));
+    const close = h('button', { class: 'rr-icon-btn', 'aria-label': 'Close', title: 'Close', onclick: () => this.code.send({ type: 'close' }) }, icon('close', 20));
     const head = h(
       'div',
       { class: 'rr-phone-peek-head', title: 'Drag up to open in the Code area, down to close' },
@@ -141,7 +138,7 @@ class PhoneShell implements PanelSurface {
     code.prepend(head);
   }
 
-  /** Each area's pages, in order; those that don't apply (no Last round, no CI) are left out. */
+  /** Each area's pages, in order; those that don't apply (no CI) are left out. */
   private pagesOf(id: AreaId): Page[] {
     const pages: Page[] = [
       ...AREAS.find((a) => a.id === id)!.pages,
@@ -150,7 +147,7 @@ class PhoneShell implements PanelSurface {
     return pages.filter((p) => this.opts.available(p.id));
   }
 
-  /** The areas' pages, again whenever the PR's own panels or Last round may have come or gone (only what changed). */
+  /** The areas' pages, again whenever the PR's own panels may have come or gone (only what changed). */
   private paintBar() {
     for (const area of this.areas.values()) {
       const pages = this.pagesOf(area.id);
@@ -177,7 +174,6 @@ class PhoneShell implements PanelSurface {
 
   private navArea = '';
   private paintNav() {
-    const open = this.opts.openThreads();
     const current = this.ctx().area;
     // the indicator grows from the centre when the area changes (not on every repaint)
     const moved = this.navArea !== current;
@@ -187,7 +183,6 @@ class PhoneShell implements PanelSurface {
         const b = h('button', { class: 'rr-phone-tab' + (moved && a.id === current ? ' is-new' : ''), 'data-area': a.id, 'aria-current': String(a.id === current), title: a.title });
         const pill = h('span', { class: 'rr-phone-tab__pill' }, icon(a.icon, 24));
         b.append(pill, h('span', { class: 'rr-phone-tab__label' }, a.title));
-        if (a.id === 'threads' && open) pill.append(h('span', { class: 'rr-badge rr-phone-tab__badge', title: `${open} open thread${open > 1 ? 's' : ''}` }, String(open)));
         b.onclick = () => this.shell.send({ type: 'nav', area: a.id });
         return b;
       }),
@@ -238,7 +233,7 @@ class PhoneShell implements PanelSurface {
     const host = h('div', { class: 'rr-panel-host ' + (sheet ? 'rr-phone-panel is-sheet' : 'rr-phone-page'), 'data-rr-kind': def.id, role: sheet ? null : 'tabpanel', hidden: sheet });
     const name = title ?? def.title + (id.includes(':') && !def.onDemand ? ' ' + id.split(':')[1] : '');
     if (sheet) {
-      const back = h('button', { class: 'rr-icon-btn', 'aria-label': 'Back', title: 'Back (Esc)', onclick: () => this.close(id) });
+      const back = h('button', { class: 'rr-icon-btn', 'aria-label': 'Back', title: 'Back', onclick: () => this.close(id) });
       back.append(icon('chevron', 16));
       host.append(h('header', { class: 'rr-phone-sheet-head' }, back, h('span', { class: 'rr-phone-sheet-title' }, name)));
     }
