@@ -71,25 +71,16 @@ test('lock, generated and doc files are only mentioned; the line budget depends 
   expect(wide([step('s1', ['rr:code/x.go#L1', 'rr:code/y.go#L1', 'rr:code/z.go#L1'])])).toEqual(['short-chunk 3 refs stacked']);
 });
 
-test('a step\'s focus must name a diagram node in the chapter lead or the slide', () => {
-  const lead = '<rr-mermaid>flowchart TD\nH[limit.Take] --&gt; T[Storage]</rr-mermaid>';
-  const steps = [{ id: 's1', text: '<p>a</p>', ref: 'rr:code/x.go#L1', focus: ['limit.Take', 'Storage'] }, { id: 's2', text: '<rr-mermaid>flowchart TD\nC[Cache]</rr-mermaid>', focus: ['Cache', 'Store'] }];
-  const fs = lintTour({ version: 1, title: 'T', chapters: [{ id: 'a', title: 'A', lead, steps }] }, [], () => undefined).filter((f) => f.check === 'unknown-focus');
-  expect(fs.map((f) => `${f.where} ${f.message}`)).toEqual(['a/s2 focus names no diagram node: Store']);
-});
-
-test('a focus may name a Mermaid node by its label', () => {
-  const lead = '<rr-mermaid>flowchart LR\n  A[Fetcher] --&gt; B[Store]</rr-mermaid>';
-  const steps = [{ id: 's1', text: '<p>a</p>', ref: 'rr:code/x.go#L1', focus: ['Fetcher', 'Store', 'Cache'] }];
-  const fs = lintTour({ version: 1, title: 'T', chapters: [{ id: 'a', title: 'A', lead, steps }] }, [], () => undefined).filter((f) => f.check === 'unknown-focus');
-  expect(fs.map((f) => f.message)).toEqual(['focus names no diagram node: Cache']);
-});
-
-test('slide-lint reads Mermaid labels as the page does: entities decoded, whitespace collapsed', () => {
-  const lead = '<rr-mermaid>flowchart LR\n  A[say #quot;Hi#quot;] --&gt; B[x &amp;amp; y]\n  B --&gt; C[Two  spaces]</rr-mermaid>';
-  const steps = [{ id: 's1', text: '<p>a</p>', ref: 'rr:code/x.go#L1', focus: ['say "Hi"', 'x & y', 'Two spaces', 'Two  spaces'] }];
-  const fs = lintTour({ version: 1, title: 'T', chapters: [{ id: 'a', title: 'A', lead, steps }] }, [], () => undefined).filter((f) => f.check === 'unknown-focus');
-  expect(fs).toEqual([]);
+// a step's focus must name a node in the chapter lead or its own slide, by id or label, read as the page reads it
+// (entities decoded, whitespace collapsed)
+test.each([
+  ['flowchart TD\nH[limit.Take] --&gt; T[Storage]', ['limit.Take', 'Storage', 'Store'], ['Store']],
+  ['flowchart LR\n  A[Fetcher] --&gt; B[Store]', ['Fetcher', 'Store', 'Cache'], ['Cache']],
+  ['flowchart LR\n  A[say #quot;Hi#quot;] --&gt; B[x &amp;amp; y]\n  B --&gt; C[Two  spaces]', ['say "Hi"', 'x & y', 'Two spaces', 'Two  spaces'], []],
+])('focus against %p', (graph, focus, missing) => {
+  const steps = [{ id: 's1', text: '<p>a</p>', ref: 'rr:code/x.go#L1', focus }, { id: 's2', text: '<rr-mermaid>flowchart TD\nC[Cache]</rr-mermaid>', focus: ['Cache'] }];
+  const fs = lintTour({ version: 1, title: 'T', chapters: [{ id: 'a', title: 'A', lead: `<rr-mermaid>${graph}</rr-mermaid>`, steps }] }, [], () => undefined).filter((f) => f.check === 'unknown-focus');
+  expect(fs.map((f) => `${f.where} ${f.message}`)).toEqual(missing.map((m) => `a/s1 focus names no diagram node: ${m}`));
 });
 
 test('judge: inherited, zero-fit and unfinished code ranges get valid findings', () => {

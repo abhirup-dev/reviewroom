@@ -4,9 +4,8 @@ import { describe, expect, test } from 'bun:test';
 import { openPage } from '../cli/lib/render.ts';
 import { until } from '../src/testing/wait.ts';
 import { slideCases, writeSlideCase } from '../testing/slides/cases.ts';
-import { setup } from './fixture.ts';
+import { browser, setup } from './fixture.ts';
 
-const browser = process.platform === 'darwin' || !!(process.env.BUN_CHROME_PATH || Bun.which('chromium') || Bun.which('google-chrome'));
 
 const FACTS = `JSON.stringify({
   kind: rr.app.presentation.kind,

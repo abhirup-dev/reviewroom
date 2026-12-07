@@ -2,6 +2,7 @@ import { afterEach, expect, test } from 'bun:test';
 import type { UIMessage } from 'ai';
 import { createAssistantChat } from './chat';
 import { TURN_HEADER } from './context.shared';
+import { until } from '../testing/wait';
 
 const real = globalThis.fetch;
 afterEach(() => void (globalThis.fetch = real));
@@ -12,7 +13,6 @@ const frames = (...chunks: object[]) => chunks.map((c) => `data: ${JSON.stringif
 const sse = (turn: string, body: BodyInit) => new Response(body, { headers: { 'content-type': 'text/event-stream', 'x-vercel-ai-ui-message-stream': 'v1', [TURN_HEADER]: turn } });
 const answer = (id: string, said: string) => frames({ type: 'start', messageId: id }, { type: 'text-start', id: 't' }, { type: 'text-delta', id: 't', delta: said }, { type: 'text-end', id: 't' }, { type: 'finish' });
 const none = () => new Response(null, { status: 204 });
-const until = async (ok: () => boolean) => { for (let i = 0; !ok(); i++) { if (i > 100) throw new Error('timed out'); await Bun.sleep(10); } };
 /** Answers each `METHOD url` (GET by default) from its queue (the last answer repeats); `asked` records them. */
 function serve(routes: Record<string, ((init?: RequestInit) => Response | Promise<Response>)[]>) {
   const asked: string[] = [];

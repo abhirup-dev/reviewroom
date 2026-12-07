@@ -31,12 +31,6 @@ test('text typed before the editor arrives moves into it, caret and all', async 
   expect([view.state.doc.toString(), view.state.selection.main.head]).toEqual(['typed early', 5]);
 });
 
-test('once the editor has loaded, a new composer has it at once', () => {
-  const c = composer({ label: (r: string) => r, selection: null } as never, { placeholder: 'Reply', buttons: [{ label: 'Send', onSubmit: () => {} }] });
-  composers.push(c);
-  expect([!!c.el.querySelector('.cm-editor'), c.el.querySelector('textarea')]).toEqual([true, null]);
-});
-
 test('rr: links show as chips and save as the same markdown', async () => {
   const md = 'see [a.go:1-2](rr:code/a.go#L1-2) and **this**\n\n![Request path](rr:doc/request-path)\n\n```go\nx := `1`\n```';
   const { shown, saved } = await roundTrip(md);

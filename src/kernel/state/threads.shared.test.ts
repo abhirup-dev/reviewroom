@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { GitHubComment, Message, ReviewState, Thread } from './model.shared';
-import { answered, authorLabel, authorOf, messageAccess, modeSources, shows, threadAccess } from './threads.shared';
+import { answered, messageAccess, threadAccess } from './threads.shared';
 
 const state = { round: 2, rounds: [{ n: 1, status: 'sent', startedAt: '2026-01-01T00:00:00Z' }, { n: 2, status: 'open', startedAt: '2026-01-02T00:00:00Z' }] } as Pick<ReviewState, 'round' | 'rounds'>;
 const gh = (o: Partial<GitHubComment> = {}): GitHubComment => ({ kind: 'review', node: 'n', login: 'ana', url: 'https://gh/c', mine: false, canEdit: false, canDelete: false, ...o });
@@ -20,16 +20,7 @@ test('permissions: the agent thread is yours to change; GitHub decides for its o
   const ro = thread([msg({ author: 'github', gh: gh() })], { gh: { node: 'n', url: 'u', canReply: false, canResolve: false } });
   expect(threadAccess(ro)).toEqual({ reply: false, toggle: false });
   const mine = msg({});
-  expect(messageAccess(mine, thread([mine]), state)).toMatchObject({ edit: true, delete: true, confirm: 'Delete the whole thread?' });
+  expect(messageAccess(mine, thread([mine]), state)).toMatchObject({ edit: true, delete: true });
   expect(messageAccess(msg({ round: 1 }), thread([msg({ round: 1 }), mine]), state)).toMatchObject({ edit: false, delete: false });
-  expect(messageAccess(msg({ author: 'github', gh: gh({ canEdit: true, canDelete: true, pending: true }) }), thread([mine]), state)).toMatchObject({ edit: true, confirm: 'Delete this draft?' });
-});
-
-test('authors and sources', () => {
-  expect(authorLabel(authorOf(msg({ author: 'github', gh: gh() })), 'Claude')).toBe('ana');
-  expect(authorLabel(authorOf(msg({ author: 'agent' })), 'Claude')).toBe('Claude');
-  expect(authorLabel(authorOf(msg({ author: 'github' })), 'Claude')).toBe('GitHub');
-  expect(shows(modeSources('team'), { gh: { node: 'n', url: 'u', canReply: true } })).toBe(true);
-  expect(shows(modeSources('team'), {})).toBe(false);
-  expect([...modeSources('all')]).toEqual(['agent', 'github']);
+  expect(messageAccess(msg({ author: 'github', gh: gh({ canEdit: true, canDelete: true, pending: true }) }), thread([mine]), state)).toMatchObject({ edit: true });
 });

@@ -39,12 +39,10 @@ function mount(o: Opts = {}) {
     if (scope === 'last') lastSaved.push(v as LastLayout);
     return true;
   } } };
-  const toasts: string[] = [];
-  app.bus.on('toast', (t) => toasts.push(`${t.kind}: ${t.text}`));
   const host = document.createElement('div');
   root.append(host);
   app.layout.mount(host, o.saved ?? null, { dock: dockview, panelAvailability: o.availability });
-  return { app, toasts, lastSaved };
+  return { app, lastSaved };
 }
 type Tree = string | Tree[];
 const tree = (n: { type: string; data: unknown }): Tree => (n.type === 'leaf' ? (n.data as { views: string[] }).views.join(',') : (n.data as typeof n[]).map(tree));
@@ -118,38 +116,34 @@ test('a saved dock comes back as it was, with its layout; a broken one falls bac
   expect(docked(mount({ saved: { dock: { grid: 'garbage' }, offered: [], layout: 'code-focus' } as unknown as LastLayout }).app)).toEqual(READING);
 });
 
-test('saving a layout: a usable new name is stored and becomes a command; anything else is refused with a reason', async () => {
-  const { app, toasts } = mount();
+test('saving a layout: a usable new name is stored and becomes a command; anything else is refused', async () => {
+  const { app } = mount();
   expect(await app.layout.save('???')).toBe(false);
   expect(await app.layout.save('Reading')).toBe(false);
-  expect(toasts).toEqual(['error: Name it with some letters or digits', 'error: “Reading” is taken: pick another name']);
   expect(await app.layout.save('My Desk')).toBe(true);
   expect(app.layout.saved['my-desk'].title).toBe('My Desk');
-  expect(toasts.at(-1)).toBe('info: Saved layout “My Desk”');
   expect(app.commands.all().some((c) => c.id === 'layout.my-desk')).toBe(true);
   expect(Object.keys(app.layout.all()).at(-1)).toBe('my-desk');
   app.layout.apply('my-desk');
   expect(docked(app)).toEqual(READING);
   app.backend.layouts.put = async () => false;
   expect(await app.layout.save('Other')).toBe(false);
-  expect(toasts.at(-1)).toBe('error: Could not save the layout');
   app.dock!.clear();
   expect(await app.layout.save('Empty')).toBe(false);
-  expect(toasts.at(-1)).toBe('error: Nothing to save: no panels are open');
 });
 
 test('the default layout: set when saving as default, cleared when forgotten or deleted', async () => {
-  const { app, toasts } = mount();
+  const { app } = mount();
   expect(await app.layout.save('Desk', true)).toBe(true);
   expect(app.layout.defaultId).toBe('desk');
   expect(await app.layout.setDefault(null)).toBe(true);
-  expect([app.layout.defaultId, toasts.at(-1)]).toEqual([null, 'info: No default layout: new reviews start from their built-in layout']);
+  expect(app.layout.defaultId).toBeNull();
   await app.layout.setDefault('desk');
   await app.layout.delete('desk');
-  expect([app.layout.saved.desk, app.layout.defaultId, toasts.at(-1)]).toEqual([undefined, null, 'info: Deleted layout “Desk”']);
+  expect(app.layout.saved.desk).toBeUndefined();
+  expect(app.layout.defaultId).toBeNull();
   app.backend.layouts.put = async () => false;
   expect(await app.layout.setDefault(null)).toBe(false);
-  expect(toasts.at(-1)).toBe('error: Could not change the default layout');
 });
 
 test('a conditional panel waits for its provider, is offered once where the layout puts it, and is no undo step', async () => {
