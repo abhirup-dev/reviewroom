@@ -74,7 +74,7 @@
 }
 .rr-export-toolbar {
   justify-content: space-between;
-  border-bottom: 1px solid var(--rr-line);
+  border-bottom: 1px solid var(--rr-line-soft);
   box-shadow: inset 0 1px var(--rr-rim-top);
 }
 .rr-export-repo,
@@ -239,8 +239,7 @@
   color: var(--rr-muted);
   font-size: var(--rr-text-md);
 }
-.rr-export-cue kbd,
-.rr-export-help kbd {
+.rr-export-cue kbd {
   padding: var(--rr-space-2) var(--rr-space-6);
   border: 1px solid var(--rr-line-strong);
   border-radius: var(--rr-radius-sm);
@@ -326,25 +325,6 @@
 .rr-export-risk-medium {
   color: var(--rr-warn);
 }
-/* the shortcuts, in the shared modal frame (kernel/dialog.ts) */
-.rr-export-help dl {
-  margin: 0;
-}
-.rr-export-help dl > div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--rr-space-12);
-  padding: var(--rr-space-8) 0;
-  border-top: 1px solid var(--rr-line);
-}
-.rr-export-help dl > div:first-child {
-  border-top: 0;
-}
-.rr-export-help dd {
-  margin: 0;
-}
-
 @keyframes rr-export-drift {
   from { transform: translate(-5%, -6%); }
   to { transform: translate(6%, 7%); }

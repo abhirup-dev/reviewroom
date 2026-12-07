@@ -1,5 +1,4 @@
 import { h, icon } from '../kernel/dom';
-import { modalFrame } from '../kernel/dialog';
 import { sanitizeProse } from '../kernel/markdown';
 import { REF_ELEMENTS } from '../kernel/refs/browser';
 import { parseRef } from '../kernel/refs/refs.shared';
@@ -48,8 +47,8 @@ export const standalonePlayer = (bundle: WalkthroughBundle): PlayerFormFactory =
     const adjacent = index + direction;
     go(skipDividers && pages[adjacent]?.kind === 'divider' ? adjacent + direction : adjacent);
   };
-  const prev = h('button', { class: 'rr-btn rr-export-prev', title: 'Previous page', 'data-keys': '←', onclick: () => move(-1) }, icon('chevron', 14), 'Prev');
-  const next = h('button', { class: 'rr-btn rr-btn--primary', title: 'Next page', 'data-keys': '→', onclick: () => move(1) }, 'Next', icon('chevron', 14));
+  const prev = h('button', { class: 'rr-btn rr-export-prev', title: 'Previous page', onclick: () => move(-1) }, icon('chevron', 14), 'Prev');
+  const next = h('button', { class: 'rr-btn rr-btn--primary', title: 'Next page', onclick: () => move(1) }, 'Next', icon('chevron', 14));
   const status = h('span', { class: 'rr-export-position', role: 'status' });
   const groups = chapters.map((chapter, ci) => {
     const ticks = chapter.steps.map((step, si) => {
@@ -211,21 +210,6 @@ export const standalonePlayer = (bundle: WalkthroughBundle): PlayerFormFactory =
 
 function toolbar({ app, reset }: PlayerParts, source: WalkthroughBundle['source'], skip: HTMLButtonElement) {
   reset.prepend(icon('undo'));
-  const showHelp = () => { if (!help.open) help.showModal(); };
-  const helpButton = h('button', { class: 'rr-icon-btn', title: 'Keyboard shortcuts', 'aria-label': 'Keyboard shortcuts', 'data-keys': '?', onclick: showHelp }, '?');
-  const shortcuts = [['←', 'Previous page'], ['→', 'Next page'], ['?', 'Keyboard shortcuts']];
-  if (document.fullscreenEnabled) shortcuts.push(['F', 'Toggle full screen']);
-  shortcuts.push(['Esc', 'Close shortcuts']);
-  const help = modalFrame({
-    title: 'Keyboard shortcuts',
-    keep: true,
-    bodyClass: 'rr-export-help',
-    body: [
-      h('dl', null, shortcuts.map(([key, label]) => h('div', null, h('dt', null, h('kbd', null, key)), h('dd', null, label)))),
-      h('p', null, 'Use ', h('strong', null, 'Skip chapter intro'), ' in the toolbar to move directly between slides.'),
-    ],
-  });
-
   const theme = h('button', { class: 'rr-icon-btn', onclick() {
     const themes = ['system', 'light', 'dark'] as const;
     app.setPref('theme', themes[(themes.indexOf(app.prefs.theme) + 1) % themes.length]);
@@ -249,22 +233,11 @@ function toolbar({ app, reset }: PlayerParts, source: WalkthroughBundle['source'
       app.toast('This browser could not enter or leave full screen.');
     }
   };
-  const fullscreen = h('button', { class: 'rr-icon-btn', title: 'Toggle full screen', 'aria-label': 'Full screen', 'aria-pressed': 'false', 'data-keys': 'F', hidden: !document.fullscreenEnabled, onclick: () => void toggleFullscreen() }, icon('maximize'));
+  const fullscreen = h('button', { class: 'rr-icon-btn', title: 'Toggle full screen', 'aria-label': 'Full screen', 'aria-pressed': 'false', hidden: !document.fullscreenEnabled, onclick: () => void toggleFullscreen() }, icon('maximize'));
   app.listen(document, 'fullscreenchange', () => fullscreen.setAttribute('aria-pressed', String(!!document.fullscreenElement)));
-  app.listen(window, 'keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || help.open || document.querySelector('[popover=auto]:popover-open')) return;
-    if (e.key === '?') {
-      e.preventDefault();
-      showHelp();
-    } else if (e.key.toLowerCase() === 'f' && document.fullscreenEnabled) {
-      e.preventDefault();
-      void toggleFullscreen();
-    }
-  });
   const context = [source.repo, source.pr && `PR #${source.pr}`].filter(Boolean).join(' · ');
   return h('header', { class: 'rr-export-toolbar' },
     h('div', { class: 'rr-export-repo', title: context || undefined }, icon('book'), h('span', null, context || 'Walkthrough')),
-    h('div', { class: 'rr-export-tools' }, reset, theme, skip, fullscreen, helpButton),
-    help,
+    h('div', { class: 'rr-export-tools' }, reset, theme, skip, fullscreen),
   );
 }

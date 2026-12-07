@@ -277,7 +277,7 @@ definePanel({
       'div',
       { class: 'rr-slot' },
       h('p', null, `${name} is open in a window.`),
-      h('button', { class: 'rr-btn', title: 'Restore panel', 'data-keys': 'Escape', onclick: () => putBack(app, id) }, 'Put it back'),
+      h('button', { class: 'rr-btn', title: 'Restore panel', onclick: () => putBack(app, id) }, 'Put it back'),
     );
     const sub = dock.onDidLayoutChange(() =>
       queueMicrotask(() => {

@@ -30,7 +30,6 @@ export interface Target {
   hay: string;
   /** The rr: link a pick (link picker) returns; rows without one can't be linked. */
   ref?: string;
-  keys?: string[];
   /** Rows of one group (a thread's messages) show once: the best match. */
   group?: string;
   origin?: Origin;
@@ -178,7 +177,7 @@ const slideTargets = (src: Sources): Target[] =>
   );
 
 const commandTargets = (src: Sources): Target[] =>
-  src.commands.filter((c) => !c.id.startsWith('palette')).map((c) => ({ kind: 'command', label: c.title, detail: c.group, keys: c.keys, hay: c.title + ' ' + (c.group ?? ''), run: c.run }));
+  src.commands.filter((c) => !c.id.startsWith('palette')).map((c) => ({ kind: 'command', label: c.title, detail: c.group, hay: c.title + ' ' + (c.group ?? ''), run: c.run }));
 
 /** Every local target for a mode (symbols and code text come from the server: symbolTargets, textTargets). */
 export function catalogue(src: Sources, mode: Mode): Target[] {

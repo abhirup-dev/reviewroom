@@ -28,7 +28,7 @@ async function setupToc(reportHtml: string, descMarkdown?: string) {
   return { f, toc, group: (id: string) => toc.element.querySelector<HTMLElement>(`.rr-toc-group[data-doc="${id}"]`) };
 }
 
-test('Contents folds inactive docs, peeks via chevron, and switches cleanly on title click', async () => {
+test('Contents folds inactive docs, folds the current one on its title, and switches on another title', async () => {
   const { f, group } = await setupToc(
     '<section id="summary"><h2>Summary</h2></section>',
     '## Motivation\n\nWhy\n\n### Details\n\nMore',
@@ -36,9 +36,9 @@ test('Contents folds inactive docs, peeks via chevron, and switches cleanly on t
   const folded = (id: string) => group(id)!.classList.contains('is-folded');
   expect([folded(''), folded(PR_DESCRIPTION)]).toEqual([false, true]);
 
-  // Chevron peeks without switching activeDoc
-  group(PR_DESCRIPTION)!.querySelector<HTMLButtonElement>('.rr-toc-group__toggle')!.click();
-  expect([folded(''), folded(PR_DESCRIPTION), f.app.activeDoc]).toEqual([false, false, '']);
+  // The current document's title folds it, staying on it
+  group('')!.querySelector<HTMLButtonElement>('.rr-toc-group__title')!.click();
+  expect([folded(''), f.app.activeDoc]).toEqual([true, '']);
 
   // Switching active-doc expands the active doc and clears peeks
   f.app.bus.emit('active-doc', PR_DESCRIPTION);

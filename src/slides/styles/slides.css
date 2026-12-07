@@ -59,7 +59,7 @@
   min-height: var(--rr-bar-h);
   gap: var(--rr-bar-gap);
   padding: 0 var(--rr-bar-pad);
-  border-bottom: 1px solid var(--rr-line);
+  border-bottom: 1px solid var(--rr-line-soft);
   background: var(--rr-surface-overlay-2);
   min-width: 0;
 }
@@ -816,7 +816,7 @@
   gap: var(--rr-space-6);
   padding: var(--rr-space-4) var(--rr-space-12);
   border: 0;
-  border-bottom: 1px solid var(--rr-line);
+  border-bottom: 1px solid var(--rr-line-soft);
   background: var(--rr-surface-overlay-2);
   font: 600 var(--rr-text-xs) var(--rr-mono);
   color: var(--rr-muted);
@@ -853,7 +853,7 @@ button.rr-tour__chunk-head:hover {
   align-items: center;
   gap: var(--rr-space-12);
   padding: 0 var(--rr-space-12);
-  border-top: 1px solid var(--rr-line);
+  border-top: 1px solid var(--rr-line-soft);
   background: var(--rr-surface-overlay-2);
 }
 .rr-tour__progress {
@@ -1048,8 +1048,8 @@ button.rr-tour__chunk-head:hover {
   width: var(--rr-control-sm);
   height: var(--rr-control-sm);
   border-radius: 50%;
-  background: var(--rr-on-solid);
-  color: var(--rr-solid);
+  background: var(--rr-focus); /* blue: where the reader is, like the track */
+  color: var(--rr-on-focus);
   transition: transform 0.12s ease-out;
 }
 .rr-wt-card__title {
@@ -1065,5 +1065,5 @@ button.rr-tour__chunk-head:hover {
   flex: 1;
   height: 3px;
   border-radius: var(--rr-radius-sm);
-  background: linear-gradient(to right, var(--rr-on-solid) calc(var(--_done) * 100%), var(--_track) 0);
+  background: linear-gradient(to right, var(--rr-focus) calc(var(--_done) * 100%), var(--_track) 0);
 }

@@ -124,18 +124,23 @@
   --rr-sheet-shadow: 0 0 0 1px rgba(27, 26, 23, 0.06), 0 1px 3px rgba(27, 26, 23, 0.05);
   --rr-ink: #1b1a17;
   --rr-ink-2: #3d3b36;
-  /* the three filled controls (walkthrough card, Threads, Send): stone with black ink text; light mode is a light fill
+  /* the filled controls (walkthrough card, Threads; Send takes --rr-send): stone with black ink text; light mode is a light fill
      with dark text, never light text */
   --rr-solid: #dcd8cf;
   --rr-solid-2: #d1ccc2; /* its hover */
   --rr-on-solid: #1b1a17;
-  --rr-solid-glow: #a39c8e; /* Send's glow: the stone, deep enough to show on the paper */
+  /* Send, the one call to action among them: apricot with dark text, a warm glow while replies wait */
+  --rr-send: #efb97a;
+  --rr-send-2: #e9ab64; /* its hover */
+  --rr-on-send: #331a03;
+  --rr-send-glow: #d98a45;
   --rr-muted: #67635b;
   --rr-faint: #8d897f;
   --rr-line: #dbd7cd;
   --rr-line-strong: #c7c2b6;
   --rr-focus: #2f6fec; /* blue: focus, the current position and how far the reader got; never talk */
   --rr-focus-soft: #e8effd;
+  --rr-on-focus: #ffffff; /* an icon on --rr-focus: the walkthrough card's play */
   --rr-comment: #b4570f;
   --rr-comment-soft: #fdf0e1;
   --rr-comment-ink: #ffffff; /* text on --rr-comment */
@@ -183,6 +188,11 @@
   --rr-hover: color-mix(in srgb, var(--rr-ink) var(--rr-mix-xs), transparent);
   --rr-active: color-mix(in srgb, var(--rr-ink) var(--rr-mix-sm), transparent);
   --rr-flash: color-mix(in srgb, var(--rr-focus) var(--rr-mix-sm), transparent);
+  /* the rule under a bar (a pane's tabs, a toolbar, a dialog's or a card's head): the hairline at half */
+  --rr-line-soft: color-mix(in srgb, var(--rr-line) var(--rr-mix-lg), transparent);
+  /* a scrollbar's thumb in the panel that holds focus (controls.css; the code's own bars too, CODE_CSS) */
+  --rr-thumb: var(--rr-line-strong);
+  --rr-thumb-scroll: var(--rr-faint); /* the thumb while it scrolls */
   color-scheme: light;
 }
 
@@ -209,13 +219,19 @@
   --rr-solid: #353a42; /* grey with light text */
   --rr-solid-2: #414750;
   --rr-on-solid: #e8e6e1;
-  --rr-solid-glow: #6b7380; /* Send's glow: the grey, light enough to show on the dark */
+  --rr-send: #6b4320; /* rust with light text */
+  --rr-send-2: #784b25;
+  --rr-on-send: #fdeedd;
+  --rr-send-glow: #f0a35e;
   --rr-muted: #a09c93;
   --rr-faint: #7b776f;
   --rr-line: #2f343b;
   --rr-line-strong: #40464f;
+  --rr-thumb: color-mix(in srgb, var(--rr-line-strong), var(--rr-line) var(--rr-mix-lg)); /* between the two: quieter than the strong line */
+  --rr-thumb-scroll: color-mix(in srgb, var(--rr-thumb), var(--rr-faint) var(--rr-mix-md)); /* a step up, not the bright faint */
   --rr-focus: #7aa2ff;
   --rr-focus-soft: #1b2436;
+  --rr-on-focus: #0b0c0e;
   --rr-comment: #f0a35e;
   --rr-comment-soft: #33261a;
   --rr-comment-ink: #1c1206;

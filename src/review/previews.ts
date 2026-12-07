@@ -48,13 +48,16 @@ const DARK_INK = 'oklch(from var(--diffs-token-dark,var(--diffs-dark)) calc(l + 
 export const CODE_CSS =
   `[data-line] span,[data-edit-prediction-suffix] span{color:light-dark(oklch(from var(--diffs-token-light,var(--diffs-light)) calc(l * (1 - var(--rr-code-contrast))) c h),${DARK_INK})}` +
   `[data-diff-span] span{--diffs-token-light:var(--_word-ink)!important;color:light-dark(var(--diffs-token-light),${DARK_INK})}` +
-  // the walkthrough's quiet diff (diffs.css), each a no-op unless a surface sets its variable: the bar Pierre draws at a
-  // changed line's number (--_change-bar), a file's changes faded (--_unlit-change; the code panel's lit-line CSS
-  // restores the slide's), and the revealed lines' numbers marked (a split view's new side takes the rule; its old side
-  // only when nothing on the new side is revealed)
-  `[data-indicators=bars] [data-column-number]:before{opacity:var(--_change-bar,1)}` +
   // the unmodified-line rows between hunks (on the code's own surface, diffs.css): faint until pointed at
   `[data-separator-content],[data-expand-button]{opacity:0.6}[data-separator-content]:hover,[data-expand-button]:hover{opacity:1}` +
+  // its horizontal bars as every other scrollbar (controls.css: --_thumb and --_thumb-inset inherit into the shadow root),
+  // not its own grey on hover,
+  `[data-code]::-webkit-scrollbar-thumb{border:var(--_thumb-inset) solid transparent;border-radius:var(--rr-radius-full);background:var(--_thumb) padding-box}` +
+  // and firmer while they scroll (kernel/scrollbars.ts marks them here too; controls.css's .is-scrolling can't reach in)
+  `[data-code].is-scrolling{--_thumb:var(--rr-thumb-scroll);--_thumb-inset:0.5px}` +
+  // the walkthrough's quiet diff (diffs.css), each a no-op unless a surface sets its variable: a file's changes faded
+  // (--_unlit-change; the code panel's lit-line CSS restores the slide's), and the revealed lines' numbers marked (a
+  // split view's new side takes the rule; its old side only when nothing on the new side is revealed)
   `[data-line-type^="change"]{opacity:var(--_unlit-change,1)}` +
   `[data-column-number][data-selected-line]{color:var(--_lit-num,inherit);font-weight:var(--_lit-weight,inherit)}` +
   `[data-column-number][data-selected-line]:not([data-deletions] *),` +
@@ -65,6 +68,7 @@ export function codeOptions() {
     theme: { dark: 'pierre-dark', light: 'pierre-light' },
     themeType: 'system' as const,
     disableFileHeader: true,
+    diffIndicators: 'none' as const, // no bar at a changed line's number: its wash says it
     overflow: 'scroll' as const,
     // inherit the page's color-scheme (tokens.css) so pierre's light-dark() colours follow the review theme; --_wrap: hover card's wrap toggle
     unsafeCSS: CODE_CSS + ':host{color-scheme:inherit}[data-line]{white-space:var(--_wrap,pre);word-break:break-word}',

@@ -74,7 +74,7 @@ rr-embed {
   height: var(--rr-control-lg);
   padding: 0 var(--rr-space-10);
   border: 0;
-  border-bottom: 1px solid var(--rr-line);
+  border-bottom: 1px solid var(--rr-line-soft);
   background: var(--rr-panel-2);
   color: var(--rr-ink-2);
   font: 500 var(--rr-text-sm) / 1 var(--rr-font);

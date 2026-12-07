@@ -38,7 +38,7 @@
   gap: var(--rr-bar-gap);
   min-height: var(--rr-bar-h);
   padding: 0 var(--rr-bar-pad) 0 var(--rr-space-12);
-  border-bottom: 1px solid var(--rr-line);
+  border-bottom: 1px solid var(--rr-line-soft);
   background: var(--rr-panel);
   font: 600 var(--rr-text-sm)/1 var(--rr-font);
   color: var(--rr-ink);

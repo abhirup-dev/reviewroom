@@ -14,9 +14,8 @@ import type { ReviewApp } from '../app';
 import { threadView } from './view';
 import { provideThreadsHost, type ThreadsTab } from './host';
 import { ThreadFilter, WHERE, whereOf, type Where } from './filter';
-import { authorOf, shows, threadAccess } from '../kernel/state/threads.shared';
+import { authorOf, shows } from '../kernel/state/threads.shared';
 
-const editing = (e: Event) => !!(e.target as Element).closest?.('input, textarea, [contenteditable="true"], .cm-editor');
 
 /** This round's threads: open ones the agent answered this round, or that you wrote in last round. */
 /** The round whose recap the reader has opened: the pill goes back to idle until the next one. */
@@ -182,8 +181,8 @@ export function mountThreadsWindow(app: ReviewApp) {
         tabBtn('resolved', 'Resolved', all.resolved.length),
       ),
       h('span', { class: 'rr-toolbar__spacer' }),
-      h('button', { class: 'rr-icon-btn' + (searching ? ' is-on' : ''), title: 'Search threads', 'data-keys': '/', 'aria-label': 'Search threads', onclick: () => toggleSearch() }, icon('search', 14)),
-      h('button', { class: 'rr-icon-btn', title: 'Close', 'data-keys': 'Escape', 'aria-label': 'Close', onclick: () => void hide() }, icon('close', 14)),
+      h('button', { class: 'rr-icon-btn' + (searching ? ' is-on' : ''), title: 'Search threads', 'aria-label': 'Search threads', onclick: () => toggleSearch() }, icon('search', 14)),
+      h('button', { class: 'rr-icon-btn', title: 'Close', 'aria-label': 'Close', onclick: () => void hide() }, icon('close', 14)),
     );
   }
 
@@ -216,7 +215,7 @@ export function mountThreadsWindow(app: ReviewApp) {
           { class: 'rr-tw-group' },
           g.label,
           h('span', { class: 'rr-tw-group__n' }, String(g.ts.length)),
-          g.resolveAll ? h('button', { class: 'rr-tw-group__act', title: 'Resolve answered threads', 'data-keys': 'shift+e', onclick: () => resolveAll(g.ts) }, icon('check', 12), 'Resolve all') : null,
+          g.resolveAll ? h('button', { class: 'rr-tw-group__act', title: 'Resolve answered threads', onclick: () => resolveAll(g.ts) }, icon('check', 12), 'Resolve all') : null,
         ),
         ...g.ts.map(item),
       );
@@ -304,19 +303,6 @@ export function mountThreadsWindow(app: ReviewApp) {
     return true;
   }
 
-  box.addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey || editing(e)) return;
-    const t = selected ? threads.thread(selected) : undefined;
-    if (e.key === 'j' || e.key === 'k') step(e.key === 'j' ? 1 : -1);
-    else if (e.key === '/') toggleSearch(true);
-    else if (e.key === 'e' && t?.status === 'open' && threadAccess(t).toggle) void threads.setStatus(t.id, 'resolved'); // as the Resolve button
-    else if (e.key === 'E' && tab === 'round') {
-      const g = groups()[0];
-      if (g.ts.length) resolveAll(g.ts);
-    } else return;
-    e.preventDefault();
-  });
-
   const offs = [app.bus.on('state', () => box.open && render()), app.bus.on('prefs', () => box.open && render())];
   app.onDispose(() => { offs.forEach((f) => f()); dropPane(); box.remove(); });
 
@@ -351,7 +337,7 @@ export function pillDock(): HTMLElement {
 }
 
 export function mountThreadsPill(app: ReviewApp, open: () => void) {
-  const el = h('button', { class: 'rr-tw-pill', 'data-keys': 'g t', onclick: open });
+  const el = h('button', { class: 'rr-tw-pill', onclick: open });
   const paint = () => {
     const listed = app.services.threads.listedSources();
     const ts = app.services.threads.threads().filter((t) => shows(listed, t));

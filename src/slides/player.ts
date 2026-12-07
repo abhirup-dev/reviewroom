@@ -134,8 +134,8 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
   let disposed = false;
   let proseAudit = false;
   let audits = 0; // headless audits avoid speculative work and deferred focus painting
-  const btn = (ic: Parameters<typeof icon>[0], title: string, onclick: () => void, keys?: string) =>
-    h('button', { class: 'rr-icon-btn', title, 'aria-label': title, 'data-keys': keys, onclick }, icon(ic, 14));
+  const btn = (ic: Parameters<typeof icon>[0], title: string, onclick: () => void) =>
+    h('button', { class: 'rr-icon-btn', title, 'aria-label': title, onclick }, icon(ic, 14));
 
   // ------------------------------------------------------------ the code pane (paneMachine's actions)
   const pane = h('div', { class: 'rr-tour__pane' });
@@ -431,9 +431,9 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     end: (dx) => dx && saveLocal(splitKey, share),
   });
   const right = h('div', { class: 'rr-tour__right' }, resize, pane);
-  const prev = btn('chevron', 'Previous slide', () => actor.send({ type: 'prev' }), '←');
+  const prev = btn('chevron', 'Previous slide', () => actor.send({ type: 'prev' }));
   prev.classList.add('rr-tour__flip');
-  const next = h('button', { class: 'rr-btn rr-btn--primary rr-tour__next', 'data-keys': '→', onclick: () => (current(ctx()).isLast ? dismiss('close') : actor.send({ type: 'next' })) });
+  const next = h('button', { class: 'rr-btn rr-btn--primary rr-tour__next', onclick: () => (current(ctx()).isLast ? dismiss('close') : actor.send({ type: 'next' })) });
   const progress = h('div', { class: 'rr-tour__progress' });
   const bottom = h('div', { class: 'rr-tour__bottom' }, prev, progress, next);
   const dismiss = (type: 'pause' | 'close') => { if (form.dismissible !== false) actor.send({ type }); };

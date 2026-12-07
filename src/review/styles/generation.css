@@ -52,7 +52,7 @@
   display: grid;
   gap: var(--rr-gen-head-gap);
   padding-bottom: var(--rr-gen-head-pad);
-  border-bottom: 1px solid var(--rr-line);
+  border-bottom: 1px solid var(--rr-line-soft);
 }
 .rr-gen__repo {
   display: flex;

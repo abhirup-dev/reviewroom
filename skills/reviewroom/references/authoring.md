@@ -178,7 +178,7 @@ Interactive widgets can drive the reviewer straight into the code:
 | `rr.files()` / `rr.search(q, symbol?)` | Changed files / repo search hits |
 | `rr.comment(ref, body?)` | Open the composer on (or create) a thread |
 | `rr.on(event, fn)` | `state`, `theme`, `active-section`, `active-file`, `selection`… |
-| `rr.commands.register({ id, title, keys, run })` | Add palette commands / shortcuts |
+| `rr.commands.register({ id, title, run })` | Add palette commands (`keys` is accepted and ignored: there are no shortcuts) |
 | `rr.definePanel({ id, title, create })` + `rr.addPanel(id)` | Add a whole dockable panel |
 | `rr.layout('reading' \| 'wide-code' \| 'code-focus' \| 'narrative-focus' \| 'tablet' \| <saved name>)` | Switch layout (false if there's no such layout) |
 | `rr.theme()` | `'light'` or `'dark'` |

@@ -99,7 +99,7 @@ export function drawer(r: InboxRow, s: State, a: Actions) {
     @keydown=${(e: KeyboardEvent) => e.key === 'Escape' && !e.defaultPrevented && close()}>
     <div class="rr-hb-drawer__head">
       <span class="rr-hb-mono rr-hb-dim">${p.repo} #${p.number}</span>
-      <button class="rr-icon-btn" type="button" title="Close details" data-keys="escape" aria-label="Close the details" @click=${close}>${icon('close', 14)}</button>
+      <button class="rr-icon-btn" type="button" title="Close details" aria-label="Close the details" @click=${close}>${icon('close', 14)}</button>
     </div>
     <h2 class="rr-hb-drawer__title">${p.title}</h2>
     ${facts(r)}

@@ -6,7 +6,6 @@ import { currentRound } from '../kernel/state/ops.shared';
 import type { ReviewApp } from '../app';
 import { noteDialog } from '../kernel/dialog';
 import { popMenu, menuItem, menuLabel } from '../kernel/menus';
-import { keyLabel } from '../kernel/commands';
 import { AGENT } from '../kernel/agent';
 
 
@@ -46,7 +45,7 @@ export function queueStatus(app: ReviewApp): HTMLElement | null {
   if (!n) return null;
   return h(
     'span',
-    { class: 'rr-statusbar__item rr-statusbar__queue', title: `Goes to ${AGENT.name} when you send the round (Send, bottom right, or ${keyLabel('mod+shift+enter')})` },
+    { class: 'rr-statusbar__item rr-statusbar__queue', title: `Goes to ${AGENT.name} when you send the round (Send, bottom right)` },
     h('span', { class: 'rr-statusbar__dot', 'aria-hidden': 'true' }),
     `${replies(n)} queued`,
   );
@@ -165,7 +164,7 @@ export function feedbackButton(app: ReviewApp): HTMLElement {
   const a = sendAction(app);
   return h(
     'button',
-    { class: 'rr-btn rr-btn--primary rr-send-btn', title: a.title, 'aria-label': a.title, 'data-keys': 'mod+shift+enter', disabled: a.disabled, onclick: () => a.run() },
+    { class: 'rr-btn rr-btn--primary rr-send-btn', title: a.title, 'aria-label': a.title, disabled: a.disabled, onclick: () => a.run() },
     icon(a.icon, 14),
     h('span', null, a.label),
     a.count ? h('span', { class: 'rr-badge' }, String(a.count)) : null,
@@ -175,7 +174,7 @@ export function feedbackButton(app: ReviewApp): HTMLElement {
 /** Round navigation and the walkthrough comment picker, in their header order. */
 export function threadHeaderControls(app: ReviewApp): (HTMLElement | null)[] {
   return [
-    h('button', { class: 'rr-hbtn rr-hbtn--icon' + (app.picking ? ' is-on' : ''), title: 'Pick an element', 'data-keys': 'x', 'aria-label': 'Pick element to comment', onclick: () => app.bus.emit('picker', !app.picking) }, icon('target', 16)),
+    h('button', { class: 'rr-hbtn rr-hbtn--icon' + (app.picking ? ' is-on' : ''), title: 'Pick an element', 'aria-label': 'Pick element to comment', onclick: () => app.bus.emit('picker', !app.picking) }, icon('target', 16)),
   ];
 }
 
@@ -198,7 +197,7 @@ export function roundMenu(app: ReviewApp, anchor: HTMLElement) {
       ),
     // with a note, or an approval: the send pill sends the queue as it is
     !app.services.threads.teamMode && currentRound(app.state)?.status === 'open'
-      ? menuItem('Finish round…', () => { close(); sendDialog(app); }, { icon: 'send', hint: keyLabel('mod+shift+enter') })
+      ? menuItem('Finish round…', () => { close(); sendDialog(app); }, { icon: 'send' })
       : null,
   ]);
 }

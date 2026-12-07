@@ -116,6 +116,9 @@
 .rr-toc-sheet .rr-toc-group {
   counter-reset: rr-toc;
 }
+.rr-toc-sheet .rr-toc-group__body {
+  padding-left: 0; /* the sheet numbers its entries instead */
+}
 .rr-toc-sheet .rr-toc .rr-toc-item--sub {
   width: calc(100% - var(--rr-space-16));
   margin-left: var(--rr-space-16);

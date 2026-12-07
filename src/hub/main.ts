@@ -3,6 +3,7 @@ import '../kernel/install'; // first: it listens for Chrome's install prompt
 import { mountTooltips } from '../kernel/tooltip';
 import { syncThemeColor } from '../kernel/dom';
 import { startUpdates } from '../kernel/pwa';
+import { markScrolling } from '../kernel/scrollbars';
 import { startApp } from './app';
 import './mermaid'; // a PR description's diagrams
 
@@ -18,6 +19,7 @@ applyTheme();
 dark.addEventListener('change', applyTheme);
 
 mountTooltips();
+markScrolling();
 startUpdates(import.meta.url);
 const root = document.createElement('div');
 root.className = 'rr-root rr-hb';

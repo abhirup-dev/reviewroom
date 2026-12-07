@@ -21,31 +21,21 @@
   background: var(--rr-hover);
   color: var(--rr-ink);
 }
-/* the selected row (the open file, the current section): a sheet on the paper, as the panels are */
+/* the selected row (the open file, the current section): a highlight, nothing more (no ring, no weight) */
 .rr-file-row.is-active,
 .rr-toc-item.is-active {
   color: var(--rr-ink);
-  font-weight: 500;
-  background: var(--rr-surface-sheet);
-  box-shadow: var(--rr-sheet-shadow);
+  background: var(--rr-active);
 }
 .rr-file-row.is-deleted .rr-file-row__name {
   text-decoration: line-through;
 }
-/* tree: file names line up with sibling folder names (past the chevron), and faint guides mark each level */
+/* tree: file names line up with sibling folder names (past the chevron); no guide lines, the indent alone marks a level */
 .rr-files.is-tree .rr-file-row {
   --_pad: calc(var(--rr-space-24) + var(--_depth, 0) * var(--rr-indent));
 }
 .rr-files.is-tree .rr-dir-row {
   position: relative;
-}
-.rr-files.is-tree :is(.rr-file-row, .rr-dir-row)::before {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 var(--rr-space-12);
-  width: calc(var(--_depth, 0) * var(--rr-indent));
-  background: repeating-linear-gradient(to right, var(--rr-line) 0 1px, transparent 1px var(--rr-indent));
-  pointer-events: none;
 }
 .rr-file-row.is-viewed .rr-file-row__name {
   color: var(--rr-faint);

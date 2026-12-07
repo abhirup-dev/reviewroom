@@ -94,7 +94,7 @@ class WalkthroughPanel implements PanelInstance {
     this.rail = h('div', { class: 'rr-rail', 'aria-label': 'Comment threads' });
     this.banner = h('div', { class: 'rr-banner', hidden: true });
     this.wrap = h('div', { class: 'rr-doc-wrap' }, this.head, this.current, this.rail);
-    this.scroller = h('div', { class: 'rr-scroll rr-narrative-scroll' + (isDesc ? ' rr-description' : ''), 'data-rr-scope': isDesc ? null : 'narrative', tabindex: '-1' }, this.banner, this.wrap);
+    this.scroller = h('div', { class: 'rr-scroll rr-narrative-scroll' + (isDesc ? ' rr-description' : ''), tabindex: '-1' }, this.banner, this.wrap);
     const writing = h('div', { class: 'rr-empty' }, 'The report is being written');
     // a stop of the report alone (the walkthrough validated): said here, not on the loading screen (generation.machine.ts)
     const retry = h('button', { class: 'rr-btn rr-btn--primary', onclick: () => app.commands.run('generation.generate') }, 'Retry');

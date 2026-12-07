@@ -160,10 +160,7 @@ rr-checklist {
   display: flex;
   flex-direction: column;
   gap: var(--rr-space-2);
-  margin: 0 0 var(--rr-space-16);
-  padding: var(--rr-space-6);
-  border: 1px solid var(--rr-line);
-  border-radius: var(--rr-radius-md);
+  margin: 0 0 var(--rr-space-16); /* no frame: the questions sit in the text, each row its own hover fill */
 }
 rr-check {
   display: flex;
@@ -219,7 +216,7 @@ rr-code {
   gap: var(--rr-space-8);
   height: var(--rr-control-lg);
   padding: 0 var(--rr-space-10);
-  border-bottom: 1px solid var(--rr-line);
+  border-bottom: 1px solid var(--rr-line-soft);
   background: var(--rr-panel-2);
   font: 500 var(--rr-text-sm)/1 var(--rr-mono);
   color: var(--rr-muted);

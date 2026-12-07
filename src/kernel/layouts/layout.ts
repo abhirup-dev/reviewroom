@@ -52,7 +52,7 @@ export class Layouts {
   constructor(private app: ReviewApp) {}
 
   // ---------------------------------------------------------------- layout files
-  /** Every layout by name: the shipped ones, then the reviewer's saved ones (in menu and alt+N order). */
+  /** Every layout by name: the shipped ones, then the reviewer's saved ones (in menu order). */
   all(): Record<string, Layout> {
     return { ...builtinLayouts, ...this.saved };
   }
@@ -134,11 +134,10 @@ export class Layouts {
     this.app.toast(`Deleted layout “${title}”`);
   }
 
-  /** The palette command for layout `id` (alt+N for the first nine). */
+  /** The palette command for layout `id`. */
   command(id: string) {
-    const i = Object.keys(this.all()).indexOf(id);
     const l = this.all()[id];
-    return { id: 'layout.' + id, title: `Layout: ${l.title}`, group: 'Layout', hint: l.hint, keys: i >= 0 && i < 9 ? [`alt+${i + 1}`] : undefined, when: () => this.app.presentation.canArrange && !!this.all()[id], run: () => this.apply(id) };
+    return { id: 'layout.' + id, title: `Layout: ${l.title}`, group: 'Layout', hint: l.hint, when: () => this.app.presentation.canArrange && !!this.all()[id], run: () => this.apply(id) };
   }
 
   private isPassing() {

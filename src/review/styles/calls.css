@@ -24,17 +24,20 @@
 .rr-stack {
   --_x0: var(--rr-space-8);
   --_step: calc(var(--rr-indent) + var(--rr-space-4));
-  --_guide: var(--rr-line-strong);
+  --_guide: var(--rr-line); /* the elbows rest quiet, and firm up while the reader is in the stack */
 
   container-type: inline-size;
   display: flex;
   flex-direction: column;
   font-size: var(--rr-text);
 }
+.rr-stack:is(:hover, :focus-within) {
+  --_guide: var(--rr-line-strong);
+}
 .rr-calls-embed {
   margin: 0 0 var(--rr-space-16);
   padding: var(--rr-space-10) var(--rr-space-12) var(--rr-space-10) var(--rr-space-24);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: var(--rr-surface-doc-2);
 }
 .rr-calls {
@@ -52,7 +55,7 @@
   min-height: var(--rr-control);
   margin-bottom: var(--rr-space-6);
   padding-bottom: var(--rr-space-6);
-  border-bottom: 1px solid var(--rr-line);
+  border-bottom: 1px solid var(--rr-line-soft);
 }
 .rr-stack__count {
   display: flex;
@@ -116,7 +119,7 @@
 }
 .rr-stack__switch input {
   margin: 0;
-  accent-color: var(--rr-accent);
+  accent-color: var(--rr-ink); /* neutral, as the hub's: the accent is the threads' colour */
 }
 .rr-stack__popout {
   width: var(--rr-control-sm);
@@ -131,7 +134,7 @@
   gap: var(--rr-space-6);
   height: var(--rr-control-sm);
   padding: 0 var(--rr-space-8) 0 calc(var(--_x0) + var(--depth) * var(--_step) + var(--rr-space-24) + var(--rr-space-4));
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background-repeat: no-repeat;
   background-size: 1px 100%;
   color: var(--rr-ink-2);
@@ -283,7 +286,7 @@
   height: var(--rr-space-16);
   padding: 0;
   border: 0;
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-sm);
   background: none;
   color: var(--rr-muted);
   cursor: pointer;
@@ -370,7 +373,7 @@
   height: 18px;
   padding: 0 var(--rr-space-4);
   border: 1px solid var(--rr-line);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-sm);
   background: none;
   color: var(--rr-muted);
   font: 500 var(--rr-text-2xs) var(--rr-font);
@@ -406,7 +409,7 @@
   flex: none;
   padding: 0 var(--rr-space-2);
   border: 0;
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-sm);
   background: none;
   color: var(--rr-faint);
   font: var(--rr-text-xs) var(--rr-mono);
@@ -476,9 +479,8 @@
   gap: var(--rr-space-8);
   height: calc(var(--rr-control-lg) + var(--rr-space-4));
   padding: 0 var(--rr-space-10) 0 var(--rr-space-8);
-  border: 1px solid var(--rr-muted);
-  border-radius: var(--rr-radius);
-  background: var(--rr-surface-doc);
+  border-radius: var(--rr-radius-md);
+  background: var(--rr-active); /* the frame the stack is about: the active fill, as a selected row (no ring) */
 }
 .rr-stack__root .rr-stack__name {
   flex: 0 1 auto;
@@ -521,7 +523,7 @@
 }
 .rr-stack__card-foot {
   padding: var(--rr-space-6) var(--rr-space-10);
-  border-top: 1px solid var(--rr-line);
+  border-top: 1px solid var(--rr-line-soft);
   color: var(--rr-muted);
   font-size: var(--rr-text-xs);
 }

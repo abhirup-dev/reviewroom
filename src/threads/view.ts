@@ -328,18 +328,18 @@ export function threadView(app: ReviewApp, o: ThreadViewOpts): { el: HTMLElement
         ? h(
             'span',
             { class: 'rr-pager' },
-            h('button', { class: 'rr-icon-btn', title: 'Previous thread', 'data-keys': 'k', 'aria-label': 'Previous thread', disabled: pg.at <= 1, onclick: () => pg.prev() }, icon('arrowUp', 14)),
+            h('button', { class: 'rr-icon-btn', title: 'Previous thread', 'aria-label': 'Previous thread', disabled: pg.at <= 1, onclick: () => pg.prev() }, icon('arrowUp', 14)),
             h('span', { class: 'rr-pager__at' }, `${pg.at} / ${pg.of}`),
-            h('button', { class: 'rr-icon-btn', title: 'Next thread', 'data-keys': 'j', 'aria-label': 'Next thread', disabled: pg.at >= pg.of, onclick: () => pg.next() }, icon('arrowDown', 14)),
+            h('button', { class: 'rr-icon-btn', title: 'Next thread', 'aria-label': 'Next thread', disabled: pg.at >= pg.of, onclick: () => pg.next() }, icon('arrowDown', 14)),
           )
         : null,
-      o.onClose ? h('button', { class: 'rr-icon-btn', title: 'Close', 'data-keys': 'Escape', 'aria-label': 'Close', onclick: () => o.onClose!() }, icon('close', 14)) : null,
+      o.onClose ? h('button', { class: 'rr-icon-btn', title: 'Close', 'aria-label': 'Close', onclick: () => o.onClose!() }, icon('close', 14)) : null,
     );
   };
   const resolveBtn = (t: Thread) =>
     h(
       'button',
-      { class: 'rr-btn rr-btn--ok', type: 'button', title: t.status === 'open' ? 'Resolve thread' : 'Reopen thread', 'data-keys': 'e', onclick: () => resolve(t) },
+      { class: 'rr-btn rr-btn--ok', type: 'button', title: t.status === 'open' ? 'Resolve thread' : 'Reopen thread', onclick: () => resolve(t) },
       icon(t.status === 'open' ? 'check' : 'round', 12),
       t.status === 'open' ? 'Resolve' : 'Reopen',
     );
@@ -373,7 +373,7 @@ export function threadView(app: ReviewApp, o: ThreadViewOpts): { el: HTMLElement
       t ? h('button', { class: 'rr-icon-btn', title: 'Copy thread link', 'aria-label': 'Copy link to thread', onclick: () => { void copyText(formatRef({ type: 'thread', id: t.id })); app.toast('Link to this thread copied'); } }, icon('link', 14)) : null,
       t && !o.docked && o.onDock ? h('button', { class: 'rr-icon-btn', title: 'Dock as a panel', 'aria-label': 'Dock as a panel', onclick: () => o.onDock!(t.id) }, icon('dock', 14)) : null,
       t && o.docked && o.onUndock ? h('button', { class: 'rr-icon-btn', title: 'Open as popup', 'aria-label': 'Open as popup', onclick: () => o.onUndock!(t.id) }, icon('maximize', 14)) : null,
-      o.onClose ? h('button', { class: 'rr-icon-btn', title: 'Close', 'data-keys': 'escape', 'aria-label': 'Close', onclick: () => o.onClose!() }, icon('close', 14)) : null,
+      o.onClose ? h('button', { class: 'rr-icon-btn', title: 'Close', 'aria-label': 'Close', onclick: () => o.onClose!() }, icon('close', 14)) : null,
     );
   };
 

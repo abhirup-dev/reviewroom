@@ -115,7 +115,7 @@ class TocPanel implements PanelInstance {
           app,
           { id: s.id },
           title,
-          { class: 'rr-toc-item', 'data-id': s.id, 'data-trail': s.id, title, 'data-keys': 'n,p' },
+          { class: 'rr-toc-item', 'data-id': s.id, 'data-trail': s.id, title },
           added(s),
           dot(own.get(s)!),
         ),
@@ -168,15 +168,21 @@ class TocPanel implements PanelInstance {
           h(
             'div',
             { class: 'rr-toc-group__head' },
+            // the whole row is one button: the current document's folds and unfolds; another one opens
             h(
               'button',
-              { type: 'button', class: 'rr-toc-group__title', title: g.title, onclick: () => { this.peek.clear(); ensurePanel(app, g.panel); app.bus.emit('active-doc', g.id); } },
-              g.title,
-            ),
-            h(
-              'button',
-              { type: 'button', class: 'rr-toc-group__toggle', 'aria-label': `Toggle ${g.title} outline`, onclick: () => { this.peek.set(g.id, !this.isExpanded(g.id, groups.length)); this.syncGroups(); } },
+              {
+                type: 'button',
+                class: 'rr-toc-group__title',
+                onclick: () => {
+                  if (g.id === app.activeDoc) { this.peek.set(g.id, !this.isExpanded(g.id, groups.length)); this.syncGroups(); return; }
+                  this.peek.clear();
+                  ensurePanel(app, g.panel);
+                  app.bus.emit('active-doc', g.id);
+                },
+              },
               icon('chevron', 12),
+              h('span', { class: 'rr-toc-group__label' }, g.title),
             ),
           ),
           h('div', { class: 'rr-toc-group__body' }, ...g.items),
@@ -194,11 +200,7 @@ class TocPanel implements PanelInstance {
       const open = this.isExpanded(docId, groups.length);
       g.classList.toggle('is-folded', !open);
       g.classList.toggle('is-current', docId === this.app.activeDoc);
-      const toggle = g.querySelector<HTMLButtonElement>('.rr-toc-group__toggle');
-      if (toggle) {
-        toggle.setAttribute('aria-expanded', String(open));
-        toggle.title = open ? 'Collapse outline' : 'Peek outline';
-      }
+      g.querySelector('.rr-toc-group__title')?.setAttribute('aria-expanded', String(open));
     }
   }
 

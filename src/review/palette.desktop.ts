@@ -2,7 +2,6 @@
 // > commands, / code text). Rows come from palette.ts; the phone keeps the shared palette (overlays.ts) and its variant.
 import { h, icon, debounce, backdropCloses, avatarUrl, plural, agentMark } from '../kernel/dom';
 import { AGENT } from '../kernel/agent';
-import { keyLabel } from '../kernel/commands';
 import { ensurePanel } from '../kernel/dock';
 import { plainExcerpt } from '../kernel/markdown';
 import { parseRef } from '../kernel/refs/refs.shared';
@@ -162,7 +161,6 @@ export function mountDesktopPalette(app: ReviewApp) {
       h('span', { class: 'rr-palette__label' }, it.label),
       tier ? h('span', { class: 'rr-palette__tag', title: tier[1] }, tier[0]) : null,
       it.detail && !command ? h('span', { class: 'rr-palette__detail', title: it.detail }, it.detail) : null,
-      it.keys?.length ? h('kbd', null, keyLabel(it.keys[0])) : null,
     );
   };
 
@@ -210,7 +208,7 @@ export function mountDesktopPalette(app: ReviewApp) {
       ...(['all', ...PREFIXES.map(([, m]) => m)] as Mode[])
         .filter((m) => !pick || m !== 'commands')
         .map((m) =>
-          h('button', { class: 'rr-palette__mode', type: 'button', 'aria-pressed': String(m === mode), title: `Search ${MODE_LABEL[m].toLowerCase()}`, 'data-keys': PREFIX_OF[m], onclick: () => setMode(m) },
+          h('button', { class: 'rr-palette__mode', type: 'button', 'aria-pressed': String(m === mode), title: `Search ${MODE_LABEL[m].toLowerCase()}`, onclick: () => setMode(m) },
             PREFIX_OF[m] ? h('kbd', null, PREFIX_OF[m]) : null,
             MODE_LABEL[m],
           ),

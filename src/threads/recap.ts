@@ -103,7 +103,7 @@ class RecapPanel implements PanelInstance {
         h('span', { class: 'rr-recap__title' }, 'Threads from last round'),
         h('span', { class: 'rr-muted' }, `Round ${round}`),
         h('span', { class: 'rr-toolbar__spacer' }),
-        h('button', { class: 'rr-btn rr-btn--small rr-btn--ghost', title: 'Dock recap', 'data-keys': 'Escape', onclick: () => putBack(this.app, 'recap') }, 'Dock'),
+        h('button', { class: 'rr-btn rr-btn--small rr-btn--ghost', title: 'Dock recap', onclick: () => putBack(this.app, 'recap') }, 'Dock'),
       ),
       lane('Active', `Open threads you wrote in during round ${round - 1}`, active),
       lane('Still unresolved', 'Open threads you left alone last round: resolve the ones that are done', rest),

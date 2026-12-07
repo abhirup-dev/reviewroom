@@ -28,7 +28,7 @@ export function modalFrame(o: ModalFrame): HTMLDialogElement {
       onmousedown: o.backdrop === false ? null : backdropCloses,
       onclose: () => !o.keep && box.remove(),
     },
-    h('header', { class: 'rr-titlebar' }, h('strong', null, o.title), h('span', { class: 'rr-toolbar__spacer' }), h('button', { class: 'rr-icon-btn', 'aria-label': 'Close', title: 'Close', 'data-keys': 'escape', onclick: () => box.close() }, icon('close', 14))),
+    h('header', { class: 'rr-titlebar' }, h('strong', null, o.title), h('span', { class: 'rr-toolbar__spacer' }), h('button', { class: 'rr-icon-btn', 'aria-label': 'Close', title: 'Close', onclick: () => box.close() }, icon('close', 14))),
     h('div', { class: 'rr-modal__body' + (o.bodyClass ? ' ' + o.bodyClass : '') }, ...o.body),
     o.foot?.length ? h('footer', { class: 'rr-modal__foot' }, ...o.foot) : null,
   );

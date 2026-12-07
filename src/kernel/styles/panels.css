@@ -12,8 +12,6 @@
 .rr-scroll {
   overflow: auto;
   min-height: 0;
-  scrollbar-width: thin;
-  scrollbar-color: var(--rr-line-strong) transparent;
 }
 .rr-scroll:focus {
   outline: none;
@@ -26,11 +24,11 @@
   display: flex;
   align-items: center;
   gap: var(--rr-bar-gap);
-  padding: 0 var(--rr-bar-pad);
-  border-bottom: 1px solid var(--rr-line);
+  padding: 0 var(--rr-bar-pad); /* no rule under it: the content starts below (the Quiet Chrome Rule) */
   background: var(--rr-panel);
   overflow: hidden;
 }
+
 .rr-toolbar__group {
   display: flex;
   align-items: center;

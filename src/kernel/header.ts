@@ -2,7 +2,7 @@
 // generation, progress) is the status bar's (statusbar.desktop.ts). On a phone, a status bar and a menu drawer instead
 // (header.phone.ts).
 import { avatarUrl, copyText, h, icon } from './dom';
-import { keyLabel, modLabel } from './commands';
+import { modLabel } from './commands';
 import { closePanel, hasPanel, panelDefs } from './dock';
 import type { ReviewApp } from '../app';
 import { noteDialog } from './dialog';
@@ -46,7 +46,7 @@ export function buildHeader(app: ReviewApp, features: HeaderContributions): HTML
         menuItem('Save layout as…', () => { close(); saveLayoutDialog(app); }, { hint: 'pick it here in any review' }),
         mine().length ? menuItem('Delete a saved layout…', () => { close(); popMenu(layoutBtn, (done) => mine().map((id) => menuItem(app.layout.saved[id].title, () => { done(); void app.layout.delete(id); }, { icon: 'close' }))); }) : null,
         menuLabel('Layouts'),
-        ...Object.entries(app.layout.all()).map(([id, l], i) => menuItem(l.title, () => { close(); app.layout.apply(id); }, { checked: id === app.layout.defaultId, hint: [id === app.layout.defaultId ? 'default' : '', i < 9 ? keyLabel(`alt+${i + 1}`) : ''].filter(Boolean).join(' · ') || undefined })),
+        ...Object.entries(app.layout.all()).map(([id, l]) => menuItem(l.title, () => { close(); app.layout.apply(id); }, { checked: id === app.layout.defaultId, hint: id === app.layout.defaultId ? 'default' : undefined })),
         menuLabel('Panels'),
         ...panelDefs()
           .filter((d) => !d.onDemand)
@@ -77,7 +77,7 @@ export function buildHeader(app: ReviewApp, features: HeaderContributions): HTML
           from || byline ? h('span', { class: 'rr-header__from' }, from, from && byline ? ' · ' : null, byline) : null,
         ),
       ),
-      h('button', { class: 'rr-search-btn', onclick: () => app.openPalette(''), title: 'Search review', 'data-keys': 'mod+p' }, icon('search', 14), h('span', null, 'Jump to file, @symbol, #thread'), h('kbd', null, `${modLabel}P`)),
+      h('button', { class: 'rr-search-btn', onclick: () => app.openPalette(''), title: 'Search review' }, icon('search', 14), h('span', null, 'Jump to file, @symbol, #thread'), h('kbd', null, `${modLabel}P`)),
       h(
         'div',
         { class: 'rr-header__actions' },

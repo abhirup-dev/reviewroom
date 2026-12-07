@@ -247,21 +247,21 @@
   animation: rr-shimmer 1.2s infinite linear;
   margin: var(--rr-space-10) var(--rr-space-12);
 }
-/* Send while replies wait (send-pill.desktop.ts): a slow brown ring. The element may set --_shadow to keep
+/* Send while replies wait (send-pill.desktop.ts): a slow warm ring. The element may set --_shadow to keep
    its own shadow under the ring. */
 @keyframes rr-glow {
   0%,
   100% {
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--rr-solid-glow) var(--rr-mix-lg), transparent), var(--_shadow, 0 0 transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--rr-send-glow) var(--rr-mix-lg), transparent), var(--_shadow, 0 0 transparent);
   }
   50% {
-    box-shadow: 0 0 0 1px var(--rr-solid-glow), 0 0 0 6px color-mix(in srgb, var(--rr-solid-glow) var(--rr-mix-md), transparent), var(--_shadow, 0 0 transparent);
+    box-shadow: 0 0 0 1px var(--rr-send-glow), 0 0 0 6px color-mix(in srgb, var(--rr-send-glow) var(--rr-mix-md), transparent), var(--_shadow, 0 0 transparent);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .rr-send-pill {
     animation: none !important;
-    box-shadow: 0 0 0 1px var(--rr-solid-glow), var(--_shadow, 0 0 transparent);
+    box-shadow: 0 0 0 1px var(--rr-send-glow), var(--_shadow, 0 0 transparent);
   }
 }
 @keyframes rr-shimmer {
@@ -416,5 +416,44 @@
   }
   .rr-dots > i {
     opacity: 1;
+  }
+}
+
+/* Scrollbars (DESIGN.md, the Quiet Chrome Rule): a 6px lane with no track; the thumb 2px and almost gone at rest,
+   4px and clear in the panel that holds focus (or a dialog), 5px and firmer while it scrolls (kernel/scrollbars.ts
+   marks .is-scrolling). One rule for every scroller: --_thumb inherits, so nothing else sets a colour (the diffs'
+   own horizontal bars read it too, CODE_CSS in previews.ts). Drawn with
+   ::-webkit-scrollbar (Chrome and Safari), which the browser ignores wherever scrollbar-width or -color is set, so
+   those are only Firefox's (below). */
+:root {
+  --_thumb: color-mix(in srgb, var(--rr-thumb) var(--rr-mix-md), transparent);
+  --_thumb-inset: 2px;
+}
+:where(.dv-groupview:focus-within, .rr-modal, .rr-palette) {
+  --_thumb: var(--rr-thumb);
+  --_thumb-inset: 1px;
+}
+.is-scrolling {
+  --_thumb: var(--rr-thumb-scroll);
+  --_thumb-inset: 0.5px;
+}
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+  background: transparent;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  border: var(--_thumb-inset) solid transparent;
+  border-radius: var(--rr-radius-full);
+  background: var(--_thumb) padding-box;
+}
+@supports not selector(::-webkit-scrollbar) {
+  :where(*) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--_thumb) transparent;
   }
 }

@@ -24,13 +24,19 @@ colors:
   solid: "#dcd8cf"
   solid-2: "#d1ccc2"
   on-solid: "#1b1a17"
-  solid-glow: "#a39c8e"
+  send: "#efb97a"
+  send-2: "#e9ab64"
+  on-send: "#331a03"
+  send-glow: "#d98a45"
   muted: "#67635b"
   faint: "#8d897f"
   line: "#dbd7cd"
   line-strong: "#c7c2b6"
+  thumb: "#c7c2b6"
+  thumb-scroll: "#8d897f"
   focus: "#2f6fec"
   focus-soft: "#e8effd"
+  on-focus: "#ffffff"
   comment: "#b4570f"
   comment-soft: "#fdf0e1"
   add: "#1a7f37"
@@ -58,11 +64,17 @@ colors:
   dark-solid: "#353a42"
   dark-solid-2: "#414750"
   dark-on-solid: "#e8e6e1"
-  dark-solid-glow: "#6b7380"
+  dark-send: "#6b4320"
+  dark-send-2: "#784b25"
+  dark-on-send: "#fdeedd"
+  dark-send-glow: "#f0a35e"
   dark-muted: "#a09c93"
   dark-line: "#2f343b"
   dark-line-strong: "#40464f"
+  dark-thumb: "#383d45"
+  dark-thumb-scroll: "#484b4f"
   dark-focus: "#7aa2ff"
+  dark-on-focus: "#0b0c0e"
   dark-comment: "#f0a35e"
   dark-add: "#8fc9a3"
   dark-del: "#eea393"
@@ -312,14 +324,18 @@ A warm neutral palette with one conversational colour (orange) and a handful of 
   inputs and hovers on paper. `surface-sheet` is the report, the walkthrough and a thread; `surface-sheet-2` for
   figures, file bands and snippets on a sheet; `surface-code` the code sheet; `surface-well` recessed areas;
   `surface-overlay` menus, dialogs and the palette. The phone keeps its own planes (`tokens.phone.css`).
-- **Hairlines** (`line`, `line-strong`): borders, dividers, guide lines; strong for control outlines and active guides.
+- **Hairlines** (`line`, `line-strong`, `line-soft`): borders, dividers, guide lines; strong for control outlines and
+  active guides; `line-soft` (the hairline at half) for a bar's edge. Where each goes: the Quiet Chrome Rule.
   A panel resize handle draws nothing until hovered: then a 2px `faint` line down its middle (`muted` while dragged).
-- **Solid** (`solid`, `solid-2` its hover, `on-solid` its text): the three filled controls, treated alike: the
-  walkthrough card, the Threads and Send pills. In light stone (#dcd8cf) with black text (never light text in
-  light mode), in dark grey (#353a42) with light text. These shades were picked; don't change them unasked. The card's corner (`radius-lg`) and its type: labels in the card
+- **Solid** (`solid`, `solid-2` its hover, `on-solid` its text): the filled controls, the walkthrough card and the
+  Threads pill. In light stone (#dcd8cf) with black text (never light text in light mode), in dark grey (#353a42)
+  with light text. Send, the one call to action, is the same shape in **Send** (`send`, `send-2`, `on-send`):
+  apricot (#efb97a) with dark text in light, rust (#6b4320) with light text in dark; its count swaps the two. The
+  card's accents are `focus` blue, for where the reader is: its play button (`on-focus` icon) and its progress. These
+  shades were picked; don't change them unasked. The card's corner (`radius-lg`) and its type: labels in the card
   title's (`font-display` 600 `text-md`), notes in its note's (`text-xs`, `on-solid` at half). Only Send glows
-  (`solid-glow`, `rr-glow` in `controls.css`; a still ring with reduced motion), while replies wait.
-- **Focus** (`focus`, `focus-soft`): blue, for focus rings, the current position, selection that is not talk, and
+  (`send-glow`, `rr-glow` in `controls.css`; a still ring with reduced motion), while replies wait.
+- **Focus** (`focus`, `focus-soft`, `on-focus` an icon on it): blue, for focus rings, the current position, selection that is not talk, and
   progress (the walkthrough's timeline, a diagram's focused node). Never talk. There is no general accent: what is not
   talk, focus or state is ink and grey. `--rr-accent` survives only as a name older reports use (orange, like
   `comment`); reviewroom's own CSS never reads it.
@@ -344,6 +360,23 @@ Selected lines use a neutral grey band, not a third diff colour.
 ### Named rules
 **The Meaning Rule.** Orange is talk (and Claude at work), blue is focus and progress, green and red are the
 diff or state. Nothing is coloured for decoration.
+
+**The Quiet Chrome Rule.** Chrome draws only what you need to find your place. Five parts:
+1. Space sets groups and sections apart; no rule runs between them (Contents' groups, a toolbar's sets, headings).
+2. A bar's edge (a pane's tabs, a dialog's, card's or the walkthrough's head, foot or bottom bar) is `line-soft`, the
+   hairline at half; a panel's toolbar (the code panel's) draws none.
+3. A selected row anywhere (Files, Contents, the Threads list, the hub's rail and tabs) is the `active` fill alone: no
+   ring, no card, no bold.
+4. Guide lines show only where the reader is: Contents draws its guide on the section being read, Files none (the indent alone).
+   A call stack's elbows are its shape, so they stay, in `line`, and firm up to `line-strong` while the reader is in it;
+   its root frame is the `active` fill, like a selected row.
+5. Scrollbars sit in a 6px lane with no track: the thumb 2px and almost gone at rest (`thumb` at `mix-md`), 4px and
+   `thumb` in the panel that holds focus (or a dialog), 5px and `thumb-scroll` while it scrolls (`controls.css`;
+   `kernel/scrollbars.ts` marks the scroller). `thumb` is `line-strong` in light, halfway to `line` in dark;
+   `thumb-scroll` is `faint` in light, `thumb` a step toward `faint` in dark. Only
+   `scrollbar-width: none` may be set elsewhere; the code's own horizontal bars (Pierre's) take the same thumb.
+`scripts/quiet-chrome.ts` (in `bun run lint`) checks parts 2, 3 and 5 on the desktop's CSS; the phone keeps its own
+(`docs/design/phone.md`).
 
 **The Ink Link Rule.** A link is ink at medium weight over a faint 2px underline that firms up on hover. In a diagram
 the label is medium weight with a drawn faint underline (SVG text takes no underline colour).
@@ -477,8 +510,7 @@ cutting a line in half (`src/kernel/scroll-edges.ts`).
 
 **Files** names files in the interface face with the extension `faint`; folders a step smaller (`text-xs`, 500,
 `muted`), a collapsed parent `faint`. A row ends with its counts (`+a −d`, `text-xs`, `faint`), a `ok` tick once
-viewed. The selected row in Files and Contents is a small sheet on the paper (sheet fill and ring, 500), not bold
-underlined text.
+viewed. The selected row is the `active` fill (the Quiet Chrome Rule).
 
 **The talk dot** (`threadDot()`, `.rr-talk-dot`) is the only thread mark in Contents and Files: a 7px ring in
 `comment`, filled when a reply is unread. No counts, no agent icons.
@@ -497,9 +529,9 @@ rule runs down the block's edge.
 **Rounds stay out of the way.** A section added in a later round shows nothing until hovered: then its heading, and its
 row in Contents, say "added in round N" in `faint` italics on the right. Thread views draw no round dividers or round tags.
 
-**Contents** follows the reader: the section and headings down to the one being read are bold, that last one is
-underlined, and its guide lines firm up. The Report group has a heading over a full-width hairline, its entries
-flush with the heading.
+**Contents** follows the reader: the section and headings above the one being read are bold; that one is
+highlighted (an `active` fill: no ring, no bold), and only its guide lines show (no guides at rest). Each group's heading is one button, a chevron before its name, with no
+hover fill: it folds the current document and opens another. Its entries sit in, under the heading's text.
 
 ## Elevation & Depth
 
@@ -574,9 +606,9 @@ One place for threads on the desktop: the Threads window, opened from its pill.
   behind an icon. No round tags, round dividers or summaries.
 - **List row:** an unread dot (filled in `comment` when the agent answered this round), where it is as a jump link (mono
   for code, ↗ on hover), the question, then the latest reply under a small elbow: the agent by its mark alone (anyone else by name),
-  its first 50 characters on up to two lines. The selected row is a sheet card.
-- **Thread:** a bar with the jump link, GitHub and the ‹ n / N › pager (K, J); the opening question as the title; what
-  it is on as a clickable block that jumps there; the messages; the reply box with ✓ Resolve beside Reply (E). It scrolls as a whole.
+  its first 50 characters on up to two lines. The selected row is the `active` fill (the Quiet Chrome Rule).
+- **Thread:** a bar with the jump link, GitHub and the ‹ n / N › pager; the opening question as the title; what
+  it is on as a clickable block that jumps there; the messages; the reply box with ✓ Resolve beside Reply. It scrolls as a whole.
 - **One thread** (opened from anywhere on the page): the same thread alone, 720px and centred, with "All threads" to
   widen it into the window with that thread selected.
 - **In the code:** one row under its lines: the dot, the latest message (the agent by its mark alone), Open and ✓.
@@ -660,7 +692,8 @@ Token layers: (1) `tokens.css`, the scales and palette, the only place `--rr-*` 
 - Do separate planes by surface tone; give shadows only to what floats.
 - Do reuse the shared components: the file band, the thread mark, the send button, the 36px bar.
 - Do check light and dark, at wide and laptop widths, and the phone when shared CSS changes.
-- Do use up to three words for routine tooltips and put shortcuts in `data-keys`. Use more words for warning details,
+- Do use up to three words for routine tooltips, with no key hints: there are no shortcuts (only ⌘K / ⌘P, Esc, and the
+  keys a control needs, such as arrows in a list). Use more words for warning details,
   unavailable actions, or consequences the label cannot convey. A tooltip can also reveal a full path or clipped title.
 
 ### Don't

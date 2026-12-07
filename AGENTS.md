@@ -59,8 +59,8 @@ By default in `~/.reviewroom/reviews/`, never inside the reviewed repo. What the
 
 ## Conventions
 
-- Panels via `definePanel()`; UI coordination goes through `ReviewApp` and its event bus. Palette commands and shortcuts go
-  through the registry in `src/kernel/commands.ts`.
+- Panels via `definePanel()`; UI coordination goes through `ReviewApp` and its event bus. Palette commands go through the
+  registry in `src/kernel/commands.ts`. No keyboard shortcuts: only ⌘K / ⌘P and Esc are bound there.
 - Domain services take narrow typed capabilities and live getters, never `ReviewApp` or DOM dependencies.
   `src/services.ts` composes code, thread and GitHub services; boot supplies the factory to the app; callers use
   `app.services.*`. `rr.app` is internal and may change; review pages use only the documented `window.rr` API. Provider contracts live in `src/kernel/providers/contracts.ts`, separate from implementations.
@@ -78,7 +78,7 @@ By default in `~/.reviewroom/reviews/`, never inside the reviewed repo. What the
   `stylelint-disable` comment saying why. The phone CSS follows it too (sizes from the role table in `DESIGN.md`, Phone).
 - The design system is `DESIGN.md` (Google's DESIGN.md format: tokens in its front matter, the rules in prose); the phone's
   is `docs/design/phone.md`. Change a token, a shared component or a design rule, and update `DESIGN.md` with it.
-- Controls whose purpose isn't obvious get a `title` (add `data-keys` for a shortcut hint).
+- Controls whose purpose isn't obvious get a `title`.
 - No raw `rr:` strings, ids or CSS paths in visible text: use `app.label()` / `describeElement()`.
 
 - Code identifiers predate the vocabulary: `src/review/walkthrough.ts` and the `narrative` panel are the report, and

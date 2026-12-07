@@ -29,7 +29,7 @@
   --dv-floating-group-border: 1px solid var(--rr-line);
   --dv-floating-group-dragging-opacity: 0.6;
   --dv-floating-titlebar-background-color: var(--rr-panel-2);
-  --dv-floating-titlebar-border-bottom: 1px solid var(--rr-line);
+  --dv-floating-titlebar-border-bottom: 1px solid var(--rr-line-soft);
 
   --dv-group-view-background-color: var(--rr-surface-sheet);
   --dv-tabs-and-actions-container-background-color: transparent;
@@ -55,8 +55,9 @@
   background: var(--rr-panel);
   box-shadow: var(--_frame-shadow, var(--rr-sheet-shadow));
 }
+/* the rule under a pane's tabs: the hairline at half, so the tabs sit on the content without boxing it off */
 .dockview-theme-rr .dv-tabs-and-actions-container {
-  border-bottom: 1px solid var(--rr-line);
+  border-bottom: 1px solid var(--rr-line-soft);
   padding-left: var(--rr-space-4);
 }
 .dockview-theme-rr .dv-tab {

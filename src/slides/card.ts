@@ -35,13 +35,13 @@ export function walkthroughCards(app: ReviewApp) {
       const si = ch ? Math.max(0, ch.steps.findIndex((s) => s.id === place!.step)) : -1;
       const seen = ch ? doc.chapters.slice(0, ci).reduce((n, c) => n + c.steps.length, 0) + si + 1 : 0;
       const title = !ch ? `Start: ${doc.chapters[0]?.title ?? doc.title}` : `${playing ? 'Playing' : 'Carry on'}: ${ch.title}`;
-      const note = !ch ? `Not started · ${plural(doc.chapters.length, 'chapter')}` : `Slide ${seen} of ${total}` + (ch.steps.length > 1 ? ` · ${si + 1}/${ch.steps.length} in this chapter` : '');
+      // not started: no note (the kicker counts the slides, the track the chapters)
+      const note = !ch ? null : `Slide ${seen} of ${total}` + (ch.steps.length > 1 ? ` · ${si + 1}/${ch.steps.length} in this chapter` : '');
       const card = h(
         'button',
         {
           class: 'rr-wt-card',
           title: ch ? 'Carry on with the walkthrough where you left it' : 'Play the walkthrough: the main story of this diff, slide by slide',
-          'data-keys': ch ? null : 'g w',
           onclick: () => app.bus.emit('walkthrough-open', ch ? { chapter: ch.id, step: ch.steps[si].id } : {}),
         },
         h('span', { class: 'rr-wt-card__head' }, h('span', { class: 'rr-wt-card__kicker' }, `Walkthrough · ${plural(total, 'slide')}`), h('span', { class: 'rr-wt-card__play', 'aria-hidden': 'true' }, icon('play', 12))),
@@ -52,7 +52,7 @@ export function walkthroughCards(app: ReviewApp) {
           { class: 'rr-wt-card__track', 'aria-hidden': 'true' },
           ...doc.chapters.map((c, i) => h('span', { class: 'rr-wt-card__seg', style: `--_done:${i < ci ? 1 : i === ci ? (si + 1) / c.steps.length : 0}` })),
         ),
-        h('span', { class: 'rr-wt-card__note' }, note),
+        note ? h('span', { class: 'rr-wt-card__note' }, note) : null,
       );
       element.replaceChildren(card);
     };

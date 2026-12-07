@@ -146,7 +146,7 @@
   flex-wrap: wrap;
   gap: var(--rr-space-4);
   padding: var(--rr-space-4) var(--rr-space-10) var(--rr-space-6);
-  border-bottom: 1px solid var(--rr-line);
+  border-bottom: 1px solid var(--rr-line-soft);
 }
 .rr-palette__mode {
   display: inline-flex;

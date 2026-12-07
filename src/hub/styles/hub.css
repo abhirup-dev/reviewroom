@@ -152,8 +152,7 @@
   text-align: right;
 }
 .rr-hb-nav__link[aria-current='page'] {
-  background: var(--rr-surface-sheet);
-  border-color: var(--rr-line-strong);
+  background: var(--rr-active); /* a highlight, no card */
   color: var(--rr-ink);
 }
 .rr-hb-banner {
@@ -402,7 +401,6 @@
 .rr-hb-rail__item.is-on {
   background: var(--rr-active);
   color: var(--rr-ink);
-  font-weight: 600;
 }
 .rr-hb-rail__item.is-dim {
   color: var(--rr-muted);
@@ -464,8 +462,6 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--rr-line-strong) transparent;
 }
 
 /* ------------------------------------------------------------ tables */

@@ -1,16 +1,14 @@
 // One tooltip system for the whole app (and the agent's own HTML).
 //
-// Any element with `title` or `data-tip` gets a styled tooltip; `data-keys="mod+k"` adds a
-// shortcut hint. Native `title` is cached and removed on hover so the browser's own tooltip
+// Any element with `title` or `data-tip` gets a styled tooltip (no shortcut hints: there are no shortcuts).
+// Native `title` is cached and removed on hover so the browser's own tooltip
 // never doubles up. Works inside shadow DOM and for keyboard focus.
 import { h, placeNear, onLongPress } from './dom';
 import { REF_ELEMENTS } from './refs/browser';
-import { keyLabel } from './commands';
 import type { ReviewApp } from '../app';
 
-export function tip(el: HTMLElement, text: string, keys?: string) {
+export function tip(el: HTMLElement, text: string) {
   el.dataset.tip = text;
-  if (keys) el.dataset.keys = keys;
   if (!el.getAttribute('aria-label') && !el.textContent?.trim()) el.setAttribute('aria-label', text);
   return el;
 }
@@ -52,8 +50,7 @@ export function mountTooltips(app?: Pick<ReviewApp, 'registerEscape' | 'onDispos
   const show = (el: HTMLElement) => {
     const text = textOf(el);
     if (!text) return;
-    const keys = el.dataset.keys;
-    box.replaceChildren(h('span', null, text), ...(keys ? keys.split(',').map((k) => h('kbd', null, keyLabel(k.trim()))) : []));
+    box.replaceChildren(h('span', null, text));
     box.showPopover();
     void placeNear(el, box, 'top', 8, 6);
   };

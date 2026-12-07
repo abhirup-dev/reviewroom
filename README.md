@@ -104,18 +104,15 @@ last commit on the PR that passed; while checks run it refreshes every 30 second
 
 ## Keyboard
 
+No shortcuts: everything is a click, or the palette.
+
 | | |
 |---|---|
 | `⌘P` / `Ctrl P` (or `⌘K`) | Go to anything (files, sections, threads, slides, commands; `@` symbols, `#` threads, `>` commands, `/` search code) |
-| `g n` `g c` `g f` `g t` `g o` | Focus report / code / files / threads / contents |
-| `n` `p` or `]` `[` | Next / previous section (report) |
-| `j` `k`, `J` `K` / `] f` `[ f` | Next / previous change, file (code) |
-| `s` `w` `i` `+` `-` `v` | Split/unified, wrap, ignore whitespace, focus new/old, mark viewed (code) |
-| `c` | Comment on current selection |
-| `x` / hold `Alt` | Pick an element to comment on |
-| `Alt 1–4` | Layouts: reading, wide code, code focus, report focus (`narrative-focus`) |
-| `⌘⇧↵` | Finish round & send feedback |
-| hover anything | Tooltip explaining it, with its shortcut |
+| `Esc` | Close what is open, or clear the selection |
+| `⌘↵` | Send a reply from the composer |
+| `←` `→` | Previous / next slide in the walkthrough |
+| hold `Alt` | Pick an element to comment on |
 | double-click a file, diff header, section or pin | Open it big in a centred window (`Esc` puts it back) |
 
 ## Code sources

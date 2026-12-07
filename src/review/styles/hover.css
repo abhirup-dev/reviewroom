@@ -15,7 +15,7 @@
   align-items: center;
   gap: var(--rr-space-6);
   padding: var(--rr-space-4) var(--rr-space-4) var(--rr-space-4) var(--rr-space-10);
-  border-bottom: 1px solid var(--rr-line);
+  border-bottom: 1px solid var(--rr-line-soft);
   background: var(--rr-panel-2);
   font-size: var(--rr-text-sm);
   font-weight: 500;

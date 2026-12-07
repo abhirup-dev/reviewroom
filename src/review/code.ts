@@ -78,8 +78,8 @@ export function inlineThread(app: ReviewApp, t: Thread): HTMLElement {
 // GitHub threads whose code moved on (outdated) or that are about the whole file have no line here
 const onLine = (t: Thread) => !t.gh?.outdated && !t.gh?.file;
 
-const tog = (ic: Parameters<typeof icon>[0] | null, title: string, on: boolean, fn: () => void, text?: string, keys?: string) =>
-  h('button', { class: 'rr-tool' + (on ? ' is-on' : ''), title, 'data-keys': keys, 'aria-label': title, 'aria-pressed': String(on), onclick: fn }, ic ? icon(ic, 14) : null, text ? h('span', null, text) : null);
+const tog = (ic: Parameters<typeof icon>[0] | null, title: string, on: boolean, fn: () => void, text?: string) =>
+  h('button', { class: 'rr-tool' + (on ? ' is-on' : ''), title, 'aria-label': title, 'aria-pressed': String(on), onclick: fn }, ic ? icon(ic, 14) : null, text ? h('span', null, text) : null);
 /** One set of a toolbar's tools (view, lines shown, toggles, navigation); sets are split by a hairline. */
 const set = (...kids: (HTMLElement | null)[]) => h('div', { class: 'rr-toolbar__set' }, ...kids);
 
@@ -113,14 +113,14 @@ export function displayTools(app: ReviewApp, mode: 'diff' | 'file'): HTMLElement
   const sets = [
     mode === 'diff'
       ? seg([
-          { label: 'Split', title: 'Side-by-side diff', on: p.diffStyle === 'split', onclick: () => app.setPref('diffStyle', 'split'), keys: 's' },
-          { label: 'Unified', title: 'Single-column diff', on: p.diffStyle === 'unified', onclick: () => app.setPref('diffStyle', 'unified'), keys: 's' },
+          { label: 'Split', title: 'Side-by-side diff', on: p.diffStyle === 'split', onclick: () => app.setPref('diffStyle', 'split') },
+          { label: 'Unified', title: 'Single-column diff', on: p.diffStyle === 'unified', onclick: () => app.setPref('diffStyle', 'unified') },
         ])
       : null,
     mode === 'diff' ? focusMenu(app) : null,
     set(
-    mode === 'diff' ? tog(null, 'Ignore whitespace-only changes', p.ignoreWhitespace, () => app.setPref('ignoreWhitespace', !p.ignoreWhitespace), 'ws', 'i') : null,
-    tog('wrap', 'Wrap long lines instead of scrolling sideways', p.wrap, () => app.setPref('wrap', !p.wrap), undefined, 'w'),
+    mode === 'diff' ? tog(null, 'Ignore whitespace-only changes', p.ignoreWhitespace, () => app.setPref('ignoreWhitespace', !p.ignoreWhitespace), 'ws') : null,
+    tog('wrap', 'Wrap long lines instead of scrolling sideways', p.wrap, () => app.setPref('wrap', !p.wrap)),
     mode === 'diff' ? tog('thread', 'Show comment threads inside the diff, under the lines they are on', p.inlineThreads, () => app.setPref('inlineThreads', !p.inlineThreads)) : null,
     ),
   ];
@@ -282,7 +282,7 @@ class CodePanel implements PanelInstance {
     }
     this.toolbar = h('div', { class: 'rr-toolbar' });
     this.empty = h('div', { class: 'rr-empty', hidden: true });
-    this.scroller = h('div', { class: 'rr-scroll rr-code-scroll', tabindex: '0', 'data-rr-scope': 'code' });
+    this.scroller = h('div', { class: 'rr-scroll rr-code-scroll', tabindex: '0' });
     this.element = h('div', { class: 'rr-code-panel' }, this.toolbar, this.empty, this.scroller);
     if (this.fitted) this.element.dataset.diffStyle = this.fitted.diffStyle; // the fitted view, for its host (tests read it)
     this.scroller.addEventListener('pointerup', (e) => (this.lastPointer = { x: e.clientX, y: e.clientY }), true);
@@ -384,8 +384,8 @@ class CodePanel implements PanelInstance {
   /** Previous / next change, across files. */
   private changeNav() {
     return set(
-      h('button', { class: 'rr-tool', title: 'Previous change', 'data-keys': 'k', 'aria-label': 'Previous change', onclick: () => this.jumpChange(-1) }, icon('arrowUp', 14)),
-      h('button', { class: 'rr-tool', title: 'Next change', 'data-keys': 'j', 'aria-label': 'Next change', onclick: () => this.jumpChange(1) }, icon('arrowDown', 14)),
+      h('button', { class: 'rr-tool', title: 'Previous change', 'aria-label': 'Previous change', onclick: () => this.jumpChange(-1) }, icon('arrowUp', 14)),
+      h('button', { class: 'rr-tool', title: 'Next change', 'aria-label': 'Next change', onclick: () => this.jumpChange(1) }, icon('arrowDown', 14)),
     );
   }
 
@@ -414,7 +414,7 @@ class CodePanel implements PanelInstance {
       diffstat([f]),
       link ? h('button', { class: 'rr-icon-btn', title: 'Copy file link', 'aria-label': 'Copy link to file', onclick: () => { void copyText(formatRef({ type: 'code', path: f.path, rev: 'head' })); this.app.toast(`Link to ${f.path.split('/').pop()} copied \u2014 paste it into any comment`); } }, icon('link', 14)) : null,
       extra,
-      h('label', { class: 'rr-viewed', title: viewedTitle, 'data-keys': 'v' }, cb, 'Viewed'),
+      h('label', { class: 'rr-viewed', title: viewedTitle }, cb, 'Viewed'),
     ];
   }
 
@@ -581,6 +581,7 @@ class CodePanel implements PanelInstance {
       diffStyle: this.fitted?.diffStyle ?? p.diffStyle,
       overflow: (this.fitted?.wrap ?? p.wrap) ? 'wrap' : 'scroll',
       lineDiffType: p.lineDiff,
+      diffIndicators: 'none', // no bar at a changed line's number: its wash says it
       hunkSeparators: 'line-info',
       expandUnchanged: this.whole,
       expansionLineCount: 20,

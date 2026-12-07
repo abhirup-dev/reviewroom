@@ -9,7 +9,6 @@ export function mountSendPill(app: ReviewApp) {
   let sending = false;
   const el = h('button', {
     class: 'rr-tw-pill rr-send-pill',
-    'data-keys': 'mod+shift+enter',
     onclick: async () => {
       if (sending) return;
       sending = true;

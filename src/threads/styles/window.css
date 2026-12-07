@@ -41,7 +41,7 @@
   align-items: stretch;
   gap: var(--rr-space-4);
   padding: 0 var(--rr-bar-pad) 0 var(--rr-space-16);
-  border-bottom: 1px solid var(--rr-line);
+  border-bottom: 1px solid var(--rr-line-soft);
 }
 .rr-tw__head > .rr-icon-btn {
   align-self: center;
@@ -163,8 +163,7 @@
   background: var(--rr-hover);
 }
 .rr-tw-item.is-on {
-  background: var(--rr-surface-sheet);
-  box-shadow: var(--rr-sheet-shadow);
+  background: var(--rr-active); /* the selected row: a highlight, no card */
 }
 .rr-tw-item__dot {
   display: inline-block;
@@ -420,7 +419,16 @@
    alone glows */
 .rr-send-pill {
   padding-right: var(--rr-space-8);
+  background: var(--rr-send);
+  color: var(--rr-on-send);
   animation: rr-glow 2.4s ease-in-out infinite;
+}
+.rr-send-pill:hover {
+  background: var(--rr-send-2);
+}
+.rr-send-pill .rr-badge {
+  background: var(--rr-on-send);
+  color: var(--rr-send);
 }
 .rr-send-pill[hidden] {
   display: none;
