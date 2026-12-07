@@ -52,9 +52,9 @@ test('own methods read as .name; skip self calls passes through the unchanged on
 
 test('the hover site: the caller and its line, or the declaration when the text names nothing', () => {
   const rows = stackRows(graph(), opts(), new Map()).down.filter((r) => r.type === 'frame');
-  expect(rows[0].type === 'frame' && rows[0].site).toEqual({ path: 'a.go', line: 12, caller: 'A.Build', callee: '.install' });
+  expect(rows[0].type === 'frame' && rows[0].site).toEqual({ path: 'a.go', line: 12, caller: 'A.Build', callee: '.install', changed: false });
   const log = rows.at(-1);
-  expect(log?.type === 'frame' && log.site).toMatchObject({ path: 'log.go', declaration: true });
+  expect(log?.type === 'frame' && log.site).toMatchObject({ path: 'log.go', declaration: true, changed: false });
 });
 
 test('only changed folds the rest; by file only groups when it groups something', () => {

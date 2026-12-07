@@ -57,10 +57,11 @@ const leaf = (depth: number, text: string, title: string) => h('div', { class: '
 
 type Dir = 'callers' | 'callees';
 
-/** Open a call graph node's code: the diff when its file changed, else the file (the base for a removed call). */
-export function revealNode(app: ReviewApp, n: Pick<CallNode, 'path' | 'line' | 'change'>) {
+/** Open a line of a call graph in the code view: in the diff when the diff touches it (`changed`) and its file is in the
+ *  diff, else in the read-only file (the base for a removed call). */
+export function revealNode(app: ReviewApp, n: Pick<CallNode, 'path' | 'line' | 'change' | 'changed'>) {
   const side = n.change === 'removed' ? 'base' : 'head';
-  const view = app.files.some((f) => f.path === n.path) ? 'diff' : 'file';
+  const view = (n.changed || n.change) && app.files.some((f) => f.path === n.path) ? 'diff' : 'file';
   app.bus.emit('reveal-code', { path: n.path, side, start: n.line, end: n.line, view });
 }
 

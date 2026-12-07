@@ -30,6 +30,8 @@ export interface Site {
   callee: string;
   /** No call in the text: the declaration is shown, and why. */
   declaration?: boolean;
+  /** The diff touches that line (the call's) or that declaration: it opens in the diff, else in the file. */
+  changed: boolean;
 }
 interface Base {
   key: string;
@@ -161,8 +163,8 @@ export function stackRows(g: CallGraph & { root: Root }, o: StackOptions, opened
   const site = (e: Entry, side: Side, above: Owner): Site => {
     const from = e.via.at(-1) ?? above, n = e.n;
     const [caller, callee] = side === 'up' ? [n, from] : [from, n];
-    if (n.at) return { path: caller.path, line: n.at, caller: fullName(caller), callee: callName(callee, caller) };
-    return { path: n.path, line: n.line, caller: fullName(caller), callee: fullName(callee), declaration: true };
+    if (n.at) return { path: caller.path, line: n.at, caller: fullName(caller), callee: callName(callee, caller), changed: !!n.atChanged };
+    return { path: n.path, line: n.line, caller: fullName(caller), callee: fullName(callee), declaration: true, changed: !!(n.changed || n.change) };
   };
   const frame = (e: Entry, key: string, side: Side, above: Owner, hideFile: string): Body<FrameRow> => {
     const n = e.n, c = count(n.side, n), kids = c > 0, open = kids && isOpen(key, true);

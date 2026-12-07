@@ -37,11 +37,12 @@ test('markSites: the caller is the node on the callers side, the node above on t
   const read = (p: string) => (p === 'a.go' ? src : null);
   const install = g.entities.get('a.go::method::install')!, build = g.entities.get('a.go::method::Build')!;
   const down = walk(g, build, 'callees', 2).side;
-  markSites(g, build, down, 'callees', read);
-  expect(down.nodes[0]).toMatchObject({ name: 'install', at: 4, container: 'A', owner: 'a.go::struct::A' });
+  markSites(g, build, down, 'callees', { read, changed: (p, line) => p === 'a.go' && line === 4 });
+  expect(down.nodes[0]).toMatchObject({ name: 'install', at: 4, atChanged: true, container: 'A', owner: 'a.go::struct::A' });
   expect(down.nodes[0].side.nodes[0]).toMatchObject({ name: 'log', at: 8 });
+  expect(down.nodes[0].side.nodes[0].atChanged).toBeUndefined();
   expect(down.nodes[0].side.nodes[0].owner).toBeUndefined();
   const up = walk(g, install, 'callers', 1).side;
-  markSites(g, install, up, 'callers', read);
+  markSites(g, install, up, 'callers', { read });
   expect(up.nodes[0]).toMatchObject({ name: 'Build', at: 4 });
 });

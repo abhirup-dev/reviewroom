@@ -201,7 +201,7 @@ class CallStack {
       h('span', { class: 'rr-stack__where' }, `${r.path.split('/').pop()}:${r.line}`),
     );
     const name = r.container ? `${r.container}.${r.name}` : r.name;
-    this.hoverable(el, { path: r.path, line: r.line, caller: name, callee: name, declaration: true });
+    this.hoverable(el, { path: r.path, line: r.line, caller: name, callee: name, declaration: true, changed: !!r.changed });
     return el;
   }
 
@@ -257,7 +257,7 @@ class CallStack {
     const who = site.declaration
       ? [h('span', { class: 'rr-stack__card-name' }, site.callee), ' declaration']
       : [h('span', { class: 'rr-stack__card-name' }, site.caller), ' calls ', h('span', { class: 'rr-stack__card-name' }, site.callee)];
-    // the full code view, at this line: the diff when the file changed, else the file
+    // the full code view, at this line: the diff when the diff touches it, else the read-only file
     const open = h('button', { class: 'rr-icon-btn', title: 'Open in the code view', 'aria-label': 'Open in the code view', onclick: () => { this.hide(); revealNode(this.app, site); } }, icon('popout', 14));
     card.replaceChildren(
       h('div', { class: 'rr-hovercard__head' }, h('span', { class: 'rr-hovercard__title' }, ...who), h('span', { class: 'rr-stack__where' }, `${site.path.split('/').pop()}:${site.line}`), open),

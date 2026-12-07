@@ -132,6 +132,8 @@ export interface CallNode {
   /** The line where the call happens: in this node on the callers side, in the node it hangs from on the callees side.
    *  A text search of the caller for the callee's name; absent when its text doesn't name it (a link through a type). */
   at?: number;
+  /** The diff changes that line. */
+  atChanged?: boolean;
   /** The diff touches it. */
   changed?: boolean;
   /** How it links to the node it hangs from: a call the index resolved, or a use it could not (never walked past). */

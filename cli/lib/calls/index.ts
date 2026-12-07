@@ -53,8 +53,9 @@ export function reviewCalls(src: CallSource, indexOf: (repo: string, rev: string
       if (src.read) {
         const files = new Map<string, string[] | null>();
         const read = (p: string) => (files.has(p) ? files.get(p)! : files.set(p, src.read!(h, p)?.split('\n') ?? null).get(p)!);
-        markSites(graph, root, callers.side, 'callers', read);
-        markSites(graph, root, callees.side, 'callees', read);
+        const touches = (p: string, line: number) => !!changed.get(p)?.some(([s, t]) => s <= line && line <= t);
+        markSites(graph, root, callers.side, 'callers', { read, changed: touches });
+        markSites(graph, root, callees.side, 'callees', { read, changed: touches });
       }
       return { root: describe(graph, root, o.changed?.(root)), callers: callers.side, callees: callees.side, up, down };
     } catch (e) {

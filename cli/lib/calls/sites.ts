@@ -17,15 +17,19 @@ export function callLine(lines: readonly string[], start: number, end: number, n
 }
 
 /** Set `at` on every node of a side, rooted at `root`: the caller is the node on the callers side, the node above on the
- *  callees side. `read`: a head file's lines, null when it isn't there. Removed calls (at the base) are left alone. */
-export function markSites(graph: EntityGraph, root: { id: string; name: string }, side: CallSide, dir: Direction, read: (path: string) => readonly string[] | null) {
+ *  callees side. `head.read`: a head file's lines, null when it isn't there; `head.changed`: whether the diff changes a
+ *  head line (then `atChanged`). Removed calls (at the base) are left alone. */
+export function markSites(graph: EntityGraph, root: { id: string; name: string }, side: CallSide, dir: Direction, head: { read: (path: string) => readonly string[] | null; changed?: (path: string, line: number) => boolean }) {
   const visit = (parent: { id: string; name: string }, s: CallSide) => {
     for (const n of s.nodes) {
       if (n.change !== 'removed') {
         const [caller, name] = dir === 'callers' ? [n.id, parent.name] : [parent.id, n.name];
-        const e = graph.entities.get(caller), lines = e && read(e.path);
+        const e = graph.entities.get(caller), lines = e && head.read(e.path);
         const at = e && lines ? callLine(lines, e.line, e.endLine, name) : undefined;
-        if (at) n.at = at;
+        if (at && e) {
+          n.at = at;
+          if (head.changed?.(e.path, at)) n.atChanged = true;
+        }
       }
       visit(n, n.side);
     }
