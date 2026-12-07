@@ -359,7 +359,7 @@ export function mountThreadsPill(app: ReviewApp, open: () => void) {
     const answered = ts.filter((t) => t.status === 'open' && app.services.threads.hasReply(t)).length;
     const recap = answered > 0 && !recapSeen(app);
     const busy = !app.services.threads.teamMode && currentRound(app.state)?.status === 'sent';
-    el.className = 'rr-tw-pill' + (recap ? ' is-recap' : '') + (ts.length ? '' : ' is-none');
+    el.className = 'rr-tw-pill' + (recap ? ' is-recap' : '');
     el.title = recap ? `Round ${app.state.round}: ${answered} new ${answered === 1 ? 'reply' : 'replies'}. Open the recap` : busy ? `${AGENT.name} is answering your feedback` : 'All threads';
     el.replaceChildren(
       recap || busy ? agentMark(16, { working: busy && !recap }) : icon('thread', 14),

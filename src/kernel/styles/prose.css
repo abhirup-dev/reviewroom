@@ -20,10 +20,6 @@
   text-wrap: balance;
   scroll-margin-top: 24px;
 }
-.rr-prose :where(h1, h2) {
-  padding-bottom: var(--rr-heading-rule-gap);
-  border-bottom: var(--rr-heading-rule);
-}
 .rr-prose :where(h1) {
   font-size: var(--rr-text-3xl);
   line-height: 1.15;

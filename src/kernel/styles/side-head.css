@@ -4,7 +4,6 @@
   flex-direction: column;
   gap: var(--rr-space-8);
   padding: var(--rr-space-10);
-  border-bottom: 1px solid var(--rr-line);
 }
 .rr-side-head__row {
   display: flex;

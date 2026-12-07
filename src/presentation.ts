@@ -63,7 +63,6 @@ export const desktop: PresentationModule = {
           app.meta.assistant
             ? h('button', { class: 'rr-hbtn', title: 'Open assistant', onclick: () => app.commands.run('assistant.open') }, agentMark(14), h('span', null, AGENT.name))
             : null,
-          h('span', { class: 'rr-header__rule', 'aria-hidden': 'true' }),
           picker,
         ];
       },

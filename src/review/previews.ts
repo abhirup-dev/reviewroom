@@ -33,6 +33,8 @@ export const CODE_CSS =
   // restores the slide's), and the revealed lines' numbers marked (a split view's new side takes the rule; its old side
   // only when nothing on the new side is revealed)
   `[data-indicators=bars] [data-column-number]:before{opacity:var(--_change-bar,1)}` +
+  // the unmodified-line rows between hunks (on the code's own surface, diffs.css): faint until pointed at
+  `[data-separator-content],[data-expand-button]{opacity:0.6}[data-separator-content]:hover,[data-expand-button]:hover{opacity:1}` +
   `[data-line-type^="change"]{opacity:var(--_unlit-change,1)}` +
   `[data-column-number][data-selected-line]{color:var(--_lit-num,inherit);font-weight:var(--_lit-weight,inherit)}` +
   `[data-column-number][data-selected-line]:not([data-deletions] *),` +

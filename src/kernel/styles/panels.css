@@ -82,8 +82,7 @@
   gap: var(--rr-space-2);
 }
 .rr-toolbar__set + .rr-toolbar__set {
-  padding-left: var(--rr-bar-gap);
-  border-left: 1px solid var(--rr-line-strong);
+  padding-left: var(--rr-bar-gap); /* sets part by space, not rules */
 }
 .rr-toolbar .rr-tool {
   height: var(--rr-bar-tool);

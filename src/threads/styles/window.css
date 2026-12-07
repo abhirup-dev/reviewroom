@@ -412,9 +412,6 @@
   background: var(--rr-on-solid);
   color: var(--rr-solid);
 }
-.rr-tw-pill.is-none {
-  opacity: 0.7;
-}
 .rr-tw-pill .rr-dots > i {
   background: currentcolor;
 }

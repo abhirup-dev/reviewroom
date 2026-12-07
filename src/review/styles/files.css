@@ -61,7 +61,7 @@
 .rr-file-row__ext {
   color: var(--rr-faint);
 }
-/* the counts, quiet; a tick once viewed */
+/* the counts, small, in add and del; a tick once viewed */
 .rr-file-row__stat {
   flex: none;
   font-size: var(--rr-text-xs);

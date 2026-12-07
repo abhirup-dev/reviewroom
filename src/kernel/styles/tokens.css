@@ -21,9 +21,6 @@
   --rr-font-read: var(--rr-font);
   --rr-font-display: 'Mona Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;
   --rr-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
-  /* the walkthrough's h1 and h2 sit on a hairline, as in a GitHub README */
-  --rr-heading-rule: 1px solid var(--rr-line);
-  --rr-heading-rule-gap: 0.3em;
 
   /* One type scale for all three voices; every font size in the desktop CSS is one of these (or em/% of its
      context), and stylelint enforces it. One pixel apart where the interface is fine-grained, then steps of 1.2
@@ -194,8 +191,6 @@
   --rr-font-read: 'Source Serif 4', 'Iowan Old Style', Charter, Georgia, serif;
   --rr-font-display: var(--rr-font-read);
   --rr-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  --rr-heading-rule: none;
-  --rr-heading-rule-gap: 0;
   --rr-leading-prose: 1.6;
 }
 

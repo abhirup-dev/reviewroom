@@ -595,7 +595,13 @@ class CodePanel implements PanelInstance {
       unsafeCSS: CODE_CSS + PULSE_CSS + focusCSS + this.litCSS,
       renderCustomHeader: (_: unknown, ctx: Ctx) => this.fileHeader(ctx.item.id),
       // Item callbacks run inside CodeView's render; its scroll and selection managers flush afterwards.
-      onPostRender: (_node, _instance, phase) => { if (phase !== 'unmount' && this.drawWaiters.size) queueMicrotask(() => this.drawWaiters.forEach((check) => check())); },
+      onPostRender: (_node, instance, phase) => {
+        if (phase === 'unmount') return;
+        // a diff from the patch knows only its hunks, so its folds can't say how many lines they hide ("more unchanged
+        // context may be available"): load the whole file once it is drawn, and they count them (a no-op once loaded)
+        if ('prepareForEditing' in instance && !this.embedded) instance.prepareForEditing().catch(() => {});
+        if (this.drawWaiters.size) queueMicrotask(() => this.drawWaiters.forEach((check) => check()));
+      },
       renderAnnotation: (a: { metadata: Meta }) => {
         const t = this.app.services.threads.thread(a.metadata.threadId);
         return t ? (inlineByApp.get(this.app) ?? inlineThread)(this.app, t) : undefined;

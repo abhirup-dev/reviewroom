@@ -351,11 +351,11 @@ the label is medium weight with a drawn faint underline (SVG text takes no under
 ## Typography
 
 **Text:** Inter, for both the report's prose and the interface.
-**Headings:** Mona Sans (GitHub's face), 600, slightly tightened; h1 and h2 sit on a hairline, as in a GitHub README.
+**Headings:** Mona Sans (GitHub's face), 600, slightly tightened; no rules under them: space sets sections apart.
 **Code:** the system monospace (SF Mono on a Mac), for code, paths, ids and identifiers.
 
 A reader can switch to the classic set (Typography: classic serif): Source Serif 4 for the report, Inter for the
-interface, JetBrains Mono for code, no heading rules. Inter, Mona Sans and the classic faces are bundled; nothing loads
+interface, JetBrains Mono for code. Inter, Mona Sans and the classic faces are bundled; nothing loads
 from the network.
 
 ### Hierarchy
@@ -379,7 +379,7 @@ to its context (em, %). Weights are 400, 500 and 600.
 A 52px header on the paper over the dock's sheets, one line: All reviews (the mark and a building icon) and a rule,
 then the change's number and title with an ⓘ beside it, over its from-line (repository · head → base · the author
 after their avatar, or GitHub's mark) on the left; search ("Jump to file, @symbol, #thread", ⌘P; its words show down to
-960px) in the middle; Agent / Team / All, GitHub, Claude, a rule, then the picker, layout and theme on the right (Send is a pill, bottom right). Header
+960px) in the middle; Agent / Team / All, GitHub, Claude, then the picker, layout and theme on the right (Send is a pill, bottom right). Header
 buttons are quiet: 28px, `text-sm`, `muted` until hovered. The walkthrough plays from its card in Contents (and g w),
 not from the header. Under the
 dock, a 26px **status bar** (`status-h`, `statusbar.desktop.ts`) on the paper, `muted` small text: the connection
@@ -390,7 +390,9 @@ Claude answering") and "n / N files viewed". Nothing in it is the only way to do
 phone keeps these facts in its own bar. The repository, author, branches, merge base and worktree live in a popover from the title,
 each row copying its value (and a PR opens on GitHub), not in the header. Every bar of tools (the dock's tab bars, the code panel's toolbar, a
 floating window's title bar) is 36px with 8px padding at its ends and 6px between controls. A file's band, its status,
-path, size and Viewed above its code, is 38px and is the same component in the code panel and the report.
+path, size and Viewed above its code, is 38px and is the same component in the code panel and the report. In the code
+panel it is a small toolbar: a bar inset 4px by 8px, `radius-lg`, a hairline ring, on the code's own surface, with no
+hairlines between files; its fold chevron sits over the diff's expand chevrons. The phone keeps a full-width band.
 
 The dock is a desk: each group is a sheet (`--rr-radius-lg`, 10px, `sheet-shadow` hairline ring), `sheet-gap` (6px)
 apart and from the window's edges, with no separators; its tab bar sits on the paper above the sheet. Panels pick

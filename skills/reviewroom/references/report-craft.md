@@ -16,7 +16,7 @@ there before? what changed?" Answer that before they ask, by linking every claim
 
 The opening (the first section, Summary in the explainer profile) carries most of the value:
 
-1. **One paragraph** saying what the diff does and why (`<p class="rr-lede">`).
+1. **One paragraph** saying what the diff does and why.
 2. **One diagram of the delta in context**: the surrounding flow, with the diff marked as added /
    changed / removed and every node clickable. `<rr-mermaid class="rr-diagram-delta">`
    (`visual-formats.md`). Put pure background in `data-baseline` blocks

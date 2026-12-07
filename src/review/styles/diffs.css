@@ -22,9 +22,11 @@ diffs-container {
   --diffs-scrollbar-gutter-override: 6px;
   scrollbar-color: auto;
   scrollbar-width: auto;
-  /* the code sits on the surface around it */
+  /* the code sits on the surface around it, and so do the unmodified-line rows between hunks: no box, only their
+     faint label and chevrons (CODE_CSS), so they recede behind the changes */
   --diffs-light-bg: var(--rr-panel);
   --diffs-dark-bg: var(--rr-panel);
+  --diffs-bg-separator-override: var(--rr-panel);
 }
 .rr-snippet diffs-container {
   --diffs-font-size: 12px;
@@ -32,6 +34,7 @@ diffs-container {
 .rr-code__body diffs-container {
   --diffs-light-bg: var(--rr-panel-2);
   --diffs-dark-bg: var(--rr-panel-2);
+  --diffs-bg-separator-override: var(--rr-panel-2);
 }
 /* The walkthrough's quiet diff: the review's own red, green and changed-word colours (above), with less around them. No
    hairline beside the line numbers, no selection band or change bars, filler cells on the paper, the file's other
@@ -42,7 +45,6 @@ diffs-container {
   --diffs-bg-selection-override: var(--rr-panel);
   --diffs-bg-selection-number-override: var(--rr-panel);
   --diffs-bg-buffer-override: var(--rr-panel);
-  --diffs-bg-separator-override: var(--rr-panel);
   --diffs-bg-context-gutter-override: var(--rr-panel);
   --_change-bar: 0;
   --_unlit-change: 0.7;

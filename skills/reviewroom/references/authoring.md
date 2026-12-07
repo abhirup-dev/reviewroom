@@ -30,7 +30,6 @@ unless you need it. The CLI supplies the repo, PR and revisions. `"title"` repla
 | `<section … data-round="2">` | a faint "added in round 2" beside its heading on hover (use the round you are writing for) |
 | `data-baseline` on any block | "what already exists" context, set apart visually from the diff |
 | `id` or `data-rr-block` on any element | A stable, linkable block (the reviewer can comment on anything anyway) |
-| `<p class="rr-lede">` | Larger summary paragraph |
 
 ## Links: `rr:` refs
 

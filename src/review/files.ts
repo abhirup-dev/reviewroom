@@ -100,7 +100,7 @@ class FilesPanel implements PanelInstance {
       // viewed: a tick in place of the counts; otherwise the counts, quiet
       viewed
         ? h('span', { class: 'rr-file-row__stat is-viewed', 'aria-hidden': 'true' }, '✓')
-        : h('span', { class: 'rr-file-row__stat', title: `${f.additions} lines added, ${f.deletions} removed` }, [f.additions ? `+${f.additions}` : '', f.deletions ? `\u2212${f.deletions}` : ''].filter(Boolean).join(' ')),
+        : h('span', { class: 'rr-file-row__stat', title: `${f.additions} lines added, ${f.deletions} removed` }, f.additions ? h('span', { class: 'rr-add' }, `+${f.additions}`) : null, f.additions && f.deletions ? ' ' : null, f.deletions ? h('span', { class: 'rr-del' }, `\u2212${f.deletions}`) : null),
     );
   }
 

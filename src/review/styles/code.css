@@ -8,10 +8,9 @@
   flex: 1;
   background: var(--rr-panel-2);
 }
-/* one CodeView item per file, edge to edge: hairlines above and below are shadows, so they add nothing to the
-   heights CodeView computes */
+/* one CodeView item per file, edge to edge, no hairlines: each file starts at its band (the phone keeps its hairlines,
+   review.phone.css) */
 .rr-code-scroll diffs-container {
-  box-shadow: 0 -1px 0 var(--rr-line), 0 1px 0 var(--rr-line);
   background: var(--rr-panel);
   overflow: clip;
 }
@@ -30,6 +29,27 @@
 }
 .rr-file__head.is-collapsed {
   border-bottom-color: transparent;
+}
+/* The code panel's band is a small toolbar inside its 38px (CodeView's header height): the bar is drawn
+   inset, with sheet corners and a hairline ring, on the code's own surface, so the sticky band hides what scrolls
+   under it and nothing boxes the file in. Its fold chevron centres over the diff's expand chevrons below (Pierre's
+   8px inline gap plus half its 34px expand column). The phone keeps its full-width band (review.phone.css). */
+.rr-code-scroll .rr-file__head:not(.rr-toolbar) {
+  position: relative;
+  isolation: isolate;
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- the chevron's centre at the diff's expand column (25px) */
+  padding: 0 var(--rr-space-16) 0 calc(25px - var(--rr-control) / 2);
+  border-bottom: 0;
+  background: var(--rr-panel);
+}
+.rr-code-scroll .rr-file__head:not(.rr-toolbar)::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: var(--rr-space-4) var(--rr-space-8);
+  border-radius: var(--rr-radius-lg);
+  box-shadow: 0 0 0 1px var(--rr-line), var(--rr-shadow-sm);
+  pointer-events: none;
 }
 .rr-file__head.is-collapsed .rr-file__chev .rr-icon {
   transform: rotate(-90deg);
