@@ -7,7 +7,7 @@ import { keyLabel } from '../kernel/commands';
 import { plainExcerpt } from '../kernel/markdown';
 import type { ReviewApp } from '../app';
 import { CARD_ELEMENTS, cardOf, renderPreview } from './previews';
-import { callsFooter } from './calls';
+import { callsHeader } from './calls';
 import { defaultSide } from './files.shared';
 import { formatRef, parseRef } from '../kernel/refs/refs.shared';
 import { menuItem, popMenu } from '../kernel/menus';
@@ -332,7 +332,8 @@ export function mountHoverCards(app: ReviewApp) {
     };
     const openBtn = h('button', { class: 'rr-icon-btn', title: 'Open', 'aria-label': 'Open', onclick: () => { hide(); if (own) own.open(); else void app.open(ref); } }, icon('popout', 14));
     const head = own ? own.head : [h('span', { class: 'rr-chip__icon' }, refIcon(r!)), h('span', { class: 'rr-hovercard__title' }, app.label(ref))];
-    card.replaceChildren(h('div', { class: 'rr-hovercard__head' }, ...head, wrapBtn, openBtn), h('div', { class: 'rr-skeleton' }));
+    const extra = !own && r?.type === 'sym' ? callsHeader(app, r.name, hide) : null;
+    card.replaceChildren(h('div', { class: 'rr-hovercard__head' }, ...head, extra, wrapBtn, openBtn), h('div', { class: 'rr-skeleton' }));
     card.className = own?.cls ? `rr-hovercard ${own.cls}` : 'rr-hovercard';
     card.style.width = '';
     card.classList.toggle('is-wrapped', wrapped);
@@ -344,8 +345,7 @@ export function mountHoverCards(app: ReviewApp) {
     const body = await (own ? own.body() : renderPreview(app, ref, { compact: true }));
     if (current !== t) return;
     card.lastElementChild!.replaceWith(h('div', { class: 'rr-hovercard__body' }, body));
-    const foot = own ? own.foot : r?.type === 'sym' ? callsFooter(app, r.name, hide) : null;
-    if (foot) card.append(foot);
+    if (own?.foot) card.append(own.foot);
     wrapBtn.hidden = !(body.matches('.rr-snippet') || body.querySelector('.rr-snippet'));
     place(t);
   };

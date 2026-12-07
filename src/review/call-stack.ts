@@ -1,8 +1,8 @@
 // The call stack: the ONE renderer for call graphs across reviewroom (both embedded `<rr-calls>` in the report and the
-// dockable Calls side panel). Callers hang above the root, callees below, as indented frames with tree guides; a frame
-// of the root's own struct reads `.name`. Switches (kept as prefs, so every stack follows them) leave tests out, pass
-// through calls inside one struct, fold what the diff didn't touch, and group callers by file. Resting on a frame shows
-// the code where its call happens. The rows themselves are worked out in call-stack.shared.ts.
+// dockable Calls side panel). Upstream callers funnel down into the root, downstream callees branch below; a frame of
+// the root's own struct reads `.name`. Per-stack switches leave tests out, pass through calls inside one struct, fold
+// what the diff didn't touch, and group callers by file. Resting on a frame shows the code where its call happens. The
+// rows themselves are worked out in call-stack.shared.ts.
 import { h, icon, seg } from '../kernel/dom';
 import { menuItem, popMenu } from '../kernel/menus';
 import type { CallGraph, CallNode, CallReason, CallSide } from '../kernel/state/model.shared';
@@ -11,7 +11,7 @@ import { fileName, fullName, hasSelfCalls, mark, stackRows, type FrameRow, type 
 import { symbolGlyph } from './palette';
 import { callPreview, declarationPreview, withCard, type CardContent } from './previews';
 
-export type ResolvedGraph = CallGraph & { root: NonNullable<CallGraph['root']> };
+type ResolvedGraph = CallGraph & { root: NonNullable<CallGraph['root']> };
 
 /** Hops a first look in the panel and each further `+5` step go. */
 export const STEP = 5;
@@ -31,6 +31,48 @@ function unprovenText(u: NonNullable<CallSide['unproven']>): string {
   if (!u.reasons.length) return 'The index can’t tell which declaration this is: its callers are unknown';
   const [top, ...rest] = [...u.reasons].sort((a: CallReason, b: CallReason) => b.count - a.count).map((r) => REASONS[r.code] ?? r.code);
   return 'May have more callers: ' + top + (rest.length ? `, and ${rest.length} more ${rest.length === 1 ? 'reason' : 'reasons'}` : '');
+}
+
+/** Short inline label for an incomplete caller set (`1 untyped`, `5 unresolved`, `unresolved`). */
+function unprovenLabel(u: NonNullable<CallSide['unproven']>): string {
+  const total = u.reasons.reduce((a, r) => a + r.count, 0);
+  if (!total) return 'unresolved';
+  if (u.reasons.length === 1 && u.reasons[0].code === 'untyped_member_calls') return `${total} untyped`;
+  return `${total} unresolved`;
+}
+
+/** Nearest vertically scrollable ancestor (or the document scroller). */
+function scrollParent(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const oy = getComputedStyle(p).overflowY;
+    if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) return p;
+  }
+  return document.scrollingElement instanceof HTMLElement ? document.scrollingElement : null;
+}
+
+/** Keep `el` pinned at the same viewport y across a redraw (even when sibling stacks above it resize). */
+function keepInPlace(el: HTMLElement, fn: () => void) {
+  const scroller = scrollParent(el);
+  const top = scroller ? el.getBoundingClientRect().top : 0;
+  fn();
+  if (!scroller) return;
+  const delta = el.getBoundingClientRect().top - top;
+  if (delta) scroller.scrollTop += delta;
+}
+
+/** Downward flow connector between callers and the root band: aligns the arrowhead to the depth-0 guide. */
+function flowConnector(): HTMLElement {
+  const ns = 'http://www.w3.org/2000/svg';
+  const head = document.createElementNS(ns, 'svg');
+  head.setAttribute('viewBox', '0 0 9 6');
+  head.setAttribute('width', '9');
+  head.setAttribute('height', '6');
+  head.setAttribute('aria-hidden', 'true');
+  head.classList.add('rr-stack__flow-head');
+  const tip = document.createElementNS(ns, 'path');
+  tip.setAttribute('d', 'M1.5 1.2L4.5 4.8L7.5 1.2');
+  head.appendChild(tip);
+  return h('div', { class: 'rr-stack__flow', 'aria-hidden': 'true' }, head, h('span', { class: 'rr-stack__flow-label' }, 'calls'));
 }
 
 /** Graft a further answer's side onto the node it was rooted at. */
@@ -67,7 +109,7 @@ const kindEl = (kind: string) => {
   return h('span', { class: `rr-palette__kind rr-palette__kind--sym rr-palette__kind--${fam} rr-stack__kind`, title: kind }, g);
 };
 
-export interface CallStackOptions {
+interface CallStackOptions {
   /** Show callers above the root (default true). */
   up?: boolean;
   /** Show callees below the root (default true). */
@@ -81,7 +123,7 @@ export interface CallStackOptions {
 export class CallStack {
   /** What the reader opened or folded, by row key. */
   private opened = new Map<string, boolean>();
-  private off?: () => void;
+  private state: StackOptions = { skipTests: true, skipSelf: false, onlyChanged: false, byFile: true };
   private self: boolean;
   private up: boolean;
   private down: boolean;
@@ -97,30 +139,24 @@ export class CallStack {
     this.down = opts.down ?? true;
   }
 
-  /** Follow the prefs: a switch flipped in one stack redraws every stack. */
-  listen() {
-    this.off ??= this.app.bus.on('prefs', () => this.draw());
-  }
-  stop() {
-    this.off?.();
-    this.off = undefined;
-  }
-
-  private get options(): StackOptions {
-    const p = this.app.prefs;
-    return { skipTests: p.callsSkipTests, skipSelf: p.callsSkipSelf, onlyChanged: p.callsOnlyChanged, byFile: p.callsByFile };
+  private setOption<K extends keyof StackOptions>(k: K, v: StackOptions[K]) {
+    if (this.state[k] === v) return;
+    keepInPlace(this.host, () => {
+      this.state[k] = v;
+      this.draw();
+    });
   }
 
   draw() {
     // keep keyboard focus across redraws (toggling a switch, folding a group or frame)
     const active = document.activeElement instanceof HTMLElement && this.host.contains(document.activeElement) ? document.activeElement.dataset.rrFk : undefined;
-    const o = this.options, s = stackRows(this.g, o, this.opened);
-    const pref = (k: 'callsSkipTests' | 'callsSkipSelf' | 'callsOnlyChanged', label: string, title: string) =>
-      h('label', { class: 'rr-stack__switch', title }, h('input', { type: 'checkbox', checked: this.app.prefs[k], 'data-rr-fk': `pref:${k}`, onchange: () => this.app.setPref(k, !this.app.prefs[k]) }), label);
+    const o = this.state, s = stackRows(this.g, o, this.opened);
+    const pref = (k: 'skipTests' | 'skipSelf' | 'onlyChanged', label: string, title: string) =>
+      h('label', { class: 'rr-stack__switch', title }, h('input', { type: 'checkbox', checked: o[k], 'data-rr-fk': `pref:${k}`, onchange: () => this.setOption(k, !o[k]) }), label);
     const groupSeg = s.groupable
       ? seg([
-          { label: 'By file', title: 'Put the frames from one file under that file', on: o.byFile, onclick: () => this.app.setPref('callsByFile', true) },
-          { label: 'By frame', title: 'One row per frame', on: !o.byFile, onclick: () => this.app.setPref('callsByFile', false) },
+          { label: 'By file', title: 'Put the frames from one file under that file', on: o.byFile, onclick: () => this.setOption('byFile', true) },
+          { label: 'By frame', title: 'One row per frame', on: !o.byFile, onclick: () => this.setOption('byFile', false) },
         ], { class: 'rr-seg rr-seg--small', 'aria-label': 'Group callers' })
       : null;
     if (groupSeg) {
@@ -128,35 +164,41 @@ export class CallStack {
       btns[0]?.setAttribute('data-rr-fk', 'seg:file');
       btns[1]?.setAttribute('data-rr-fk', 'seg:frame');
     }
+    const unprovenBtn = s.upUnproven && this.g.callers.unproven
+      ? h('button', {
+          class: 'rr-stack__unproven',
+          title: unprovenText(this.g.callers.unproven) + ' \u2014 click to search in repo',
+          'data-rr-fk': 'unproven:root',
+          onclick: () => this.app.openPalette('/' + this.g.root.name),
+        }, (s.upCount ? '\u00b7 ' : '') + unprovenLabel(this.g.callers.unproven), icon('search', 10))
+      : null;
     const bar = h('div', { class: 'rr-stack__bar' },
-      this.up
-        ? this.count(
-            'Called by',
-            s.upCount,
-            s.upUnproven && this.g.callers.unproven ? h('span', { class: 'rr-stack__unproven', title: unprovenText(this.g.callers.unproven) }, (s.upCount ? '\u00b7 ' : '') + 'may be more') : null,
-            s.upNew ? `\u00b7 ${s.upNew} new` : '',
-            '',
+      pref('skipTests', 'Skip tests', 'Leave callers and calls in test files out; the count says how many'),
+      this.self ? pref('skipSelf', 'Skip self calls', 'Pass through unchanged calls between methods of one struct or class, to what they reach') : null,
+      pref('onlyChanged', 'Only changed', 'List only what the diff touches; fold the rest'),
+      groupSeg || this.opts.onPopout
+        ? h('span', { class: 'rr-stack__tools' },
+            groupSeg,
+            this.opts.onPopout
+              ? h('button', { class: 'rr-icon-btn rr-stack__popout', title: 'Open in Calls panel', 'aria-label': 'Open in Calls panel', 'data-rr-fk': 'popout', onclick: this.opts.onPopout }, icon('popout', 13))
+              : null,
           )
         : null,
-      h('span', { class: 'rr-stack__switches' },
-        pref('callsSkipTests', 'Skip tests', 'Leave callers and calls in test files out; the count says how many'),
-        this.self ? pref('callsSkipSelf', 'Skip self calls', 'Pass through unchanged calls between methods of one struct or class, to what they reach') : null,
-        pref('callsOnlyChanged', 'Only changed', 'List only what the diff touches; fold the rest'),
-        groupSeg,
-        this.opts.onPopout
-          ? h('button', { class: 'rr-icon-btn rr-stack__popout', title: 'Open in Calls panel', 'aria-label': 'Open in Calls panel', 'data-rr-fk': 'popout', onclick: this.opts.onPopout }, icon('popout', 13))
-          : null,
-      ),
     );
-    const downChangedParts = [
-      s.downChanged ? `\u00b7 ${s.downChanged} changed` : '',
-      s.downChangedBelow ? `\u00b7 ${s.downChangedBelow} changed below` : '',
-    ].filter(Boolean).join(' ');
+    const upHead = this.up
+      ? this.count(
+          'Upstream',
+          s.upCount,
+          unprovenBtn,
+          s.upNew ? `\u00b7 ${s.upNew} new` : '',
+          '',
+        )
+      : null;
     this.host.replaceChildren(
       bar,
-      ...(this.up ? [this.tree('Callers', s.up)] : []),
+      ...(this.up ? [upHead!, this.tree('Upstream', s.up), ...(s.upHasCallers ? [flowConnector()] : [])] : []),
       this.rootBand(),
-      ...(this.down ? [this.tree('Callees', s.down), this.count('Calls', s.downCount, null, s.downNew ? `\u00b7 ${s.downNew} new` : '', downChangedParts)] : []),
+      ...(this.down ? [this.tree('Downstream', s.down), this.count('Downstream', s.downCount, null, s.downNew ? `\u00b7 ${s.downNew} new` : '', s.downChanged ? `\u00b7 ${s.downChanged} changed` : '')] : []),
     );
     if (active) this.host.querySelector<HTMLElement>(`[data-rr-fk="${CSS.escape(active)}"]`)?.focus({ preventScroll: true });
   }
@@ -176,28 +218,43 @@ export class CallStack {
   }
 
   private toggle(key: string, open: boolean) {
-    this.opened.set(key, !open);
-    this.draw();
+    keepInPlace(this.host, () => {
+      this.opened.set(key, !open);
+      this.draw();
+    });
   }
 
-  /** A row's place in the tree: its depth, and the guides of the ancestors that run on past it. */
+  /** A row's place in the tree: its depth, its elbow direction, and the guides of the ancestors that run through it. */
   private placed(r: StackRow, cls: string, ...kids: (Node | null)[]) {
     const lines = r.guides.flatMap((on, d) => (on ? [d] : []));
     const style = `--depth: ${r.depth}` + (lines.length
       ? `; background-image: ${lines.map(() => 'linear-gradient(var(--_guide), var(--_guide))').join(', ')}; background-position: ${lines.map((d) => `calc(var(--_x0) + ${d} * var(--_step)) 0`).join(', ')}`
       : '');
-    return h('div', { class: `rr-stack__row ${cls}` + (r.last ? '' : ' is-cont'), style, role: 'treeitem', 'aria-level': String(r.depth + 1) }, ...kids);
+    const dir = r.dir === 'up' ? 'is-up' + (r.stem ? ' has-above' : '') : 'is-down' + (r.stem ? ' is-cont' : '');
+    return h('div', { class: `rr-stack__row ${dir} ${cls}`, style, role: 'treeitem', 'aria-level': String(r.depth + 1) }, ...kids);
   }
 
   private row(r: StackRow): HTMLElement {
     if (r.type === 'leaf') return this.placed(r, 'is-leaf', h('span', { class: 'rr-stack__text' }, r.text));
-    if (r.type === 'fold')
-      return this.placed(r, 'is-fold', h('button', { class: 'rr-stack__hit', title: 'Show them', 'data-rr-fk': `fold:${r.key}`, onclick: () => this.toggle(r.key, false) }, h('span', { class: 'rr-stack__text' }, r.text)));
+    if (r.type === 'fold') {
+      const title = r.unproven ? unprovenText(r.unproven) + ' \u2014 click to show' : r.open ? 'Hide ambiguous cases' : 'Show them';
+      return this.placed(r, 'is-fold' + (r.possible ? ' is-possible' : ''),
+        h('button', { class: 'rr-stack__hit', title, 'data-rr-fk': `fold:${r.key}`, onclick: () => this.toggle(r.key, r.open) },
+          h('span', { class: 'rr-stack__text' }, r.text)));
+    }
+    if (r.type === 'search') {
+      const title = (r.unproven ? unprovenText(r.unproven) + ' \u2014 ' : '') + `Search for ${r.query} in the repository`;
+      return this.placed(r, 'is-search',
+        h('button', { class: 'rr-stack__hit', title, 'data-rr-fk': `search:${r.key}`, onclick: () => this.app.openPalette('/' + r.query) },
+          h('span', { class: 'rr-stack__text' }, r.text),
+          icon('search', 10)));
+    }
     if (r.type === 'group') {
+      const toggleCls = 'rr-stack__toggle' + (r.open ? (r.dir === 'up' ? ' is-open-up' : ' is-open') : '');
       const el = this.placed(r, 'is-group has-toggle',
         diffMark(r.mark),
         h('button', { class: 'rr-stack__hit', title: r.path, 'aria-expanded': String(r.open), 'data-rr-fk': `grp:${r.key}`, onclick: () => this.toggle(r.key, r.open) },
-          h('span', { class: 'rr-stack__toggle' + (r.open ? ' is-open' : '') }, icon('chevron', 10)),
+          h('span', { class: toggleCls }, icon('chevron', 10)),
           icon('files', 12),
           h('span', { class: 'rr-stack__file' }, fileName(r.path)),
           h('span', { class: 'rr-stack__dir' }, r.where),
@@ -210,11 +267,19 @@ export class CallStack {
 
   private frame(r: FrameRow) {
     const n = r.node, m = mark(n);
-    const unknown = n.side.unproven && !n.side.unproven.possible ? h('span', { class: 'rr-stack__hint', title: unprovenText(n.side.unproven) }, '?') : null;
+    const unknown = n.side.unproven && !n.side.unproven.possible
+      ? h('button', {
+          class: 'rr-stack__hint',
+          title: unprovenText(n.side.unproven) + ' \u2014 click to search in repo',
+          'data-rr-fk': `unk:${r.key}`,
+          onclick: () => this.app.openPalette('/' + n.name),
+        }, '?')
+      : null;
+    const toggleCls = 'rr-stack__toggle' + (r.open ? (r.side === 'up' ? ' is-open-up' : ' is-open') : '');
     const el = this.placed(r, 'is-frame' + (r.kids ? ' has-toggle' : '') + (n.link === 'possible' ? ' is-possible' : '') + (n.change ? ` is-${n.change}` : '') + (r.touched ? ' is-touched' : ''),
       diffMark(m),
       r.kids
-        ? h('button', { class: 'rr-stack__toggle' + (r.open ? ' is-open' : ''), 'aria-label': r.open ? 'Collapse' : 'Expand', 'data-rr-fk': `tog:${r.key}`, onclick: () => this.toggle(r.key, r.open) }, icon('chevron', 10))
+        ? h('button', { class: toggleCls, 'aria-label': r.open ? 'Collapse' : 'Expand', 'data-rr-fk': `tog:${r.key}`, onclick: () => this.toggle(r.key, r.open) }, icon('chevron', 10))
         : null,
       kindEl(n.kind),
       // no title: resting on the frame shows its call site instead

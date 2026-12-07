@@ -136,14 +136,15 @@ Give it an `id` so threads can anchor on it. Pele has no animation; the walkthro
 ```
 
 **Call stacks: `<rr-calls>`.** The call graph around one declaration, from reviewroom's own index of the repository,
-drawn as a call stack: callers above the declaration, callees below, what the diff added or changed marked `+`/`±`,
-and a `?` where callers may be missing (calls through an interface). Methods of the declaration's own struct or class
-read `.name`. The reviewer can leave tests out (the default), pass through calls inside one struct, fold what the diff
-didn't touch, and group callers by file; resting on a frame shows the line where its call happens, clicking it opens
-its code, and `+5` goes further from any edge.
+drawn in top-down execution order: upstream callers funnel into the declaration above it, downstream callees branch
+below, what the diff added or changed is marked `+`/`±`, and ambiguous interface/untyped callers stay folded until
+expanded. Methods of the declaration's own struct or class read `.name`. Each stack has its own switches to leave tests
+out (the default), pass through calls inside one struct, fold what the diff didn't touch, and group callers by file;
+resting on a frame shows the line where its call happens, clicking it opens its code, and `+5` goes further from any
+edge.
 
 ```html
-<rr-calls ref="rr:sym/Autofetcher.BuildFutures" up="2" down="1"></rr-calls>
+<rr-calls ref="rr:sym/Server.handleRequest" up="2" down="1"></rr-calls>
 ```
 
 `ref` is an `rr:sym` link (qualify it as for any symbol link; `check` validates it); `up` and `down` are hops of

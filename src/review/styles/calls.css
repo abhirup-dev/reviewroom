@@ -2,19 +2,19 @@
    Callers hang above the root band, callees below, as frames with tree guides (an elbow per row, a line per ancestor
    that runs on); the diff gutter sits left of the guides, and switches sit on the callers' heading. */
 
-/* a symbol preview's footer: its call counts and the way to the panel */
-.rr-hovercard__foot {
-  display: flex;
-  align-items: center;
-  gap: var(--rr-space-10);
-  padding: var(--rr-space-4) var(--rr-space-4) var(--rr-space-4) var(--rr-space-10);
-  border-top: 1px solid var(--rr-line);
+/* a symbol preview's header control: its call counts and the button to open the Calls panel */
+.rr-calls__trigger {
+  flex: none;
+  gap: var(--rr-space-6);
+  white-space: nowrap;
 }
 .rr-calls__counts {
-  flex: 1;
   color: var(--rr-muted);
   font-size: var(--rr-text-xs);
   font-variant-numeric: tabular-nums;
+}
+.rr-calls__counts:empty {
+  display: none;
 }
 .rr-calls__faint {
   color: var(--rr-faint);
@@ -48,29 +48,48 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--rr-space-6) var(--rr-space-8);
+  gap: var(--rr-space-4);
   min-height: var(--rr-control);
-  margin-bottom: var(--rr-space-2);
+  margin-bottom: var(--rr-space-6);
+  padding-bottom: var(--rr-space-6);
+  border-bottom: 1px solid var(--rr-line);
 }
 .rr-stack__count {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--rr-space-6);
+  min-height: var(--rr-control-sm);
+  margin-bottom: var(--rr-space-2);
   color: var(--rr-muted);
   font: 500 var(--rr-text-xs) var(--rr-font);
   font-variant-numeric: tabular-nums;
 }
 .rr-stack__count:last-child {
   min-height: var(--rr-control);
-  margin-top: var(--rr-space-2);
+  margin: var(--rr-space-2) 0 0;
 }
 .rr-stack__title {
   color: var(--rr-ink-2);
   font: 600 var(--rr-text-sm) var(--rr-font);
 }
 .rr-stack__unproven {
-  cursor: help;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rr-space-4);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.rr-stack__unproven:hover {
+  color: var(--rr-ink);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--rr-ink) var(--rr-mix-lg), transparent);
+  text-underline-offset: 2px;
 }
 .rr-stack__count .is-added {
   color: var(--rr-add);
@@ -78,9 +97,8 @@
 .rr-stack__count .is-changed {
   color: var(--rr-warn);
 }
-.rr-stack__switches {
+.rr-stack__tools {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--rr-space-4);
   margin-left: auto;
@@ -88,11 +106,12 @@
 .rr-stack__switch {
   display: flex;
   align-items: center;
-  gap: var(--rr-space-6);
+  gap: var(--rr-space-4);
   height: var(--rr-control-sm);
-  padding: 0 var(--rr-space-6);
+  padding: 0 var(--rr-space-4);
   color: var(--rr-ink-2);
-  font: 500 var(--rr-text-sm) var(--rr-font);
+  font: 500 var(--rr-text-xs) var(--rr-font);
+  white-space: nowrap;
   cursor: pointer;
 }
 .rr-stack__switch input {
@@ -128,13 +147,20 @@
   border: 0 solid var(--_guide);
   border-width: 0 0 1px 1px;
 }
-/* rows with a chevron or leaf notes use a shorter elbow; the chevron sits centred over its children's spine */
+/* callers funnel downward: upward-opening elbows converge into their callee below */
+.rr-stack__row.is-up::before {
+  top: auto;
+  bottom: 0;
+  border-width: 1px 0 0 1px;
+}
+/* rows with a chevron or meta notes use a shorter elbow; the chevron sits centred over its children's spine */
 .rr-stack__row.has-toggle::before,
 .rr-stack__row.is-leaf::before,
-.rr-stack__row.is-fold::before {
+.rr-stack__row.is-fold::before,
+.rr-stack__row.is-search::before {
   width: var(--rr-space-10);
 }
-.rr-stack__row.is-cont::after {
+.rr-stack__row.is-down.is-cont::after {
   content: '';
   position: absolute;
   top: 50%;
@@ -142,9 +168,18 @@
   left: calc(var(--_x0) + var(--depth) * var(--_step));
   border-left: 1px solid var(--_guide);
 }
+.rr-stack__row.is-up.has-above::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  height: 50%;
+  left: calc(var(--_x0) + var(--depth) * var(--_step));
+  border-left: 1px solid var(--_guide);
+}
 .rr-stack__row.is-frame:hover,
 .rr-stack__row.is-group:hover,
-.rr-stack__row.is-fold:hover {
+.rr-stack__row.is-fold:hover,
+.rr-stack__row.is-search:hover {
   background-color: var(--rr-hover);
 }
 .rr-stack__row.is-added {
@@ -158,18 +193,36 @@
 }
 .rr-stack__row.is-leaf::before,
 .rr-stack__row.is-fold::before,
+.rr-stack__row.is-search::before,
 .rr-stack__row.is-possible::before {
   border-style: dashed;
 }
+.rr-stack__row.is-possible::after {
+  border-left-style: dashed;
+}
 .rr-stack__row.is-leaf,
-.rr-stack__row.is-fold {
+.rr-stack__row.is-fold,
+.rr-stack__row.is-search {
   padding-left: calc(var(--_x0) + var(--depth) * var(--_step) + var(--rr-space-16));
   color: var(--rr-muted);
   font: var(--rr-text-xs) var(--rr-font);
 }
+.rr-stack__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .rr-stack__row.is-fold .rr-stack__text {
   color: var(--rr-ink-2);
   font-weight: 500;
+}
+.rr-stack__row.is-fold.is-possible .rr-stack__text {
+  color: var(--rr-muted);
+}
+.rr-stack__row.is-fold.is-possible:hover .rr-stack__text,
+.rr-stack__row.is-search:hover .rr-stack__text {
+  color: var(--rr-ink);
 }
 .rr-stack__row.is-possible .rr-stack__name {
   color: var(--rr-muted);
@@ -240,6 +293,9 @@
 }
 .rr-stack__toggle.is-open svg {
   transform: rotate(90deg);
+}
+.rr-stack__toggle.is-open-up svg {
+  transform: rotate(-90deg);
 }
 .rr-stack__toggle:hover,
 .rr-stack__hit:hover .rr-stack__toggle {
@@ -348,8 +404,17 @@
 }
 .rr-stack__hint {
   flex: none;
+  padding: 0 var(--rr-space-2);
+  border: 0;
+  border-radius: var(--rr-radius);
+  background: none;
   color: var(--rr-faint);
   font: var(--rr-text-xs) var(--rr-mono);
+  cursor: pointer;
+}
+.rr-stack__hint:hover {
+  background: var(--rr-active);
+  color: var(--rr-ink);
 }
 .rr-stack__where {
   flex: 0 100 auto; /* the file gives way before the name */
@@ -370,6 +435,37 @@
 }
 .rr-stack__row:hover .rr-stack__line {
   display: inline;
+}
+
+/* downward flow connector from callers into the root band */
+.rr-stack__flow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 18px;
+  padding-left: calc(var(--_x0) + var(--rr-space-12));
+}
+.rr-stack__flow::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 2px;
+  left: var(--_x0);
+  border-left: 1px solid var(--_guide);
+}
+.rr-stack__flow-head {
+  position: absolute;
+  bottom: 1px;
+  left: calc(var(--_x0) - var(--rr-space-4));
+  fill: none;
+  stroke: var(--rr-muted);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rr-stack__flow-label {
+  color: var(--rr-faint);
+  font: 500 var(--rr-text-2xs) var(--rr-font);
 }
 
 /* the declaration the stack is around */

@@ -10,7 +10,7 @@ const COMMENT = /^\s*(\/\/|#|\*|\/\*|--)/;
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** The first line in `start`..`end` (1-based, after the declaration's own first line) naming `name`; undefined if none. */
-export function callLine(lines: readonly string[], start: number, end: number, name: string): number | undefined {
+function callLine(lines: readonly string[], start: number, end: number, name: string): number | undefined {
   const word = new RegExp(`(?<![\\w$])${escape(name)}(?![\\w$])`);
   for (let i = start + 1; i <= Math.min(end, lines.length); i++) if (!COMMENT.test(lines[i - 1]) && word.test(lines[i - 1])) return i;
   return undefined;

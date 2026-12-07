@@ -40,12 +40,6 @@ export interface Prefs {
   reviewMode: 'agent' | 'team' | 'all';
   /** The type set (tokens.css): Inter with Mona Sans headings and the system mono (GitHub-like), or the classic serif walkthrough. */
   typeface: 'github' | 'classic';
-  /** Call stacks (`<rr-calls>`): leave test files out, pass through calls inside one struct or class, list only what
-   *  the diff touches, group callers by file. */
-  callsSkipTests: boolean;
-  callsSkipSelf: boolean;
-  callsOnlyChanged: boolean;
-  callsByFile: boolean;
 }
 
 const defaultPrefs: Prefs = {
@@ -63,10 +57,6 @@ const defaultPrefs: Prefs = {
   popoutPlacement: 'right',
   reviewMode: 'agent',
   typeface: 'github',
-  callsSkipTests: true,
-  callsSkipSelf: false,
-  callsOnlyChanged: false,
-  callsByFile: true,
 };
 
 

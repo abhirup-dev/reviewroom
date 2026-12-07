@@ -15,22 +15,15 @@ const hops = (v: string | null, fallback: number) => (v === null || v.trim() ===
  *  leaves that side out). Without a symbol index (a static or GitHub review) it shows the declaration's link alone.
  *  Exported for elements.ts. */
 export class RRCalls extends HTMLElement {
-  private stack?: CallStack;
   /** Set by elements.ts: runs `fn` once the app is up. */
   static withApp?: (fn: (app: ReviewApp) => void) => void;
 
   connectedCallback() {
-    if (this.dataset.ready) {
-      this.stack?.listen();
-      return;
-    }
+    if (this.dataset.ready) return;
     this.dataset.ready = '1';
     this.classList.add('rr-stack', 'rr-calls-embed');
     this.note('Finding calls\u2026');
     RRCalls.withApp?.((app) => void this.mount(app));
-  }
-  disconnectedCallback() {
-    this.stack?.stop();
   }
 
   private note(...body: (Node | string)[]) {
@@ -51,14 +44,12 @@ export class RRCalls extends HTMLElement {
     }
     if (!g?.root) return this.note(link, ' \u00b7 ', noGraph(g));
     const root = g.root;
-    this.stack = new CallStack(app, this, { ...g, root }, {
+    new CallStack(app, this, { ...g, root }, {
       up: up > 0,
       down: down > 0,
       onPopout: () => openCalls(app, { id: root.id }),
       onFocus: (id) => openCalls(app, { id }),
-    });
-    this.stack.listen();
-    this.stack.draw();
+    }).draw();
   }
 }
 
@@ -66,7 +57,6 @@ class CallsPanel implements PanelInstance {
   element: HTMLElement;
   private body = h('div', { class: 'rr-scroll rr-calls' });
   private host = h('div', { class: 'rr-stack' });
-  private stack?: CallStack;
   private ctl?: AbortController;
 
   constructor(private app: ReviewApp, query: CallQuery) {
@@ -77,8 +67,6 @@ class CallsPanel implements PanelInstance {
   /** Root the panel at a declaration. */
   async load(query: CallQuery) {
     this.ctl?.abort();
-    this.stack?.stop();
-    this.stack = undefined;
     const ctl = (this.ctl = new AbortController());
     this.body.replaceChildren(h('div', { class: 'rr-empty' }, 'Finding calls\u2026 the first look indexes the repository'));
     try {
@@ -90,11 +78,9 @@ class CallsPanel implements PanelInstance {
       }
       setPanelTitle(this.app, PANEL, 'Calls \u00b7 ' + g.root.name);
       this.body.replaceChildren(this.host);
-      this.stack = new CallStack(this.app, this.host, { ...g, root: g.root }, {
+      new CallStack(this.app, this.host, { ...g, root: g.root }, {
         onFocus: (id) => void this.load({ id }),
-      });
-      this.stack.listen();
-      this.stack.draw();
+      }).draw();
     } catch (e) {
       if (!ctl.signal.aborted) this.body.replaceChildren(h('div', { class: 'rr-empty' }, failure(e)));
     }
@@ -102,20 +88,24 @@ class CallsPanel implements PanelInstance {
 
   dispose() {
     this.ctl?.abort();
-    this.stack?.stop();
     live.delete(this.app);
   }
 }
 
 const live = new WeakMap<ReviewApp, CallsPanel>();
 
-/** A symbol preview's footer: how many callers and callees it has, and the button that opens its call graph. Null when
- *  the review keeps no symbol index. `done`: the card closes. */
-export function callsFooter(app: ReviewApp, name: string, done: () => void): HTMLElement | null {
+/** A symbol preview's header control: its call counts and the button that opens its call graph, sitting beside the
+ *  card's other controls in `.rr-hovercard__head`. Null when the review keeps no symbol index. `done`: the card closes. */
+export function callsHeader(app: ReviewApp, name: string, done: () => void): HTMLElement | null {
   if (!app.services.code.hasCalls()) return null;
   let query: CallQuery | null = null;
-  const counts = h('span', { class: 'rr-calls__counts' }, 'Counting calls\u2026');
-  const btn = h('button', { class: 'rr-btn rr-btn--ghost rr-btn--small', disabled: true, title: 'Open the call stack: who calls it and what it calls, five hops each way' }, 'Calls \u2192');
+  const counts = h('span', { class: 'rr-calls__counts' });
+  const btn = h(
+    'button',
+    { class: 'rr-btn rr-btn--ghost rr-btn--small rr-calls__trigger', disabled: true, title: 'Open the call stack: who calls it and what it calls, five hops each way' },
+    'Calls',
+    counts,
+  );
   btn.onclick = () => {
     if (!query) return;
     done();
@@ -123,21 +113,23 @@ export function callsFooter(app: ReviewApp, name: string, done: () => void): HTM
   };
   void (async () => {
     const g = await app.services.code.calls({ name, up: 1, down: 1 }).catch(() => null);
-    if (!g?.root) return void (counts.textContent = g?.error ?? 'No call graph for this symbol');
+    if (!g?.root) {
+      btn.hidden = true;
+      return;
+    }
     query = { id: g.root.id };
     btn.disabled = false;
-    const n = (s: CallSide, one: string) => {
-      const k = s.nodes.filter((x) => x.link === 'proven').length + (s.hidden ?? 0);
-      return `${k} ${one}${k === 1 ? '' : 's'}`;
-    };
-    const possible = g.callers.unproven?.possible ?? 0;
+    const count = (s: CallSide) => s.nodes.filter((x) => x.link === 'proven').length + (s.hidden ?? 0);
+    const up = count(g.callers), down = count(g.callees), possible = g.callers.unproven?.possible ?? 0;
+    const plural = (k: number, one: string) => `${k} ${one}${k === 1 ? '' : 's'}`;
+    btn.title = `Open call stack: ${plural(up, 'caller')}${possible ? ` (+${possible} possible)` : ''}, ${plural(down, 'callee')}`;
     counts.replaceChildren(
-      '\u2191 ' + n(g.callers, 'caller'),
-      ...(possible ? [h('span', { class: 'rr-calls__faint', title: `${possible} possible callers the index could not resolve` }, ` (${possible}?)`)] : []),
-      ' \u00b7 \u2193 ' + n(g.callees, 'callee'),
+      `\u2191${up}`,
+      ...(possible ? [h('span', { class: 'rr-calls__faint' }, `(${possible}?)`)] : []),
+      ` \u00b7 \u2193${down}`,
     );
   })();
-  return h('div', { class: 'rr-hovercard__foot' }, counts, btn);
+  return btn;
 }
 
 /** Open the Calls panel rooted at a declaration (its id, name, or a head line inside it); an open one re-roots. */
