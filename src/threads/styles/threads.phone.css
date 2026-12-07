@@ -6,7 +6,7 @@
   width: auto;
   padding: var(--rr-space-12);
   border-radius: var(--rr-shape-m);
-  background: var(--rr-surface-doc);
+  background: var(--rr-surface-sheet);
 }
 
 /* ---------------------------------------------------------------- composer: the thread popup as a bottom sheet (threads/view.ts) */
@@ -21,7 +21,7 @@
 }
 .rr-sheet .rr-composer__input:focus,
 .rr-sheet .rr-composer__input:focus-within {
-  outline: 2px solid var(--rr-accent);
+  outline: 2px solid var(--rr-comment);
   outline-offset: -1px;
 }
 .rr-sheet .rr-btn {

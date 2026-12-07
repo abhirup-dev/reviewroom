@@ -21,7 +21,6 @@
 
 /* ---------------------------------------------------------------- toolbar */
 .rr-toolbar {
-  --rr-panel: var(--rr-surface-bar-active);
   height: var(--rr-bar-h);
   flex: none;
   display: flex;
@@ -57,7 +56,7 @@
   min-width: var(--rr-control);
   padding: 0 var(--rr-space-6);
   border: 1px solid transparent;
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: transparent;
   color: var(--rr-muted);
   font: 500 var(--rr-text-sm) / 1 var(--rr-font);
@@ -69,8 +68,8 @@
   color: var(--rr-ink);
 }
 .rr-tool.is-on {
-  background: var(--rr-accent-soft);
-  color: var(--rr-accent);
+  background: var(--rr-active);
+  color: var(--rr-ink);
 }
 .rr-tool--back .rr-icon {
   transform: scaleX(-1);

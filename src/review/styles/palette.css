@@ -15,12 +15,12 @@
   margin: var(--rr-space-10) var(--rr-space-10) var(--rr-space-4);
   padding: var(--rr-space-8) var(--rr-space-12);
   border: 1px solid var(--rr-line-strong);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: var(--rr-panel-2);
   outline: none;
 }
 .rr-palette > .rr-palette__input:focus {
-  border-color: var(--rr-accent);
+  border-color: var(--rr-focus);
 }
 .rr-palette__list {
   overflow: auto;
@@ -33,7 +33,7 @@
   gap: var(--rr-space-10);
   height: var(--rr-control);
   padding: 0 var(--rr-space-10);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   cursor: pointer;
 }
 .rr-palette__item.is-sel {
@@ -42,7 +42,7 @@
 .rr-palette__kind {
   width: 20px;
   height: 20px;
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-sm);
   display: grid;
   place-items: center;
   background: var(--rr-hover);
@@ -51,7 +51,7 @@
   flex: none;
 }
 .rr-palette__kind--section {
-  color: var(--rr-accent);
+  color: var(--rr-ink-2);
 }
 .rr-palette__kind--thread {
   color: var(--rr-comment);
@@ -70,7 +70,7 @@
 }
 /* the query's matches in each label (CSS Highlight API) */
 ::highlight(rr-palette-hit) {
-  color: var(--rr-accent);
+  color: var(--rr-focus);
 }
 .rr-palette__item.is-resolved .rr-palette__label {
   color: var(--rr-muted);
@@ -109,7 +109,7 @@
 }
 .rr-palette__kind--mark {
   background: var(--rr-ink);
-  color: var(--rr-bg);
+  color: var(--rr-surface-paper);
   font: 600 var(--rr-text-2xs) / 1 var(--rr-mono);
   letter-spacing: var(--rr-tracking-tight);
 }
@@ -119,7 +119,7 @@
   color: var(--rr-ink-2);
 }
 .rr-palette__kind--slide {
-  color: var(--rr-accent);
+  color: var(--rr-ink-2);
 }
 .rr-palette__kind--sym {
   font: 600 var(--rr-text-sm) / 1 var(--rr-mono);
@@ -154,7 +154,7 @@
   height: var(--rr-control-sm);
   padding: 0 var(--rr-space-8);
   border: 1px solid var(--rr-line);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: transparent;
   color: var(--rr-muted);
   font: var(--rr-text-sm) var(--rr-font);
@@ -164,8 +164,8 @@
   background: var(--rr-hover);
 }
 .rr-palette__mode[aria-pressed='true'] {
-  border-color: var(--rr-accent);
-  background: var(--rr-accent-soft);
+  border-color: var(--rr-focus);
+  background: var(--rr-focus-soft);
   color: var(--rr-ink);
 }
 .rr-palette__mode kbd {

@@ -6,7 +6,7 @@
   overflow: hidden;
   pointer-events: auto;
   padding: var(--rr-space-16) var(--rr-space-24);
-  background: var(--rr-bg) radial-gradient(circle, color-mix(in srgb, var(--rr-ink) var(--rr-mix-sm), transparent) 1px, transparent 1px);
+  background: var(--rr-surface-paper) radial-gradient(circle, color-mix(in srgb, var(--rr-ink) var(--rr-mix-sm), transparent) 1px, transparent 1px);
   background-size: var(--rr-space-16) var(--rr-space-16);
   color: var(--rr-ink);
 }
@@ -22,10 +22,10 @@
   animation: rr-export-drift var(--rr-export-drift-motion) ease-in-out infinite alternate;
 }
 .rr-export-stage::before {
-  background: radial-gradient(ellipse at 18% 24%, color-mix(in srgb, var(--rr-accent) var(--rr-mix-lg), transparent), transparent 36%);
+  background: radial-gradient(ellipse at 18% 24%, color-mix(in srgb, var(--rr-comment) var(--rr-mix-lg), transparent), transparent 36%);
 }
 .rr-export-stage::after {
-  background: radial-gradient(ellipse at 84% 78%, color-mix(in srgb, var(--rr-accent) var(--rr-mix-md), transparent), transparent 34%);
+  background: radial-gradient(ellipse at 84% 78%, color-mix(in srgb, var(--rr-comment) var(--rr-mix-md), transparent), transparent 34%);
   animation-direction: alternate-reverse;
 }
 
@@ -40,7 +40,7 @@
   overflow: hidden;
   border: 1px solid var(--rr-line-strong);
   border-radius: var(--rr-export-radius);
-  background: var(--rr-surface-doc);
+  background: var(--rr-surface-sheet);
   box-shadow: var(--rr-shadow-lg);
 }
 .rr-export-card.is-in {
@@ -70,7 +70,7 @@
   align-items: center;
   gap: var(--rr-space-16);
   padding: var(--rr-space-8) var(--rr-space-16);
-  background: var(--rr-surface-doc-2);
+  background: var(--rr-surface-sheet-2);
 }
 .rr-export-toolbar {
   justify-content: space-between;
@@ -151,16 +151,16 @@
 .rr-export-tick::before {
   content: '';
   height: var(--rr-space-2);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-sm);
   background: var(--rr-line-strong);
 }
 .rr-export-tick.is-done::before {
-  background: color-mix(in srgb, var(--rr-accent) var(--rr-mix-lg), var(--rr-line-strong));
+  background: color-mix(in srgb, var(--rr-focus) var(--rr-mix-lg), var(--rr-line-strong));
 }
 .rr-export-tick[aria-current]::before,
 .rr-export-tick:hover::before {
   height: var(--rr-space-4);
-  background: var(--rr-accent);
+  background: var(--rr-focus);
 }
 
 .rr-export-solo {
@@ -243,8 +243,8 @@
 .rr-export-help kbd {
   padding: var(--rr-space-2) var(--rr-space-6);
   border: 1px solid var(--rr-line-strong);
-  border-radius: var(--rr-radius);
-  background: var(--rr-surface-doc-2);
+  border-radius: var(--rr-radius-sm);
+  background: var(--rr-surface-sheet-2);
   color: var(--rr-ink-2);
   font-family: var(--rr-mono);
 }
@@ -270,7 +270,7 @@
   margin-inline: auto;
 }
 .rr-export-chapter-number {
-  color: var(--rr-accent);
+  color: var(--rr-comment);
   font: 600 var(--rr-export-display-size) / 1 var(--rr-font-display);
   font-variant-numeric: tabular-nums;
 }
@@ -394,7 +394,7 @@
 @media (max-width: 600px) {
   .rr-tour.rr-export-stage {
     padding: 0;
-    background: var(--rr-bg);
+    background: var(--rr-surface-paper);
   }
   .rr-export-stage::before,
   .rr-export-stage::after {

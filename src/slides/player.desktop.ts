@@ -6,7 +6,7 @@ import type { current } from './model.shared';
 import type { PlayerParts } from './player';
 
 export function desktopPlayer(parts: PlayerParts) {
-  const { app, player, reset, close } = parts;
+  const { app, player, reset, close, chapterHead, chapterPrev, chapterNext, position, badge } = parts;
   const title = 'Download this walkthrough as a standalone HTML file';
   const getExport = app.backend.downloadWalkthrough?.bind(app.backend);
   const download = getExport && h('button', {
@@ -28,7 +28,10 @@ export function desktopPlayer(parts: PlayerParts) {
       }
     },
   }, icon('download', 14));
-  player.prepend(h('div', { class: 'rr-tour__top' }, reset, download, close));
+  // one strip: the chapter arrows and where they are on the left, the player's own tools on the right; the chapter's
+  // title heads the narration with its threads beside it
+  player.prepend(h('div', { class: 'rr-tour__top' }, chapterPrev, chapterNext, position, h('span', { class: 'rr-toolbar__spacer' }), reset, download, close));
+  if (badge) chapterHead.append(badge);
   return desktopNavigation(parts);
 }
 

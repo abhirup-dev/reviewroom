@@ -18,7 +18,7 @@ export const buildId = (dist = DIST) => {
   return build.id;
 };
 
-/** The PWA head: the hub-root manifest (absolute: review pages live under /r/<id>/), iOS Home Screen tags, theme colours (--rr-bg). */
+/** The PWA head: the hub-root manifest (absolute: review pages live under /r/<id>/), iOS Home Screen tags, theme colours (--rr-surface-paper). */
 export const PWA_HEAD = `<link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/_rr/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">

@@ -2,7 +2,7 @@
 /* a canvas: paper cards on the well, like the code panel's files; one lane per section, scrolling both ways */
 .rr-panel-host[data-rr-kind='recap'] {
   --rr-panel: var(--rr-surface-well);
-  --rr-panel-2: var(--rr-surface-doc-2);
+  --rr-panel-2: var(--rr-surface-sheet-2);
 }
 .rr-recap {
   height: 100%;
@@ -46,7 +46,7 @@
 .rr-recap-lane__count {
   min-width: 20px;
   padding: var(--rr-space-2) var(--rr-space-6);
-  border-radius: 999px;
+  border-radius: var(--rr-radius-full);
   background: var(--rr-comment-soft);
   color: var(--rr-ink-2);
   font: 600 var(--rr-text-xs)/1.2 var(--rr-font);
@@ -54,7 +54,7 @@
   text-align: center;
 }
 .rr-recap-lane__count.is-zero {
-  background: var(--rr-surface-nav-2);
+  background: var(--rr-surface-paper-2);
   color: var(--rr-faint);
 }
 .rr-recap-lane__cards {
@@ -75,9 +75,9 @@
   width: 380px;
   max-width: 560px;
   padding: var(--rr-space-8) var(--rr-space-16) var(--rr-space-4);
-  background: var(--rr-surface-doc);
+  background: var(--rr-surface-sheet);
   border: 1px solid var(--rr-line);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-lg);
   box-shadow: var(--rr-shadow-sm);
 }
 .rr-recap-card__head {
@@ -91,8 +91,8 @@
   max-height: 160px;
   margin-bottom: var(--rr-space-6);
   padding: var(--rr-space-6) var(--rr-space-8);
-  border-radius: var(--rr-radius);
-  background: var(--rr-surface-doc-2);
+  border-radius: var(--rr-radius-md);
+  background: var(--rr-surface-sheet-2);
   font-size: var(--rr-text-sm);
 }
 .rr-recap-card__preview .rr-embed__doc {

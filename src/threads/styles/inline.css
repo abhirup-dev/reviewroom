@@ -12,7 +12,7 @@
   width: 100%;
   padding: var(--rr-space-6) var(--rr-space-10);
   border: 1px solid var(--rr-line);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: var(--rr-panel);
   color: var(--rr-ink);
   font: var(--rr-text-sm) / 1.4 var(--rr-font);
@@ -34,3 +34,133 @@
   max-width: 40%;
 }
 
+
+/* the desktop's card (threads/inline.ts): the conversation under its lines, a Reply field, a tick that resolves */
+.rr-ithread {
+  max-width: 720px;
+  padding: var(--rr-space-10) var(--rr-space-12) var(--rr-space-10);
+  border: 1px solid var(--rr-line);
+  border-radius: var(--rr-radius-lg);
+  background: var(--rr-surface-sheet);
+  color: var(--rr-ink);
+  font: var(--rr-text-sm) / 1.45 var(--rr-font);
+  white-space: normal;
+}
+.rr-ithread__head {
+  display: flex;
+  align-items: center;
+  gap: var(--rr-space-8);
+  margin-bottom: var(--rr-space-2);
+  font-size: var(--rr-text-xs);
+  color: var(--rr-faint);
+}
+.rr-ithread__head .rr-icon-btn {
+  width: var(--rr-control-sm);
+  height: var(--rr-control-sm);
+}
+.rr-ithread__new {
+  font-weight: 600;
+  color: var(--rr-comment);
+}
+.rr-ithread__earlier {
+  font-size: var(--rr-text-xs);
+}
+/* the popup's messages, a step smaller */
+.rr-ithread .rr-msg {
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: var(--rr-space-8);
+  padding: var(--rr-space-6) 0;
+}
+.rr-ithread .rr-avatar {
+  width: 20px;
+  height: 20px;
+}
+.rr-ithread .rr-msg__meta {
+  font-size: var(--rr-text-xs);
+}
+.rr-ithread .rr-msg__body {
+  font-size: var(--rr-text-sm);
+}
+/* an empty field that says you can type here, and the tick beside it */
+.rr-ithread__reply {
+  display: flex;
+  align-items: center;
+  gap: var(--rr-space-6);
+  margin-top: var(--rr-space-8);
+  padding-left: calc(var(--rr-space-24) + var(--rr-space-4)); /* under the text, past the avatar */
+}
+.rr-ithread__field {
+  flex: 1;
+  min-width: 0;
+  height: var(--rr-control);
+  padding: 0 var(--rr-space-10);
+  border: 1px solid var(--rr-line-strong);
+  border-radius: var(--rr-radius-md);
+  background: var(--rr-surface-paper);
+  color: var(--rr-ink);
+  font: inherit;
+  cursor: text;
+}
+.rr-ithread__field::placeholder {
+  color: var(--rr-faint);
+}
+.rr-ithread__field:hover:not(:disabled) {
+  border-color: var(--rr-faint);
+}
+.rr-ithread__resolve {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--rr-control-lg);
+  height: var(--rr-control);
+  border: 1px solid var(--rr-line-strong);
+  border-radius: var(--rr-radius-md);
+  background: var(--rr-surface-sheet);
+  color: var(--rr-ok);
+  cursor: pointer;
+}
+.rr-ithread__resolve:hover {
+  border-color: var(--rr-ok);
+  background: var(--rr-ok-soft);
+}
+.rr-ithread__resolve.is-on {
+  background: var(--rr-ok-soft);
+  border-color: transparent;
+}
+/* resolved: one faded line, the tick reopens */
+.rr-ithread.is-resolved {
+  display: flex;
+  align-items: center;
+  gap: var(--rr-space-8);
+  padding: var(--rr-space-4) var(--rr-space-4) var(--rr-space-4) var(--rr-space-10);
+}
+.rr-ithread__folded {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--rr-space-8);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--rr-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rr-ithread__state {
+  flex: none;
+  font-weight: 600;
+  color: var(--rr-ok);
+}
+.rr-ithread__excerpt {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rr-ithread .rr-msg__body > :first-child {
+  margin-top: 0;
+}
+.rr-ithread .rr-msg__body > :last-child {
+  margin-bottom: 0;
+}

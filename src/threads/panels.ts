@@ -61,7 +61,7 @@ class ThreadsPanel implements PanelInstance {
         { class: 'rr-thread-item__anchor' },
         h('span', { class: 'rr-chip__icon' }, r ? refIcon(r) : '•'),
         h('span', null, t.title ?? app.anchorLabel(t.anchor)),
-        t.gh ? h('span', { class: 'rr-round-badge', title: 'Started on GitHub by ' + t.messages[0]?.gh?.login }, '@' + t.messages[0]?.gh?.login) : h('span', { class: 'rr-round-badge', title: `Started in round ${t.createdRound}` }, 'R' + t.createdRound),
+        t.gh ? h('span', { class: 'rr-login-tag', title: 'Started on GitHub by ' + t.messages[0]?.gh?.login }, '@' + t.messages[0]?.gh?.login) : null,
         threadBadge(t, app.services.threads.unreadAgent(t)),
       ),
       h('div', { class: 'rr-thread-item__text' }, plainExcerpt(t.messages[0]?.body ?? '', 120)),

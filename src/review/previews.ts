@@ -29,11 +29,13 @@ export const CODE_CSS =
   `[data-diff-span] span{--diffs-token-light:var(--_word-ink)!important;color:light-dark(var(--diffs-token-light),${DARK_INK})}` +
   // the walkthrough's quiet diff (diffs.css), each a no-op unless a surface sets its variable: the bar Pierre draws at a
   // changed line's number (--_change-bar), a file's changes faded (--_unlit-change; the code panel's lit-line CSS
-  // restores the slide's), and the revealed lines' numbers marked (a split view's left column takes the rule)
+  // restores the slide's), and the revealed lines' numbers marked (a split view's new side takes the rule; its old side
+  // only when nothing on the new side is revealed)
   `[data-indicators=bars] [data-column-number]:before{opacity:var(--_change-bar,1)}` +
   `[data-line-type^="change"]{opacity:var(--_unlit-change,1)}` +
   `[data-column-number][data-selected-line]{color:var(--_lit-num,inherit);font-weight:var(--_lit-weight,inherit)}` +
-  `[data-column-number][data-selected-line]:not([data-additions] *){box-shadow:var(--_lit-rule,none)}`;
+  `[data-column-number][data-selected-line]:not([data-deletions] *),` +
+  `[data-diff]:not(:has([data-additions] [data-column-number][data-selected-line])) [data-deletions] [data-column-number][data-selected-line]{box-shadow:var(--_lit-rule,none)}`;
 /** @pierre/diffs options for code in the review: our colours and surface from diffs.css, light/dark following the page. */
 export function codeOptions() {
   return {

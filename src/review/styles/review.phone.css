@@ -4,6 +4,9 @@
 .is-phone .rr-progress {
   display: block;
 }
+.is-phone .rr-file-row {
+  min-height: var(--rr-control); /* a finger's row, as before the desktop's rows tightened */
+}
 .is-phone .rr-file-row.is-active {
   border-radius: var(--rr-shape-full);
 }
@@ -75,8 +78,8 @@
   background: var(--rr-faint);
 }
 .is-phone .rr-rail-chip .rr-tbadge.has-agent .rr-tbadge__n {
-  background: var(--rr-accent);
-  color: var(--rr-accent-ink);
+  background: var(--rr-comment);
+  color: var(--rr-comment-ink);
 }
 /* Contents: a button at the bottom right, its sheet the Contents panel */
 .is-phone .rr-narrative {
@@ -121,7 +124,7 @@
 }
 /* ---------------------------------------------------------------- code area: file cards, sticky header, rail */
 .is-phone .rr-file__head {
-  background: var(--rr-bg);
+  background: var(--rr-surface-paper);
 }
 .rr-file__pos {
   flex: none;
@@ -171,7 +174,7 @@
 }
 .rr-code-rail__seg.is-current {
   opacity: 1;
-  background: var(--rr-accent);
+  background: var(--rr-comment);
 }
 .rr-code-rail__thumb {
   display: none;

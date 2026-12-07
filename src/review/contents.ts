@@ -1,5 +1,5 @@
 // Report contents, description headings, and pins.
-import { h, icon, threadCounts } from '../kernel/dom';
+import { h, icon, threadDot } from '../kernel/dom';
 import { cssPathWithin } from '../kernel/refs/browser';
 import { PR_DESCRIPTION } from '../kernel/refs/refs.shared';
 import { openCentered } from './focus';
@@ -15,6 +15,17 @@ const tocItem = (app: ReviewApp, at: { id: string; path?: string }, title: strin
     ...extra,
   );
 
+/** What leads the Contents panel, above the outline: the presentation's (the desktop's walkthrough card). */
+export interface ContentsLead {
+  element: HTMLElement;
+  dispose(): void;
+}
+const leadByApp = new WeakMap<ReviewApp, () => ContentsLead | null>();
+/** Compose once during boot, before the layout mounts its panels. */
+export function provideContentsLead(app: ReviewApp, make: () => ContentsLead | null) {
+  leadByApp.set(app, make);
+}
+
 class TocPanel implements PanelInstance {
   element: HTMLElement;
   private body: HTMLElement;
@@ -23,7 +34,9 @@ class TocPanel implements PanelInstance {
   private peek = new Map<string, boolean>();
   constructor(private app: ReviewApp) {
     this.body = h('div', { class: 'rr-scroll rr-toc' });
-    this.element = h('div', { class: 'rr-side' }, this.body);
+    const lead = leadByApp.get(app)?.() ?? null;
+    if (lead) this.offs.push(() => lead.dispose());
+    this.element = h('div', { class: 'rr-side' }, lead?.element ?? null, this.body);
     const r = () => this.render();
     this.offs.push(
       app.bus.on('state', r),
@@ -44,6 +57,7 @@ class TocPanel implements PanelInstance {
     const doc = app.doc;
     if (!doc) return;
 
+    const dot = (ts: typeof app.state.threads) => threadDot(ts, 'in this section', ts.filter((t) => app.services.threads.unreadAgent(t)).length);
     const openReportThreads = app.state.threads
       .filter((t) => t.anchor.kind === 'doc' && t.status === 'open' && t.anchor.target !== PR_DESCRIPTION)
       .map((t) => ({ t, target: t.anchor.kind === 'doc' && t.anchor.target ? app.docElement(t.anchor.target) : null }));
@@ -58,15 +72,19 @@ class TocPanel implements PanelInstance {
         own.get([...subs].reverse().find((sub) => sub === target || sub.contains(target)) ?? s)!.push(t);
       }
       const title = app.docTitle(s.id) ?? s.id;
-      const round = s.getAttribute('data-round');
+      // the round a section was added in, shown on hover only (toc.css)
+      const added = (el: Element) => {
+        const round = el.getAttribute('data-round');
+        return round && round !== '1' ? h('span', { class: 'rr-toc-item__round' }, `round ${round}`) : null;
+      };
       reportItems.push(
         tocItem(
           app,
           { id: s.id },
           title,
           { class: 'rr-toc-item', 'data-id': s.id, 'data-trail': s.id, title: `Jump to “${title}” (double-click to open it big)`, 'data-keys': 'n,p' },
-          round && round !== '1' ? h('span', { class: 'rr-round-badge', title: `Added or changed in round ${round}` }, 'R' + round) : null,
-          ...threadCounts(own.get(s)!, 'in this section'),
+          added(s),
+          dot(own.get(s)!),
         ),
       );
       let parent = '';
@@ -80,7 +98,8 @@ class TocPanel implements PanelInstance {
             { id: sub.id },
             app.docTitle(sub.id) ?? sub.id,
             { class: 'rr-toc-item rr-toc-item--sub' + (deep ? ' rr-toc-item--deep' : ''), 'data-id': sub.id, 'data-trail': trail },
-            ...threadCounts(own.get(sub)!, 'in this section'),
+            added(sub),
+            dot(own.get(sub)!),
           ),
         );
       }

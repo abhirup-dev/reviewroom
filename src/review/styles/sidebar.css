@@ -17,7 +17,7 @@
 .rr-filter-chip {
   height: 18px;
   padding: 0 var(--rr-space-6);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   border: 1px dashed var(--rr-line-strong);
   background: transparent;
   color: var(--rr-faint);
@@ -36,7 +36,7 @@
   display: none; /* the Files tab carries the count; a phone page shows the bar (review.phone.css) */
   position: relative;
   height: 18px;
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-sm);
   background: var(--rr-hover);
   overflow: hidden;
   font-size: var(--rr-text-xs);

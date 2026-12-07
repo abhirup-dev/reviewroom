@@ -1,5 +1,5 @@
 // Changed files panel.
-import { diffstat, h, icon, plural, threadCounts } from '../kernel/dom';
+import { h, icon, plural, threadDot } from '../kernel/dom';
 import { popMenu, menuItem, menuLabel } from '../kernel/menus';
 import { openCentered } from './focus';
 import type { ChangedFile } from '../kernel/state/model.shared';
@@ -8,6 +8,18 @@ import type { ReviewApp } from '../app';
 import { codeThreadsOn, defaultSide, fileType, isTestFile, reviewOrder } from './files.shared';
 
 const TYPE_LABEL: Record<string, string> = { go: 'Go', ts: 'TypeScript', tsx: 'TSX', js: 'JavaScript', py: 'Python', proto: 'Protobuf', sql: 'SQL', md: 'Markdown', yaml: 'YAML', yml: 'YAML', json: 'JSON', java: 'Java', kt: 'Kotlin', rs: 'Rust', sh: 'Shell', css: 'CSS', html: 'HTML' };
+
+/** A file's name: its stem, the extension faint (a dotfile is all stem). */
+const fileName = (label: string) => {
+  const dot = label.lastIndexOf('.'), slash = label.lastIndexOf('/');
+  const ext = dot > slash + 1 ? label.slice(dot) : '';
+  return h('span', { class: 'rr-file-row__name' }, ext ? label.slice(0, -ext.length) : label, ext ? h('span', { class: 'rr-file-row__ext' }, ext) : null);
+};
+/** A folder: where it sits, faint, then the folder itself (a compressed run of folders keeps its last). */
+const dirName = (name: string) => {
+  const cut = name.lastIndexOf('/');
+  return h('span', { class: 'rr-dir-row__name' }, cut > 0 ? h('span', { class: 'rr-dir-row__parent' }, name.slice(0, cut + 1)) : null, name.slice(cut + 1));
+};
 
 // ======================================================================= Files
 class FilesPanel implements PanelInstance {
@@ -81,9 +93,12 @@ class FilesPanel implements PanelInstance {
         onclick: () => app.bus.emit('reveal-code', { path: f.path, side: defaultSide(f) }),
         ondblclick: () => openCentered(app, { type: 'file', path: f.path, rev: 'head' }),
       },
-      h('span', { class: 'rr-file-row__name' }, label),
-      threads.length ? h('span', { class: 'rr-file-row__threads' }, ...threadCounts(threads, 'in this file')) : null,
-      diffstat([f], { small: true, bars: false }),
+      fileName(label),
+      threadDot(threads, 'in this file', threads.filter((t) => app.services.threads.unreadAgent(t)).length),
+      // viewed: a tick in place of the counts; otherwise the counts, quiet
+      viewed
+        ? h('span', { class: 'rr-file-row__stat is-viewed', 'aria-hidden': 'true' }, '✓')
+        : h('span', { class: 'rr-file-row__stat', title: `${f.additions} lines added, ${f.deletions} removed` }, [f.additions ? `+${f.additions}` : '', f.deletions ? `\u2212${f.deletions}` : ''].filter(Boolean).join(' ')),
     );
   }
 
@@ -144,7 +159,7 @@ class FilesPanel implements PanelInstance {
                 },
               },
               icon('chevronDown', 12),
-              h('span', null, name),
+              dirName(name),
             ),
           );
           if (!closed) walk(node, depth + 1, key + '/');

@@ -133,7 +133,14 @@ export function feedbackButton(app: ReviewApp): HTMLElement {
 
 /** Round navigation and the walkthrough comment picker, in their header order. */
 export function threadHeaderControls(app: ReviewApp): (HTMLElement | null)[] {
-  const roundBtn = h('button', { class: 'rr-hbtn', 'aria-haspopup': 'menu', title: 'Review rounds: view the report as it was at the end of an earlier round' }, icon('round', 14), h('span', null, `Round ${app.state.round}`), icon('chevronDown', 12));
+  const status = currentRound(app.state)?.status ?? 'open';
+  const roundBtn = h(
+    'button',
+    { class: 'rr-hbtn', 'aria-haspopup': 'menu', title: 'Review rounds: view the report as it was at the end of an earlier round' },
+    h('span', { class: `rr-round-dot rr-round-dot--${status}`, 'aria-hidden': 'true' }),
+    h('span', null, `Round ${app.state.round} · ${status}`),
+    icon('chevronDown', 12),
+  );
   roundBtn.onclick = () => roundMenu(app, roundBtn);
   return [
     app.services.threads.teamMode ? null : roundBtn,

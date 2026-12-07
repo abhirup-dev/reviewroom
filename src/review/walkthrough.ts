@@ -319,7 +319,6 @@ class WalkthroughPanel implements PanelInstance {
   }
 
   private decorate() {
-    this.current.querySelectorAll('[data-rr-anchored]').forEach((el) => el.removeAttribute('data-rr-anchored'));
     // what's pinned to Contents carries a pin beside it (content.css), so pinned reads apart from unpinned
     this.current.querySelectorAll('[data-rr-pinned]').forEach((el) => el.removeAttribute('data-rr-pinned'));
     for (const pin of this.app.state.pins) {
@@ -327,13 +326,18 @@ class WalkthroughPanel implements PanelInstance {
       const el = r?.type === 'doc' ? this.app.docElement(r.id, r.path) : null;
       if (el && this.current.contains(el)) el.setAttribute('data-rr-pinned', '');
     }
+    // a later round's section: its heading says so, faintly and on hover only (content.css)
+    for (const s of this.current.querySelectorAll<HTMLElement>('section[data-round]')) {
+      const head = s.querySelector(':scope > :is(h2, h3, h4):first-child');
+      const r = s.getAttribute('data-round');
+      if (head && r && r !== '1') head.setAttribute('data-rr-added', `added in round ${r}`);
+    }
     const ranges: Range[] = [];
     for (const t of this.docThreads()) {
       if (t.status === 'resolved') continue;
       const at = this.locate(t);
-      if (!at) continue;
-      if (at.range && supportsHighlights) ranges.push(at.range);
-      else at.el.setAttribute('data-rr-anchored', ''); // no quote, a quote no longer found, or no Highlight API
+      // a quote highlights its words; a whole block is marked by its chip in the thread rail alone
+      if (at?.range && supportsHighlights) ranges.push(at.range);
     }
     if (supportsHighlights) {
       // Docking reparents the document: live Ranges collapse when an ancestor is removed. Keep node endpoints.

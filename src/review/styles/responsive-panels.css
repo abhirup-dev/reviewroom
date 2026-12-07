@@ -26,7 +26,7 @@
     width: 38px;
     padding: 0 var(--rr-space-4);
     justify-content: center;
-    border-radius: var(--rr-radius);
+    border-radius: var(--rr-radius-md);
   }
   .rr-rail-chip::before {
     left: -10px;

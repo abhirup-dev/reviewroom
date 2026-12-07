@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: reviewroom
-description: A local workbench for reading a diff with an agent's report beside it. Warm paper and quiet tooling, square and dense, with colour kept for meaning.
+description: A local workbench for reading a diff with an agent's report beside it. Rounded sheets on warm paper, dense, with colour kept for meaning.
 colors:
   # the light theme; dark values follow as dark-* (the CSS switches with [data-rr-theme="dark"])
   primary: "#1b1a17"
@@ -11,15 +11,12 @@ colors:
   surface: "#ffffff"
   on-surface: "#1b1a17"
   error: "#b42318"
-  chrome: "#e4e2db"
-  surface-nav: "#f2f1ec"
-  surface-nav-2: "#e9e7e1"
-  surface-doc: "#ffffff"
-  surface-doc-2: "#f6f5f1"
+  surface-paper: "#f4f3ef"
+  surface-paper-2: "#e9e7e1"
+  surface-sheet: "#ffffff"
+  surface-sheet-2: "#f6f5f1"
   surface-code: "#fdfdfc"
   surface-well: "#eeede8"
-  surface-bar: "#ebe9e3"
-  surface-bar-active: "#f7f6f2"
   surface-overlay: "#ffffff"
   surface-overlay-2: "#f5f4f0"
   ink: "#1b1a17"
@@ -28,8 +25,8 @@ colors:
   faint: "#8d897f"
   line: "#dbd7cd"
   line-strong: "#c7c2b6"
-  accent: "#b4570f"
-  accent-soft: "#fdf0e1"
+  focus: "#2f6fec"
+  focus-soft: "#e8effd"
   comment: "#b4570f"
   comment-soft: "#fdf0e1"
   pin: "#b5179e"
@@ -46,19 +43,19 @@ colors:
   me: "#7347c4"
   team: "#0f7a6b"
   sym-value: "#9a6200"
-  dark-chrome: "#07080a"
-  dark-surface-nav: "#111317"
-  dark-surface-doc: "#16191e"
-  dark-surface-doc-2: "#22262d"
-  dark-surface-code: "#0e1013"
-  dark-surface-bar-active: "#1a1d23"
+  dark-surface-paper: "#0b0c0e"
+  dark-surface-paper-2: "#181b20"
+  dark-surface-sheet: "#15181c"
+  dark-surface-sheet-2: "#22262d"
+  dark-surface-code: "#0f1114"
+  dark-surface-well: "#0a0b0d"
   dark-surface-overlay: "#22262d"
   dark-ink: "#e8e6e1"
   dark-ink-2: "#c9c6bf"
   dark-muted: "#a09c93"
   dark-line: "#2f343b"
   dark-line-strong: "#40464f"
-  dark-accent: "#f0a35e"
+  dark-focus: "#7aa2ff"
   dark-comment: "#f0a35e"
   dark-pin: "#f07ad8"
   dark-add: "#8fc9a3"
@@ -142,8 +139,10 @@ typography:
 rounded:
   export-card: 16px
   none: 0px
-  sm: 2px
-  lg: 4px
+  sm: 4px
+  md: 6px
+  lg: 10px
+  full: 999px
 spacing:
   2xs: 2px
   xs: 4px
@@ -184,52 +183,52 @@ components:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     typography: "{typography.body-sm}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.md}"
     padding: 12px
     height: 32px
   button-primary:
     backgroundColor: "{colors.ink}"
-    textColor: "{colors.chrome}"
-    rounded: "{rounded.sm}"
+    textColor: "{colors.surface-paper}"
+    rounded: "{rounded.md}"
     height: 32px
   button-primary-hover:
     backgroundColor: "{colors.ink-2}"
   button-send-agent:
     backgroundColor: "{colors.comment}"
     textColor: "#ffffff"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.md}"
     height: 32px
   icon-button:
     textColor: "{colors.muted}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.md}"
     size: 28px
   input:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.md}"
     padding: 8px
     height: 28px
   segmented-control:
     textColor: "{colors.muted}"
     typography: "{typography.label-md}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.md}"
     height: 28px
   toolbar:
-    backgroundColor: "{colors.surface-bar-active}"
+    backgroundColor: "{colors.surface-sheet}"
     typography: "{typography.label-lg}"
     padding: 8px
     height: 36px
   file-band:
-    backgroundColor: "{colors.surface-bar-active}"
+    backgroundColor: "{colors.surface-sheet-2}"
     height: 38px
   group-label:
     textColor: "{colors.ink-2}"
     typography: "{typography.label-lg}"
   ref-chip:
-    backgroundColor: "{colors.surface-doc-2}"
+    backgroundColor: "{colors.surface-sheet-2}"
     textColor: "{colors.ink}"
     typography: "{typography.label-md}"
-    rounded: "{rounded.sm}"
+    rounded: "{rounded.md}"
     height: 22px
   link:
     textColor: "{colors.ink}"
@@ -241,7 +240,7 @@ components:
     textColor: "{colors.comment}"
     typography: "{typography.label-md}"
     size: 18px
-  round-tag:
+  login-tag:
     textColor: "{colors.ink-2}"
     typography: "{typography.label-sm}"
   unread-tag:
@@ -252,6 +251,21 @@ components:
   floating-layer:
     backgroundColor: "{colors.surface-overlay}"
     rounded: "{rounded.lg}"
+  sheet:
+    backgroundColor: "{colors.surface-sheet}"
+    rounded: "{rounded.lg}"
+  status-bar:
+    backgroundColor: "{colors.surface-paper}"
+    textColor: "{colors.muted}"
+    typography: "{typography.label-md}"
+    height: 26px
+  walkthrough-card:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.surface-paper}"
+    rounded: "{rounded.lg}"
+  talk-dot:
+    textColor: "{colors.comment}"
+    size: 7px
 ---
 
 # Design System: reviewroom
@@ -262,19 +276,21 @@ them. If the two disagree, the CSS is right and this file is stale. Most rules h
 
 ## Overview
 
-**Creative North Star: "The Reading Desk."** Warm paper on a desk. The agent's report is the document; files,
-threads and toolbars are quiet tooling arranged around it on slightly darker, warmer planes. Reading comes first, and
+**Creative North Star: "The Reading Desk."** Sheets on warm paper. The report, the code and the walkthrough are
+sheets laid on the desk; Contents, Files and the bars around them sit on the paper itself, as quiet tooling. Reading comes first, and
 the interface asks for attention only where the reviewer has to act.
 
-The system is dense and square: 13px interface text, 28 to 32px controls, 2px corners, hairline borders. It should feel
+The system is dense and softly rounded: 13px interface text, 28 to 32px controls, 6px corners on controls and 10px on sheets and what floats, hairline borders. It should feel
 like a well-made engineering tool (GitHub, Linear), not a consumer app. Colour is scarce and always means something;
 nothing is coloured for decoration. Dark mode is near-black with blue-grey surfaces and pastel diff colours, so long
 sessions stay calm.
 
 **Key characteristics:**
 - One sans for reading and interface (Inter), Mona Sans for headings, the system monospace for code.
-- Planes separate by tone, not shadow; only floating layers cast shadows.
-- Square: 2px corners on everything inside a panel, 4px on what floats.
+- Two planes: paper (the ground and its navigation) and sheets (what is read). A sheet has 10px corners and a hairline
+  ring; only floating layers cast real shadows.
+- Three corners (`--rr-radius-sm/-md/-lg`, 4/6/10px, and `-full` for pills): marks inside a control, controls, sheets
+  and what floats. Lint refuses any other radius.
 - No blue on links, chips or highlights: links are ink, set apart by weight and underline.
 - Every value from a token, every derived colour from one mix scale, enforced by lint.
 
@@ -286,11 +302,17 @@ A warm neutral palette with one conversational colour (orange) and a handful of 
 - **Pencil** (`secondary`, `muted`, `faint`): metadata, captions, placeholders, idle icons.
 - **Margin Orange** (`tertiary`, `comment`): conversation. Thread marks, comment highlights, the Agent send button,
   the feedback count. It marks talk, never navigation.
-- **Paper planes** (`surface-*`): `chrome` behind the dock and in the header; `surface-nav` for Contents, Files and
-  Threads; `surface-doc` for the report and thread windows; `surface-code` for code; `surface-bar` and
-  `surface-bar-active` for tab bars and toolbars; `surface-overlay` for menus, dialogs and the palette.
+- **Planes** (`surface-*`), three layers in `tokens.css`: base values, the planes below, and `--rr-panel`/`-2` (the
+  current surface a panel sets). `surface-paper` is the ground: the header, the status bar, the gaps between sheets,
+  and the navigation panels (Contents, Files, Threads, CI, Calls) that sit on it without a sheet; `surface-paper-2` for
+  inputs and hovers on paper. `surface-sheet` is the report, the walkthrough and a thread; `surface-sheet-2` for
+  figures, file bands and snippets on a sheet; `surface-code` the code sheet; `surface-well` recessed areas;
+  `surface-overlay` menus, dialogs and the palette. The phone keeps its own planes (`tokens.phone.css`).
 - **Hairlines** (`line`, `line-strong`): borders, dividers, guide lines; strong for control outlines and active guides.
-- **The accent** (`accent`): focus rings, the report's progress and the current position. It is Margin Orange, the same as `comment`: one accent across the interface, everything else ink and grey. Never links or highlights.
+- **Focus** (`focus`, `focus-soft`): blue, for focus rings, the current position, selection that is not talk, and
+  progress (the walkthrough's timeline, a diagram's focused node). Never talk. There is no general accent: what is not
+  talk, focus or state is ink and grey. `--rr-accent` survives only as a name older reports use (orange, like
+  `comment`); reviewroom's own CSS never reads it.
 - **Magenta** (`pin`): what's pinned to Contents, and nothing else.
 - **Diff** (`add`, `del`): added and removed code, its washes and changed words.
 - **State** (`ok`, `warn`, `risk` with `-soft` fills): approved, caution, failure. `risk` also marks unread replies.
@@ -311,8 +333,8 @@ pushed `--rr-code-contrast` (0.3) of the way from the surface: darker in light, 
 Selected lines use a neutral grey band, not a third diff colour.
 
 ### Named rules
-**The Meaning Rule.** Orange is the one accent (talk, focus and progress), magenta is pinned, green and red are the
-diff or state. Nothing is coloured for decoration.
+**The Meaning Rule.** Orange is talk (and Claude at work), blue is focus and progress, magenta is pinned, green and red
+are the diff or state. Nothing is coloured for decoration.
 
 **The Ink Link Rule.** A link is ink at medium weight over a faint 2px underline that firms up on hover. In a diagram
 the label is medium weight with a drawn faint underline (SVG text takes no underline colour).
@@ -332,7 +354,7 @@ from the network.
 - **Lede** (19px, `ink-2`): a report's opening paragraph.
 - **Body** (16px / 1.5): the report. **Comments** 14px. **Interface** 13px: controls, rows, lists.
 - **Label** (12px): tabs, group headings and toolbar titles at 600, in sentence case. Segments and chips at 500.
-- **Small** (11px): metadata, round tags (`R2`, mono, semibold, no fill), the unread tag (dark red, semibold).
+- **Small** (11px): metadata, a GitHub thread's `@login` (mono, semibold, no fill), the unread tag (dark red, semibold).
 - **Count** (10px, 600): numbers inside a fixed box.
 - **Code** 12.5px in the code panel, 12px in snippets.
 
@@ -345,21 +367,32 @@ to its context (em, %). Weights are 400, 500 and 600.
 
 ## Layout
 
-A 52px header (`chrome`) over docked panels, one line: the mark, the change's number and title, an ⓘ and a small
-diffstat on the left; search, status, generation (its indicator, or Generate), the walkthrough, a quiet icon group (layout, All reviews, theme) and Send feedback
-on the right. The repository, author, branches, merge base and worktree live in a popover from the title or the ⓘ,
+A 52px header on the paper over the dock's sheets, one line: All reviews (the mark and a building icon) and a rule,
+then the change's number and title over its from-line (repository · head → base · author) and an ⓘ on the left;
+search ("Jump to file, @symbol, #thread", ⌘P) in the middle; Agent / Team / All, GitHub, the round ("Round 2 · open"
+with a dot for its state), Claude, a rule, then the picker, layout, theme and Send feedback on the right. Header
+buttons are quiet: 28px, `text-sm`, `muted` until hovered. The walkthrough plays from its card in Contents (and g w),
+not from the header. Under the
+dock, a 26px **status bar** (`status-h`, `statusbar.desktop.ts`) on the paper, `muted` small text: the connection
+(Live · saved, Disconnected or Not saved yet, with a dot in `ok` or `warn`), approval, generation (its indicator, or
+Generate when artifacts are unfinished), the file count
+and diffstat, the branch (mono); "n / N files viewed" at the right. Nothing in it is the only way to do something; the
+phone keeps these facts in its own bar. The repository, author, branches, merge base and worktree live in a popover from the title or the ⓘ,
 each row copying its value (and a PR opens on GitHub), not in the header. Every bar of tools (the dock's tab bars, the code panel's toolbar, a
 floating window's title bar) is 36px with 8px padding at its ends and 6px between controls. A file's band, its status,
 path, size and Viewed above its code, is 38px and is the same component in the code panel and the report.
 
-Panels pick their surface by kind (`data-rr-kind`): navigation on `surface-nav`, the report and threads on
-`surface-doc`, code on `surface-code`. A component paints `--rr-panel` and `--rr-panel-2`, which the panel holding it
+The dock is a desk: each group is a sheet (`sheet-radius` 8px, `sheet-shadow` hairline ring), `sheet-gap` (6px)
+apart and from the window's edges, with no separators; its tab bar sits on the paper above the sheet. Panels pick
+their surface by kind (`data-rr-kind`): navigation on `surface-paper` with no sheet, the report and threads on
+`surface-sheet`, code on `surface-code`. A floating window is a rounded frame with the sheet square inside it. A component paints `--rr-panel` and `--rr-panel-2`, which the panel holding it
 sets, so it fits any panel. The report column is capped at 760px, and the thread rail beside it is 232px.
 
 Spacing is a fixed scale: 2px steps up to 12 for dense controls (2, 4, 6, 8, 10, 12), then 16, 24, 32, 48 for layout.
 Trees indent 14px per level.
 
-**The walkthrough** is a two-column player on one sheet: narration and code both on `surface-doc` (no well, card
+**The walkthrough** is a two-column player on one sheet, inset 12px over the review with the sheet's corners:
+narration and code both on `surface-sheet` (no well, card
 edges or band fill), the code full height under one white file band (path, Diff/Before/After, size, Auto/Split/Unified and Viewed).
 Each chapter takes
 a shape from its longest slide (`src/slides/fit.ts`), so its text keeps one size: short slides with no intro
@@ -406,12 +439,38 @@ The backdrop drifts with `--rr-export-drift-motion` (48s per leg). Page changes 
 `--rr-export-fade-motion` (180ms) times the solo page entrance and the player's narration crossfade in the deck.
 Reduced motion leaves the stage still and swaps pages immediately.
 
-**Generation loading** (`src/review/generation.ts`, `generation.css`; its measures are the `--rr-gen-*` tokens, its own group in `tokens.css`, from which it derives the transcript's height) is a quiet full-page surface over the review, on desktop and phone, on the stage (`surface-stage`: cream paper; in dark, the deeper plane) with one accent, Margin Orange (`comment`); everything else is ink and grey, and nothing on it is red. Centred across and pinned from the top: Claude's box keeps a fixed size and the steps grow downwards, so nothing moves as the work goes on. The head runs across on a hairline: the repository, PR number and branches (`mono` `text-sm` `muted`), the PR's title (`text-2xl` display 600), then the author with GitHub's avatar (their initials in an `ink-2` tile without one) and when they opened it, the size (`+412 −88`, `mono`, in `add` and `del`) and the file count, `·` (`faint`) between them. No clock: it says what is happening, never how long it has taken. Under the head, the **generation steps** (no visible label: "Writing the review" is for screen readers), and beside them Claude's box with the actions in one row under it (under the steps where there is no box): Continue to the review (primary), Peek at the walkthrough once slides exist; after a stop, Retry and the walkthrough so far. It closes when the walkthrough passes (the player opens). Closed, the header's indicator (Clawd and the busy dots, still and without dots once stopped) shows generation running and opens the screen again.
+**Generation loading** (`src/review/generation.ts`, `generation.css`; its measures are the `--rr-gen-*` tokens, its own group in `tokens.css`, from which it derives the transcript's height) is a quiet full-page surface over the review, on desktop and phone, on `surface-sheet-2` with one accent, Margin Orange (`comment`); everything else is ink and grey, and nothing on it is red. Centred across and pinned from the top: Claude's box keeps a fixed size and the steps grow downwards, so nothing moves as the work goes on. The head runs across on a hairline: the repository, PR number and branches (`mono` `text-sm` `muted`), the PR's title (`text-2xl` display 600), then the author with GitHub's avatar (their initials in an `ink-2` tile without one) and when they opened it, the size (`+412 −88`, `mono`, in `add` and `del`) and the file count, `·` (`faint`) between them. No clock: it says what is happening, never how long it has taken. Under the head, the **generation steps** (no visible label: "Writing the review" is for screen readers), and beside them Claude's box with the actions in one row under it (under the steps where there is no box): Continue to the review (primary), Peek at the walkthrough once slides exist; after a stop, Retry and the walkthrough so far. It closes when the walkthrough passes (the player opens). Closed, the header's indicator (Clawd and the busy dots, still and without dots once stopped) shows generation running and opens the screen again.
 
 - **Generation steps** (`generationSteps()` in `src/review/generation.machine.ts` derives them from the progress): Reading the diff (until the agent records that it has read it, or the walkthrough's first save), Writing the walkthrough (until a draft passes), Walkthrough ready, Writing the report. Each step is a square marker `control-lg` high (1.5px `line-strong` border, its number in `mono` 600 `muted`) joined to the next by a 2px `line` rule (`ink` once done) and a `text-lg` 600 title, `space-24` apart: the screen's subject, larger than the transcript beside it. No detail line under it; the detail is the step's tooltip. Done: an `ink` box with a check. Current: a dashed `comment` outline that marches, a `comment` square at its centre (steady under reduced motion). Stopped: an `ink-2` border and "!". Upcoming: `ink-2` title (500). Under Writing the walkthrough, the last two saves as `mono` `text-sm` rows, one line each (cut with an ellipsis, never wrapped) ("Draft 2 · 7 slides in 4 chapters · checking"; "passes" on the last), earlier ones folded into a count; the current row `comment` with a square, the rest `muted`. Steps never move backwards.
 - **The assistant's box**: with the built-in assistant (and only on this machine's own URL, never through the hub) the steps and the assistant sit side by side in two equal columns 40px apart, in one 760px block centred on the stage (rows 28px apart). The steps start half their drafts' room lower than the transcript: an edgeless transcript reads as starting at its first line, so steps level with its top look taller; lowered, the four sit centred against it and, with every draft row, reach at most Claude's line. One measure ties them: the four steps with their most draft rows (4 markers + 3 × 24px + three draft rows) is the transcript's fixed height, so the steps never outgrow it; with the actions' row always reserved, nothing in the centred block moves as the work goes on. The assistant has no head: its transcript starts level with the first step and is exactly the steps' reserved height. Under it, 12px down, Claude's own line: Clawd, "Claude" and, while it works, Clawd's bob and the busy dots, the screen's one busy signal, with a quiet `muted` Stop at the line's end. The actions follow 12px below, sharing the column's width, so the column ends square. The transcript always follows its newest line. Under it, edgeless on the same page and of fixed height (it scrolls inside, so nothing moves), the page's one conversation with the assistant, read-only (no composer, no approvals): **the assistant's transcript**, below. Below 840px it goes under the steps. Your own agent gets a `muted` note instead.
 
 **The assistant** (`src/assistant/`) is something to watch, not a console: the same transcript on the loading screen and in its panel, from one set of measures (the `--rr-assistant-*` tokens; the loading screen only places it: edgeless, its height fixed), edgeless on the surface it sits on, and calm. Its identity is Margin Orange and Clawd: Clawd on the header's "Claude" button and the loading screen's head, a robot (`bot`) on the panel's tab, Send (`rr-btn--agent`). **The busy signal** (`.rr-dots`, `.rr-clawd.is-working`, `controls.css`): Clawd bobs and three `comment` squares cycle; it replaces every "Working…". **The transcript**: what Claude says in `text-md` prose; each tool call in a hairline box (`line`, `radius`): its verb (500), its target (`mono`, `ink-2`, cut with an ellipsis: "Read  cli/lib/upload.ts", "Ran  bun test") and a `faint` `text-xs` state word (done, failed, denied; running and needs approval in `comment`). A failed call looks like any other and an error is a `muted` line: nothing red. Scrolled, what went past fades out at the top. What you sent sits on the right, as in a chat, on the well (`surface-well`, `radius`), its first lines only when long (fading out) with Show more / Show less (`muted`, never the accent). The generate prompt is instructions, not a question: one folded line, "Generate review artifacts", across the transcript on the well, opened on request. In the panel the transcript is edgeless on the panel's surface, the shared composer under it, and at the foot, beside Send, the model and its state; the busy dots run at the transcript's foot. The panel follows the transcript while you are at its foot, and stays put once you scroll up.
+
+**The walkthrough card** tops Contents on the desktop (`src/slides/card.ts`): an ink card with paper text, the one
+dark block in the sidebar. A kicker ("Walkthrough · N slides") and a play circle, a title (Start, Playing or Carry on,
+with the chapter), a segment per chapter filled as far as the reader got, and a note (Not started, or Slide x of N).
+One click plays or carries on where the reader left it. Paused, the walkthrough leaves nothing floating over the
+review: the card is how it carries on.
+
+**Files** names files in the interface face with the extension `faint`; folders a step smaller (`text-xs`, 500,
+`muted`), a collapsed parent `faint`. A row ends with its counts (`+a −d`, `text-xs`, `faint`), a `ok` tick once
+viewed. The selected row in Files and Contents is a small sheet on the paper (sheet fill and ring, 500), not bold
+underlined text.
+
+**The talk dot** (`threadDot()`, `.rr-talk-dot`) is the only thread mark in Contents and Files: a 7px ring in
+`comment`, filled when a reply is unread. No counts, no agent icons.
+
+**Diagrams** (Pele, `content.css` and `diagrams.css`) are drawn as Sheets: each node a small sheet (`surface-sheet`,
+`--rr-radius-lg`, a soft two-layer shadow) on a paper well, edges `muted`. In the delta preset, added is `add` on
+`ok-soft`, changed is neutral (`ink-2` on `surface-sheet-2`), removed is dashed `del` on `risk-soft`; the baseline preset
+is dashed and faint. The walkthrough's focused node is outlined in `focus`. The `rr-diagram-*` names are the agents':
+restyle them, never rename them.
+
+**A thread on a report block** is marked by its chip in the thread rail alone; a quote is highlighted in the text. No
+rule runs down the block's edge.
+
+**Rounds stay out of the way.** A section added in a later round shows nothing until hovered: then its heading, and its
+row in Contents, say "added in round N" in `faint` italics on the right. Thread views draw no round dividers or round tags.
 
 **Contents** follows the reader: the section and headings down to the one being read are bold, that last one is
 underlined, and its guide lines firm up. Pinned entries sit at the top without a heading; the Report group has a
@@ -419,8 +478,9 @@ heading over a full-width hairline, its entries flush with the heading.
 
 ## Elevation & Depth
 
-Flat at rest. Depth comes from tonal planes: chrome, then navigation, then paper. Shadows appear only on layers that
-float above the page.
+Flat at rest. Depth comes from two planes: the paper, and the sheets on it, each set apart by a hairline ring
+(`--rr-sheet-shadow`, a 1px ring and a 3px blur at low opacity in light; the ring alone in dark). Real shadows appear
+only on layers that float above the page.
 
 - **Small** (`--rr-shadow-sm`): a slight lift for cards inside a panel, the block handle.
 - **Floating** (`--rr-shadow`): menus, hover cards, tooltips.
@@ -430,20 +490,21 @@ A floating thread window is the thread panel it docks into, on the same surfaces
 bar.
 
 ### Named rules
-**The Float-Only Shadow Rule.** If it doesn't float, it has no shadow.
+**The Float-Only Shadow Rule.** If it doesn't float, it has no shadow beyond the sheet's ring.
 
 ## Shapes
 
-Square. 2px on chips, buttons, inputs, cards and blocks inside a panel; 4px on floating layers (menus, dialogs, the
-palette, popovers, floating windows). 1px hairlines define controls and separate rows. Nothing is pill-shaped on the
-desktop. The phone takes Material 3 Expressive shapes on the same palette (Phone, below).
+Sheets and floating layers take 10px corners (`--rr-radius-lg`): the dock's groups, the walkthrough player, its card, inline thread cards, diagram nodes, menus, dialogs, the
+palette, popovers and floating windows. Controls, chips, rows and blocks inside a sheet take 6px (`--rr-radius-md`);
+marks inside a control (a segment, a key cap, a tick) 4px (`--rr-radius-sm`); a pill `--rr-radius-full`. 1px hairlines
+define controls and separate rows. The phone takes Material 3 Expressive shapes on the same palette (Phone, below).
 
 ## Components
 
 ### Buttons
 - **Default:** 32px, 12px side padding, strong hairline border, current-surface fill, 500 weight. Hover: the
   translucent hover fill. Disabled: 50% opacity.
-- **Primary:** ink fill with chrome-coloured text; hover lightens to `ink-2`.
+- **Primary:** ink fill with paper-coloured text; hover lightens to `ink-2`.
 - **Ghost:** no border or fill until hover. **Small:** 24px.
 - **Icon button:** 28px square (24px in a bar), muted icon, hover fill; pressed uses the active fill. Labelled toolbar
   actions use the same muted treatment and size to their labels.
@@ -451,18 +512,18 @@ desktop. The phone takes Material 3 Expressive shapes on the same palette (Phone
   mode leaves one out it stays visible at 45% opacity, its tooltip saying why.
 
 ### Toolbars, tabs and title bars
-36px on `surface-bar-active`. Tabs lead with their panel's icon; the active tab is 600, others 500; the close cross is
+36px on the paper above its sheet. Tabs lead with their panel's icon; the active tab is 600, others 500; the close cross is
 small and shows on hover or on the focused panel. The Threads tab carries its open count ("Threads 3") as Files carries
 its progress ("Files 0/5").
 
 ### Segmented controls and inputs
 Segments share one hairline frame with dividers; the selected one takes the active fill. Inputs are 28px with a
-hairline border; focus adds the accent ring.
+hairline border; focus adds the blue ring.
 
 ### Links and reference chips
 - **Link:** ink, medium weight, 2px underline at `--rr-mix-md` that turns solid on hover.
 - **Symbol link:** mono, with a one-letter kind badge in its symbol-kind colour (ƒ function, S struct, T type, v value).
-- **Ref chip:** 22px, `surface-doc-2` fill, ink text, hairline border that darkens on hover; mono when it names code.
+- **Ref chip:** 22px, `surface-sheet-2` fill, ink text, hairline border that darkens on hover; mono when it names code.
 
 ### Thread marks
 The agent's sprite (or GitHub's mark, or the starter's avatar) and the message count, with no fill. 12px in side panels,
@@ -486,7 +547,7 @@ Saved quotes stay highlighted; selecting text offers Comment. Only Pick/Alt outl
 Pick and Alt share one targeting state; headers and tools reflect it. Composing, opening a thread or changing rounds exits picking.
 
 ### Floating layers
-Menus, the palette and dialogs: `surface-overlay`, hairline border, 4px radius, a shadow from the vocabulary above,
+Menus, the palette and dialogs: `surface-overlay`, hairline border, `--rr-radius-lg`, a shadow from the vocabulary above,
 entering with a short fade (0.12 to 0.14s ease-out).
 Action popups use the shared menu surface: hover fills sit over an opaque background, and clear labels need no repeated tooltip.
 
@@ -538,7 +599,7 @@ Token layers: (1) `tokens.css`, the scales and palette, the only place `--rr-*` 
 ### Do
 - Do take every colour, size, space, weight and radius from a `--rr-*` token, and derive colours with a
   `--rr-mix-*` step.
-- Do keep new surfaces dense: 13px interface text, 28 to 32px controls, 2px corners.
+- Do keep new surfaces dense: 13px interface text, 28 to 32px controls, the three corners.
 - Do put code, paths and ids in mono, and group headings in sentence case at 600.
 - Do separate planes by surface tone; give shadows only to what floats.
 - Do reuse the shared components: the file band, the thread mark, the send button, the 36px bar.

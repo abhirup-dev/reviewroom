@@ -7,9 +7,9 @@
   gap: var(--rr-space-6);
   flex-wrap: wrap;
   padding: var(--rr-space-6) var(--rr-space-8);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: var(--rr-ink);
-  color: var(--rr-bg);
+  color: var(--rr-surface-paper);
   font: 500 var(--rr-text-sm)/1.4 var(--rr-font);
   box-shadow: var(--rr-shadow);
   pointer-events: none;
@@ -19,9 +19,9 @@
   display: none;
 }
 .rr-tooltip kbd {
-  border-color: color-mix(in srgb, var(--rr-bg) var(--rr-mix-md), transparent);
-  background: color-mix(in srgb, var(--rr-bg) var(--rr-mix-sm), transparent);
-  color: var(--rr-bg);
+  border-color: color-mix(in srgb, var(--rr-surface-paper) var(--rr-mix-md), transparent);
+  background: color-mix(in srgb, var(--rr-surface-paper) var(--rr-mix-sm), transparent);
+  color: var(--rr-surface-paper);
 }
 /* no keyboard shortcuts to hint at on touch */
 @media (hover: none) {

@@ -9,7 +9,8 @@ import { anchorRef } from '../kernel/refs/refs.shared';
 import type { ReviewApp } from '../app';
 import { definePanel, ensurePanel, floatInPlace, putBack, type PanelInstance } from '../kernel/dock';
 import { renderPreview } from '../review/previews';
-import { anchorChip, messageList } from './view';
+import { anchorChip } from './view';
+import { messageList } from './messages';
 import { recapAvailable } from './docking';
 
 /** A new round the agent has answered: float the panel over the dock, once per round in this tab. */
@@ -67,7 +68,6 @@ class RecapPanel implements PanelInstance {
         { class: 'rr-recap-card__head' },
         threadBadge(t, app.services.threads.unreadAgent(t)),
         anchorChip(app, t.anchor, t.title),
-        h('span', { class: 'rr-round-badge', title: `Started in round ${t.createdRound}` }, 'R' + t.createdRound),
         h('span', { class: 'rr-toolbar__spacer' }),
         h('button', { class: 'rr-icon-btn', title: 'Open the whole thread to reply', 'aria-label': 'Reply', onclick: open }, icon('thread', 14)),
         h('button', { class: 'rr-icon-btn', title: 'Mark resolved: it leaves this list', 'aria-label': 'Resolve', onclick: () => app.services.threads.setStatus(t.id, 'resolved') }, icon('check', 14)),

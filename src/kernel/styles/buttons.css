@@ -6,7 +6,7 @@
   gap: var(--rr-space-6);
   height: var(--rr-control-lg);
   padding: 0 var(--rr-space-12);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   border: 1px solid var(--rr-line-strong);
   background: var(--rr-panel);
   color: var(--rr-ink);
@@ -24,7 +24,7 @@
 .rr-btn--primary {
   background: var(--rr-ink);
   border-color: var(--rr-ink);
-  color: var(--rr-bg);
+  color: var(--rr-surface-paper);
 }
 .rr-btn--primary:hover {
   background: var(--rr-ink-2);

@@ -21,7 +21,7 @@
   gap: var(--rr-space-8);
   height: var(--rr-band-h);
   padding: 0 var(--rr-space-8) 0 var(--rr-space-4);
-  background: color-mix(in srgb, var(--rr-surface-bar-active), var(--rr-panel) var(--rr-mix-md));
+  background: color-mix(in srgb, var(--rr-surface-sheet-2), var(--rr-panel) var(--rr-mix-md));
   border-bottom: 1px solid var(--rr-line);
 }
 /* the walkthrough's code: its toolbar is the file's band (no collapse chevron, so the path keeps the bar's inset) */

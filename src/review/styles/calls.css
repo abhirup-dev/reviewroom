@@ -34,7 +34,7 @@
   gap: var(--rr-space-4);
   height: var(--rr-control-sm);
   padding: 0 var(--rr-space-6) 0 calc(var(--rr-space-16) + var(--depth) * var(--rr-indent));
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
 }
 .rr-calls__row {
   cursor: pointer;
@@ -151,7 +151,7 @@
   height: 1.6em;
   padding: 0 var(--rr-space-4);
   border: 1px solid var(--rr-line);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: none;
   color: var(--rr-muted);
   font: var(--rr-text-2xs) var(--rr-mono);

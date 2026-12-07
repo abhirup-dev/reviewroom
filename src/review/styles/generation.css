@@ -25,7 +25,7 @@
   justify-items: center;
   padding: var(--rr-space-48) var(--rr-space-32);
   overflow: auto;
-  background: var(--rr-surface-stage);
+  background: var(--rr-surface-sheet-2);
   color: var(--rr-ink);
   outline: none;
 }
@@ -85,9 +85,9 @@
   place-items: center;
   width: var(--rr-gen-avatar);
   height: var(--rr-gen-avatar);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: var(--rr-ink-2);
-  color: var(--rr-surface-stage);
+  color: var(--rr-surface-sheet-2);
   font: 600 var(--rr-text-2xs) / 1 var(--rr-font);
 }
 .rr-gen__sep {
@@ -153,14 +153,14 @@ p.rr-gen__agent,
   height: var(--rr-gen-mark);
   box-sizing: border-box;
   border: 1.5px solid var(--rr-line-strong);
-  background: var(--rr-surface-stage);
+  background: var(--rr-surface-sheet-2);
   color: var(--rr-muted);
   font: 600 var(--rr-text-sm) var(--rr-mono);
 }
 .rr-gen-step.is-done .rr-gen-step__mk {
   border-color: var(--rr-ink);
   background: var(--rr-ink);
-  color: var(--rr-surface-stage);
+  color: var(--rr-surface-sheet-2);
 }
 /* the current step: a dashed orange outline that marches, a square at its centre */
 .rr-gen-step.is-current .rr-gen-step__mk {
@@ -172,7 +172,7 @@ p.rr-gen__agent,
     var(--_d) repeat-x 0 100% / 0.6em 0.15em,
     var(--_v) repeat-y 0 0 / 0.15em 0.6em,
     var(--_v) repeat-y 100% 0 / 0.15em 0.6em,
-    var(--rr-surface-stage);
+    var(--rr-surface-sheet-2);
   animation: rr-gen-march 0.8s linear infinite;
 }
 .rr-gen-step__dot {

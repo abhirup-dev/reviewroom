@@ -19,7 +19,7 @@
   min-height: var(--rr-bar-h);
   padding: 0 var(--rr-bar-pad) 0 var(--rr-space-12);
   border-bottom: 1px solid var(--rr-line);
-  background: var(--rr-surface-bar-active);
+  background: var(--rr-panel);
   font: 600 var(--rr-text-sm)/1 var(--rr-font);
   color: var(--rr-ink);
 }
@@ -79,22 +79,6 @@
 .rr-thread__scroll:empty {
   display: none;
 }
-.rr-round-sep {
-  display: flex;
-  align-items: center;
-  gap: var(--rr-space-10);
-  margin: var(--rr-space-12) 0 var(--rr-space-6);
-  color: var(--rr-faint);
-  font: 600 var(--rr-text-xs)/1 var(--rr-font);
-  letter-spacing: var(--rr-tracking-caps);
-  text-transform: uppercase;
-}
-.rr-round-sep::before,
-.rr-round-sep::after {
-  content: '';
-  flex: 1;
-  border-top: 1px solid var(--rr-line);
-}
 .rr-msg {
   display: grid;
   grid-template-columns: 28px 1fr;
@@ -115,8 +99,8 @@
   font: 600 var(--rr-text-2xs)/1 var(--rr-font);
 }
 .rr-avatar--agent {
-  background: var(--rr-accent-soft);
-  color: var(--rr-accent);
+  background: var(--rr-comment-soft);
+  color: var(--rr-comment);
 }
 .rr-avatar--gh {
   object-fit: cover;
@@ -141,7 +125,7 @@
   margin-bottom: var(--rr-space-2);
 }
 .rr-msg--agent .rr-msg__meta strong {
-  color: var(--rr-accent);
+  color: var(--rr-comment);
 }
 .rr-msg__actions {
   margin-left: auto;

@@ -76,12 +76,12 @@
 .rr-prose :where(code, kbd, samp) {
   font: 0.84em var(--rr-mono);
   padding: 1px var(--rr-space-6);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-sm);
   background: var(--rr-hover);
 }
 .rr-prose :where(pre) {
   padding: var(--rr-space-12) var(--rr-space-16);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: var(--rr-panel-2);
   border: 1px solid var(--rr-line);
   overflow: auto;

@@ -1,6 +1,7 @@
-// Shell header: identity, search, layout, theme, and injected feature controls. On a phone, a status bar and a menu
-// drawer instead (header.phone.ts).
-import { avatarUrl, copyText, diffstat, h, icon, plural } from './dom';
+// Shell header: All reviews, the change, search, and the review's controls; where it stands (connection, saving,
+// generation, progress) is the status bar's (statusbar.desktop.ts). On a phone, a status bar and a menu drawer instead
+// (header.phone.ts).
+import { avatarUrl, copyText, h, icon } from './dom';
 import { keyLabel, modLabel } from './commands';
 import { closePanel, hasPanel, panelDefs } from './dock';
 import type { ReviewApp } from '../app';
@@ -23,7 +24,6 @@ export function saveLayoutDialog(app: ReviewApp, asDefault = false) {
 // ---------------------------------------------------------------- header
 /** Live feature controls rendered around layout and theme. */
 export interface HeaderContributions {
-  status: () => (HTMLElement | null)[];
   beforeLayout: () => (HTMLElement | null)[];
   afterTheme: () => (HTMLElement | null)[];
   subscribe?: (paint: () => void) => void;
@@ -54,27 +54,32 @@ export function buildHeader(app: ReviewApp, features: HeaderContributions): HTML
       ]);
     };
     const infoBtn = h('button', { class: 'rr-hbtn rr-hbtn--icon', title: 'About this change: repository, author, branches, worktree', 'aria-label': 'About this change', 'aria-haspopup': 'menu', onclick: () => aboutChange(app, infoBtn) }, icon('info', 16));
+    // under the title: where the change is from, as the About menu has it
+    const from = [m.repo, m.headLabel && m.baseLabel ? `${m.headLabel} → ${m.baseLabel}` : null, app.github?.description?.login ?? m.author].filter(Boolean).join(' · ');
     bar.replaceChildren(
+      // install stays in the palette (Install app) and on the hub
+      app.backend.kind === 'server'
+        ? h('a', { class: 'rr-hbtn rr-header__home', href: hubHref(), target: '_blank', title: 'All reviews: every review running on this machine (reviewroom, Crit and Plannotator)' }, h('span', { class: 'rr-mark', 'aria-hidden': 'true' }, 'rr'), icon('building', 14), h('span', null, 'All reviews'))
+        : h('span', { class: 'rr-mark', 'aria-hidden': 'true' }, 'rr'),
+      h('span', { class: 'rr-header__rule', 'aria-hidden': 'true' }),
       h(
         'div',
         { class: 'rr-header__id' },
-        h('div', { class: 'rr-mark', 'aria-hidden': 'true' }, 'rr'),
         // the title opens the change's details too (a bigger target than the icon beside it)
-        h('button', { class: 'rr-header__title', title: m.title, 'aria-haspopup': 'menu', onclick: () => aboutChange(app, infoBtn) }, m.number ? h('span', { class: 'rr-muted' }, `#${m.number} `) : null, m.title),
+        h(
+          'button',
+          { class: 'rr-header__titles', title: m.title, 'aria-haspopup': 'menu', onclick: () => aboutChange(app, infoBtn) },
+          h('span', { class: 'rr-header__title' }, m.number ? h('span', { class: 'rr-faint' }, `#${m.number} `) : null, m.title),
+          from ? h('span', { class: 'rr-header__from' }, from) : null,
+        ),
         infoBtn,
-        diffstat(app.files, { counts: false, title: plural(app.files.length, 'file') }),
       ),
-      h('div', { class: 'rr-toolbar__spacer' }),
+      h('button', { class: 'rr-search-btn', onclick: () => app.openPalette(''), title: 'Jump to a file, section, thread, slide or command. Type @ for symbols, # for threads, / to search code', 'data-keys': 'mod+p' }, icon('search', 14), h('span', null, 'Jump to file, @symbol, #thread'), h('kbd', null, `${modLabel}P`)),
       h(
         'div',
         { class: 'rr-header__actions' },
-        ...features.status(),
-        ...shellStatus(),
-        h('button', { class: 'rr-search-btn', onclick: () => app.openPalette(''), title: 'Jump to a file, section, thread, slide or command. Type @ for symbols, # for threads, / to search code', 'data-keys': 'mod+p' }, icon('search', 14), h('span', null, 'Jump to…'), h('kbd', null, `${modLabel}P`)),
         ...features.beforeLayout(),
         layoutBtn,
-        // install stays in the palette (Install app) and on the hub
-        app.backend.kind === 'server' ? h('a', { class: 'rr-hbtn rr-hbtn--icon', href: hubHref(), target: '_blank', title: 'All reviews: every review running on this machine (reviewroom, Crit and Plannotator)', 'aria-label': 'All reviews' }, icon('globe', 16)) : null,
         h('button', { class: 'rr-hbtn rr-hbtn--icon', title: `Theme: ${app.prefs.theme === 'system' ? 'follows your system' : app.prefs.theme}. Click to switch`, 'aria-label': 'Toggle theme', onclick: () => app.setPref('theme', app.prefs.theme === 'system' ? (app.resolvedTheme() === 'dark' ? 'light' : 'dark') : app.prefs.theme === 'dark' ? 'light' : 'system') }, icon(themeIcon, 16)),
         ...features.afterTheme(),
       ),

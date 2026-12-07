@@ -67,7 +67,7 @@
   max-width: 85%;
   margin: var(--rr-assistant-msg-gap) 0 var(--rr-assistant-msg-gap) auto;
   padding: var(--rr-assistant-bubble-pad);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: var(--rr-surface-well);
   white-space: pre-wrap;
 }
@@ -103,7 +103,7 @@
 /* system-generated prompts (Generate, Clarify): full width on the well, folded behind one summary line */
 .rr-assistant__msg.is-prompt {
   padding: var(--rr-assistant-bubble-pad);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: var(--rr-surface-well);
 }
 .rr-assistant__prompt > summary {
@@ -123,7 +123,7 @@
   margin: var(--rr-assistant-row-gap) 0;
   padding: var(--rr-assistant-row-pad);
   border: 1px solid var(--rr-line);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   font-size: var(--rr-assistant-small);
 }
 .rr-assistant__tool-name {

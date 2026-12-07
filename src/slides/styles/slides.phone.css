@@ -41,7 +41,7 @@
   z-index: 2;
   height: var(--rr-phone-bar);
   padding: 0 var(--rr-space-8) 0 var(--rr-space-4);
-  background: var(--rr-bg);
+  background: var(--rr-surface-paper);
   /* close, then the chapter's title over "Chapter n of N" */
   display: grid;
   grid-template-columns: var(--rr-touch) minmax(0, 1fr);
@@ -166,9 +166,9 @@
 }
 .rr-tour__file[aria-pressed='true'] {
   flex-shrink: 0.2;
-  color: var(--rr-accent);
+  color: var(--rr-comment);
   font-weight: 600;
-  box-shadow: inset 0 -2px var(--rr-accent);
+  box-shadow: inset 0 -2px var(--rr-comment);
 }
 .rr-tour__file small {
   color: var(--rr-muted);
@@ -184,7 +184,7 @@
   margin: calc(-1 * var(--rr-space-12)) calc(-1 * var(--rr-space-24)) var(--rr-space-12);
   padding: var(--rr-space-4) var(--rr-space-16) 0;
   border-radius: 0;
-  background: var(--rr-surface-doc);
+  background: var(--rr-surface-sheet);
   box-shadow: inset 0 -1px var(--rr-line);
   clip-path: none;
   translate: none;
@@ -387,7 +387,7 @@
 }
 [data-form='phone'] .rr-tour__band small {
   flex: none;
-  color: var(--rr-accent);
+  color: var(--rr-comment);
   font-size: var(--rr-text-xs);
   font-weight: 600;
   letter-spacing: var(--rr-tracking-caps);
@@ -531,23 +531,23 @@
   /* stylelint-disable-next-line declaration-property-value-disallowed-list -- centres the 40px coach dot on its scripted coordinates */
   margin: calc(40px / -2);
   border-radius: var(--rr-shape-full);
-  background: color-mix(in srgb, var(--rr-accent) var(--rr-mix-lg), transparent); /* reads on light and dark alike */
-  box-shadow: 0 0 0 2px var(--rr-touch-ring), 0 0 0 10px color-mix(in srgb, var(--rr-accent) var(--rr-mix-md), transparent), var(--rr-shadow);
+  background: color-mix(in srgb, var(--rr-comment) var(--rr-mix-lg), transparent); /* reads on light and dark alike */
+  box-shadow: 0 0 0 2px var(--rr-touch-ring), 0 0 0 10px color-mix(in srgb, var(--rr-comment) var(--rr-mix-md), transparent), var(--rr-shadow);
 }
 [data-form='phone'] .rr-tour__cue {
   translate: -50% 0;
   padding: var(--rr-space-4) var(--rr-space-12);
   border-radius: var(--rr-shape-full);
   background: var(--rr-ink); /* inverse: reads over light and dark */
-  color: var(--rr-surface-doc);
+  color: var(--rr-surface-sheet);
   font-size: var(--rr-text-sm);
   font-weight: 600;
   white-space: nowrap;
 }
 [data-form='phone'] .rr-tour__restore.is-hinting {
-  border-color: var(--rr-accent);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--rr-accent) var(--rr-mix-md), transparent), 0 0 24px color-mix(in srgb, var(--rr-accent) var(--rr-mix-lg), transparent);
-  color: var(--rr-accent);
+  border-color: var(--rr-comment);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--rr-comment) var(--rr-mix-md), transparent), 0 0 24px color-mix(in srgb, var(--rr-comment) var(--rr-mix-lg), transparent);
+  color: var(--rr-comment);
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-form='phone'] .rr-tour__restore.is-hinting {
@@ -556,7 +556,7 @@
 }
 @keyframes rr-tour-beckon {
   50% {
-    box-shadow: 0 0 0 8px color-mix(in srgb, var(--rr-accent) var(--rr-mix-md), transparent), 0 0 32px color-mix(in srgb, var(--rr-accent) var(--rr-mix-lg), transparent);
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--rr-comment) var(--rr-mix-md), transparent), 0 0 32px color-mix(in srgb, var(--rr-comment) var(--rr-mix-lg), transparent);
   }
 }
 /* the last step asks: its two buttons take taps */
@@ -645,7 +645,7 @@
   padding: var(--rr-space-12) var(--rr-space-24) var(--rr-space-32); /* clear of the progress row */
   border-right: 1px solid var(--rr-line);
   border-radius: 0;
-  background: var(--rr-surface-doc);
+  background: var(--rr-surface-sheet);
   box-shadow: none;
   translate: none;
   animation: none;
@@ -767,7 +767,7 @@
   width: 28px;
   height: 28px;
   border-radius: var(--rr-shape-full);
-  background: var(--rr-surface-nav-2);
+  background: var(--rr-surface-paper-2);
   color: var(--rr-ink-2);
   font: 600 var(--rr-text-sm) var(--rr-font);
 }
@@ -777,14 +777,14 @@
 }
 .rr-tour-toc__head[aria-current],
 .rr-toc-sheet .rr-toc-item.is-active {
-  background: var(--rr-accent-soft);
+  background: var(--rr-comment-soft);
   font-weight: 600;
 }
 .rr-tour-toc__head[aria-current] .rr-tour-toc__num,
 .rr-tour-toc__slide[aria-current] .rr-tour-toc__num,
 .rr-toc-sheet .rr-toc-item.is-active::before {
-  background: var(--rr-accent);
-  color: var(--rr-accent-ink);
+  background: var(--rr-comment);
+  color: var(--rr-comment-ink);
 }
 .rr-tour-toc__slides {
   margin: var(--rr-space-4) 0 var(--rr-space-8);
@@ -824,4 +824,9 @@
   [data-form='phone'] :is(.rr-tour__top, .rr-tour__bottom, .rr-tour__right, .rr-tour__left) {
     transition: opacity 150ms ease-out !important; /* the chrome fades, nothing moves */
   }
+}
+
+/* the desktop's chapter names over the timeline: the phone's timeline is ticks only */
+[data-form='phone'] .rr-tour__seg-label {
+  display: none;
 }

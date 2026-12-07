@@ -95,7 +95,7 @@ async function pickProvider(root: HTMLElement, meta: Partial<ReviewMeta>, fx: Fi
   throw new Error('No code source: run `reviewroom pr` or `reviewroom review`, or set repo/base/head for GitHub, or embed #rr-fixture.');
 }
 
-/** Agent-supplied colours: { "theme": { "light": { "surface-doc": "#fffdf8" }, "dark": { "bg": "#000" } } } in #rr-meta. */
+/** Agent-supplied colours: { "theme": { "light": { "surface-sheet": "#fffdf8" }, "dark": { "surface-paper": "#000" } } } in #rr-meta. */
 export type ThemeOverrides = { light?: Record<string, string>; dark?: Record<string, string> };
 function applyThemeOverrides(t: ThemeOverrides) {
   const decl = (o: Record<string, string> = {}) =>
@@ -213,7 +213,7 @@ export async function boot(root: HTMLElement | null = document.querySelector('rr
   app.bus.on('selection', (s) => { if (s && app.picking) app.bus.emit('picker', false); });
   app.listen(window, 'keyup', (e) => { if (e.key === 'Alt') app.setAnnotationAlt(false); });
   app.listen(window, 'blur', () => app.setAnnotationAlt(false));
-  root.replaceChildren(ui.header(app), dockHost);
+  root.replaceChildren(ui.header(app), dockHost, ...(ui.statusBar ? [ui.statusBar(app)] : []));
   registerWalkthroughExtension(ui.walkthrough); // before the surface creates the panel
   root.classList.add('rr-root');
   mountToasts(app);

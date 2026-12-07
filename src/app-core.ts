@@ -116,6 +116,8 @@ export interface AppEvents extends Record<string, unknown> {
   'walkthrough-open': { chapter?: string; step?: string };
   /** walkthrough.json loaded (null: none, or invalid) */
   walkthrough: Walkthrough | null;
+  /** where the walkthrough player is (ids), playing or paused over the review; null: closed */
+  'walkthrough-at': { chapter: string; step: string; paused: boolean } | null;
   toast: { text: string; kind?: 'info' | 'error'; action?: { label: string; run: () => void } };
 }
 

@@ -26,7 +26,7 @@
   min-height: var(--rr-control-sm);
   padding: var(--rr-space-4) var(--rr-space-6) var(--rr-space-4) var(--rr-space-12);
   border: 0;
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: transparent;
   font: 600 var(--rr-text) / 1.4 var(--rr-font);
   color: var(--rr-muted);
@@ -53,7 +53,7 @@
   height: var(--rr-control-sm);
   padding: 0;
   border: 0;
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: transparent;
   color: var(--rr-muted);
   cursor: pointer;
@@ -90,9 +90,18 @@
   overflow: hidden;
   text-wrap: pretty;
 }
-.rr-toc-item .rr-count-chip,
-.rr-toc-item .rr-round-badge {
-  margin-top: 1px;
+/* the round a section was added in: faint italics, on hover only */
+.rr-toc-item__round {
+  display: none;
+  flex: none;
+  font: italic 400 var(--rr-text-xs) / 1.6 var(--rr-font);
+  color: var(--rr-faint);
+}
+.rr-toc-item:hover .rr-toc-item__round {
+  display: inline;
+}
+.rr-toc-item .rr-talk-dot {
+  margin-top: 0.5em;
 }
 .rr-toc-item--sub {
   width: calc(100% - var(--rr-space-12));
@@ -100,7 +109,7 @@
   padding: var(--rr-space-4) var(--rr-space-8);
   min-height: var(--rr-control-sm);
   border-left: 1px solid var(--rr-line-strong);
-  border-radius: 0 var(--rr-radius) var(--rr-radius) 0; /* square on the guide, so consecutive rows draw one line */
+  border-radius: 0 var(--rr-radius-md) var(--rr-radius-md) 0; /* square on the guide, so consecutive rows draw one line */
   font-size: var(--rr-text-sm);
   color: var(--rr-muted);
 }
@@ -117,7 +126,7 @@
   background: var(--rr-line-strong);
 }
 /* where the reader is (contents.ts, mark()): the section's guide firms up, and its h3's for an h4; the headings down to
-   the one being read are bold, that one underlined too (files.css, .is-active) */
+   the one being read in ink, that one a sheet (files.css, .is-active) */
 .rr-toc-item--sub.is-in {
   border-left-color: var(--rr-ink-2);
 }
@@ -126,7 +135,7 @@
 }
 .rr-toc-item.is-trail {
   color: var(--rr-ink);
-  font-weight: 600;
+  font-weight: 500;
 }
 /* a pinned row holds two buttons (unpin, open): the row takes the hover like every other Contents row, and its title
    button is the row's text, filling it, with no hover of its own */

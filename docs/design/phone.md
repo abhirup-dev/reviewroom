@@ -24,12 +24,12 @@ moments are limited to three: the nav indicator, the code sheet, and the guided-
 
 | M3 role                         | Light / dark token                 | Used for                                      |
 | ------------------------------- | ---------------------------------- | --------------------------------------------- |
-| surface-container (bars)        | `--rr-bg`                          | top app bar, navigation bar                   |
-| surface (content)               | `--rr-surface-doc` / `-nav` / `-code` | pages by kind, as on desktop               |
+| surface-container (bars)        | `--rr-surface-paper`                          | top app bar, navigation bar                   |
+| surface (content)               | `--rr-surface-sheet` / `-nav` / `-code` | pages by kind, as on desktop               |
 | surface-container-high          | `--rr-surface-overlay`             | sheets, drawer, search view, menus            |
 | secondary-container (indicator) | `--rr-accent-soft`                 | nav indicator, selected row, active chip      |
 | on-secondary-container          | `--rr-accent`                      | icon and label on the indicator               |
-| primary (filled button)         | `--rr-ink` on `--rr-bg` text       | Send, primary actions (DESIGN.md: ink fill)   |
+| primary (filled button)         | `--rr-ink` on `--rr-surface-paper` text       | Send, primary actions (DESIGN.md: ink fill)   |
 | tertiary (conversation)         | `--rr-comment`, `--rr-comment-soft` | thread badge, unsent count, comment marks    |
 | outline-variant                 | `--rr-line`                        | dividers, chip outlines                       |
 | scrim                           | `--rr-scrim`                       | behind drawer, modal sheet, search            |
@@ -67,7 +67,7 @@ Desktop keeps 2px. The phone breaks the square rule on purpose: thumbs need soft
   Shadow `--rr-shadow-lg`; no scrim at peek (the text stays usable), scrim only while dragging above 70%.
 - **Code area**: files as medium-radius cards on `--rr-surface-well`, 8px apart; sticky file header (surface-container,
   mono 12, `n / N`, chevron); file rail on the trailing edge, 4px wide segments with small radius, 12px when dragged.
-- **Search view** (M3E contained): search bar is a 56px full pill on `--rr-surface-nav-2` with leading back arrow and
+- **Search view** (M3E contained): search bar is a 56px full pill on `--rr-surface-paper-2` with leading back arrow and
   trailing clear; filter chips (small radius, 32px) below; results 56px rows with a 24px kind icon, group labels in the
   DESIGN.md uppercase label style. Opens with a container transform from the search icon (standard spatial spring).
 - **Drawer** (modal navigation drawer): 300px max, large trailing corners, header with title and facts, 56px items,
@@ -138,7 +138,7 @@ Desktop keeps 2px. The phone breaks the square rule on purpose: thumbs need soft
   layout); upright, the phone shell. It reloads into the other shell on rotation, keeping the panel in front, the open
   file and the slide (`src/kernel/device.ts`); the walkthrough comes back in the other orientation's variant.
 - **Composer**: extra-large top corners, sits on `--rr-kb`; text field medium radius with accent focus outline.
-- **Toast** (snackbar): medium radius, inverse surface (`--rr-ink` fill, `--rr-bg` text), action in
+- **Toast** (snackbar): medium radius, inverse surface (`--rr-ink` fill, `--rr-surface-paper` text), action in
   `--rr-accent-soft`; sits above the navigation bar.
 - **Generation loading**: the desktop's generation steps alone (the assistant has no panel on the phone, so reading
   and writing are one step), then one plain line of where it stands (the status, with its pulsing dot) and the

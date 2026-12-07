@@ -31,7 +31,7 @@
   min-height: 72px;
   padding: var(--rr-space-8) var(--rr-space-10);
   border: 1px solid var(--rr-line);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: var(--rr-panel);
   color: var(--rr-ink);
   font: var(--rr-text-md)/1.55 var(--rr-font);
@@ -44,7 +44,7 @@
   overflow: auto;
   padding: var(--rr-space-8) var(--rr-space-10);
   border: 1px dashed var(--rr-line);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
 }
 .rr-composer__foot {
   display: flex;

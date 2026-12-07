@@ -42,6 +42,14 @@ const STATUS: Record<string, string> = { added: 'A', modified: 'M', deleted: 'D'
 /** A file card names its change in a word; a modified file (most of them) says nothing. */
 const STATUS_WORD: Record<string, string | undefined> = { added: 'Added', deleted: 'Deleted', renamed: 'Renamed' };
 
+/** How a thread draws under its lines; the presentation may hand in its own (the desktop's conversation card). */
+const inlineByApp = new WeakMap<ReviewApp, (app: ReviewApp, t: Thread) => HTMLElement>();
+/** Compose once during boot, before code panels render. */
+export function provideInlineThread(app: ReviewApp, render: (app: ReviewApp, t: Thread) => HTMLElement) {
+  inlineByApp.set(app, render);
+}
+
+/** The compact thread under its lines: who, how many, its start and its latest; a tap opens it. */
 export function inlineThread(app: ReviewApp, t: Thread): HTMLElement {
   const last = t.messages[t.messages.length - 1];
   const first = t.messages[0];
@@ -589,7 +597,7 @@ class CodePanel implements PanelInstance {
       onPostRender: (_node, _instance, phase) => { if (phase !== 'unmount' && this.drawWaiters.size) queueMicrotask(() => this.drawWaiters.forEach((check) => check())); },
       renderAnnotation: (a: { metadata: Meta }) => {
         const t = this.app.services.threads.thread(a.metadata.threadId);
-        return t ? inlineThread(this.app, t) : undefined;
+        return t ? (inlineByApp.get(this.app) ?? inlineThread)(this.app, t) : undefined;
       },
       onLineSelected: (r: SelectedLineRange | null, ctx: Ctx) => !this.readOnly && !fv?.rev && (r ? this.onSelect(ctx.item.id, side(r)) : this.onDeselect(ctx.item.id)),
       onGutterUtilityClick: (r: SelectedLineRange, ctx: Ctx) => !this.readOnly && !fv?.rev && this.onGutter(ctx.item.id, side(r)),

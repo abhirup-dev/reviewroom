@@ -3,7 +3,7 @@
   flex: none;
   display: inline-flex;
   padding: var(--rr-space-4);
-  border-radius: 6px;
+  border-radius: var(--rr-radius-md);
   opacity: 0.55;
   transition: opacity 0.15s;
 }

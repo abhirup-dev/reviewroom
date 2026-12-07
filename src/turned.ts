@@ -10,6 +10,7 @@ import { desktop, type PresentationModule } from './presentation';
  *  starts from the tablet layout and never saves over the reviewer's last one. */
 export const turned: PresentationModule = {
   ...desktop,
+  statusBar: undefined, // the height is the code's
   mountSurface: (app, host) => {
     watchBack(app);
     app.layout.mount(host, null, { dock, panelAvailability: githubPanelAvailability(app), save: false });

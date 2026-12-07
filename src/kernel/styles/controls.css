@@ -11,7 +11,7 @@
   min-width: 18px;
   height: 18px;
   padding: 0 var(--rr-space-6);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-sm);
   background: var(--rr-comment);
   color: var(--rr-comment-ink);
   font: 600 var(--rr-text-xs)/18px var(--rr-font);
@@ -22,7 +22,7 @@
   place-items: center;
   width: var(--rr-control);
   height: var(--rr-control);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   border: 0;
   background: transparent;
   color: var(--rr-muted);
@@ -47,7 +47,7 @@
   border: 0;
   background: none;
   padding: 0;
-  color: var(--rr-accent);
+  color: var(--rr-ink-2); /* links are ink (the Ink Link Rule) */
   font: inherit;
   cursor: pointer;
   display: inline-flex;
@@ -62,7 +62,7 @@
   align-items: center;
   height: 20px;
   padding: 0 var(--rr-space-8);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   border: 1px solid var(--rr-line);
   background: var(--rr-panel);
   color: var(--rr-muted);
@@ -85,6 +85,17 @@
 .is-unsaved .rr-unsaved {
   display: inline-flex;
 }
+/* open threads on a contents entry or a file (dom.ts, threadDot): a ring in the talk colour, filled for a new answer */
+.rr-talk-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--rr-comment);
+}
+.rr-talk-dot.is-new {
+  background: var(--rr-comment);
+}
 .rr-pill--gh {
   color: var(--rr-ink-2);
 }
@@ -92,8 +103,8 @@
   color: var(--rr-warn);
 }
 .rr-pill--accent {
-  color: var(--rr-accent);
-  background: var(--rr-accent-soft);
+  color: var(--rr-focus);
+  background: var(--rr-focus-soft);
   border-color: transparent;
 }
 .rr-muted {
@@ -128,7 +139,7 @@
 .rr-seg {
   display: inline-flex;
   border: 1px solid var(--rr-line);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   overflow: hidden;
   background: var(--rr-panel);
   flex: none;
@@ -171,7 +182,7 @@
   height: var(--rr-control);
   padding: 0 var(--rr-space-8);
   border: 1px solid var(--rr-line);
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   background: var(--rr-panel);
   color: var(--rr-ink);
   font: inherit;
@@ -179,13 +190,13 @@
 }
 .rr-input:focus,
 .rr-composer__input:focus {
-  outline: 2px solid var(--rr-accent-soft);
-  border-color: var(--rr-accent);
+  outline: 2px solid var(--rr-focus-soft);
+  border-color: var(--rr-focus);
 }
 .rr-root :focus-visible,
 .rr-modal :focus-visible,
 .rr-palette :focus-visible {
-  outline: 2px solid var(--rr-accent);
+  outline: 2px solid var(--rr-focus);
   outline-offset: 1px;
 }
 .rr-empty {
@@ -212,7 +223,7 @@
 }
 .rr-skeleton {
   height: 12px;
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-sm);
   background: linear-gradient(90deg, var(--rr-hover), var(--rr-active), var(--rr-hover));
   background-size: 200% 100%;
   animation: rr-shimmer 1.2s infinite linear;
@@ -223,8 +234,8 @@
     background-position: -200% 0;
   }
 }
-/* the round a thread or section is from (R2): plain semibold text, no fill */
-.rr-round-badge {
+/* who started a thread on GitHub (@login): plain semibold text, no fill */
+.rr-login-tag {
   font: 600 var(--rr-text-xs)/1 var(--rr-mono);
   color: var(--rr-ink-2);
   flex: none;
@@ -245,7 +256,7 @@
 .rr-diffstat > span {
   width: 7px;
   height: 7px;
-  border-radius: 1px;
+  border-radius: var(--rr-radius-sm);
   background: var(--rr-line-strong);
 }
 .rr-diffstat > .is-add {
@@ -267,7 +278,7 @@
 .rr-status {
   width: 16px;
   height: 16px;
-  border-radius: var(--rr-radius);
+  border-radius: var(--rr-radius-md);
   display: inline-grid;
   place-items: center;
   font: 600 var(--rr-text-2xs)/1 var(--rr-mono);
@@ -294,12 +305,10 @@
   background: color-mix(in srgb, var(--rr-del) var(--rr-mix-sm), transparent);
 }
 
-@media (max-width: 1480px) {
-  .rr-search-btn {
-    width: 180px;
-  }
-}
 @media (max-width: 1280px) {
+  .rr-header__home > span:last-child {
+    display: none; /* the mark and the building say it */
+  }
   .rr-search-btn {
     width: auto;
   }

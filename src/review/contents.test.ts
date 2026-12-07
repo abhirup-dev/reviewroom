@@ -51,7 +51,7 @@ test('Contents folds inactive docs, peeks via chevron, and switches cleanly on t
   expect([shown, f.app.activeDoc, folded(''), folded(PR_DESCRIPTION)]).toEqual([['narrative'], '', false, true]);
 });
 
-test('Contents marks Report and Description trails and places sub-section thread badges on their sub-section', async () => {
+test('Contents marks Report and Description trails and places a sub-section’s thread mark on its sub-section', async () => {
   const { f, toc, group } = await setupToc(
     '<section id="summary"><h2>Summary</h2><section id="request-path"><h3>Request path</h3></section></section>',
     '## Design\n\n### Token bucket',
@@ -61,9 +61,9 @@ test('Contents marks Report and Description trails and places sub-section thread
     threads: [{ id: 't1', status: 'open', createdRound: 1, anchor: { kind: 'doc', target: 'request-path' }, messages: [{ id: 'm1', author: 'you', body: 'Q', at: '2026-12-01T00:00:00Z', round: 1 }] }],
   };
   f.app.bus.emit('state', f.app.state);
-  expect(toc.element.querySelector('.rr-toc-item[data-id="summary"] .rr-count-chip')).toBeNull();
-  expect(toc.element.querySelector('.rr-toc-item[data-id="request-path"] .rr-count-chip')?.textContent?.trim()).toBe('1');
-  expect(group('')!.querySelector('.rr-toc-group__head .rr-count-chip')).toBeNull();
+  expect(toc.element.querySelector('.rr-toc-item[data-id="summary"] .rr-talk-dot')).toBeNull();
+  expect(toc.element.querySelector('.rr-toc-item[data-id="request-path"] .rr-talk-dot')?.getAttribute('aria-label')).toBe('1 open thread with the agent in this section');
+  expect(group('')!.querySelector('.rr-toc-group__head .rr-talk-dot')).toBeNull();
 
   const h2Key = `${PR_DESCRIPTION}:${cssPathWithin(f.app.descDoc, f.app.descDoc.querySelector('h2')!)}`;
   const h3Key = `${PR_DESCRIPTION}:${cssPathWithin(f.app.descDoc, f.app.descDoc.querySelector('h3')!)}`;

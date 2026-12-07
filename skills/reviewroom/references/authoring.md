@@ -19,7 +19,7 @@ the report and reference them relatively (`diagram.svg`, never `/diagram.svg`: t
 
 `<script type="application/json" id="rr-meta">{…}</script>` anywhere in the report is optional JSON; leave it out
 unless you need it. The CLI supplies the repo, PR and revisions. `"title"` replaces the review's title. `"theme"` overrides colour tokens per mode, without the
-`--rr-` prefix: `{ "theme": { "light": { "accent": "#7a3cff" }, "dark": { … } } }`.
+`--rr-` prefix: `{ "theme": { "light": { "focus": "#7a3cff" }, "dark": { … } } }`.
 
 ## Structure the tooling understands
 
@@ -27,7 +27,7 @@ unless you need it. The CLI supplies the repo, PR and revisions. `"title"` repla
 |---|---|
 | `<section id="request-path"><h2>Request path</h2>…</section>` | Contents entry, scroll-spy, `rr:doc/request-path` links, section-level comments |
 | `<h3 id="retry-policy">Retry policy</h3>` or `<h4 id>` inside a section | Contents sub-entry, scroll tracking and `rr:doc/retry-policy` links. Without an `id`, the heading is styled but has no navigation entry. |
-| `<section … data-round="2">` | "new in R2" marker (use the round you are writing for) |
+| `<section … data-round="2">` | a faint "added in round 2" beside its heading on hover (use the round you are writing for) |
 | `data-baseline` on any block | "what already exists" context, set apart visually from the diff |
 | `id` or `data-rr-block` on any element | A stable, linkable block (the reviewer can comment on anything anyway) |
 | `<p class="rr-lede">` | Larger summary paragraph |
@@ -244,7 +244,7 @@ inside `<rr-review>` are already styled: write plain semantic HTML. In your own 
   `--rr-text-prose` (16, the body), `--rr-text-xl` (19), `--rr-text-2xl` (23), `--rr-text-3xl` (32). Or `em`, relative to the
   text around it.
 - Spacing: `--rr-space-2`, `-4`, `-6`, `-8`, `-10`, `-12`, `-16`, `-24`, `-32`, `-48` (px).
-- Colours: `--rr-ink`, `--rr-muted`, `--rr-line`, `--rr-surface-doc-2` (figure background), `--rr-accent` (links only), `--rr-add`, `--rr-del`, `--rr-comment`.
+- Colours: `--rr-ink`, `--rr-muted`, `--rr-line`, `--rr-surface-sheet-2` (figure background), `--rr-focus` (blue: the current item, progress), `--rr-add`, `--rr-del`, `--rr-comment` (orange: talk only). Older reports' `--rr-surface-doc-2` and `--rr-accent` keep working.
 
 They switch with light and dark mode, so widgets built on them follow the theme.
 

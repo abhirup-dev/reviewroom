@@ -5,8 +5,8 @@
 .rr-panel-host[data-rr-kind='description'],
 .rr-panel-host[data-rr-kind='thread'],
 .rr-modal:has(> .rr-thread) {
-  --rr-panel: var(--rr-surface-doc);
-  --rr-panel-2: var(--rr-surface-doc-2);
+  --rr-panel: var(--rr-surface-sheet);
+  --rr-panel-2: var(--rr-surface-sheet-2);
 }
 .rr-panel-host[data-rr-kind='code'] {
   --rr-panel: var(--rr-surface-code);
@@ -17,6 +17,6 @@
 .rr-panel-host[data-rr-kind='threads'],
 .rr-panel-host[data-rr-kind='ci'],
 .rr-panel-host[data-rr-kind='calls'] {
-  --rr-panel: var(--rr-surface-nav);
-  --rr-panel-2: var(--rr-surface-nav-2);
+  --rr-panel: var(--rr-surface-paper);
+  --rr-panel-2: var(--rr-surface-paper-2);
 }
