@@ -18,9 +18,6 @@ export interface MountDockOptions {
   /** kernel/dockview.ts, handed in by the presentations that have a dock: the phone never loads dockview */
   dock: typeof Dockview;
   panelAvailability?: PanelAvailability;
-  /** Panels this presentation shows elsewhere (the desktop's Threads window replaces the threads and recap panels):
-   *  dropped from a saved dock and left out of layouts. */
-  retired?: readonly string[];
   /** false: never save over the reviewer's last layout (a phone turned on its side, device.ts) */
   save?: boolean;
 }
@@ -39,7 +36,6 @@ export class Layouts {
   /** A pin or section opened big over the layout (focus.ts) isn't a layout change: not saved, not an undo step. */
   readonly passing = new Set<string>();
   private availability?: PanelAvailability;
-  private retired: readonly string[] = [];
   private dock!: typeof Dockview;
   private offered = new Set<string>();
   private undoStack: Snapshot[] = [];
@@ -84,7 +80,7 @@ export class Layouts {
     const json = toDockview(l.root, api.width || window.innerWidth, api.height || window.innerHeight, (pid) => {
       const def = panelDef(pid);
       // On-demand panels stay out of layouts; conditional panels wait for their provider.
-      if (!def || def.onDemand || this.retired.includes(pid) || (availability?.ids.includes(pid) && !availability.isAvailable(pid))) return undefined;
+      if (!def || def.onDemand || (availability?.ids.includes(pid) && !availability.isAvailable(pid))) return undefined;
       return { id: pid, contentComponent: pid, title: def.title };
     });
     if (json) api.fromJSON(json as SerializedDockview);
@@ -177,7 +173,6 @@ export class Layouts {
   mount(host: HTMLElement, saved: LastLayout | null, options: MountDockOptions): DockviewApi {
     const app = this.app;
     this.availability = options.panelAvailability;
-    this.retired = options.retired ?? [];
     this.dock = options.dock;
     const api = this.dock.createDock(app, host);
     let restored = false;
@@ -185,7 +180,7 @@ export class Layouts {
       try {
         api.fromJSON(saved.dock as SerializedDockview);
         // Use dockview's removal so it also fixes active tabs and removes empty groups.
-        for (const panel of api.panels) if (!panelDef(panel.view.contentComponent) || this.retired.includes(panel.id)) api.removePanel(panel);
+        for (const panel of api.panels) if (!panelDef(panel.view.contentComponent)) api.removePanel(panel);
         restored = api.panels.length > 0;
       } catch (e) {
         console.warn('[reviewroom] stale layout, starting over', e);

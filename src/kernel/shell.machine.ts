@@ -11,7 +11,7 @@
 import { assign, enqueueActions, sendParent, sendTo, setup } from 'xstate';
 import { codeSheetMachine } from './codesheet.machine';
 
-export type AreaId = 'read' | 'code' | 'threads' | 'files';
+export type AreaId = 'read' | 'code' | 'files';
 type NewEntry = { kind: 'area'; prev: AreaId } | { kind: 'sheet'; id: string } | { kind: 'peek' };
 export type ShellEntry = NewEntry & { key: number };
 export type ShellContext = {
@@ -48,7 +48,7 @@ export type ShellEvent =
   | { type: 'code.shut' }
   | { type: 'code.full' };
 
-export const AREAS: AreaId[] = ['read', 'code', 'threads', 'files'];
+export const AREAS: AreaId[] = ['read', 'code', 'files'];
 const each = <T>(f: (a: AreaId) => T) => Object.fromEntries(AREAS.map((a) => [a, f(a)])) as Record<AreaId, T>;
 
 export const areaOf = (c: ShellContext, id: string) => AREAS.find((a) => c.pages[a].includes(id));

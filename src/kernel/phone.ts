@@ -17,20 +17,17 @@ import { onBack, watchBack } from './history';
 
 type CodeTarget = AppEvents['reveal-code'];
 export interface PhoneOptions {
-  /** Whether a page applies to this review (no Last round, no CI: left out). */
+  /** Whether a page applies to this review (no CI: left out). */
   available(id: string): boolean;
-  /** Open threads the Threads list shows by default: the Threads area's badge. */
-  openThreads(): number;
 }
 
 /** The phone shell in place of the dock (main.ts picks one at boot). */
-export function mountPhone(app: ReviewApp, host: HTMLElement, options: PhoneOptions & Pick<MountDockOptions, 'panelAvailability'>) {
+export function mountPhone(app: ReviewApp, host: HTMLElement, options: Pick<MountDockOptions, 'panelAvailability'>) {
   const availability = options.panelAvailability;
   app.root.classList.add('is-phone');
   app.root.dataset.rrDiagramFit = 'width'; // the walkthrough's diagrams keep their layout and fit the width (review/elements.ts)
   app.mountSurface(new PhoneShell(app, host, {
-    available: (id) => options.available(id) && (!availability?.ids.includes(id) || availability.isAvailable(id)),
-    openThreads: () => options.openThreads(),
+    available: (id) => !availability?.ids.includes(id) || availability.isAvailable(id),
   }));
 }
 
@@ -141,7 +138,7 @@ class PhoneShell implements PanelSurface {
     code.prepend(head);
   }
 
-  /** Each area's pages, in order; those that don't apply (no Last round, no CI) are left out. */
+  /** Each area's pages, in order; those that don't apply (no CI) are left out. */
   private pagesOf(id: AreaId): Page[] {
     const pages: Page[] = [
       ...AREAS.find((a) => a.id === id)!.pages,
@@ -150,7 +147,7 @@ class PhoneShell implements PanelSurface {
     return pages.filter((p) => this.opts.available(p.id));
   }
 
-  /** The areas' pages, again whenever the PR's own panels or Last round may have come or gone (only what changed). */
+  /** The areas' pages, again whenever the PR's own panels may have come or gone (only what changed). */
   private paintBar() {
     for (const area of this.areas.values()) {
       const pages = this.pagesOf(area.id);
@@ -177,7 +174,6 @@ class PhoneShell implements PanelSurface {
 
   private navArea = '';
   private paintNav() {
-    const open = this.opts.openThreads();
     const current = this.ctx().area;
     // the indicator grows from the centre when the area changes (not on every repaint)
     const moved = this.navArea !== current;
@@ -187,7 +183,6 @@ class PhoneShell implements PanelSurface {
         const b = h('button', { class: 'rr-phone-tab' + (moved && a.id === current ? ' is-new' : ''), 'data-area': a.id, 'aria-current': String(a.id === current), title: a.title });
         const pill = h('span', { class: 'rr-phone-tab__pill' }, icon(a.icon, 24));
         b.append(pill, h('span', { class: 'rr-phone-tab__label' }, a.title));
-        if (a.id === 'threads' && open) pill.append(h('span', { class: 'rr-badge rr-phone-tab__badge', title: `${open} open thread${open > 1 ? 's' : ''}` }, String(open)));
         b.onclick = () => this.shell.send({ type: 'nav', area: a.id });
         return b;
       }),

@@ -25,13 +25,11 @@ const shellStyles = [
 const panelsStyles = [
   'src/review/styles/panel-surfaces.css',
   'src/kernel/styles/panels.css',
-  'src/threads/styles/conversation-button.css',
   'src/kernel/styles/side-head.css',
   'src/threads/styles/filter-author.css',
   'src/review/styles/sidebar.css',
   'src/review/styles/files.css',
   'src/review/styles/toc.css',
-  'src/threads/styles/list.css',
   'src/review/styles/chip-icon.css',
   'src/review/styles/code.css',
   'src/review/styles/diffs.css',
@@ -45,7 +43,6 @@ const panelsStyles = [
   'src/review/styles/description.css',
   'src/threads/styles/markers.css',
   'src/kernel/styles/slot.css',
-  'src/threads/styles/recap.css',
   'src/assistant/assistant.css',
 ];
 

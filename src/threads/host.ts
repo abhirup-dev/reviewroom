@@ -1,5 +1,5 @@
 // Where threads open: the presentation's Threads window (the desktop's, threads/window.desktop.ts) when it has one;
-// without it a thread opens in the popup and the list is the Threads panel (the phone, a turned phone).
+// without it (the phone, a turned phone) a thread opens in the popup.
 import type { ReviewApp } from '../app';
 
 export type ThreadsTab = 'round' | 'open' | 'resolved';

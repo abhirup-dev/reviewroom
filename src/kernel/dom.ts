@@ -187,7 +187,7 @@ export function threadCounts(ts: { gh?: unknown }[], where: string) {
 }
 
 /** Open threads on a contents entry or a file, as one quiet mark in the talk colour: a ring, filled when the agent
- *  answered one of them this round. No agent or GitHub mark: the Threads panel and the code have those. */
+ *  answered one of them this round. No agent or GitHub mark: the Threads window and the code have those. */
 export function threadDot(ts: { gh?: unknown }[], where: string, unread: number) {
   if (!ts.length) return null;
   const gh = ts.filter((t) => t.gh).length, agent = ts.length - gh;

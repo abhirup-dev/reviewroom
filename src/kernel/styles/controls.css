@@ -269,12 +269,6 @@
     background-position: -200% 0;
   }
 }
-/* who started a thread on GitHub (@login): plain semibold text, no fill */
-.rr-login-tag {
-  font: 600 var(--rr-text-xs)/1 var(--rr-mono);
-  color: var(--rr-ink-2);
-  flex: none;
-}
 .rr-delta {
   white-space: nowrap;
   display: inline-flex;

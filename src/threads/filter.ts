@@ -1,5 +1,5 @@
-// Which threads a list shows: the one filter the Threads window (desktop) and the Threads panel (the phone, a docked
-// list) share. Agent and GitHub threads are filtered alike: by source, by where they are, by who started them.
+// Which threads the Threads window lists. Agent and GitHub threads are filtered alike: by source, by where they are,
+// by who started them.
 import { authorName, avatarUrl, h, plural } from '../kernel/dom';
 import { popMenu, menuItem, menuLabel } from '../kernel/menus';
 import { PR_DESCRIPTION } from '../kernel/refs/refs.shared';

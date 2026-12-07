@@ -50,9 +50,7 @@ import { mountGeneration } from './review/generation';
 import './review/code';
 import './review/files';
 import './review/contents';
-import './threads/panels';
 import './threads/ci';
-import { recapOnNewRound } from './threads/recap';
 import { threadsHost } from './threads/host';
 
 export { ReviewApp, definePanel, parseRef, formatRef, renderMarkdown, renderPreview, LocalProvider, GitHubProvider, StaticProvider, ServerState, BrowserState };
@@ -296,7 +294,6 @@ export async function boot(root: HTMLElement | null = document.querySelector('rr
   restoreShell(app);
   app.bus.emit('state', app.state);
   app.bus.emit('prefs', app.prefs);
-  recapOnNewRound(app);
   // the composer's editor stays out of the first paint, then loads while the reviewer reads
   const idle = setTimeout(() => loadEditor().catch(() => {}), 1500);
   app.onDispose(() => clearTimeout(idle));
@@ -374,7 +371,7 @@ function registerCommands(app: ReviewApp) {
     { id: 'focus.narrative', title: 'Focus the report', group: 'Panels', run: () => { ensurePanel(app, 'narrative'); (document.querySelector('.rr-narrative-scroll') as HTMLElement)?.focus(); } },
     { id: 'focus.code', title: 'Focus code', group: 'Panels', run: () => { ensurePanel(app, 'code'); (document.querySelector('.rr-code-scroll') as HTMLElement)?.focus(); } },
     { id: 'focus.files', title: 'Show files', group: 'Panels', run: () => ensurePanel(app, 'files') },
-    { id: 'focus.threads', title: 'Show threads', group: 'Panels', run: () => (threadsHost(app) ? threadsHost(app)!.list() : ensurePanel(app, 'threads')) },
+    { id: 'focus.threads', title: 'Show threads', group: 'Panels', when: () => !!threadsHost(app), run: () => threadsHost(app)?.list() },
     { id: 'focus.toc', title: 'Show contents', group: 'Panels', run: () => ensurePanel(app, 'toc') },
     { id: 'walkthrough.play', title: 'Play the walkthrough', group: 'Navigate', run: () => app.bus.emit('walkthrough-open', {}) },
     { id: 'layout.saveDefault', title: 'Save layout as default…', group: 'Layout', hint: 'Reviews without a layout of their own open like this', when: () => app.presentation.canArrange, run: () => saveLayoutDialog(app, true) },

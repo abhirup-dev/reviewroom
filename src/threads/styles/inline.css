@@ -103,3 +103,12 @@
 .rr-ithread .rr-msg__body > :last-child {
   margin-bottom: 0;
 }
+/* one line, cut with an ellipsis: a rail chip's text, an inline thread's text */
+.rr-rail-chip__text,
+.rr-inline-thread__text {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

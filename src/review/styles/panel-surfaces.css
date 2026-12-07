@@ -13,14 +13,8 @@
   --rr-panel: var(--rr-surface-code);
   --rr-panel-2: var(--rr-surface-well);
 }
-/* a canvas: the recap's cards on the well */
-.rr-panel-host[data-rr-kind='recap'],
-.dockview-theme-rr .dv-groupview:has(.rr-panel-host[data-rr-kind='recap']) {
-  --rr-panel: var(--rr-surface-well);
-  --rr-panel-2: var(--rr-surface-sheet-2);
-}
-.rr-panel-host:is([data-rr-kind='files'], [data-rr-kind='toc'], [data-rr-kind='threads'], [data-rr-kind='ci'], [data-rr-kind='calls']),
-.dockview-theme-rr .dv-groupview:has(.rr-panel-host:is([data-rr-kind='files'], [data-rr-kind='toc'], [data-rr-kind='threads'], [data-rr-kind='ci'], [data-rr-kind='calls'])) {
+.rr-panel-host:is([data-rr-kind='files'], [data-rr-kind='toc'], [data-rr-kind='ci'], [data-rr-kind='calls']),
+.dockview-theme-rr .dv-groupview:has(.rr-panel-host:is([data-rr-kind='files'], [data-rr-kind='toc'], [data-rr-kind='ci'], [data-rr-kind='calls'])) {
   --rr-panel: var(--rr-surface-paper);
   --rr-panel-2: var(--rr-surface-paper-2);
   --_frame-radius: 0; /* the paper itself, not a sheet: one continuous column, nothing clipped at its corners */

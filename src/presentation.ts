@@ -84,6 +84,6 @@ export const desktop: PresentationModule = {
     mountThreadsPill(app, () => threadsHost(app)?.list());
     mountSendPill(app);
     provideInlineThread(app, inlineThreadCard); // the conversation under its lines, in the diff and the walkthrough
-    app.layout.mount(host, lastLayout, { dock, panelAvailability: githubPanelAvailability(app), retired: ['threads', 'recap'] });
+    app.layout.mount(host, lastLayout, { dock, panelAvailability: githubPanelAvailability(app) });
   },
 };

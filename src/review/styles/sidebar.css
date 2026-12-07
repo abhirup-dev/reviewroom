@@ -66,8 +66,7 @@
   color: var(--rr-muted);
 }
 .rr-files,
-.rr-toc,
-.rr-thread-list {
+.rr-toc {
   padding: var(--rr-space-4) var(--rr-space-6) var(--rr-space-16);
 }
 /* a compact menu button beside the filter: the diff range, the grouping */

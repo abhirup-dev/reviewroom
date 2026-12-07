@@ -3,7 +3,7 @@
 import { h, icon } from './kernel/dom';
 import { buildPhoneBar, type PhoneBarContributions } from './kernel/header.phone';
 import { mountPhone } from './kernel/phone';
-import { githubPanelAvailability, recapAvailable } from './threads/docking';
+import { githubPanelAvailability } from './threads/docking';
 import { generateButton, generationIndicator, onGenerationHeader } from './review/generation';
 import { feedbackButton, sendAction, onGitHub, reviewModeSwitch, roundMenu, roundStatusControls, subscribeThreadHeader } from './threads/controls';
 import { contentsButton } from './review/walkthrough.phone';
@@ -19,17 +19,13 @@ export const phone: PresentationModule = {
   mountSurface: (app, host) =>
     mountPhone(app, host, {
       panelAvailability: githubPanelAvailability(app),
-      // Last round while a round has threads from the last one; the PR conversation for a GitHub PR that has one
-      available: (id) =>
-        id === 'recap' ? recapAvailable(app) : id === 'thread:gh_conversation' ? app.services.threads.threads().some((t) => t.gh?.conversation) : true,
-      openThreads: () => openThreadCount(app),
     }),
   walkthrough: contentsButton,
   palette: phonePalette,
   player: phonePlayer,
 };
 
-/** Open threads the Threads list shows by default in this review mode: the phone's Threads badge. */
+/** Open threads this review mode lists by default: the drawer's count. */
 function openThreadCount(app: ReviewApp) {
   const listed = app.services.threads.listedSources();
   return app.services.threads.threads().filter((t) => !t.gh?.conversation && t.status === 'open' && shows(listed, t)).length;

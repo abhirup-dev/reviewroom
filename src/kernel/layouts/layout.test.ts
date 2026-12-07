@@ -11,7 +11,7 @@ const { ReviewApp } = await import('../../app');
 const dock = await import('../dock');
 const dockview = await import('../dockview');
 
-const OWN = ['narrative', 'code', 'files', 'toc', 'threads', 'ci', 'description'];
+const OWN = ['narrative', 'code', 'files', 'toc', 'ci', 'description'];
 const stub = (id: string, extra = {}) => dock.definePanel({ id, title: id, create: () => ({ element: document.createElement('div') }), ...extra });
 const undo = [
   ...OWN.map((id) => stub(id)),

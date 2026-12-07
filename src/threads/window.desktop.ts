@@ -1,7 +1,7 @@
 // The Threads window (desktop): every thread in one place. A list on the left (this round's, Open, Resolved), the
 // thread on the right; one thread on its own opens narrow and centred, and "All threads" widens it to the list. It
-// replaces the Threads panel, the recap and the thread popup for threads that exist (a new comment still composes in
-// the popup, view.ts). Its entry sits at the foot of Contents: how many threads, and whether the agent answered.
+// shows threads that exist; a new comment composes in the popup (view.ts). Its entry sits at the foot of Contents:
+// how many threads, and whether the agent answered.
 import { agentMark, authorMark, authorName, h, icon } from '../kernel/dom';
 import { AGENT } from '../kernel/agent';
 import { plainExcerpt } from '../kernel/markdown';
@@ -219,7 +219,7 @@ export function mountThreadsWindow(app: ReviewApp) {
         ),
         ...g.ts.map(item),
       );
-    // as the Threads panel says it: what the review mode leaves out, with the way to see it
+    // what the review mode leaves out, with the way to see it
     const hidden = !out.length && !query && !f.narrowed() && threads.threads().some((t) => !f.matches(t));
     if (!out.length)
       out.push(

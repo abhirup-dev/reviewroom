@@ -103,16 +103,13 @@
 .rr-phonebar .rr-send-btn > span:not(.rr-badge) {
   display: none;
 }
-.rr-phonebar .rr-send-btn .rr-badge,
-.rr-phone-tab__badge {
+.rr-phonebar .rr-send-btn .rr-badge {
   position: absolute;
   padding: 0 var(--rr-space-4);
   border: 2px solid var(--rr-surface-paper);
   border-radius: var(--rr-shape-full);
   box-sizing: content-box;
   font: 600 var(--rr-text-2xs) / 18px var(--rr-font);
-}
-.rr-phonebar .rr-send-btn .rr-badge {
   top: calc(-1 * var(--rr-space-2));
   right: calc(-1 * var(--rr-space-2));
 }
@@ -251,13 +248,6 @@
 .rr-phone-tab[aria-current='true'] .rr-phone-tab__pill {
   background: var(--rr-comment-soft);
   color: var(--rr-comment);
-}
-.rr-phone-tab__badge {
-  top: calc(-1 * var(--rr-space-4));
-  right: var(--rr-space-6);
-  min-width: 12px;
-  height: 16px;
-  line-height: 16px;
 }
 /* the indicator grows from the centre on the fast spring */
 .rr-phone-tab.is-new .rr-phone-tab__pill {

@@ -52,7 +52,7 @@ Larger than the desktop's corners (4/6/10px) on purpose: thumbs need soft, large
 - **Top app bar** (small, 64px): menu icon button · title (Inter 16/600, one line) with `repo · Round N` (12px,
   muted) · search · play (only with a walkthrough) · Send. Flat; gains a hairline only when content scrolls under it.
 - **Send**: the one filled control in the bar: a 48px round icon button, ink fill, `send` icon, `title` "Send
-  round"; unsent count as an orange badge on its corner (a label doesn't fit beside the title at 360px). The other Send buttons (Agent and PR, in the threads list and the composer) are M3E
+  round"; unsent count as an orange badge on its corner (a label doesn't fit beside the title at 360px). The other Send buttons (Agent and PR, in the composer) are M3E
   filled full pills with their label: Agent `--rr-comment` fill with `--rr-comment-ink`, PR neutral tonal. All flat: no
   lift or press-in; hover (pointers only) and press are an 8% / 12% state layer of the content colour;
   unavailable is flat and muted (ink at 10% fill, 38% text). Dialog buttons are full pills too.
