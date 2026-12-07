@@ -93,7 +93,7 @@ const focusMenu = (app: ReviewApp) =>
   h(
     'button',
     {
-      class: 'rr-btn rr-btn--small rr-toolbar__menu',
+      class: 'rr-btn rr-btn--small rr-btn--ghost rr-toolbar__menu',
       'aria-haspopup': 'menu',
       title: 'Lines shown: ' + FOCUS[app.prefs.focus][1].toLowerCase(),
       onclick: (e: MouseEvent) =>

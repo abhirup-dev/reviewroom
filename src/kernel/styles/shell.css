@@ -186,12 +186,17 @@ body > [hidden] {
   text-decoration: none; /* also on links: All reviews */
   cursor: pointer;
 }
+/* quiet controls: the hover fill, and the active fill while on */
 .rr-hbtn:hover,
-.rr-hbtn[aria-expanded='true'] {
+.rr-hbtn[aria-expanded='true'],
+.rr-icon-btn:hover,
+.rr-seg > button:hover {
   background: var(--rr-hover);
   color: var(--rr-ink);
 }
-.rr-hbtn.is-on {
+.rr-hbtn.is-on,
+.rr-icon-btn[aria-pressed='true'],
+.rr-seg > button.is-on {
   background: var(--rr-active);
   color: var(--rr-ink);
 }
@@ -205,7 +210,6 @@ body > [hidden] {
   align-items: center;
   gap: var(--rr-space-8);
   height: var(--rr-control);
-  width: 320px;
   flex: 0 1 320px;
   min-width: 200px;
   margin: 0 auto; /* the middle of what the title and the controls leave */
@@ -224,9 +228,6 @@ body > [hidden] {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.rr-search-btn:hover {
-  border-color: var(--rr-line-strong);
 }
 /* ---------------------------------------------------------------- status bar (statusbar.desktop.ts) */
 .rr-statusbar {

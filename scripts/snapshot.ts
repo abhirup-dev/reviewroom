@@ -29,7 +29,7 @@ const STILL = `(() => { const s = document.createElement('style'); s.textContent
 const STATES: [string, string][] = [
   ['start', ''],
   ['code', `rr.addPanel('code')`],
-  ['threads', `rr.addPanel('threads')`],
+  ['threads', `rr.app.commands.run('focus.threads')`],
   ['files', `rr.addPanel('files')`],
   ['guided', `rr.walkthrough()`],
 ];

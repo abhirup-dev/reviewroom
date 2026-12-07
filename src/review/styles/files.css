@@ -64,7 +64,6 @@
   color: var(--rr-ok);
 }
 .rr-file-row {
-  color: var(--rr-ink-2);
   min-height: var(--rr-control-sm);
   --_pad: calc(var(--rr-space-6) + var(--_depth, 0) * var(--rr-indent));
   position: relative;

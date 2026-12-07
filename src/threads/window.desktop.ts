@@ -58,7 +58,7 @@ function listItem(app: ReviewApp, t: Thread, on: boolean, select: () => void, ju
   return h(
     'div',
     { class: 'rr-tw-item' + (on ? ' is-on' : ''), role: 'button', tabindex: '0', 'aria-current': on ? 'true' : null, 'data-thread': t.id, onclick: select, onkeydown: (e: KeyboardEvent) => e.key === 'Enter' && e.target === e.currentTarget && select() },
-    h('span', { class: 'rr-tw-item__dot' + (unread ? ' is-on' : ''), title: unread ? 'New reply this round' : null }),
+    h('span', { class: 'rr-talk-dot' + (unread ? ' is-new' : ''), title: unread ? 'New reply this round' : null }),
     h(
       'div',
       { class: 'rr-tw-item__main' },
@@ -167,7 +167,7 @@ export function mountThreadsWindow(app: ReviewApp) {
       h(
         'button',
         { class: 'rr-tw-tab' + (tab === id ? ' is-on' : ''), role: 'tab', 'aria-selected': String(tab === id), onclick: () => { tab = id; selected = null; render(); } },
-        id === 'round' && unread ? h('span', { class: 'rr-tw-item__dot is-on' }) : null,
+        id === 'round' && unread ? h('span', { class: 'rr-talk-dot is-new' }) : null,
         label,
         h('span', { class: 'rr-tw-tab__n' }, String(n)),
       );

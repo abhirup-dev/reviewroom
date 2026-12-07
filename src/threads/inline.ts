@@ -48,7 +48,7 @@ export function inlineThreadCard(app: ReviewApp, t: Thread): HTMLElement {
     h(
       'div',
       { class: 'rr-ithread is-row' + (unread ? ' has-new' : ''), 'data-thread': t.id },
-      h('span', { class: 'rr-tw-item__dot' + (unread ? ' is-on' : ''), 'aria-hidden': 'true' }),
+      h('span', { class: 'rr-talk-dot' + (unread ? ' is-new' : ''), 'aria-hidden': 'true' }),
       h(
         'button',
         { class: 'rr-ithread__latest', title: `Open thread · ${plural(t.messages.length, 'message')}`, onclick: () => open() },

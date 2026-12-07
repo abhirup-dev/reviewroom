@@ -165,19 +165,8 @@
 .rr-tw-item.is-on {
   background: var(--rr-active); /* the selected row: a highlight */
 }
-.rr-tw-item__dot {
-  display: inline-block;
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: var(--rr-radius-full);
-  box-shadow: inset 0 0 0 1.5px var(--rr-comment);
-}
-.rr-tw-item > .rr-tw-item__dot {
+.rr-tw-item > .rr-talk-dot {
   margin-top: var(--rr-space-6);
-}
-.rr-tw-item__dot.is-on {
-  background: var(--rr-comment);
 }
 .rr-tw-item__main {
   min-width: 0;
@@ -266,9 +255,6 @@
   min-width: 0;
   min-height: 0;
 }
-.rr-tw__thread > .rr-thread {
-  height: 100%;
-}
 /* nothing picked, or nothing to pick: a quiet note in the middle of the pane */
 .rr-tw__none {
   display: flex;
@@ -295,10 +281,6 @@
   border-bottom: 0;
   background: none;
   font-weight: 400;
-  cursor: auto;
-}
-.rr-thread__head.is-window > .rr-jump {
-  margin-left: calc(-1 * var(--rr-space-6));
 }
 .rr-thread__all {
   margin-left: calc(-1 * var(--rr-space-16));
@@ -366,8 +348,6 @@
   margin: 0 var(--rr-space-24) var(--rr-space-16);
 }
 
-/* the pill at the bottom right, floating over the panels (the walkthrough card's ink): the comment colour while a
-   round's recap waits */
 /* the row the floating pills share, bottom right: Threads, then Send */
 .rr-pill-dock {
   position: fixed;

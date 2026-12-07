@@ -6,9 +6,6 @@
   height: 100%;
   max-height: inherit;
 }
-.rr-modal > .rr-thread {
-  max-height: 88vh;
-}
 /* a thread's header is the shared title bar (.rr-titlebar, kernel/styles/dialogs.css) with its anchor chip */
 .rr-thread__head > .rr-chip--anchor {
   height: auto;

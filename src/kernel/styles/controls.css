@@ -29,14 +29,6 @@
   cursor: pointer;
   flex: none;
 }
-.rr-icon-btn:hover {
-  background: var(--rr-hover);
-  color: var(--rr-ink);
-}
-.rr-icon-btn[aria-pressed='true'] {
-  background: var(--rr-active);
-  color: var(--rr-ink);
-}
 .rr-icon-btn--label {
   width: auto;
   padding-inline: var(--rr-space-8);
@@ -93,6 +85,7 @@
 }
 /* open threads on a contents entry or a file (dom.ts, threadDot): a ring in the talk colour, filled for a new answer */
 .rr-talk-dot {
+  display: inline-block;
   flex: none;
   width: 7px;
   height: 7px;
@@ -162,14 +155,6 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-}
-.rr-seg > button:hover {
-  background: var(--rr-hover);
-  color: var(--rr-ink);
-}
-.rr-seg > button.is-on {
-  background: var(--rr-active);
-  color: var(--rr-ink);
 }
 .rr-seg--small > button {
   height: var(--rr-control-sm);
@@ -342,11 +327,8 @@
     max-width: 44vw;
   }
 }
-/* only on a narrow window does search shrink to its icon */
+/* only on a narrow window does search drop its label */
 @media (max-width: 960px) {
-  .rr-search-btn {
-    width: auto;
-  }
   .rr-search-btn span {
     display: none;
   }
