@@ -5,15 +5,8 @@
   gap: var(--rr-space-4);
   font-size: var(--rr-text-sm);
 }
-/* who wrote it: a GitHub avatar, or the agent's mark at the same size */
-.rr-embed__msg > .rr-agent-mark {
+/* who wrote it: their mark (dom.ts authorMark), the agent's or a GitHub avatar, at one size */
+.rr-embed__msg > :is(.rr-agent-mark, .rr-author-avatar, .rr-author-initial) {
   margin-right: var(--rr-space-6);
-  vertical-align: -3px;
-}
-.rr-embed__avatar {
-  width: 16px;
-  height: 16px;
-  margin-right: var(--rr-space-6);
-  border-radius: 50%;
   vertical-align: -3px;
 }

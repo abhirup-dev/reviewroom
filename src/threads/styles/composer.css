@@ -53,16 +53,6 @@
   padding: var(--rr-space-6) var(--rr-space-10) var(--rr-space-10);
   font-size: var(--rr-text-xs);
 }
-.rr-send__body {
-  padding: var(--rr-space-12) var(--rr-space-16);
-  display: flex;
-  flex-direction: column;
-  gap: var(--rr-space-8);
-}
-.rr-send__body .rr-composer__input {
-  width: 100%;
-  margin: 0;
-}
 .rr-send__list {
   margin: 0;
   padding-left: var(--rr-space-16);

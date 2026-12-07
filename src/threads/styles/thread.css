@@ -9,24 +9,7 @@
 .rr-modal > .rr-thread {
   max-height: 88vh;
 }
-/* a window's title bar (a thread, a dialog, an expanded diagram), drawn as the dock's tab bars are: the same height,
-   surface, hairline and type, its title as a tab's (icon and semibold label, no box), its tools the bar's */
-.rr-thread__head {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--rr-bar-gap);
-  min-height: var(--rr-bar-h);
-  padding: 0 var(--rr-bar-pad) 0 var(--rr-space-12);
-  border-bottom: 1px solid var(--rr-line);
-  background: var(--rr-panel);
-  font: 600 var(--rr-text-sm)/1 var(--rr-font);
-  color: var(--rr-ink);
-}
-.rr-thread__head > .rr-icon-btn {
-  width: var(--rr-bar-tool);
-  height: var(--rr-bar-tool);
-}
+/* a thread's header is the shared title bar (.rr-titlebar, kernel/styles/dialogs.css) with its anchor chip */
 .rr-thread__head > .rr-chip--anchor {
   height: auto;
   min-width: 0;
@@ -102,8 +85,12 @@
   background: var(--rr-comment-soft);
   color: var(--rr-comment);
 }
-.rr-avatar--gh {
-  object-fit: cover;
+.rr-avatar.has-photo {
+  overflow: hidden;
+}
+.rr-avatar > .rr-author-avatar {
+  width: 100%;
+  height: 100%;
 }
 .rr-msg__meta a.rr-muted {
   text-decoration: none;

@@ -17,7 +17,7 @@ import { threadsHost } from './host';
 /** A new round the agent has answered: float the panel over the dock, once per round in this tab. */
 export function recapOnNewRound(app: ReviewApp) {
   const key = `reviewroom:recap:${app.meta.routeId}`;
-  if (!recapAvailable(app) || sessionStorage.getItem(key) === String(app.state.round) || !app.state.threads.some((t) => app.services.threads.unreadAgent(t))) return;
+  if (!recapAvailable(app) || sessionStorage.getItem(key) === String(app.state.round) || !app.state.threads.some((t) => app.services.threads.hasReply(t))) return;
   if (threadsHost(app)) return; // the desktop: the Threads pill turns to the recap until it is opened
   sessionStorage.setItem(key, String(app.state.round));
   ensurePanel(app, 'recap');
@@ -68,7 +68,7 @@ class RecapPanel implements PanelInstance {
       h(
         'header',
         { class: 'rr-recap-card__head' },
-        threadBadge(t, app.services.threads.unreadAgent(t)),
+        threadBadge(t, app.services.threads.hasReply(t)),
         anchorChip(app, t.anchor, t.title),
         h('span', { class: 'rr-toolbar__spacer' }),
         h('button', { class: 'rr-icon-btn', title: 'Reply to thread', 'aria-label': 'Reply', onclick: open }, icon('thread', 14)),

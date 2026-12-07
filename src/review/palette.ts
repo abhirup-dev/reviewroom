@@ -8,6 +8,7 @@ import type { Command } from '../kernel/commands';
 import type { Walkthrough } from '../slides/model.shared';
 import type { icons } from '../kernel/dom';
 import { AGENT } from '../kernel/agent';
+import { authorLabel, authorOf } from '../kernel/state/threads.shared';
 
 export type Mode = 'all' | 'symbols' | 'threads' | 'commands' | 'text';
 /** Typed first, a prefix narrows the palette to one mode. `#` was symbols before ⌘P; it is threads now. */
@@ -159,8 +160,8 @@ const threadTargets = (src: Sources): Target[] =>
     const ref = formatRef({ type: 'thread', id: t.id });
     const where = src.anchorLabel(t.anchor), resolved = t.status === 'resolved';
     return t.messages.map((m): Target => {
-      const who = m.author === 'github' ? (m.gh?.login ?? 'GitHub') : m.author === 'agent' ? AGENT.name : 'You';
-      const origin: Origin = m.author === 'github' || m.gh ? { kind: 'github', login: m.gh?.login, avatar: m.gh?.avatar } : { kind: m.author === 'agent' ? 'agent' : 'you' };
+      const a = authorOf(m), who = authorLabel(a, AGENT.name);
+      const origin: Origin = a.kind === 'github' ? { kind: 'github', login: a.login, avatar: a.avatar } : { kind: a.kind };
       const text = src.plain(m.body);
       const hay = `${text} ${who} ${where}` + (resolved ? ' resolved' : '');
       return { kind: 'thread', label: excerpt(text || '(empty)', 90), detail: `${who} · ${where}`, hay, ref, group: t.id, origin, resolved, run: () => src.open(ref) };

@@ -1,5 +1,7 @@
-/* Opt-in diagram presets over the default (content.css: nodes as sheets on a paper well). Palette values come from the
-   current review theme; the class names are the agents' (authoring.md, visual-formats.md): keep them. */
+/* Opt-in diagram presets over the default (prose.css: nodes as sheets on a paper well). Palette values come from the
+   current review theme; the class names are the agents' (authoring.md, visual-formats.md): keep them. A preset changes
+   form (corners, strokes, dashes, shadows) and neutral surfaces only: colour keeps its one meaning (green added, red
+   removed and risk, blue focus, orange talk), which only the delta preset and the walkthrough's focus use. */
 rr-mermaid[class*='rr-diagram-'] {
   --pele-series-1: var(--rr-focus);
   --pele-series-2: var(--rr-ok);
@@ -13,10 +15,10 @@ rr-mermaid[class*='rr-diagram-'] {
 
 rr-mermaid.rr-diagram-soft {
   --pele-radius: var(--rr-radius-lg);
-  --pele-surface: var(--rr-ok-soft);
-  --pele-surface-alt: var(--rr-surface-sheet-2);
-  --pele-border: color-mix(in srgb, var(--rr-ok) var(--rr-mix-lg), var(--rr-surface-sheet));
-  --pele-line: var(--rr-ok);
+  --pele-surface: var(--rr-surface-sheet-2);
+  --pele-surface-alt: var(--rr-surface-sheet);
+  --pele-border: var(--rr-line);
+  --pele-line: var(--rr-muted);
 }
 
 rr-mermaid.rr-diagram-square {
@@ -31,23 +33,20 @@ rr-mermaid.rr-diagram-square {
 
 rr-mermaid.rr-diagram-warm {
   --pele-radius: var(--rr-radius-md);
-  --pele-bg: var(--rr-comment-soft);
+  --pele-bg: var(--rr-surface-paper);
   --pele-surface: var(--rr-surface-sheet);
-  --pele-surface-alt: color-mix(in srgb, var(--rr-comment) var(--rr-mix-sm), var(--rr-surface-sheet));
-  --pele-border: var(--rr-comment);
-  --pele-line: var(--rr-comment);
-  --pele-series-1: var(--rr-comment);
-  --pele-series-2: var(--rr-warn);
-  --pele-series-3: var(--rr-sym-fn);
+  --pele-surface-alt: var(--rr-surface-paper-2);
+  --pele-border: var(--rr-line-strong);
+  --pele-line: var(--rr-ink-2);
 }
 
 rr-mermaid.rr-diagram-blueprint {
   --pele-radius: var(--rr-radius-sm);
-  --pele-bg: var(--rr-focus-soft);
+  --pele-bg: var(--rr-surface-sheet-2);
   --pele-surface: var(--rr-surface-sheet);
-  --pele-surface-alt: var(--rr-focus-soft);
-  --pele-border: var(--rr-focus);
-  --pele-line: var(--rr-focus);
+  --pele-surface-alt: var(--rr-surface-sheet-2);
+  --pele-border: var(--rr-ink-2);
+  --pele-line: var(--rr-ink-2);
 }
 .rr-diagram-blueprint .pele-node > rect,
 .rr-diagram-blueprint .pele-node > a > rect {
@@ -70,16 +69,16 @@ rr-mermaid.rr-diagram-raised {
 rr-mermaid.rr-diagram-signal {
   --pele-radius: var(--rr-radius-md);
   --pele-bg: var(--rr-surface-code);
-  --pele-surface: var(--rr-focus-soft);
+  --pele-surface: var(--rr-surface-sheet);
   --pele-surface-alt: var(--rr-surface-sheet-2);
-  --pele-border: var(--rr-focus);
-  --pele-line: var(--rr-focus);
+  --pele-border: var(--rr-ink);
+  --pele-line: var(--rr-ink);
 }
 .rr-diagram-signal .pele-edge > path:first-child {
   stroke-width: 2;
 }
 .rr-diagram-signal .pele-node {
-  filter: drop-shadow(0 2px 4px color-mix(in srgb, var(--rr-focus) var(--rr-mix-md), transparent));
+  filter: drop-shadow(0 2px 4px color-mix(in srgb, var(--rr-ink) var(--rr-mix-sm), transparent));
 }
 
 /* Review semantics use normal Mermaid classes: :::added / :::changed / :::removed. */

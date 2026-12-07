@@ -2,6 +2,7 @@
 // every shell part is a plain element you can restyle or replace.
 import { computePosition, flip, offset, shift, type Placement, type VirtualElement } from '@floating-ui/dom';
 import { AGENT } from './agent';
+import { authorLabel, type MessageAuthor } from './state/threads.shared';
 
 type Child = Node | string | number | null | undefined | false | Child[];
 export type Attrs = Record<string, unknown> & { class?: string; style?: string | Partial<CSSStyleDeclaration> };
@@ -131,15 +132,23 @@ export const agentMark = (size: number, o: { resolved?: boolean; working?: boole
   h('img', { class: 'rr-agent-mark' + (o.working ? ' is-working' : ''), src: o.resolved ? AGENT.markDone : AGENT.mark, width: size, height: size, alt: '' });
 const clawd = (resolved: boolean, size: number) => agentMark(size, { resolved });
 
+/** A message author's name (state/threads.shared authorOf): the agent's, a GitHub login, or You. */
+export const authorName = (a: MessageAuthor) => authorLabel(a, AGENT.name);
+/** Their mark at `size`: the agent's, a GitHub avatar, else an initial. */
+export const authorMark = (a: MessageAuthor, size: number) =>
+  a.kind === 'agent' ? agentMark(size)
+  : a.avatar ? h('img', { class: 'rr-author-avatar', src: avatarUrl(a.avatar, size * 2), width: size, height: size, alt: '', loading: 'lazy' })
+  : h('span', { class: 'rr-author-initial', 'aria-hidden': 'true' }, authorName(a)[0].toUpperCase());
+
 /** A thread's marker: GitHub's mark (on the PR) or Clawd (with the agent) and its message count, in the chip
  *  threadCounts uses too, sized by where it sits (markers.css); greyed out once resolved. */
-export function threadBadge(t: { gh?: { conversation?: boolean }; status: string; messages: { gh?: { login: string; avatar?: string } }[] }, agentReplied = false) {
+export function threadBadge(t: { gh?: { conversation?: boolean }; status: string; messages: { gh?: { login: string; avatar?: string } }[] }, replied = false) {
   const resolved = t.status === 'resolved';
   // a GitHub thread shows who started it; the PR conversation (everyone's) keeps GitHub's mark
   const starter = t.gh && !t.gh.conversation ? t.messages[0]?.gh : undefined;
   return h(
     'span',
-    { class: 'rr-tbadge ' + (t.gh ? 'is-gh' : 'is-agent') + (resolved ? ' is-resolved' : agentReplied ? ' has-agent' : '') },
+    { class: 'rr-tbadge ' + (t.gh ? 'is-gh' : 'is-agent') + (resolved ? ' is-resolved' : replied ? ' has-reply' : '') },
     starter?.avatar
       ? h('img', { class: 'rr-tbadge__avatar', src: avatarUrl(starter.avatar, 40), alt: '', title: starter.login, loading: 'lazy' })
       : t.gh ? icon('github', 18) : clawd(resolved, 18), // sized by markers.css

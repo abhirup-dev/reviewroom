@@ -1,14 +1,14 @@
 import { REPORT_FILE } from '../kernel/state/files.shared';
 // Shared by the CLI and the browser: turn the reviewer's round into a prompt the
 // agent can act on. No DOM or Node imports, so both the client bundle and the CLI can import it.
-import type { Message, ReviewState, Thread } from '../kernel/state/model.shared';
+import type { ReviewState, Thread } from '../kernel/state/model.shared';
 import { anchorRef, PR_DESCRIPTION } from '../kernel/refs/refs.shared';
 import type { Walkthrough } from '../slides/model.shared';
 import type { Anchor } from '../kernel/state/schema.shared';
 
 
-/** The reviewer wrote `m` in `round`: what that round sends the agent. */
-export const yoursIn = (m: Message, round: number) => m.author === 'you' && m.round === round;
+import { yoursIn } from '../kernel/state/threads.shared';
+export { yoursIn };
 
 // block tags break words, inline ones don't
 export const plain = (html: string) => html.replace(/<\/?(p|div|li|br|h\d|ul|ol|tr|td)\b[^>]*>/gi, ' ').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();

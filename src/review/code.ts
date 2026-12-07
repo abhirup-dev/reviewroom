@@ -1,7 +1,8 @@
 // Code panel: the whole diff as one virtualized @pierre/diffs CodeView (a file per item),
 // or one full file at base/head/any sha. Supports several instances ("code", "code:2"...).
 import { CodeView, parseDiffFromFile, parsePatchFiles, type CodeViewItem, type CodeViewOptions, type DiffLineAnnotation, type FileDiffMetadata, type SelectedLineRange } from '@pierre/diffs';
-import { copyText, diffstat, h, icon, onDrag, plural, seg, threadBadge, threadCounts } from '../kernel/dom';
+import { authorName, copyText, diffstat, h, icon, onDrag, plural, seg, threadBadge, threadCounts } from '../kernel/dom';
+import { authorOf } from '../kernel/state/threads.shared';
 import { plainExcerpt } from '../kernel/markdown';
 import { changeBlocks, oldToNewLine, touchedBlocks, type ChangeBlock } from './hunks';
 import { place } from './placement';
@@ -56,7 +57,7 @@ export function inlineThread(app: ReviewApp, t: Thread): HTMLElement {
   const button = h(
     'button',
     {
-      class: 'rr-inline-thread' + (t.status === 'resolved' ? ' is-resolved' : '') + (app.services.threads.unreadAgent(t) ? ' has-agent' : ''),
+      class: 'rr-inline-thread' + (t.status === 'resolved' ? ' is-resolved' : '') + (app.services.threads.hasReply(t) ? ' has-reply' : ''),
       'data-thread': t.id,
       title: `Open thread · ${plural(t.messages.length, 'message')}${t.status === 'resolved' ? ' · resolved' : ''}`,
       onclick: (e: Event) => {
@@ -64,9 +65,9 @@ export function inlineThread(app: ReviewApp, t: Thread): HTMLElement {
         app.bus.emit('open-thread', { id: t.id });
       },
     },
-    threadBadge(t, app.services.threads.unreadAgent(t)),
+    threadBadge(t, app.services.threads.hasReply(t)),
     h('span', { class: 'rr-inline-thread__text' }, plainExcerpt(first?.body ?? '', 110)),
-    last && last !== first ? h('span', { class: 'rr-inline-thread__last' }, (last.author === 'github' ? last.gh?.login : last.author) + ': ' + plainExcerpt(last.body, 60)) : null,
+    last && last !== first ? h('span', { class: 'rr-inline-thread__last' }, authorName(authorOf(last)) + ': ' + plainExcerpt(last.body, 60)) : null,
     t.status === 'resolved' ? h('span', { class: 'rr-pill rr-pill--ok' }, 'resolved') : null,
   );
   return h('div', { class: 'rr-inline-thread-wrap' }, button);
@@ -514,7 +515,7 @@ class CodePanel implements PanelInstance {
   /** A new version only when what the item draws changed, so a state update elsewhere doesn't repaint every diff. */
   private versionOf(path: string, ...extra: unknown[]) {
     const s = this.readOnly ? null : this.app.services.threads;
-    const threads = s ? codeThreadsOn(s.threads(), path).map((t) => [t, s.unreadAgent(t)]) : [];
+    const threads = s ? codeThreadsOn(s.threads(), path).map((t) => [t, s.hasReply(t)]) : [];
     const sig = JSON.stringify([this.loadToken, this.mode, this.app.prefs, this.app.state.viewed[path], threads, ...extra]);
     const was = this.versions.get(path);
     if (was?.sig === sig) return was.v;

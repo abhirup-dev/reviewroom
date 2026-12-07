@@ -1,4 +1,5 @@
-import { backdropCloses, h, icon } from '../kernel/dom';
+import { h, icon } from '../kernel/dom';
+import { modalFrame } from '../kernel/dialog';
 import { sanitizeProse } from '../kernel/markdown';
 import { REF_ELEMENTS } from '../kernel/refs/browser';
 import { parseRef } from '../kernel/refs/refs.shared';
@@ -215,14 +216,15 @@ function toolbar({ app, reset }: PlayerParts, source: WalkthroughBundle['source'
   const shortcuts = [['←', 'Previous page'], ['→', 'Next page'], ['?', 'Keyboard shortcuts']];
   if (document.fullscreenEnabled) shortcuts.push(['F', 'Toggle full screen']);
   shortcuts.push(['Esc', 'Close shortcuts']);
-  const help = h('dialog', { class: 'rr-export-help', 'aria-labelledby': 'rr-export-help-title', onmousedown: backdropCloses },
-    h('header', null,
-      h('h2', { id: 'rr-export-help-title' }, 'Keyboard shortcuts'),
-      h('button', { class: 'rr-icon-btn', title: 'Close shortcuts', 'aria-label': 'Close shortcuts', autofocus: true, onclick: () => help.close() }, icon('close')),
-    ),
-    h('dl', null, shortcuts.map(([key, label]) => h('div', null, h('dt', null, h('kbd', null, key)), h('dd', null, label)))),
-    h('p', null, 'Use ', h('strong', null, 'Skip chapter intro'), ' in the toolbar to move directly between slides.'),
-  );
+  const help = modalFrame({
+    title: 'Keyboard shortcuts',
+    keep: true,
+    bodyClass: 'rr-export-help',
+    body: [
+      h('dl', null, shortcuts.map(([key, label]) => h('div', null, h('dt', null, h('kbd', null, key)), h('dd', null, label)))),
+      h('p', null, 'Use ', h('strong', null, 'Skip chapter intro'), ' in the toolbar to move directly between slides.'),
+    ],
+  });
 
   const theme = h('button', { class: 'rr-icon-btn', onclick() {
     const themes = ['system', 'light', 'dark'] as const;

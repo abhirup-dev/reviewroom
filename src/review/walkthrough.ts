@@ -14,6 +14,7 @@ import { linkedSymbol } from './symbols';
 import { plainExcerpt } from '../kernel/markdown';
 import { resolveWalkthroughBlock, resolveWalkthroughQuote } from './walkthrough-blocks';
 import { WalkthroughTools } from './walkthrough-tools';
+import { reportSubsections } from './contents';
 import type { Thread } from '../kernel/state/model.shared';
 
 type DocThread = Thread & { anchor: Extract<Anchor, { kind: 'doc' }> };
@@ -228,7 +229,7 @@ class WalkthroughPanel implements PanelInstance {
       let sec = secs[0];
       for (const s of secs) if (atEnd || s.getBoundingClientRect().top <= line) sec = s;
       cur = sec?.id;
-      for (const sub of sec?.querySelectorAll(':scope section[id], :scope h3[id], :scope h4[id]') ?? []) if (sub.getBoundingClientRect().top <= line) cur = sub.id;
+      for (const sub of sec ? reportSubsections(sec) : []) if (sub.getBoundingClientRect().top <= line) cur = sub.id;
     }
     if (cur && cur !== this.activeId) {
       this.activeId = cur;
@@ -362,14 +363,14 @@ class WalkthroughPanel implements PanelInstance {
     const el = h(
       'button',
       {
-        class: 'rr-rail-chip' + (t.status === 'resolved' ? ' is-resolved' : '') + (this.app.services.threads.unreadAgent(t) ? ' has-agent' : ''),
+        class: 'rr-rail-chip' + (t.status === 'resolved' ? ' is-resolved' : '') + (this.app.services.threads.hasReply(t) ? ' has-reply' : ''),
         'data-thread': t.id,
         title: plainExcerpt(t.messages[0]?.body ?? '', 200),
         onclick: () => this.app.bus.emit('open-thread', { id: t.id }),
         onpointerenter: () => this.hot(t, true),
         onpointerleave: () => this.hot(t, false),
       },
-      threadBadge(t, this.app.services.threads.unreadAgent(t)),
+      threadBadge(t, this.app.services.threads.hasReply(t)),
       h('span', { class: 'rr-rail-chip__text' }, plainExcerpt(t.messages[0]?.body ?? '', 46)),
       last?.author === 'agent' ? h('span', { class: 'rr-dot', title: 'Agent replied' }) : null,
     );

@@ -26,7 +26,7 @@ import { restoreShell, watchShell } from './kernel/device';
 import { currentForm } from './kernel/form';
 import { presentationFor } from './kernel/presentation';
 import { keepScroll, reloadOnChunkError, restoreScroll, startUpdates, wantReload } from './kernel/pwa';
-import { sendDialog, submitReviewDialog, onGitHub } from './threads/controls';
+import { sendAction, onGitHub } from './threads/controls';
 import type { CodeProvider, StateBackend } from './kernel/providers/contracts';
 import { BrowserState } from './kernel/providers/browser-state';
 import { ServerState } from './kernel/providers/server-state';
@@ -403,7 +403,7 @@ function registerCommands(app: ReviewApp) {
       app.compose(s.kind === 'code' ? { kind: 'code', path: s.path, rev: s.side, start: s.start, end: s.end } : s.anchor, s.kind === 'doc' ? s.label : undefined);
     } },
     { id: 'comment.general', title: 'New general comment', group: 'Comments', run: () => app.compose({ kind: 'general' }) },
-    { id: 'round.send', title: 'Finish round & send feedback (Team review: submit your GitHub review)', group: 'Rounds', keys: ['mod+shift+enter'], run: () => (app.services.threads.teamMode ? submitReviewDialog(app) : sendDialog(app)) },
+    { id: 'round.send', title: 'Finish round & send feedback (Team review: submit your GitHub review)', group: 'Rounds', keys: ['mod+shift+enter'], run: () => sendAction(app).run() },
     { id: 'github.refresh', title: 'Refresh GitHub comments', group: 'GitHub', when: () => onGitHub(app), run: () => app.services.github.refresh() },
     { id: 'round.current', title: 'Back to current round', group: 'Rounds', run: () => app.bus.emit('round-view', 0) },
     { id: 'escape', title: 'Close / clear selection', group: 'View', keys: ['escape'], run: () => {

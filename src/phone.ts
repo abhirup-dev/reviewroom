@@ -5,12 +5,13 @@ import { buildPhoneBar, type PhoneBarContributions } from './kernel/header.phone
 import { mountPhone } from './kernel/phone';
 import { githubPanelAvailability, recapAvailable } from './threads/docking';
 import { generateButton, generationIndicator, onGenerationHeader } from './review/generation';
-import { feedbackButton, onGitHub, reviewModeSwitch, roundMenu, roundStatusControls, subscribeThreadHeader } from './threads/controls';
+import { feedbackButton, sendAction, onGitHub, reviewModeSwitch, roundMenu, roundStatusControls, subscribeThreadHeader } from './threads/controls';
 import { contentsButton } from './review/walkthrough.phone';
 import { phonePalette } from './review/overlays.phone';
 import type { PresentationModule } from './presentation';
 import { phonePlayer } from './slides/player.phone';
 import type { ReviewApp } from './app';
+import { shows } from './kernel/state/threads.shared';
 
 
 export const phone: PresentationModule = {
@@ -30,8 +31,8 @@ export const phone: PresentationModule = {
 
 /** Open threads the Threads list shows by default in this review mode: the phone's Threads badge. */
 function openThreadCount(app: ReviewApp) {
-  const mode = app.github?.ok ? app.prefs.reviewMode : 'all';
-  return app.services.threads.threads().filter((t) => !t.gh?.conversation && t.status === 'open' && (mode === 'all' || (mode === 'team') === !!t.gh)).length;
+  const listed = app.services.threads.listedSources();
+  return app.services.threads.threads().filter((t) => !t.gh?.conversation && t.status === 'open' && shows(listed, t)).length;
 }
 
 /** The phone's status bar and menu drawer: the review's rounds, walkthrough, send, GitHub and the picker. */
@@ -45,8 +46,7 @@ function phoneBar(app: ReviewApp): PhoneBarContributions {
     // a round ink icon button, its count a badge on the corner (kernel/styles/phone.css)
     send: () => {
       const b = feedbackButton(app);
-      b.setAttribute('aria-label', b.title);
-      b.querySelector('.rr-icon')?.replaceWith(icon('send', 24));
+      b.querySelector('.rr-icon')?.replaceWith(icon(sendAction(app).icon, 24));
       return b;
     },
     facts: () => {

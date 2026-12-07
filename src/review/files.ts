@@ -96,7 +96,7 @@ class FilesPanel implements PanelInstance {
         ondblclick: () => openCentered(app, { type: 'file', path: f.path, rev: 'head' }),
       },
       fileName(label),
-      threadDot(threads, 'in this file', threads.filter((t) => app.services.threads.unreadAgent(t)).length),
+      threadDot(threads, 'in this file', threads.filter((t) => app.services.threads.hasReply(t)).length),
       // viewed: a tick in place of the counts; otherwise the counts, quiet
       viewed
         ? h('span', { class: 'rr-file-row__stat is-viewed', 'aria-hidden': 'true' }, '✓')

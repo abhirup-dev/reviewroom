@@ -2,7 +2,8 @@
 // own button, since Chrome's mini-infobar is easy to dismiss for good. iOS has no prompt: explain Share → Add to Home
 // Screen instead. Imported by both entry points before they boot, so the event is never missed. While installing is
 // possible, <html data-rr-installable> shows the `.rr-install-btn` controls (src/kernel/styles/shell.css).
-import { backdropCloses, h, icon } from './dom';
+import { h, icon } from './dom';
+import { modalFrame } from './dialog';
 
 type InstallPrompt = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> };
 
@@ -49,21 +50,16 @@ export const installButton = (labelled = false) =>
   );
 
 function iosSheet() {
-  const close = () => box.close();
-  const ok = h('button', { class: 'rr-btn rr-btn--primary', onclick: close }, 'Got it');
-  const box = h(
-    'dialog',
-    { class: 'rr-modal rr-modal--narrow', 'aria-label': 'Install reviewroom', onmousedown: backdropCloses, onclose: () => box.remove() },
-    h('header', { class: 'rr-thread__head' }, h('strong', null, 'Install reviewroom'), h('span', { class: 'rr-toolbar__spacer' }), h('button', { class: 'rr-icon-btn', 'aria-label': 'Close', title: 'Close', onclick: close }, icon('close', 14))),
-    h(
-      'div',
-      { class: 'rr-send__body rr-install-steps' },
+  const ok = h('button', { class: 'rr-btn rr-btn--primary', onclick: () => box.close() }, 'Got it');
+  const box = modalFrame({
+    title: 'Install reviewroom',
+    bodyClass: 'rr-install-steps',
+    body: [
       h('p', null, 'In Safari, tap ', h('strong', null, 'Share '), icon('share', 14), ', then ', h('strong', null, 'Add to Home Screen'), '.'),
       h('p', { class: 'rr-muted' }, 'reviewroom then opens from its icon in a window of its own.'),
-    ),
-    h('footer', { class: 'rr-composer__foot' }, ok),
-  );
-  document.body.append(box);
+    ],
+    foot: [ok],
+  });
   box.showModal();
   ok.focus();
 }

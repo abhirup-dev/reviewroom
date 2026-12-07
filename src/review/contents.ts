@@ -7,6 +7,15 @@ import { openCentered } from './focus';
 import { definePanel, ensurePanel, type PanelInstance } from '../kernel/dock';
 import type { ReviewApp } from '../app';
 
+/** A top-level report section's entries: its nested sections and its h3/h4 headings with ids. A nested section's own
+ *  heading (its first h3/h4) is the section itself, so it is one entry, not two. */
+export function reportSubsections(s: Element): Element[] {
+  return [...s.querySelectorAll(':scope section[id], :scope h3[id], :scope h4[id]')].filter((el) => {
+    const sec = el.parentElement;
+    return !(el.tagName !== 'SECTION' && sec !== s && sec?.matches('section[id]') && sec.querySelector(':scope > h3, :scope > h4') === el);
+  });
+}
+
 /** A Contents entry: a click opens its doc and scrolls to `at`, a double-click opens it big. */
 const tocItem = (app: ReviewApp, at: { id: string; path?: string }, title: string, attrs: Record<string, string>, ...extra: (Node | null)[]) =>
   h(
@@ -81,7 +90,7 @@ class TocPanel implements PanelInstance {
     const doc = app.doc;
     if (!doc) return;
 
-    const dot = (ts: typeof app.state.threads) => threadDot(ts, 'in this section', ts.filter((t) => app.services.threads.unreadAgent(t)).length);
+    const dot = (ts: typeof app.state.threads) => threadDot(ts, 'in this section', ts.filter((t) => app.services.threads.hasReply(t)).length);
     const openReportThreads = app.state.threads
       .filter((t) => t.anchor.kind === 'doc' && t.status === 'open' && t.anchor.target !== PR_DESCRIPTION)
       .map((t) => ({ t, target: t.anchor.kind === 'doc' && t.anchor.target ? app.docElement(t.anchor.target) : null }));
@@ -89,7 +98,7 @@ class TocPanel implements PanelInstance {
     const reportItems: HTMLElement[] = [];
     for (const s of doc.querySelectorAll('section[id], [data-rr-section][id]')) {
       if (s.parentElement?.closest('section[id]')) continue; // nested handled below
-      const subs = [...s.querySelectorAll(':scope section[id], :scope h3[id], :scope h4[id]')];
+      const subs = reportSubsections(s);
       const own = new Map<Element, typeof app.state.threads>([s, ...subs].map((el) => [el, []]));
       for (const { t, target } of openReportThreads) {
         if (!target || (s !== target && !s.contains(target))) continue;

@@ -326,35 +326,20 @@
 .rr-export-risk-medium {
   color: var(--rr-warn);
 }
-.rr-export-help {
-  width: min(90%, 24em);
-  padding: var(--rr-space-24);
-  border: 1px solid var(--rr-line-strong);
-  border-radius: var(--rr-export-radius);
-  background: var(--rr-surface-overlay);
-  color: var(--rr-ink);
-  box-shadow: var(--rr-shadow-lg);
+/* the shortcuts, in the shared modal frame (kernel/dialog.ts) */
+.rr-export-help dl {
+  margin: 0;
 }
-.rr-export-help::backdrop {
-  background: var(--rr-scrim);
-}
-.rr-export-help header,
 .rr-export-help dl > div {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--rr-space-12);
-}
-.rr-export-help h2 {
-  margin: 0;
-  font: 600 var(--rr-text-xl) var(--rr-font-display);
-}
-.rr-export-help dl {
-  margin: var(--rr-space-16) 0 0;
-}
-.rr-export-help dl > div {
   padding: var(--rr-space-8) 0;
   border-top: 1px solid var(--rr-line);
+}
+.rr-export-help dl > div:first-child {
+  border-top: 0;
 }
 .rr-export-help dd {
   margin: 0;

@@ -50,9 +50,10 @@
 }
 .dockview-theme-rr .dv-groupview {
   overflow: hidden;
-  /* every group is a sheet on its panel's plane (below); navigation groups are the paper itself */
-  border-radius: var(--rr-radius-lg);
-  box-shadow: var(--rr-sheet-shadow);
+  /* every group is a sheet in its panel's surface; navigation groups are the paper itself (review/styles/panel-surfaces.css) */
+  border-radius: var(--_frame-radius, var(--rr-radius-lg));
+  background: var(--rr-panel);
+  box-shadow: var(--_frame-shadow, var(--rr-sheet-shadow));
 }
 .dockview-theme-rr .dv-tabs-and-actions-container {
   border-bottom: 1px solid var(--rr-line);
@@ -147,18 +148,6 @@
   cursor: grabbing;
 }
 
-.dockview-theme-rr .dv-groupview:has(.rr-panel-host[data-rr-kind='code']) {
-  background: var(--rr-surface-code);
-}
-.dockview-theme-rr .dv-groupview:has(.rr-panel-host[data-rr-kind='files']),
-.dockview-theme-rr .dv-groupview:has(.rr-panel-host[data-rr-kind='toc']),
-.dockview-theme-rr .dv-groupview:has(.rr-panel-host[data-rr-kind='threads']),
-.dockview-theme-rr .dv-groupview:has(.rr-panel-host[data-rr-kind='ci']),
-.dockview-theme-rr .dv-groupview:has(.rr-panel-host[data-rr-kind='calls']) {
-  background: var(--rr-surface-paper);
-  border-radius: 0; /* the paper itself, not a sheet: one continuous column, nothing clipped at its corners */
-  box-shadow: none;
-}
 /* behind the sheets is the paper: dockview paints its grid with the group colour, which shows at every rounded corner */
 .dockview-theme-rr .dv-dockview {
   background: transparent;

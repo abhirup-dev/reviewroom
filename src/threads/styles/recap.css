@@ -1,9 +1,5 @@
 /* ---------------------------------------------------------------- threads from last round */
-/* a canvas: paper cards on the well, like the code panel's files; one lane per section, scrolling both ways */
-.rr-panel-host[data-rr-kind='recap'] {
-  --rr-panel: var(--rr-surface-well);
-  --rr-panel-2: var(--rr-surface-sheet-2);
-}
+/* a canvas: paper cards on the well (its surface: review/styles/panel-surfaces.css); one lane per section, scrolling both ways */
 .rr-recap {
   height: 100%;
   padding-bottom: var(--rr-space-24);

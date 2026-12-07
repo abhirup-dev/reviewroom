@@ -138,25 +138,38 @@ export function reviewModeSwitch(app: ReviewApp) {
   );
 }
 
-/** Finish the agent round or submit the pending GitHub review, according to review mode. */
-export function feedbackButton(app: ReviewApp): HTMLElement {
-  const pending = app.services.threads.pendingFeedback().length;
+/** The round's one send action, the same wherever it is offered (the desktop's Send pill, the phone's Send button, the
+ *  shortcut): what it does in words, how many it carries, whether it can run now. Agent review sends the round, or with
+ *  no server to finish it (a static report) copies it; Team review submits the GitHub review. `run(true)` asks first
+ *  (a note, Approve instead), `run(false)` sends at once. */
+export function sendAction(app: ReviewApp) {
+  if (app.services.threads.teamMode) {
+    const n = app.github?.pending?.drafts ?? 0;
+    return { label: 'Submit review', title: `Submit your review on GitHub with ${plural(n, 'draft comment')}`, icon: 'send' as const, count: n, disabled: false, run: (_ask = true) => submitReviewDialog(app) };
+  }
+  const n = queuedReplies(app);
+  const live = !!app.backend.finish;
   const round = currentRound(app.state);
-  return app.services.threads.teamMode
-    ? h(
-        'button',
-        { class: 'rr-btn rr-btn--primary rr-send-btn', title: 'Submit GitHub review', onclick: () => submitReviewDialog(app) },
-        icon('send', 14),
-        h('span', null, 'Submit review'),
-        app.github?.pending?.drafts ? h('span', { class: 'rr-badge' }, String(app.github.pending.drafts)) : null,
-      )
-    : h(
-        'button',
-        { class: 'rr-btn rr-btn--primary rr-send-btn', title: app.backend.finish ? 'Send feedback' : 'Copy feedback', 'data-keys': 'mod+shift+enter', onclick: () => sendDialog(app), disabled: round?.status !== 'open' && !!round },
-        icon('send', 14),
-        h('span', null, app.backend.finish ? 'Send feedback' : 'Export feedback'),
-        pending ? h('span', { class: 'rr-badge' }, String(pending)) : null,
-      );
+  return {
+    label: live ? 'Send' : 'Export',
+    title: live ? `Send ${replies(n)} to ${AGENT.name}: finishes round ${app.state.round}` : `Copy ${replies(n)} as feedback to paste to ${AGENT.name}`,
+    icon: live ? ('send' as const) : ('copy' as const),
+    count: n,
+    disabled: !!round && round.status !== 'open',
+    run: (ask = true) => (ask ? sendDialog(app) : finishRound(app, 'feedback')),
+  };
+}
+
+/** The send action as a button (the phone's Send): its icon, label and count. */
+export function feedbackButton(app: ReviewApp): HTMLElement {
+  const a = sendAction(app);
+  return h(
+    'button',
+    { class: 'rr-btn rr-btn--primary rr-send-btn', title: a.title, 'aria-label': a.title, 'data-keys': 'mod+shift+enter', disabled: a.disabled, onclick: () => a.run() },
+    icon(a.icon, 14),
+    h('span', null, a.label),
+    a.count ? h('span', { class: 'rr-badge' }, String(a.count)) : null,
+  );
 }
 
 /** Round navigation and the walkthrough comment picker, in their header order. */

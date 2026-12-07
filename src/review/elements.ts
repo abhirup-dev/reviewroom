@@ -10,6 +10,7 @@
 //   <rr-checklist><rr-check id="proto-compat">Proto change is append-only</rr-check></rr-checklist>  reviewer sign-off, persisted
 import { File as PierreFile } from '@pierre/diffs';
 import { h, icon } from '../kernel/dom';
+import { modalFrame } from '../kernel/dialog';
 import { refIcon, refLabel } from '../kernel/refs/browser';
 import { renderMarkdown } from '../kernel/markdown';
 import type { ReviewApp } from '../app';
@@ -315,14 +316,8 @@ export function refreshDiagrams(root: HTMLElement) {
  *  following one of its rr: links, which then opens the code. */
 function maximizeDiagram(from: HTMLElement, source: string) {
   const copy = h('rr-mermaid', { class: from.className, 'data-max': '', 'data-src': source });
-  const box = h(
-    'dialog',
-    { class: 'rr-modal rr-mermaid-max', 'aria-label': 'Diagram', onclose: () => box.remove() },
-    h('header', { class: 'rr-thread__head' }, h('strong', null, 'Diagram'), h('span', { class: 'rr-toolbar__spacer' }), h('button', { class: 'rr-icon-btn', 'aria-label': 'Close', title: 'Close', onclick: () => box.close() }, icon('close', 16))),
-    h('div', { class: 'rr-mermaid-max__body' }, copy),
-  );
+  const box = modalFrame({ title: 'Diagram', wide: true, class: 'rr-mermaid-max', bodyClass: 'rr-mermaid-max__body', body: [copy], backdrop: false });
   box.addEventListener('click', (e) => e.target instanceof Element && e.target.closest('a[href^="rr:"]') && box.close(), true);
-  document.body.append(box);
   box.showModal();
   box.focus(); // the dialog, not its Close button: no ring on open
 }

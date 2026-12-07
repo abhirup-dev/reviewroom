@@ -191,6 +191,16 @@
   font: inherit;
   min-width: 0;
 }
+/* who wrote a message (dom.ts authorMark): a GitHub avatar is round; no avatar, an initial in the same circle */
+.rr-author-avatar {
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.rr-author-initial {
+  flex: none;
+}
+
 /* a filter or search field in a bar: borderless, a shade off the surface it sits on, like the bar's other tools */
 .rr-input--quiet {
   border-color: transparent;

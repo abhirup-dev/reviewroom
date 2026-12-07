@@ -2,34 +2,20 @@
 // thread on the right; one thread on its own opens narrow and centred, and "All threads" widens it to the list. It
 // replaces the Threads panel, the recap and the thread popup for threads that exist (a new comment still composes in
 // the popup, view.ts). Its entry sits at the foot of Contents: how many threads, and whether the agent answered.
-import { agentMark, h, icon } from '../kernel/dom';
+import { agentMark, authorMark, authorName, h, icon } from '../kernel/dom';
 import { AGENT } from '../kernel/agent';
 import { plainExcerpt } from '../kernel/markdown';
-import { anchorRef, parseRef, PR_DESCRIPTION } from '../kernel/refs/refs.shared';
+import { anchorRef, parseRef } from '../kernel/refs/refs.shared';
 import type { Thread } from '../kernel/state/model.shared';
 import { currentRound, recapThreads } from '../kernel/state/ops.shared';
-import { popMenu, menuItem, menuLabel } from '../kernel/menus';
 import { canAnimate, grow, opener, settle, shrink } from '../kernel/morph';
 import { busyDots } from '../review/generation';
 import type { ReviewApp } from '../app';
 import { threadView } from './view';
 import { provideThreadsHost, type ThreadsTab } from './host';
+import { ThreadFilter, WHERE, whereOf, type Where } from './filter';
+import { authorOf, shows, threadAccess } from '../kernel/state/threads.shared';
 
-type Where = 'code' | 'report' | 'walkthrough' | 'pr';
-type By = 'me' | 'others';
-const WHERE: Record<Where, string> = { code: 'Code', report: 'Report', walkthrough: 'Walkthrough', pr: 'PR' };
-const BY: Record<By, string> = { me: 'Me', others: 'Others' };
-
-const whereOf = (t: Thread): Where =>
-  t.anchor.kind === 'tour' ? 'walkthrough'
-  : t.anchor.kind === 'code' || t.anchor.kind === 'symbol' ? 'code'
-  : t.anchor.kind === 'doc' && t.anchor.target !== PR_DESCRIPTION ? 'report'
-  : 'pr';
-const byOf = (t: Thread): By => {
-  const m = t.messages[0];
-  return m && (m.gh ? m.gh.canEdit : m.author === 'you') ? 'me' : 'others';
-};
-const who = (m: Thread['messages'][number]) => (m.gh ? m.gh.login : m.author === 'agent' ? AGENT.name : 'You');
 const editing = (e: Event) => !!(e.target as Element).closest?.('input, textarea, [contenteditable="true"], .cm-editor');
 
 /** This round's threads: open ones the agent answered this round, or that you wrote in last round. */
@@ -45,7 +31,7 @@ const markRecapSeen = (app: ReviewApp) => {
 function roundThreads(app: ReviewApp, ts: Thread[]) {
   if (app.state.round < 2) return [];
   const active = new Set(recapThreads(app.state).active.map((t) => t.id));
-  return ts.filter((t) => t.status === 'open' && (app.services.threads.unreadAgent(t) || active.has(t.id)));
+  return ts.filter((t) => t.status === 'open' && (app.services.threads.hasReply(t) || active.has(t.id)));
 }
 
 /** One thread in the list: where it is (a jump there), the question, the latest answer. */
@@ -68,12 +54,12 @@ const REPLY_CHARS = 50;
 function listItem(app: ReviewApp, t: Thread, on: boolean, select: () => void, jumped: () => void) {
   const { ref, code, where, question } = placeOf(app, t);
   const last = t.messages.length > 1 ? t.messages[t.messages.length - 1] : null;
-  const agent = !!last && last.author === 'agent' && !last.gh;
-  const unread = app.services.threads.unreadAgent(t);
+  const by = last && authorOf(last);
+  const unread = app.services.threads.hasReply(t);
   return h(
     'div',
     { class: 'rr-tw-item' + (on ? ' is-on' : ''), role: 'button', tabindex: '0', 'aria-current': on ? 'true' : null, 'data-thread': t.id, onclick: select, onkeydown: (e: KeyboardEvent) => e.key === 'Enter' && e.target === e.currentTarget && select() },
-    h('span', { class: 'rr-tw-item__dot' + (unread ? ' is-on' : ''), title: unread ? `${AGENT.name} answered this round` : null }),
+    h('span', { class: 'rr-tw-item__dot' + (unread ? ' is-on' : ''), title: unread ? 'New reply this round' : null }),
     h(
       'div',
       { class: 'rr-tw-item__main' },
@@ -82,33 +68,11 @@ function listItem(app: ReviewApp, t: Thread, on: boolean, select: () => void, ju
         : h('span', { class: 'rr-jump is-static' }, where),
       h('div', { class: 'rr-tw-item__q' }, question),
       // the latest reply under the question, after an elbow: the agent by its mark alone, anyone else by name
-      last
-        ? h('div', { class: 'rr-tw-item__a', title: `${who(last)} replied` }, agent ? agentMark(12) : h('b', null, who(last)), h('span', { class: 'rr-tw-item__said' }, plainExcerpt(last.body, REPLY_CHARS)))
+      last && by
+        ? h('div', { class: 'rr-tw-item__a', title: `${authorName(by)} replied` }, by.kind === 'agent' ? authorMark(by, 12) : h('b', null, authorName(by)), h('span', { class: 'rr-tw-item__said' }, plainExcerpt(last.body, REPLY_CHARS)))
         : null,
     ),
   );
-}
-
-type Source = 'agent' | 'github';
-
-/** The filter's Show items on a GitHub PR: agent or GitHub threads, over what the review mode lists (null: the mode's).
- *  One always stays on. */
-function sourceItems(app: ReviewApp, sources: Set<Source> | null, pick: (next: Set<Source>) => void) {
-  if (!app.github?.ok) return [];
-  const mode = app.prefs.reviewMode;
-  const on = sources ?? new Set<Source>(mode === 'all' ? ['agent', 'github'] : [mode === 'team' ? 'github' : 'agent']);
-  const toggle = (s: Source) => () => {
-    const next = new Set(on);
-    if (next.has(s) && next.size > 1) next.delete(s);
-    else next.add(s);
-    pick(next);
-  };
-  const all = app.services.threads.threads();
-  return [
-    menuLabel('Show'),
-    menuItem('Agent threads', toggle('agent'), { checked: on.has('agent'), hint: String(all.filter((t) => !t.gh).length) }),
-    menuItem('GitHub threads', toggle('github'), { checked: on.has('github'), hint: String(all.filter((t) => !!t.gh).length) }),
-  ];
 }
 
 /** The list's search field; Escape with a query clears it and closes the field. */
@@ -132,9 +96,9 @@ export function mountThreadsWindow(app: ReviewApp) {
   let tab: ThreadsTab = 'open';
   let wide = false;
   let selected: string | null = null;
-  const where = new Set<Where>();
-  const by = new Set<By>();
-  let sources: Set<Source> | null = null; // sourceItems
+  const f = new ThreadFilter(app);
+  // kept across renders: the filter menu stays anchored to it while its toggles re-render the list
+  const filterBtn: HTMLElement = h('button', { class: 'rr-btn rr-btn--small rr-btn--ghost rr-tw__filter', title: 'Filter threads', 'aria-haspopup': 'menu', onclick: () => f.menu(filterBtn, render) });
   let query = '';
   let searching = false;
   let pane: { id: string; el: HTMLElement; dispose(): void } | null = null;
@@ -165,29 +129,21 @@ export function mountThreadsWindow(app: ReviewApp) {
   const side = h('div', { class: 'rr-tw__thread' });
   box.append(head, list, side);
 
-  /** The threads this review mode shows (Agent: the agent's, Team: GitHub's), the PR conversation among them. */
-  const base = () => {
-    const mode = app.github?.ok ? app.prefs.reviewMode : 'all';
-    return threads.threads().filter((t) => (sources ? sources.has(t.gh ? 'github' : 'agent') : mode === 'all' || (mode === 'team') === !!t.gh));
-  };
-  const filtered = (ts: Thread[]) => {
+  /** The threads the filter lets through (filter.ts: by default the review mode's), the PR conversation among them,
+   *  and the search. */
+  const filtered = () => {
     const q = query.trim().toLowerCase();
-    return ts.filter(
-      (t) =>
-        (!where.size || where.has(whereOf(t))) &&
-        (!by.size || by.has(byOf(t))) &&
-        (!q || (t.title ?? '').toLowerCase().includes(q) || t.messages.some((m) => m.body.toLowerCase().includes(q))),
-    );
+    return threads.threads().filter((t) => f.matches(t) && (!q || (t.title ?? '').toLowerCase().includes(q) || t.messages.some((m) => m.body.toLowerCase().includes(q))));
   };
   const tabs = () => {
-    const ts = filtered(base());
+    const ts = filtered();
     return { round: roundThreads(app, ts), open: ts.filter((t) => t.status === 'open'), resolved: ts.filter((t) => t.status === 'resolved') };
   };
   /** The list's groups, in the order it shows them. */
   const groups = (): { label: string; ts: Thread[]; resolveAll?: boolean }[] => {
     const all = tabs();
     if (tab === 'round') {
-      const answered = all.round.filter((t) => threads.unreadAgent(t));
+      const answered = all.round.filter((t) => threads.hasReply(t));
       return [
         { label: 'Answered', ts: answered, resolveAll: answered.length > 1 },
         { label: 'Needs you', ts: all.round.filter((t) => !answered.includes(t)) },
@@ -205,23 +161,9 @@ export function mountThreadsWindow(app: ReviewApp) {
     app.toast(`Resolved ${ts.length} threads`);
   }
 
-  function filterMenu(btn: HTMLElement) {
-    const ts = base();
-    const toggle = <T,>(set: Set<T>, v: T) => () => { if (set.has(v)) set.delete(v); else set.add(v); render(); filterMenu(listHead.querySelector('.rr-tw__filter') as HTMLElement); };
-    const n = (f: (t: Thread) => boolean) => String(ts.filter(f).length);
-    const pick = (next: Set<Source>) => { sources = next; render(); filterMenu(listHead.querySelector('.rr-tw__filter') as HTMLElement); };
-    popMenu(btn, () => [
-      ...sourceItems(app, sources, pick),
-      menuLabel('Where'),
-      ...(Object.keys(WHERE) as Where[]).map((w) => menuItem(WHERE[w], toggle(where, w), { checked: where.has(w), hint: n((t) => whereOf(t) === w) })),
-      menuLabel('Started by'),
-      ...(Object.keys(BY) as By[]).map((b) => menuItem(BY[b], toggle(by, b), { checked: by.has(b), hint: n((t) => byOf(t) === b) })),
-    ]);
-  }
-
   function renderHead() {
     const all = tabs();
-    const unread = all.round.filter((t) => threads.unreadAgent(t)).length;
+    const unread = all.round.filter((t) => threads.hasReply(t)).length;
     const tabBtn = (id: ThreadsTab, label: string, n: number) =>
       h(
         'button',
@@ -246,17 +188,13 @@ export function mountThreadsWindow(app: ReviewApp) {
   }
 
   function renderListHead() {
-    const on = where.size + by.size + (sources ? 1 : 0);
-    const filterBtn: HTMLElement = h(
-      'button',
-      { class: 'rr-btn rr-btn--small rr-btn--ghost rr-tw__filter' + (on ? ' is-on' : ''), title: 'Filter threads', 'aria-haspopup': 'menu', onclick: () => filterMenu(filterBtn) },
-      icon('filter', 13),
-      on ? `Filter · ${on}` : 'Filter',
-    );
+    const on = f.narrowed();
+    filterBtn.classList.toggle('is-on', on > 0);
+    filterBtn.replaceChildren(icon('filter', 13), on ? `Filter · ${on}` : 'Filter');
     const search = searching ? searchField(query, (q) => { query = q; renderList(); renderHead(); }, () => { query = ''; toggleSearch(false); }) : null;
     listHead.replaceChildren(
       ...[filterBtn,
-      on ? h('button', { class: 'rr-btn rr-btn--small rr-btn--ghost', title: 'Show every thread', onclick: () => { where.clear(); by.clear(); sources = null; render(); } }, 'Clear') : null,
+      on ? h('button', { class: 'rr-btn rr-btn--small rr-btn--ghost', title: 'Show every thread', onclick: () => { f.clear(); render(); } }, 'Clear') : null,
       search].filter((x) => x !== null),
     );
   }
@@ -282,7 +220,13 @@ export function mountThreadsWindow(app: ReviewApp) {
         ),
         ...g.ts.map(item),
       );
-    if (!out.length) out.push(h('div', { class: 'rr-empty' }, base().length ? 'Nothing here' : 'No threads yet'));
+    // as the Threads panel says it: what the review mode leaves out, with the way to see it
+    const hidden = !out.length && !query && !f.narrowed() && threads.threads().some((t) => !f.matches(t));
+    if (!out.length)
+      out.push(
+        hidden ? h('div', { class: 'rr-empty' }, `No ${f.describe()}. `, h('button', { class: 'rr-link-btn', onclick: () => { f.showAll(); render(); } }, 'Show all threads'))
+        : h('div', { class: 'rr-empty' }, threads.threads().length ? 'Nothing here' : 'No threads yet'),
+      );
     listBody.replaceChildren(...out);
   }
 
@@ -310,7 +254,7 @@ export function mountThreadsWindow(app: ReviewApp) {
   function renderPane(focusComposer = false) {
     if (!selected || !threads.thread(selected)) {
       dropPane();
-      side.replaceChildren(nonePane(shown().length > 0, !!(query || where.size || by.size || sources), tab));
+      side.replaceChildren(nonePane(shown().length > 0, !!query || f.narrowed() > 0, tab));
       return;
     }
     if (pane?.id === selected && side.contains(pane.el)) return; // it keeps itself current
@@ -365,7 +309,7 @@ export function mountThreadsWindow(app: ReviewApp) {
     const t = selected ? threads.thread(selected) : undefined;
     if (e.key === 'j' || e.key === 'k') step(e.key === 'j' ? 1 : -1);
     else if (e.key === '/') toggleSearch(true);
-    else if (e.key === 'e' && t?.status === 'open' && (!t.gh || t.gh.canResolve)) void threads.setStatus(t.id, 'resolved'); // as the Resolve button: not where GitHub refuses it
+    else if (e.key === 'e' && t?.status === 'open' && threadAccess(t).toggle) void threads.setStatus(t.id, 'resolved'); // as the Resolve button
     else if (e.key === 'E' && tab === 'round') {
       const g = groups()[0];
       if (g.ts.length) resolveAll(g.ts);
@@ -383,14 +327,14 @@ export function mountThreadsWindow(app: ReviewApp) {
       selected = t.id;
       wide = false;
       // the tab that holds it, so the pager pages its neighbours
-      tab = roundThreads(app, base()).some((x) => x.id === t.id) && tab === 'round' ? 'round' : t.status === 'resolved' ? 'resolved' : 'open';
+      tab = roundThreads(app, threads.threads()).some((x) => x.id === t.id) && tab === 'round' ? 'round' : t.status === 'resolved' ? 'resolved' : 'open';
       const fresh = show();
       render(o?.focusComposer);
       if (fresh) grow(box, origin);
     },
     list(to) {
       wide = true;
-      tab = to ?? (roundThreads(app, filtered(base())).length ? 'round' : 'open');
+      tab = to ?? (roundThreads(app, filtered()).length ? 'round' : 'open');
       selected = null;
       const fresh = show();
       render();
@@ -409,14 +353,14 @@ export function pillDock(): HTMLElement {
 export function mountThreadsPill(app: ReviewApp, open: () => void) {
   const el = h('button', { class: 'rr-tw-pill', 'data-keys': 'g t', onclick: open });
   const paint = () => {
-    const mode = app.github?.ok ? app.prefs.reviewMode : 'all';
-    const ts = app.services.threads.threads().filter((t) => mode === 'all' || (mode === 'team') === !!t.gh);
+    const listed = app.services.threads.listedSources();
+    const ts = app.services.threads.threads().filter((t) => shows(listed, t));
     const openN = ts.filter((t) => t.status === 'open').length;
-    const answered = ts.filter((t) => t.status === 'open' && app.services.threads.unreadAgent(t)).length;
+    const answered = ts.filter((t) => t.status === 'open' && app.services.threads.hasReply(t)).length;
     const recap = answered > 0 && !recapSeen(app);
     const busy = !app.services.threads.teamMode && currentRound(app.state)?.status === 'sent';
     el.className = 'rr-tw-pill' + (recap ? ' is-recap' : '') + (ts.length ? '' : ' is-none');
-    el.title = recap ? `Round ${app.state.round}: ${AGENT.name} answered ${answered}. Open the recap` : busy ? `${AGENT.name} is answering your feedback` : 'All threads';
+    el.title = recap ? `Round ${app.state.round}: ${answered} new ${answered === 1 ? 'reply' : 'replies'}. Open the recap` : busy ? `${AGENT.name} is answering your feedback` : 'All threads';
     el.replaceChildren(
       recap || busy ? agentMark(16, { working: busy && !recap }) : icon('thread', 14),
       h('span', { class: 'rr-tw-pill__label' }, recap ? `Round ${app.state.round} recap` : 'Threads'),

@@ -1,7 +1,6 @@
 // Thread view: used as the centred popup AND as a dockable panel ("thread:<id>").
 // Markdown with live preview, rr: link chips/embeds, rounds, resolve, dock/undock.
-import { h, icon, copyText, relTime } from '../kernel/dom';
-import { AGENT } from '../kernel/agent';
+import { h, icon, copyText, relTime, authorName } from '../kernel/dom';
 import { threadsHost } from './host';
 import { loadRaw } from '../kernel/store';
 import { reloadOnChunkError } from '../kernel/pwa';
@@ -9,9 +8,9 @@ import { plainExcerpt, renderMarkdown } from '../kernel/markdown';
 import { anchorRef, formatRef, parseRef, type Ref } from '../kernel/refs/refs.shared';
 import { refIcon } from '../kernel/refs/browser';
 import type { Editor } from './editor';
-import type { Thread } from '../kernel/state/model.shared';
+import type { Message, Thread } from '../kernel/state/model.shared';
 import { dockThread } from './docking';
-import { yoursIn } from './feedback.shared';
+import { authorOf, messageAccess, replyWords, threadAccess, yoursIn } from '../kernel/state/threads.shared';
 import { closePanel, definePanel } from '../kernel/dock';
 import type { ReviewApp } from '../app';
 import { renderPreview } from '../review/previews';
@@ -311,17 +310,18 @@ export function threadView(app: ReviewApp, o: ThreadViewOpts): { el: HTMLElement
     const ref = anchorRef(anchor);
     const r = ref ? parseRef(ref) : null;
     const pg = w.pager?.();
-    const readonly = !!t?.gh && !t.gh.canReply;
+    const access = t && threadAccess(t);
+    const readonly = !!access && !access.reply;
     return h(
       'header',
-      { class: 'rr-thread__head is-window' },
+      { class: 'rr-titlebar rr-thread__head is-window' },
       w.onAll ? h('button', { class: 'rr-btn rr-btn--ghost rr-thread__all', title: 'All threads', onclick: () => w.onAll!() }, icon('back', 12), 'All threads') : null,
       ref
         ? h('button', { class: 'rr-jump' + (r && (r.type === 'code' || r.type === 'sym') ? ' is-code' : ''), title: 'Go to ' + app.label(ref), onclick: () => jumpTo(ref) }, app.label(ref), h('span', { class: 'rr-jump__go', 'aria-hidden': 'true' }, '↗'))
         : h('span', { class: 'rr-jump is-static' }, t?.title ?? app.anchorLabel(anchor)),
       t?.gh?.outdated ? h('span', { class: 'rr-pill', title: 'Code has changed' }, 'outdated') : null,
       h('span', { class: 'rr-toolbar__spacer' }),
-      readonly && t && (t.status === 'open' ? t.gh!.canResolve : t.gh!.canUnresolve) ? resolveBtn(t) : null,
+      readonly && access.toggle ? resolveBtn(t) : null, // else beside Reply, in the composer
       t ? h('button', { class: 'rr-icon-btn', title: 'Copy thread link', 'aria-label': 'Copy link to thread', onclick: () => { void copyText(formatRef({ type: 'thread', id: t.id })); app.toast('Link to this thread copied'); } }, icon('link', 14)) : null,
       t?.gh ? h('a', { class: 'rr-icon-btn', href: t.gh.url, target: '_blank', rel: 'noopener', title: 'Open on GitHub', 'aria-label': 'Open on GitHub' }, icon('github', 14)) : null,
       pg && pg.of > 1
@@ -357,7 +357,7 @@ export function threadView(app: ReviewApp, o: ThreadViewOpts): { el: HTMLElement
     const bare = ref && anchorRef({ ...anchor, quote: undefined } as Anchor);
     return h(
       'header',
-      { class: 'rr-thread__head' },
+      { class: 'rr-titlebar rr-thread__head' },
       // the quote itself is shown below; the chip says where it is
       anchorChip(app, anchor, t?.title),
       t?.status === 'resolved' ? h('span', { class: 'rr-pill rr-pill--ok', title: 'In Resolved threads' }, 'resolved') : null,
@@ -365,7 +365,7 @@ export function threadView(app: ReviewApp, o: ThreadViewOpts): { el: HTMLElement
       t?.gh?.outdated ? h('span', { class: 'rr-pill', title: 'Code has changed' }, 'outdated') : null,
       h('span', { class: 'rr-toolbar__spacer' }),
       t?.gh ? h('a', { class: 'rr-icon-btn', href: t.gh.url, target: '_blank', rel: 'noopener', title: 'Open on GitHub', 'aria-label': 'Open on GitHub' }, icon('popout', 14)) : null,
-      t && (!t.gh || (t.status === 'open' ? t.gh.canResolve : t.gh.canUnresolve))
+      t && threadAccess(t).toggle
         ? h('button', { class: 'rr-btn rr-btn--small rr-btn--ghost', title: t.status === 'open' ? 'Resolve thread' : 'Reopen thread', onclick: () => resolve(t) }, icon(t.status === 'open' ? 'check' : 'round', 12), t.status === 'open' ? 'Resolve' : 'Reopen')
         : null,
       // a new comment: link or pin what it's about (the code range or section), from here rather than a toolbar over the page
@@ -379,60 +379,25 @@ export function threadView(app: ReviewApp, o: ThreadViewOpts): { el: HTMLElement
 
   const resolve = (t: Thread) => (t.status === 'open' && o.onResolve ? o.onResolve() : app.services.threads.setStatus(t.id, t.status === 'open' ? 'resolved' : 'open'));
 
-  const messages = (t: Thread) =>
-    messageList(app, promoted(t) ? t.messages.slice(1) : t.messages, (m, body) =>
-      m.gh
-      ? githubActions(m, body)
-      : yoursIn(m, app.state.round)
-        ? h(
-            'div',
-            { class: 'rr-msg__actions' },
-            h('button', {
-              class: 'rr-link-btn',
-              onclick: () => {
-                if (!body.isConnected) return; // already editing
-                const c = composer(app, { placeholder: 'Edit comment', buttons: [{ label: 'Save', onSubmit: (b) => app.services.threads.editMessage(t.id, m.id, b) }], initial: m.body, autofocus: true, onCancel: () => render() });
-                body.replaceWith(c.el);
-              },
-            }, 'edit'),
-            h('button', {
-              class: 'rr-link-btn',
-              title: t.messages.length === 1 ? 'Delete comment and its thread' : 'Delete comment',
-              onclick: (e: Event) => {
-                if (t.messages.length > 1) return app.services.threads.deleteMessage(t.id, m.id);
-                // the only message: deleting it deletes the thread, so ask inline first
-                const bar = (e.currentTarget as HTMLElement).parentElement!;
-                bar.style.opacity = '1'; // actions show on hover only; keep the question up
-                bar.replaceChildren(
-                  h('span', { class: 'rr-muted' }, 'Delete the whole thread?'),
-                  h('button', { class: 'rr-link-btn', title: 'Delete thread', onclick: () => { void app.services.threads.deleteMessage(t.id, m.id); o.onClose?.(); } }, 'delete'),
-                  h('button', { class: 'rr-link-btn', title: 'Keep the thread', onclick: () => render() }, 'keep'),
-                );
-              },
-            }, 'delete'),
-          )
-        : null,
-    );
+  const messages = (t: Thread) => messageList(app, promoted(t) ? t.messages.slice(1) : t.messages, (m, body) => messageActions(t, m, body));
 
-  // Your GitHub comments: edit in place; delete always asks, since a posted comment can't come back
-  const githubActions = (m: Thread['messages'][number], body: HTMLElement) => {
-    const t = app.services.threads.thread(o.id!)!;
-    const gh = m.gh!;
-    if (!gh.canEdit && !gh.canDelete) return null;
+  /** A message's own edit and delete, as its source allows (state/threads.shared messageAccess). A delete that can't
+   *  be undone, or that takes its thread with it, asks first, inline. */
+  const messageActions = (t: Thread, m: Message, body: HTMLElement) => {
+    const can = messageAccess(m, t, app.state);
+    if (!can.edit && !can.delete) return null;
     const bar = h('div', { class: 'rr-msg__actions' });
+    const del = () => { void app.services.threads.deleteMessage(t.id, m.id); if (t.messages.length === 1) o.onClose?.(); };
     const ask = () => {
-      bar.style.opacity = '1';
-      bar.replaceChildren(
-        h('span', { class: 'rr-muted' }, gh.pending ? 'Delete this draft?' : 'Delete on GitHub for everyone?'),
-        h('button', { class: 'rr-link-btn', onclick: () => app.services.threads.deleteMessage(t.id, m.id) }, 'delete'),
-        h('button', { class: 'rr-link-btn', onclick: () => render() }, 'keep'),
-      );
+      if (!can.confirm) return del();
+      bar.style.opacity = '1'; // actions show on hover only; keep the question up
+      bar.replaceChildren(h('span', { class: 'rr-muted' }, can.confirm), h('button', { class: 'rr-link-btn', onclick: del }, 'delete'), h('button', { class: 'rr-link-btn', onclick: () => render() }, 'keep'));
     };
+    // already editing: the body is gone
+    const edit = () => body.isConnected && body.replaceWith(composer(app, { placeholder: 'Edit comment', buttons: [{ label: 'Save', onSubmit: (b) => app.services.threads.editMessage(t.id, m.id, b) }], initial: m.body, autofocus: true, onCancel: () => render() }).el);
     bar.append(
-      gh.canEdit
-        ? h('button', { class: 'rr-link-btn', title: gh.pending ? 'Edit draft' : 'Edit on GitHub', onclick: () => body.isConnected && body.replaceWith(composer(app, { placeholder: 'Edit comment', buttons: [{ label: 'Save', onSubmit: (b) => app.services.threads.editMessage(t.id, m.id, b) }], initial: m.body, autofocus: true, onCancel: () => render() }).el) }, 'edit')
-        : '',
-      gh.canDelete ? h('button', { class: 'rr-link-btn', title: 'Delete comment', onclick: ask }, 'delete') : '',
+      can.edit ? h('button', { class: 'rr-link-btn', title: can.editTitle, onclick: edit }, 'edit') : '',
+      can.delete ? h('button', { class: 'rr-link-btn', title: t.messages.length === 1 ? 'Delete comment and its thread' : 'Delete comment', onclick: ask }, 'delete') : '',
     );
     return bar;
   };
@@ -451,7 +416,7 @@ export function threadView(app: ReviewApp, o: ThreadViewOpts): { el: HTMLElement
   const intro = (t: Thread | undefined) => {
     const p = t && promoted(t);
     if (!p) return null;
-    const who = p.m.gh ? p.m.gh.login : p.m.author === 'agent' ? AGENT.name : 'You';
+    const who = authorName(authorOf(p.m));
     return h('div', { class: 'rr-thread__intro' }, h('h2', { class: 'rr-thread__q' }, p.text), h('div', { class: 'rr-thread__when' }, `${who} · ${relTime(p.m.at)}`));
   };
   const render = () => {
@@ -462,15 +427,11 @@ export function threadView(app: ReviewApp, o: ThreadViewOpts): { el: HTMLElement
       root.replaceChildren(header(undefined, anchor), h('div', { class: 'rr-empty' }, 'This thread was deleted.'));
       return;
     }
-    const [placeholder, replyLabel] = t?.gh
-      ? t.gh.conversation ? ['Comment on the PR on GitHub…', 'Comment on GitHub']
-        // GitHub files any reply into the viewer's pending review while one is open
-        : t.messages.some((m) => m.gh?.pending) || app.github?.pending ? ['Reply (a draft too, until you submit the review)…', 'Add to review'] : ['Reply on GitHub…', 'Reply on GitHub']
-      : t ? ['Reply…', 'Reply']
-      : ['Comment for the agent' + (app.services.threads.commentTargets(anchor).length > 1 ? ', or on the PR…' : '…'), null];
-    if (t?.gh && !t.gh.canReply) root.classList.add('is-readonly');
+    const words = replyWords(t, !!app.github?.pending);
+    const placeholder = t ? words.placeholder : 'Comment for the agent' + (app.services.threads.commentTargets(anchor).length > 1 ? ', or on the PR…' : '…');
+    if (t && !threadAccess(t).reply) root.classList.add('is-readonly');
     const buttons = t
-      ? [{ label: replyLabel!, onSubmit: (body: string) => app.services.threads.reply(t.id, body) }]
+      ? [{ label: words.label, onSubmit: (body: string) => app.services.threads.reply(t.id, body) }]
       : app.services.threads.commentTargets(anchor).map((b) => ({ ...b, main: o.to === b.to, onSubmit: (body: string) => o.onCreate?.(body, b.to === 'github') }));
     const c = composer(app, {
       placeholder,
@@ -483,7 +444,7 @@ export function threadView(app: ReviewApp, o: ThreadViewOpts): { el: HTMLElement
     const msgs = t ? messages(t) : null;
     drop(root);
     if (o.window) {
-      if (t && (!t.gh || (t.status === 'open' ? t.gh.canResolve : t.gh.canUnresolve))) c.el.querySelector('.rr-composer__foot > .rr-toolbar__spacer')?.after(resolveBtn(t));
+      if (t && threadAccess(t).toggle) c.el.querySelector('.rr-composer__foot > .rr-toolbar__spacer')?.after(resolveBtn(t));
       msgsHost.replaceChildren(...(msgs ? [msgs] : []));
       root.replaceChildren(header(t, anchor), h('div', { class: 'rr-thread__scroll' }, intro(t), ctxHost, msgsHost), c.el);
     } else root.replaceChildren(header(t, anchor), ctxHost, h('div', { class: 'rr-thread__scroll' }, msgs), c.el);

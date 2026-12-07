@@ -1,21 +1,28 @@
-/* Panels: generic scroll areas, side panels, code panel, walkthrough. */
-/* Each panel kind sits on its own surface; components inside just use --rr-panel/--rr-panel-2. */
-/* by default a panel is on the sheet its dock group paints (dockview.css), so frame and body agree for any kind not
-   listed below (the assistant's); a thread in its own window is the thread panel it docks into, on the same surfaces */
+/* Each panel kind's surface, set here and nowhere else. A panel's body paints --rr-panel and --rr-panel-2; its dock
+   group (dockview.css) paints --rr-panel behind it and takes its frame from --_frame-radius and --_frame-shadow (a sheet
+   by default; navigation is the paper itself), so frame and body can't disagree. A thread in its own window is the
+   thread panel it docks into. The phone swaps navigation's plane for its own (phone.css). */
 .rr-panel-host,
+.dockview-theme-rr .dv-groupview,
 .rr-modal:has(> .rr-thread) {
   --rr-panel: var(--rr-surface-sheet);
   --rr-panel-2: var(--rr-surface-sheet-2);
 }
-.rr-panel-host[data-rr-kind='code'] {
+.rr-panel-host[data-rr-kind='code'],
+.dockview-theme-rr .dv-groupview:has(.rr-panel-host[data-rr-kind='code']) {
   --rr-panel: var(--rr-surface-code);
   --rr-panel-2: var(--rr-surface-well);
 }
-.rr-panel-host[data-rr-kind='files'],
-.rr-panel-host[data-rr-kind='toc'],
-.rr-panel-host[data-rr-kind='threads'],
-.rr-panel-host[data-rr-kind='ci'],
-.rr-panel-host[data-rr-kind='calls'] {
+/* a canvas: the recap's cards on the well */
+.rr-panel-host[data-rr-kind='recap'],
+.dockview-theme-rr .dv-groupview:has(.rr-panel-host[data-rr-kind='recap']) {
+  --rr-panel: var(--rr-surface-well);
+  --rr-panel-2: var(--rr-surface-sheet-2);
+}
+.rr-panel-host:is([data-rr-kind='files'], [data-rr-kind='toc'], [data-rr-kind='threads'], [data-rr-kind='ci'], [data-rr-kind='calls']),
+.dockview-theme-rr .dv-groupview:has(.rr-panel-host:is([data-rr-kind='files'], [data-rr-kind='toc'], [data-rr-kind='threads'], [data-rr-kind='ci'], [data-rr-kind='calls'])) {
   --rr-panel: var(--rr-surface-paper);
   --rr-panel-2: var(--rr-surface-paper-2);
+  --_frame-radius: 0; /* the paper itself, not a sheet: one continuous column, nothing clipped at its corners */
+  --_frame-shadow: none;
 }

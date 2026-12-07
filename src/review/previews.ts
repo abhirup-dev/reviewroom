@@ -1,7 +1,7 @@
 // Review previews depend on review data, never on panels or optional feature implementations.
 import { FileDiff, File as PierreFile, parseDiffFromFile } from '@pierre/diffs';
-import { agentMark, avatarUrl, h } from '../kernel/dom';
-import { AGENT } from '../kernel/agent';
+import { authorMark, authorName, h } from '../kernel/dom';
+import { authorOf } from '../kernel/state/threads.shared';
 import { plainExcerpt } from '../kernel/markdown';
 import type { ReviewApp } from '../app';
 import { parseRef, type Ref } from '../kernel/refs/refs.shared';
@@ -158,8 +158,8 @@ export async function renderPreview(app: ReviewApp, ref: string, opts: PreviewOp
           h(
             'div',
             { class: 'rr-embed__msg' },
-            m.gh?.avatar ? h('img', { class: 'rr-embed__avatar', src: avatarUrl(m.gh.avatar, 32), alt: '', loading: 'lazy' }) : !m.gh && m.author === 'agent' ? agentMark(16) : null,
-            h('strong', null, m.gh ? m.gh.login : m.author === 'agent' ? AGENT.name : 'You'),
+            authorMark(authorOf(m), 16),
+            h('strong', null, authorName(authorOf(m))),
             ' ',
             plainExcerpt(m.body, 160),
           ),

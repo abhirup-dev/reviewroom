@@ -1,6 +1,6 @@
 import type { GitHubSnapshot, ReviewState, Thread } from '../kernel/state/model.shared';
 import type { GitHubAction } from '../kernel/state/schema.shared';
-import { yoursIn } from './feedback.shared';
+import { answered, modeSources, yoursIn } from '../kernel/state/threads.shared';
 import { AGENT } from '../kernel/agent';
 import type { Anchor, Author, Op } from '../kernel/state/schema.shared';
 
@@ -43,14 +43,14 @@ export function createThreadService(deps: ThreadServiceDeps) {
     const mode = gh ? deps.getReviewMode() : 'agent';
     const agent = {
       to: 'agent' as const,
-      label: AGENT.name,
+      label: `For ${AGENT.name}`, // where it goes, as Send says what it does
       title: 'Comment for agent',
       off: pr && mode === 'team' ? 'Unavailable in Team review mode. Switch to Agent or All to comment for the agent' : undefined,
     };
     if (!pr) return [agent];
     return [agent, {
       to: 'github',
-      label: 'PR',
+      label: 'On the PR',
       title: anchor.kind === 'code' ? 'A comment in your GitHub review, posted when you submit it' : 'Post to PR',
       off: !gh ? 'Unavailable: this review is not of a GitHub pull request' : mode === 'agent' ? 'Unavailable in Agent review mode. Switch to Team or All to comment on the PR' : undefined,
     }];
@@ -90,9 +90,14 @@ export function createThreadService(deps: ThreadServiceDeps) {
     return state.threads.filter((t) => t.messages.some((m) => yoursIn(m, state.round)));
   }
 
-  function unreadAgent(t: Thread) {
-    const last = t.messages[t.messages.length - 1];
-    return last?.author === 'agent' && last.round === deps.getState().round;
+  /** A reply from someone else since this round began: the agent's, or a colleague's on GitHub (threads.shared). */
+  function hasReply(t: Thread) {
+    return answered(t, deps.getState());
+  }
+
+  /** The threads the review mode lists by default: Agent the agent's, Team GitHub's, All (or no PR) both. */
+  function listedSources() {
+    return modeSources(deps.getGitHub()?.ok ? deps.getReviewMode() : 'all');
   }
 
   function githubThreadFor(href: string): string | undefined {
@@ -107,7 +112,7 @@ export function createThreadService(deps: ThreadServiceDeps) {
     threads, thread,
     get teamMode() { return teamMode(); },
     commentsToGitHub, commentTargets, createThread, reply, editMessage, deleteMessage, setStatus,
-    pendingFeedback, unreadAgent, githubThreadFor,
+    pendingFeedback, hasReply, listedSources, githubThreadFor,
   };
 }
 

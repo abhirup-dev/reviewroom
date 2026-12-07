@@ -77,7 +77,7 @@
 .is-phone .rr-rail-chip .rr-tbadge.is-resolved .rr-tbadge__n {
   background: var(--rr-faint);
 }
-.is-phone .rr-rail-chip .rr-tbadge.has-agent .rr-tbadge__n {
+.is-phone .rr-rail-chip .rr-tbadge.has-reply .rr-tbadge__n {
   background: var(--rr-comment);
   color: var(--rr-comment-ink);
 }
