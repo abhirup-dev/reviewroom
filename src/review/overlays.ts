@@ -6,7 +6,7 @@ import { REF_ELEMENTS, refIcon } from '../kernel/refs/browser';
 import { keyLabel } from '../kernel/commands';
 import { plainExcerpt } from '../kernel/markdown';
 import type { ReviewApp } from '../app';
-import { renderPreview } from './previews';
+import { PREVIEW_CLOSE_MS as CLOSE_MS, PREVIEW_OPEN_MS as OPEN_MS, renderPreview } from './previews';
 import { callsFooter } from './calls';
 import { defaultSide } from './files.shared';
 import { formatRef, parseRef } from '../kernel/refs/refs.shared';
@@ -277,9 +277,6 @@ export function mountSelectionRelease(app: ReviewApp) {
 }
 
 // ================================================================ hover previews
-/** The link preview's hover timing (mountHoverCards): open after resting on a link, close after leaving it. */
-const OPEN_MS = 400, CLOSE_MS = 200;
-
 export function mountHoverCards(app: ReviewApp) {
   const card = h('div', { class: 'rr-hovercard', popover: 'manual', role: 'dialog', 'aria-label': 'Preview' });
   document.body.append(card);

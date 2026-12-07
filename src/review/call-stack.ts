@@ -4,16 +4,14 @@
 // struct, fold what the diff didn't touch, and group callers by file. Resting on a frame shows the code where its call
 // happens. The rows themselves are worked out in call-stack.shared.ts.
 import { h, icon, placeNear, seg } from '../kernel/dom';
-import { formatRef, parseRef } from '../kernel/refs/refs.shared';
+import { parseRef } from '../kernel/refs/refs.shared';
 import type { CallGraph, CallNode } from '../kernel/state/model.shared';
 import type { ReviewApp } from '../app';
 import { failure, graft, noGraph, revealNode, STEP, unprovenText } from './calls';
 import { hasSelfCalls, mark, stackRows, type FrameRow, type Mark, type Site, type StackOptions, type StackRow } from './call-stack.shared';
 import { symbolGlyph } from './palette';
-import { renderPreview } from './previews';
+import { callPreview, declarationPreview, PREVIEW_CLOSE_MS, PREVIEW_OPEN_MS } from './previews';
 
-/** Resting on a frame this long shows its call site. */
-const HOVER_MS = 300;
 const MARK: Record<Mark, string> = { '+': 'is-added', '\u2212': 'is-removed', '±': 'is-changed', '': '' };
 const MARK_TITLE: Record<Mark, string> = { '+': 'The diff adds this call', '\u2212': 'The diff removes this call', '±': 'The diff changes this declaration', '': '' };
 type Graph = CallGraph & { root: NonNullable<CallGraph['root']> };
@@ -73,8 +71,9 @@ export class RRCalls extends HTMLElement {
 class CallStack {
   /** What the reader opened or folded, by row key. */
   private opened = new Map<string, boolean>();
-  private card = h('div', { class: 'rr-hovercard rr-stack__card', popover: 'manual', role: 'tooltip' });
+  private card = h('div', { class: 'rr-hovercard rr-stack__card', popover: 'manual', role: 'dialog', 'aria-label': 'Call site' });
   private timer?: ReturnType<typeof setTimeout>;
+  private closing?: ReturnType<typeof setTimeout>;
   private showing: Element | null = null;
   private off?: () => void;
   private self: boolean;
@@ -222,17 +221,30 @@ class CallStack {
   }
 
   // ------------------------------------------------------------ the call site on hover
+  /** The link previews' rule: open after resting on the frame, close a moment after leaving it and its card (the card's
+   *  open button needs the pointer to get there). */
   private hoverable(el: HTMLElement, site: Site) {
     el.addEventListener('pointerenter', (e) => {
       if (e.pointerType === 'touch') return;
+      clearTimeout(this.closing);
+      if (this.showing === el) return;
       clearTimeout(this.timer);
-      this.timer = setTimeout(() => void this.show(el, site), HOVER_MS);
+      this.timer = setTimeout(() => void this.show(el, site), PREVIEW_OPEN_MS);
     });
-    el.addEventListener('pointerleave', () => this.hide());
+    el.addEventListener('pointerleave', () => this.leave());
+  }
+
+  private leave() {
+    clearTimeout(this.timer);
+    clearTimeout(this.closing);
+    this.closing = setTimeout(() => {
+      if (!this.card.matches(':hover') && !this.showing?.matches(':hover')) this.hide();
+    }, PREVIEW_CLOSE_MS);
   }
 
   private hide() {
     clearTimeout(this.timer);
+    clearTimeout(this.closing);
     this.showing = null;
     if (this.card.isConnected && this.card.matches(':popover-open')) this.card.hidePopover();
   }
@@ -240,11 +252,15 @@ class CallStack {
   private async show(el: HTMLElement, site: Site) {
     this.showing = el;
     const card = this.card;
+    card.onpointerenter = () => clearTimeout(this.closing);
+    card.onpointerleave = () => this.leave();
     const who = site.declaration
       ? [h('span', { class: 'rr-stack__card-name' }, site.callee), ' declaration']
       : [h('span', { class: 'rr-stack__card-name' }, site.caller), ' calls ', h('span', { class: 'rr-stack__card-name' }, site.callee)];
+    // the full code view, at this line: the diff when the file changed, else the file
+    const open = h('button', { class: 'rr-icon-btn', title: 'Open in the code view', 'aria-label': 'Open in the code view', onclick: () => { this.hide(); revealNode(this.app, site); } }, icon('popout', 14));
     card.replaceChildren(
-      h('div', { class: 'rr-hovercard__head' }, h('span', { class: 'rr-hovercard__title' }, ...who), h('span', { class: 'rr-stack__where' }, `${site.path.split('/').pop()}:${site.line}`)),
+      h('div', { class: 'rr-hovercard__head' }, h('span', { class: 'rr-hovercard__title' }, ...who), h('span', { class: 'rr-stack__where' }, `${site.path.split('/').pop()}:${site.line}`), open),
       h('div', { class: 'rr-skeleton' }),
     );
     const host = el.closest('dialog') ?? document.body;
@@ -252,7 +268,7 @@ class CallStack {
     if (!card.matches(':popover-open')) card.showPopover();
     const place = () => void placeNear(el, card, 'bottom-start', 4, 10);
     place();
-    const body = await renderPreview(this.app, formatRef({ type: 'code', path: site.path, rev: 'head', start: site.line, end: site.line }), { compact: !site.declaration });
+    const body = await (site.declaration ? declarationPreview(this.app, site.path, site.line) : callPreview(this.app, site.path, site.line));
     if (this.showing !== el) return;
     card.lastElementChild!.replaceWith(h('div', { class: 'rr-hovercard__body' }, body));
     if (site.declaration && site.caller !== site.callee)
