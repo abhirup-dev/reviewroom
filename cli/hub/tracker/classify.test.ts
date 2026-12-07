@@ -12,7 +12,7 @@ import { ConfigConflict, readConfig, writeConfig } from './files.ts';
 import { hasReadOrg, parseSso, readIdentity } from './identity.ts';
 import { REPO_BATCH, REPO_PR_CAP, REPO_PRS, repoDocuments, SEARCH_CHARS, searchDocument, searches } from './queries.ts';
 
-const config = (o: Partial<Config> = {}) => TrackerConfig.parse(o);
+const config = (o: Partial<Config> = {}) => ({ ...TrackerConfig.parse(o), teams: o.teams ?? [] });
 const fetched = (o: Partial<Fetched>): Fetched => ({ viewer: 'me', searches: new Map(), repos: new Map(), errors: [], ...o });
 
 describe('queries', () => {
@@ -40,12 +40,20 @@ describe('fetch', () => {
     const p = toTrackedPr({
       url: 'u', number: 1, title: 't', repository: { nameWithOwner: 'acme/api' }, author: null, headRefOid: 'h',
       reviewRequests: { nodes: [{ requestedReviewer: { __typename: 'Team', slug: 'feed', name: 'Feed Delivery Team', organization: { login: 'acme' } } }, { requestedReviewer: { __typename: 'User', login: 'me' } }] },
-      latestOpinionatedReviews: { nodes: [{ state: 'APPROVED' }, { state: 'CHANGES_REQUESTED' }] },
+      latestOpinionatedReviews: { nodes: [
+        { state: 'APPROVED', author: { login: 'sam', avatarUrl: 'https://a/sam' }, onBehalfOf: { nodes: [{ slug: 'feed', name: 'Feed', organization: { login: 'acme' } }] } },
+        { state: 'CHANGES_REQUESTED', author: { login: 'kai', avatarUrl: '' } },
+        { state: 'COMMENTED', author: { login: 'lee', avatarUrl: '' } },
+        null,
+      ] },
       viewerLatestReview: { commit: { oid: 'old' } },
       commits: { nodes: [{ commit: { statusCheckRollup: { state: 'FAILURE', contexts: { checkRunCountsByState: [{ state: 'SUCCESS', count: 3 }, { state: 'FAILURE', count: 1 }], statusContextCountsByState: [{ state: 'PENDING', count: 2 }] } } } }] },
     })!;
     expect(p.requested).toEqual({ users: ['me'], teams: [{ slug: 'acme/feed', name: 'Feed Delivery Team' }] });
-    expect(p.approvals).toBe(1);
+    expect(p.reviewers).toEqual([
+      { login: 'sam', avatarUrl: 'https://a/sam', state: 'APPROVED', teams: [{ slug: 'acme/feed', name: 'Feed' }] },
+      { login: 'kai', avatarUrl: null, state: 'CHANGES_REQUESTED', teams: [] },
+    ]);
     expect(p.checks).toEqual({ state: 'failure', passed: 3, failed: 1, pending: 2 });
     expect(p.myReviewOid).toBe('old');
     expect(toTrackedPr(null)).toBeNull();
@@ -182,7 +190,7 @@ describe('files', () => {
 
   test('missing file: defaults; a write keeps unknown keys and refuses a stale version', () => {
     const file = tmp();
-    expect(readConfig(file)).toMatchObject({ version: null, error: null, config: { host: 'github.com', teams: [], repos: [] } });
+    expect(readConfig(file)).toMatchObject({ version: null, error: null, config: { host: 'github.com', repos: [] } });
     writeConfig({ teams: ['acme/feed'] }, null, file);
     const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
     fs.writeFileSync(file, JSON.stringify({ ...raw, note: 'mine' }));

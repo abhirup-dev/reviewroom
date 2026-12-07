@@ -8,7 +8,7 @@
 //              not the review)
 //   clones     each tracked repository's clone (cli/lib/repos.ts): made when it is tracked, and on the first fetch for
 //              one that has none; each fetch also fetches the ready ones
-import { jobRunning, type CloneState, type InboxRow, type Identity, type PrDetail, type PrReview, type RepoList, type ReviewJob, type ReviewMode, type TrackedPr, type TrackerConfig, type TrackerSnapshot } from '../../../src/hub/tracker.shared.ts';
+import { jobRunning, type CloneState, type InboxRow, type Identity, type PrDetail, type PrReview, type RepoList, type ReviewJob, type ReviewMode, type TrackedPr, type TrackerConfig, type TrackerSnapshot, resolveConfig } from '../../../src/hub/tracker.shared.ts';
 import type { SessionInfo } from '../../../src/hub/model.shared.ts';
 import type { GenerateResult } from '../reviews.ts';
 import type { Clones } from '../../lib/repos.ts';
@@ -174,7 +174,9 @@ export class Tracker {
   }
 
   private async view(): Promise<TrackerSnapshot> {
-    const { config, error: configError, version: configVersion } = this.config();
+    const read = this.config();
+    const { error: configError, version: configVersion } = read;
+    const config = resolveConfig(read.config, this.identity?.value.teams ?? []);
     const sessions = await this.deps.sessions(); // a review's generation moves on without the hub being asked
     const byReview = new Map(sessions.filter((s) => s.tool === 'reviewroom' && s.reviewId && s.routeId).map((s) => [s.reviewId!.toLowerCase(), s]));
     const reviewOf = (pr: TrackedPr): PrReview | null => {

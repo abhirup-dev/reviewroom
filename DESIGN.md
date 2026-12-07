@@ -344,8 +344,8 @@ A warm neutral palette with one conversational colour (orange) and a handful of 
 - **State** (`ok`, `warn`, `risk` with `-soft` fills): approved, caution, failure. `risk` also marks unread replies.
 - **Symbol kinds** (`sym-fn`, `sym-type`, `sym-value`): the kind badge on links that name a function, type or value.
 - **Who review is asked of** (`me`, `team`): the hub's Open PRs tab, on the chips saying why a PR is listed (asked of me
-  directly, or of one of my teams) and the counts of their buckets. Their fills are the colour faded (`--rr-mix-sm`), not
-  tokens of their own.
+  directly, or of one of my teams) and on the teams in the PR snapshot's reviews. Their fills are the colour faded
+  (`--rr-mix-sm`), not tokens of their own.
 
 **Derived colours.** Every colour the CSS derives from a token goes through one mix scale, so a wash, tint or rule has
 the same strength everywhere: `--rr-mix-xs` 6% (row washes, selections), `-sm` 12% (tints, badges, shadows, hover of
@@ -643,6 +643,32 @@ colleague's on GitHub), which every new-reply mark reads.
 Send, the palette): Send to the agent, Export when the round is copied instead, Submit review in Team review. Comment targets
 say where a comment goes: For Claude, On the PR.
 Action popups use the shared menu surface: hover fills sit over an opaque background, and clear labels need no repeated tooltip.
+
+### The hub's boards
+Open PRs and Active reviews are one layout on `surface-paper`: the rail, then the board, then (Open PRs) the PR snapshot.
+Repos & teams is two columns, centred: identity and teams (cards, 26em; 20em below 1280px) left, the Track repos board
+(capped at its columns' width) right; below 1080px the board fills the screen with identity under it. Nothing on a board
+moves because data arrived:
+columns have fixed widths, cards keep their order (by name), and the snapshot keeps the PR it shows.
+- **Lenses** (`lenses()`, `src/hub/views/list.ts`): a count (display face, `text-xl`, `faint` at zero) over a one-line
+  caption (`text-xs`, `muted`). No second line: what a lens counts is in its title. The one picked is the `active` fill;
+  picking it again goes back to the whole list.
+- **Cards** (`cardList()`): one sheet card per group (`surface-sheet`, `radius-lg`, `sheet-shadow`) under one head row,
+  every row on one column template (`--_cols`, per board, in `em`), so the columns line up from card to card. A card
+  fits its rows; a card alone stops at 70% of the board. Cards that don't all fit share the board, the longest giving
+  most, down to 4½ rows each; past that the board scrolls. A card scrolls inside under a shade at its foot, shown only
+  while rows are hidden below. With no groups, one card fits its rows up to the board's height. A click anywhere on a
+  row that isn't one of its controls picks it.
+- **Marks, not words**: an author is their GitHub avatar (the login in its title); CI is a tick, a cross or a `warn` dot;
+  approvals are a ringed tick and a count (a ringed bar in `risk` once changes are requested); time is `5m`, `3h`, `2d`.
+- **A review's phase** (`phaseBadge()`, `phaseOf()` in `src/hub/reviews.model.ts`), the same on both boards and in the
+  snapshot: Ready (the rr mark), Round N (the rr mark), Round N with Claude's spinner (`comment`) while it is written,
+  Stopped (the mark in `faint`). A row leads with one action (Review, Open or Resume); the rest is in its ⋯ menu,
+  where what stops or removes is `risk`.
+- **The PR snapshot** (`src/hub/views/snapshot.ts`): a sheet beside the board (539px, 288px below 1440px; its left edge drags it
+  from 260px to half the body, kept per device, a double-click resets it; it lays over the board below 1280px, once a PR
+  is picked): the one action that fits its state, then Author, Reviews (one line per team reviewed for, or per
+  person: approved, changes requested, still asked), CI, Branch, reviewroom, and the description.
 
 ## Phone
 

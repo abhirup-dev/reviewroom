@@ -1,12 +1,12 @@
-// What the two lists (Open PRs, Active reviews) share: the snapshot tiles, the rail's sections and items, the find
-// box, and one table built from a column spec (sortable heads, rows keyed by id, grouped under heads that fold).
+// What the lists share: the lenses, the rail's sections and items, the find box, and the card list every board shows
+// its rows in (Open PRs, Active reviews, Track repos: a card per group under one shared head row).
 import { html, nothing } from 'lit-html';
 import { repeat } from 'lit-html/directives/repeat.js';
 import { icon } from '../../kernel/dom';
 import type { Sort } from '../store';
 import { groupBy, type Column, type FilterSpec, type WhyEmpty } from '../table';
 import { toggled } from '../tracker.shared';
-import { sortHead } from './bits';
+import { sortButton } from './bits';
 
 /** One column: its head, and a cell per row. `C` is what cells read besides the row (State, Actions…). */
 export interface ListColumn<T, C> extends Column<T> {
@@ -23,97 +23,92 @@ export interface ListColumn<T, C> extends Column<T> {
   title?: (row: T) => string | undefined;
 }
 
-/** A group's head: its name (`mono` for a repository), a dim line after it, and anything after that. */
-type GroupHead = { name: string; mono: boolean; meta: string; extra?: unknown };
+/** A group's head: its name (`mono` for a repository), and anything after its count. */
+type GroupHead = { name: string; mono: boolean; extra?: unknown };
 
-interface ListTable<T, C> {
-  /** The list's accessible name, and its table's class besides rr-hb-table. */
+interface CardList<T, C> {
+  /** The list's accessible name, and its class besides rr-hb-cards: the board's column widths (--_cols). */
   label: string;
   cls: string;
-  /** The bar above the table: counts, filters, bulk actions, the find box. */
-  bar: unknown;
   columns: readonly ListColumn<T, C>[];
   ctx: C;
   rows: readonly T[];
   rowId: (row: T) => string;
   rowAttrs?: (row: T) => { cls?: string; selected?: boolean };
+  /** A click anywhere on a row that isn't on one of its controls (the title stays the keyboard's way in). */
+  rowClick?: (row: T) => void;
   sort: Sort;
   setSort: (sort: Sort) => void;
-  /** What a row is grouped by; null lists them with no groups. */
+  /** What a row is grouped by: a card per group; null lists them all in one card that fills the height. */
   group: ((row: T) => string) | null;
   groupHead: (name: string, rows: T[]) => GroupHead;
   collapsed: readonly string[];
   setCollapsed: (collapsed: string[]) => void;
-  /** What shows instead of an empty table. */
   empty: unknown;
 }
 
-function head<T, C>(col: ListColumn<T, C>, o: ListTable<T, C>) {
-  if (col.head) return html`<th class=${col.cls} scope="col">${col.head(o.ctx)}</th>`;
-  if (col.value) return sortHead(col.label, col.id, o.sort, o.setSort, { cls: col.cls, tip: col.tip, first: col.first });
-  return html`<th class=${col.cls} scope="col" title=${col.tip ?? nothing}>${col.label}</th>`;
+function cardHead<T, C>(col: ListColumn<T, C>, o: CardList<T, C>) {
+  if (col.head) return html`<div class=${`rr-hb-cell ${col.cls}`} role="columnheader">${col.head(o.ctx)}</div>`;
+  if (!col.value) return html`<div class=${`rr-hb-cell ${col.cls}`} role="columnheader" title=${col.tip ?? nothing}>${col.label}</div>`;
+  const b = sortButton(col.label, col.id, o.sort, o.setSort, { tip: col.tip, first: col.first });
+  return html`<div class=${`rr-hb-cell ${col.cls}`} role="columnheader" aria-sort=${b.ariaSort ?? nothing}>${b.button}</div>`;
 }
 
-function groupRow<T, C>(name: string, rows: T[], o: ListTable<T, C>) {
-  const shut = o.collapsed.includes(name);
-  const g = o.groupHead(name, rows);
-  return html`<tr class="rr-hb-group">
-    <th colspan=${o.columns.length} scope="rowgroup">
-      <div class="rr-hb-group__row">
-        <button type="button" class="rr-hb-group__fold" aria-expanded=${shut ? 'false' : 'true'} title=${shut ? 'Show this group' : 'Fold this group'}
-          @click=${() => o.setCollapsed(toggled(o.collapsed, name, !shut))}>
-          ${icon(shut ? 'chevron' : 'chevronDown', 12)}<span class=${g.mono ? 'rr-hb-mono rr-hb-group__name' : 'rr-hb-group__name'}>${g.name}</span>
-        </button>
-        <span class="rr-hb-dim">${g.meta}</span>
-        ${g.extra ?? nothing}
-      </div>
-    </th>
-  </tr>`;
-}
+const CONTROL = 'a, button, input, label, ui-menu, ui-segmented-control';
 
-function row<T, C>(r: T, o: ListTable<T, C>) {
+function cardRow<T, C>(r: T, o: CardList<T, C>) {
   const at = o.rowAttrs?.(r) ?? {};
-  return html`<tr class=${at.cls ? `rr-hb-row ${at.cls}` : 'rr-hb-row'} aria-selected=${at.selected === undefined ? nothing : String(at.selected)}>
-    ${o.columns.map((c) => html`<td class=${c.cls} title=${c.title?.(r) ?? nothing}>${c.cell(r, o.ctx)}</td>`)}
-  </tr>`;
+  const click = o.rowClick;
+  const cls = ['rr-hb-crow', at.cls, click && 'is-clickable'].filter(Boolean).join(' ');
+  return html`<div class=${cls} role="row" aria-selected=${at.selected === undefined ? nothing : String(at.selected)}
+    @click=${click ? (e: Event) => !(e.target as Element).closest(CONTROL) && click(r) : nothing}>
+    ${o.columns.map((c) => html`<div class=${`rr-hb-cell ${c.cls}`} role="cell" title=${c.title?.(r) ?? nothing}>${c.cell(r, o.ctx)}</div>`)}
+  </div>`;
 }
 
-/** The list: its bar, then the table (or `empty`), grouped by `group` with folded groups' rows left out. */
-export function listTable<T, C>(o: ListTable<T, C>) {
-  return html`<section class="rr-hb-list" aria-label=${o.label}>
-    <div class="rr-hb-bar">${o.bar}</div>
-    <div class="rr-hb-scroll">
-      ${o.rows.length
-        ? html`<table class=${`rr-hb-table ${o.cls}`}>
-            <thead>
-              <tr>${o.columns.map((c) => head(c, o))}</tr>
-            </thead>
-            ${repeat(
-              groupBy(o.rows, o.group),
-              ([name]) => name,
-              ([name, rows]) => html`<tbody>
-                ${o.group ? groupRow(name, rows, o) : nothing}
-                ${o.group && o.collapsed.includes(name) ? nothing : repeat(rows, o.rowId, (r) => row(r, o))}
-              </tbody>`,
-            )}
-          </table>`
-        : html`<div class="rr-empty">${o.empty}</div>`}
-    </div>
+/** A card: its head (fold, name, count), then its rows. `--_n` (rows shown) sets how small the card may get. */
+function card<T, C>(name: string, rows: T[], o: CardList<T, C>) {
+  const shut = !!o.group && o.collapsed.includes(name);
+  const g = o.group ? o.groupHead(name, rows) : null;
+  return html`<section class="rr-hb-card" role="rowgroup" aria-label=${g?.name ?? o.label} style=${`--_n: ${shut ? 0 : rows.length}`}>
+    ${g
+      ? html`<div class="rr-hb-card__head" role="row"><div role="rowheader">
+          <button type="button" class="rr-hb-group__fold" aria-expanded=${shut ? 'false' : 'true'} title=${shut ? 'Show this group' : 'Fold this group'}
+            @click=${() => o.setCollapsed(toggled(o.collapsed, name, !shut))}>
+            ${icon(shut ? 'chevron' : 'chevronDown', 12)}<span class=${g.mono ? 'rr-hb-mono rr-hb-group__name' : 'rr-hb-group__name'}>${g.name}</span><span class="rr-hb-dim">${rows.length}</span>
+          </button>${g.extra ?? nothing}
+        </div></div>`
+      : nothing}
+    ${shut ? nothing : html`<div class="rr-hb-card__body">${repeat(rows, o.rowId, (r) => cardRow(r, o))}</div>`}
   </section>`;
 }
 
-/** One snapshot tile: a count that is also a filter. */
-type Tile = { label: string; title: string; on: boolean; n: number; tone: string; sub: string; pick: () => void };
+const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
-export const tiles = (label: string, items: readonly Tile[]) =>
-  html`<section class="rr-hb-strip" aria-label=${label}>
+/** The rows as cards under one head row whose columns every card shares. Cards keep their place whatever the rows'
+ *  sort (by name), and size to the board: each fits its rows up to 70% of the height, cards that don't all fit share
+ *  it down to 4½ rows each, and past that the board scrolls. With no groups, one card fits its rows up to the full height. */
+export function cardList<T, C>(o: CardList<T, C>) {
+  const groups = groupBy(o.rows, o.group).sort(([a], [b]) => byName.compare(a, b));
+  return html`<div class=${`rr-hb-cards ${o.cls}${o.group ? '' : ' is-flat'}`} role="table" aria-label=${o.label}>
+    ${o.rows.length
+      ? html`<div class="rr-hb-crow is-head" role="row">${o.columns.map((c) => cardHead(c, o))}</div>
+          <div class="rr-hb-cards__stack">${repeat(groups, ([name]) => name, ([name, rows]) => card(name, rows, o))}</div>`
+      : html`<div class="rr-hb-card rr-empty">${o.empty}</div>`}
+  </div>`;
+}
+
+/** One lens: a count and a caption, which is also a filter. */
+type Lens = { label: string; title: string; on: boolean; n: number; pick: () => void };
+
+export const lenses = (label: string, items: readonly Lens[]) =>
+  html`<nav class="rr-hb-lenses" aria-label=${label}>
     ${items.map(
-      (t) => html`<button class="rr-hb-tile" type="button" title=${t.title} aria-pressed=${t.on ? 'true' : 'false'} @click=${t.pick}>
-        <span class="rr-hb-tile__label">${t.label}</span>
-        <span class="rr-hb-tile__num"><span class=${`rr-hb-tile__value ${t.n ? `rr-hb-tone ${t.tone}` : 'rr-muted'}`}>${t.n}</span><span class="rr-hb-tile__sub rr-hb-dim">${t.sub}</span></span>
+      (l) => html`<button class="rr-hb-lens" type="button" title=${l.title} aria-pressed=${l.on ? 'true' : 'false'} @click=${l.pick}>
+        <span class=${l.n ? 'rr-hb-lens__n' : 'rr-hb-lens__n is-zero'}>${l.n}</span><span class="rr-hb-lens__cap">${l.label}</span>
       </button>`,
     )}
-  </section>`;
+  </nav>`;
 
 export const rail = (...sections: unknown[]) => html`<aside class="rr-hb-rail" aria-label="Filters and grouping">${sections}</aside>`;
 

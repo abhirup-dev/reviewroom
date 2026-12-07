@@ -1,4 +1,4 @@
-// Identity & teams: who the tracker is on GitHub (gh's user, no login of our own), what keeps it from
+// Identity & teams, the left column of Repos & teams: who the tracker is on GitHub (gh's user, no login of our own), what keeps it from
 // seeing everything (no read:org, orgs behind SAML single sign-on) with the command that fixes each, and which of your
 // teams count as "mine", saved in tracker.json (the first tick writes it; agents may edit it too). Below, Storage: where
 // tracked repositories' clones live (reposDir in config.json).
@@ -15,7 +15,7 @@ const check = (tone: 'ok' | 'warn' | 'risk', body: unknown) =>
 export function settings(s: State, a: Actions) {
   const t = s.tracker;
   const id = t?.identity;
-  if (!t || !id) return html`<div class="rr-empty">${t?.syncing || !t ? 'Asking GitHub who you are…' : 'Not synced with GitHub yet.'}</div>`;
+  if (!t || !id) return html`<aside class="rr-hb-setup" aria-label="Identity & teams"><div class="rr-hb-box rr-hb-dim">${t?.syncing || !t ? 'Asking GitHub who you are…' : 'Not synced with GitHub yet.'}</div></aside>`;
   const fix = identityFixes(id);
   const ticked = (slug: string) => t.config.teams.some((x) => sameName(x, slug));
   const byOrg = new Map<string, Team[]>();
@@ -23,7 +23,7 @@ export function settings(s: State, a: Actions) {
   const nameOf = (slug: string | null) => (slug ? teamName(id.teams, slug) : null);
   // recomputed from the file as it is when sent, so a change made elsewhere meanwhile isn't lost (app.ts retries on 409)
   const toggle = (slug: string, on: boolean) => void a.setConfig((c) => ({ teams: toggled(c.teams, slug, on) }));
-  return html`<section class="rr-hb-page">
+  return html`<aside class="rr-hb-setup" aria-label="Identity & teams">
     <div class="rr-hb-box">
       <h2 class="rr-hb-h2">Who you are on GitHub</h2>
       <ul class="rr-hb-checks">
@@ -79,5 +79,5 @@ export function settings(s: State, a: Actions) {
       </details>
       <p class="rr-hb-dim">An absolute path, outside any git checkout. Changing it moves no clone: the repositories show “Not cloned” until you clone them again. Saved as <code>reposDir</code> in config.json.</p>
     </div>
-  </section>`;
+  </aside>`;
 }

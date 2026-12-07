@@ -55,7 +55,7 @@ const PR_FIELDS = `
   repository { nameWithOwner }
   author { login avatarUrl }
   reviewRequests(first: 20) { nodes { requestedReviewer { __typename ... on User { login } ... on Team { slug name organization { login } } } } }
-  latestOpinionatedReviews(first: 20) { nodes { state } }
+  latestOpinionatedReviews(first: 10) { nodes { state author { login avatarUrl } onBehalfOf(first: 5) { nodes { slug name organization { login } } } } }
   viewerLatestReview { commit { oid } }
   commits(last: 1) { nodes { commit { statusCheckRollup { state contexts {
     checkRunCountsByState { state count }

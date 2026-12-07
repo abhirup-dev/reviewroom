@@ -1,6 +1,5 @@
 // What Active reviews shows, as pure functions of the hub's sessions (GET api/sessions): each review's subject and
 // state in words, the snapshot tiles (each also a filter), the facets of the rail, and the groups. reviews.ts renders it.
-import { plural } from '../kernel/dom';
 import type { GenerationState, SessionInfo } from './model.shared';
 import { whyEmpty, type FilterSpec } from './table';
 
@@ -26,6 +25,25 @@ export const tabs = (s: SessionInfo) => (s.browserClients === true ? 1 : typeof 
 /** Last activity: reviewroom's state.json, the others' registry file; the start when neither is known. */
 export const activity = (s: SessionInfo) => s.updatedAt ?? s.startedAt;
 
+/** Where a review stands, in the one vocabulary both lists and the PR snapshot use:
+ *  ready     the review is written and no round has come back yet (round 1, generation ready)
+ *  writing   the agent is writing round N (generating; also a Review just started from Open PRs)
+ *  active    round N is under way (past round 1, or written without the assistant)
+ *  stopped   no server runs for it, or its generation was stopped */
+export type PhaseKind = 'ready' | 'writing' | 'active' | 'stopped';
+export interface Phase {
+  kind: PhaseKind;
+  round: number;
+}
+export function phaseOf(r: { stopped?: boolean | null; generation?: GenerationState | null; round?: number | null }): Phase {
+  const round = Math.max(1, r.round ?? 1);
+  if (r.stopped || r.generation === 'stopped') return { kind: 'stopped', round };
+  if (r.generation === 'generating') return { kind: 'writing', round };
+  return { kind: r.generation === 'ready' && round === 1 ? 'ready' : 'active', round };
+}
+/** A session's phase: reviewroom's only (Crit and Plannotator report none). */
+export const sessionPhase = (s: SessionInfo): Phase | null => (s.tool === 'reviewroom' ? phaseOf({ stopped: s.stopped, generation: s.generation, round: s.reviewRound }) : null);
+
 const GENERATION: Record<GenerationState, string> = { idle: 'not generated', generating: 'generating', ready: 'ready', stopped: 'generation stopped' };
 /** Whose move it is, in words (Active reviews, and a PR's review in Open PRs). */
 export const WAITING = { agent: 'waiting on the agent', reviewer: 'waiting on you' } as const;
@@ -46,27 +64,23 @@ export interface Tile {
   id: string;
   label: string;
   tip: string;
-  tone?: 'comment' | 'risk';
   test: (s: SessionInfo) => boolean;
-  /** The number shown: how many match, unless the tile counts something else. */
-  value?: (all: SessionInfo[]) => number;
-  sub: (all: SessionInfo[]) => string;
 }
 
-const openThreads = (s: SessionInfo) => s.unresolvedCommentCount ?? 0;
-
-/** The snapshot's counts, each also a filter. */
+/** The lenses over the list: each a count and a filter; All is the default, and where picking the one on goes back to. */
 export const TILES: Tile[] = [
-  { id: 'all', label: 'All', tip: 'Every review on this machine: reviewroom’s, running or stopped, and Crit and Plannotator sessions', test: () => true, sub: (all) => `${all.filter((s) => !s.stopped).length} running` },
-  { id: 'tab', label: 'Open in a tab', tip: 'A browser tab is connected to it', test: (s) => tabs(s) > 0, sub: () => 'being read' },
-  { id: 'threads', label: 'Open threads', tip: 'Reviews with unresolved threads', tone: 'comment', test: (s) => openThreads(s) > 0, value: (all) => all.reduce((n, s) => n + openThreads(s), 0), sub: (all) => `in ${plural(all.filter((s) => openThreads(s) > 0).length, 'review')}` },
-  { id: 'round', label: 'Round 2+', tip: 'Reviews past their first round', test: (s) => (s.reviewRound ?? 0) >= 2, sub: () => 'reviews' },
-  { id: 'down', label: 'Unreachable', tip: 'The session’s server did not answer the last check', tone: 'risk', test: (s) => s.health === 'unreachable', sub: () => 'not answering' },
+  { id: 'tab', label: 'Open now', tip: 'Open in a browser tab right now', test: (s) => tabs(s) > 0 },
+  { id: 'writing', label: 'Claude writing', tip: 'The agent is writing the review or its next round', test: (s) => sessionPhase(s)?.kind === 'writing' },
+  { id: 'turn', label: 'Your turn', tip: 'Waiting on you: read the round and answer its threads', test: (s) => s.waitingOn === 'reviewer' && sessionPhase(s)?.kind !== 'writing' && sessionPhase(s)?.kind !== 'stopped' },
+  { id: 'stopped', label: 'Stopped', tip: 'No server runs for it: Resume starts it again', test: (s) => sessionPhase(s)?.kind === 'stopped' },
+  { id: 'all', label: 'All', tip: 'Every review on this machine', test: () => true },
 ];
+
+const ALL = TILES[TILES.length - 1];
 
 /** The sessions the tile and the rail's facets let through (the text filter and the sort are the table's). */
 export function filterSessions(all: readonly SessionInfo[], tile: string, facet: Partial<Record<ReviewsFacet, string>>): SessionInfo[] {
-  const test = (TILES.find((t) => t.id === tile) ?? TILES[0]).test;
+  const test = (TILES.find((t) => t.id === tile) ?? ALL).test;
   const picked = Object.entries(facet) as [ReviewsFacet, string][];
   return all.filter((s) => test(s) && picked.every(([k, v]) => facetOf[k](s) === v));
 }
@@ -89,11 +103,3 @@ export function facetCounts(all: readonly SessionInfo[], k: ReviewsFacet): [stri
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 
-/** A group's totals for its header. */
-export function groupTotals(rows: readonly SessionInfo[]) {
-  return {
-    open: rows.reduce((n, s) => n + openThreads(s), 0),
-    down: rows.filter((s) => s.health === 'unreachable').length,
-    latest: rows.map(activity).filter((t): t is string => !!t).sort().pop() ?? null,
-  };
-}

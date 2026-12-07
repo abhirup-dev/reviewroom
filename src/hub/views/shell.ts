@@ -1,5 +1,5 @@
-// The page frame: header (mark, name, the two lists, the status bar, the two settings pages), the current view, and
-// the toasts (what a click did, or that the hub isn't answering). Routes are links, not tabs: each is a place with its own URL (#prs, #reviews, #track, #settings).
+// The page frame: header (mark, name, the two lists, the status bar, the setup page), the current view, and
+// the toasts (what a click did, or that the hub isn't answering). Routes are links, not tabs: each is a place with its own URL (#prs, #reviews, #track).
 // The header is the same on every route: only aria-current moves, so nothing in it shifts when the route changes.
 import { html, nothing } from 'lit-html';
 import { keyed } from 'lit-html/directives/keyed.js';
@@ -8,7 +8,6 @@ import type { Actions } from '../app';
 import type { Route, State } from '../store';
 import { inbox } from './inbox';
 import { reviews } from './reviews';
-import { settings } from './settings';
 import { track } from './track';
 import { icon, plural } from '../../kernel/dom';
 import { status, type StatusItem } from '../status';
@@ -25,12 +24,9 @@ const LISTS: Nav[] = [
   { route: 'prs', label: 'Open PRs' },
   { route: 'reviews', label: 'Active reviews' },
 ];
-const SETUP: Nav[] = [
-  { route: 'track', label: 'Track repos' },
-  { route: 'settings', label: 'Identity & teams' },
-];
+const SETUP: Nav[] = [{ route: 'track', label: 'Repos & teams' }];
 
-const VIEWS: Record<Route, (s: State, a: Actions) => unknown> = { reviews, prs: inbox, track, settings };
+const VIEWS: Record<Route, (s: State, a: Actions) => unknown> = { reviews, prs: inbox, track };
 
 /** The same line on every route: reviews running here, a review being set up from Open PRs, when GitHub was last asked. */
 function meta(s: State) {
@@ -83,7 +79,6 @@ export function shell(s: State, a: Actions) {
       >${x.label}${k ? html`<span class="rr-hb-dim" title=${k[1]}>${k[0]}</span>` : nothing}</a
     >`;
   };
-  const page = s.route === 'settings';
   return html`
     <header class="rr-header">
       <div class="rr-header__id">
@@ -96,7 +91,7 @@ export function shell(s: State, a: Actions) {
       <nav class="rr-header__actions" aria-label="Setup">${SETUP.map(link)}</nav>
       ${install}
     </header>
-    <main class="rr-hb-main">${page ? html`<div class="rr-hb-scroll rr-hb-pagewrap">${VIEWS[s.route](s, a)}</div>` : VIEWS[s.route](s, a)}</main>
+    <main class="rr-hb-main">${VIEWS[s.route](s, a)}</main>
     ${err || n
       ? keyed(`${err}|${n?.text}`, html`<div class="rr-toasts rr-hb-toasts" popover="manual" ${ref(raise)}>${err ? toast(err, true) : nothing}${n
           ? toast(html`${n.text}${n.link ? html`<a class="rr-toast__action" href=${n.link} target="_blank" rel="noopener">open it</a>` : nothing}`, n.risk, n.risk ? a.dismiss : undefined)

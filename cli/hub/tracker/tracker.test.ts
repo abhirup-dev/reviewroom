@@ -60,6 +60,7 @@ function setup({ track = true, generate = { ok: true, started: true }, gate, clo
         if (params?.repo !== 'API') throw Object.assign(new Error('Not Found'), { status: 404 });
         return { data: { full_name: 'acme/api' }, headers: {} };
       }
+      if (route === 'GET /user/teams') return { data: [{ slug: 'core', name: 'Core', organization: { login: 'acme' }, members_count: 3, parent: null }], headers: {} };
       return fakeGitHub().request(route);
     },
   });
@@ -183,6 +184,16 @@ test('a config saved during a fetch: that answer is dropped and the new tracker.
   await Promise.all([first, saved]);
   expect(t.calls.repoDocs).toEqual(['api', 'web']);
   expect((await t.get()).rows.map((r) => r.pr.url)).toEqual([URL2]);
+});
+
+test('with no teams in tracker.json, all the viewer teams count; once a list is saved, only it', async () => {
+  const t = setup();
+  await t.tracker.sync();
+  expect((await t.get()).config.teams).toEqual(['acme/core']);
+  await t.tracker.setConfig({ repos: [{ repo: 'acme/web', show: 'all' }] }, (await t.get()).configVersion);
+  expect(JSON.parse(fs.readFileSync(path.join(t.dir, 'tracker.json'), 'utf8'))).not.toHaveProperty('teams'); // another write keeps the default
+  await t.tracker.setConfig({ teams: [] }, (await t.get()).configVersion);
+  expect((await t.get()).config.teams).toEqual([]);
 });
 
 test('an unreadable tracker.json is reported, and the fetch still ends', async () => {

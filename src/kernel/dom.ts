@@ -83,6 +83,11 @@ export const icons = {
   link: P('M6.5 9.5l3-3M7 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M9 11.5l-1 1A2.5 2.5 0 0 1 4.5 9l1-1'),
   close: P('M4 4l8 8M12 4l-8 8'),
   check: P('M3 8.5 6.5 12 13 4.5'),
+  // a review's verdict (the hub): approved, changes requested, still asked
+  approved: P('M8 14a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM5.5 8.2l1.8 1.8 3.4-3.8'),
+  changes: P('M8 14a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM5.5 8h5'),
+  waiting: '<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2.5 2"/>',
+  stop: '<rect x="4.5" y="4.5" width="7" height="7" rx="1.5" fill="currentColor"/>',
   chevron: P('M6 4l4 4-4 4'),
   chevronDown: P('M4 6l4 4 4-4'),
   dock: P('M2.5 3h11v10h-11zM9.5 3v10'),

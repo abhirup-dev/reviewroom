@@ -16,7 +16,7 @@ export const Pair = z.string().refine((s) => parseReviewRepository(s) !== null, 
 // hand-edited: a field of the wrong type falls back to its default; unknown keys survive a rewrite
 export const TrackerConfig = z.looseObject({
   host: z.string().default('github.com').catch('github.com'),
-  teams: z.array(Pair).default([]).catch([]),
+  teams: z.array(Pair).optional().catch(undefined), // absent: all the viewer's teams (TrackerConfig)
   repos: z.array(z.object({ repo: Pair, show: RepoShow.default('all').catch('all') })).default([]).catch([]),
 }) satisfies z.ZodType<Config>;
 export const emptyConfig = (): Config => TrackerConfig.parse({});

@@ -1,8 +1,9 @@
 // What the Open PRs tab shows, as pure functions of the tracker's snapshot and the tab's own state: which rows
-// pass the rail's filters, how they group, what each tile and rail entry counts, which PRs have sat without a review,
-// and the GitHub search that lists the same PRs. views/inbox.ts renders them; inbox.model.test.ts checks them.
+// pass the rail's filters, how they group, what each rail entry counts, which PRs have sat without a review, who has
+// reviewed each and for which team, where its review stands, and the GitHub search that lists the same PRs. views/inbox.ts renders them; inbox.model.test.ts checks them.
 import { whyEmpty, type FilterSpec } from './table';
-import { BUCKET_SEARCH, BUCKETS, OPEN_PRS, sameName, teamName, type Bucket, type InboxRow, type JobStep, type PrReview, type ReviewJob, type Team, type TrackerConfig } from './tracker.shared';
+import { phaseOf, type Phase } from './reviews.model';
+import { BUCKET_SEARCH, BUCKETS, jobRunning, OPEN_PRS, sameName, type Bucket, type InboxRow, type JobStep, type PrReview, type ReviewJob, type Team, type TrackedPr, type ResolvedConfig } from './tracker.shared';
 
 export type InboxGroup = 'repo' | 'team' | 'author' | 'none';
 
@@ -25,7 +26,7 @@ const IDLE_DAYS = 2;
 
 /** Whole days a PR has been open without a review, when that is IDLE_DAYS or more (else null). */
 export function idleDays(row: InboxRow, now: number): number | null {
-  if (row.pr.reviews > 0 || !row.pr.createdAt) return null;
+  if (row.pr.reviewers.length || !row.pr.createdAt) return null;
   const days = Math.floor((now - Date.parse(row.pr.createdAt)) / DAY);
   return days >= IDLE_DAYS ? days : null;
 }
@@ -86,36 +87,8 @@ function groupOf(row: InboxRow, by: Exclude<InboxGroup, 'none'>): string {
 /** What a row is grouped by for `by` (table.ts groupBy); null for none. */
 export const groupKey = (by: InboxGroup) => (by === 'none' ? null : (r: InboxRow) => groupOf(r, by));
 
-/** Each tile's second line: what is new or notable in its bucket. */
-export function tileSub(bucket: Bucket, rows: readonly InboxRow[], config: TrackerConfig, teams: readonly Team[], now: number): string {
-  const inIt = rows.filter((r) => r.buckets.includes(bucket) && !r.pr.isDraft);
-  switch (bucket) {
-    case 'mine-to-review': {
-      if (!inIt.length) return 'nothing waiting';
-      const direct = inIt.filter((r) => r.tracking.some((w) => w.kind === 'me')).length;
-      return `${direct} asked of you · ${inIt.length - direct} of your teams`;
-    }
-    case 'my-teams': {
-      if (!config.teams.length) return 'pick teams in Identity & teams';
-      const names = config.teams.map((slug) => teamName(teams, slug));
-      return names.length > 2 ? `${names.slice(0, 2).join(' · ')} +${names.length - 2}` : names.join(' · ');
-    }
-    case 'returned':
-      return 'pushed after your review';
-    case 'tracked': {
-      if (!config.repos.length) return 'track repos to fill this';
-      const today = inIt.filter((r) => now - Date.parse(r.pr.updatedAt) < DAY).length;
-      return `${today} updated today`;
-    }
-    case 'authored': {
-      const idle = inIt.filter((r) => idleDays(r, now) !== null).length;
-      return idle ? `${idle} open ${IDLE_DAYS}+ days, no review` : 'none waiting long';
-    }
-  }
-}
-
 /** The rail's teams: every team the viewer is in that has a PR here or is ticked, ticked first, with counts. */
-export function railTeams(rows: readonly InboxRow[], config: TrackerConfig, teams: readonly Team[]) {
+export function railTeams(rows: readonly InboxRow[], config: ResolvedConfig, teams: readonly Team[]) {
   const ticked = new Set(config.teams.map((t) => t.toLowerCase()));
   const named = new Map(teams.map((t) => [t.slug.toLowerCase(), t]));
   const slugs = new Map<string, string>(); // lower -> as spelled
@@ -127,7 +100,7 @@ export function railTeams(rows: readonly InboxRow[], config: TrackerConfig, team
 }
 
 /** The rail's repo picker: every tracked repo by name, each with how many rows it would add under the tab's other filters. */
-export function railRepos(rows: readonly InboxRow[], config: TrackerConfig, f: InboxFilter) {
+export function railRepos(rows: readonly InboxRow[], config: ResolvedConfig, f: InboxFilter) {
   const shown = filterRows(rows, { ...f, repos: [] });
   return config.repos
     .map(({ repo, show }) => ({ repo, show, on: f.repos.some((x) => sameName(x, repo)), count: shown.filter((r) => sameName(r.pr.repo, repo)).length }))
@@ -136,7 +109,7 @@ export function railRepos(rows: readonly InboxRow[], config: TrackerConfig, f: I
 
 /** The GitHub search for what the tab lists (as cli/hub/tracker/queries.ts asks it), to open on github.com.
  *  Null when one search can't say it: several teams at once, or no repo tracked. */
-export function githubSearch(f: InboxFilter, config: TrackerConfig): string | null {
+export function githubSearch(f: InboxFilter, config: ResolvedConfig): string | null {
   const q: string[] = [OPEN_PRS];
   if (f.bucket === 'my-teams') {
     const team = f.team ?? (config.teams.length === 1 ? config.teams[0] : null);
@@ -154,7 +127,7 @@ export function githubSearch(f: InboxFilter, config: TrackerConfig): string | nu
   return `https://${config.host}/pulls?q=${encodeURIComponent(q.join(' '))}`;
 }
 
-// ------------------------------------------------------------ the Review job, as the drawer lists it
+// ------------------------------------------------------------ the Review job, as the snapshot lists it
 const STEPS: { steps: JobStep[]; label: string }[] = [
   { steps: ['fetching'], label: 'Fetch the pull request and set up its review' },
   { steps: ['starting'], label: 'Start the review' },
@@ -184,3 +157,38 @@ export function openRoute(review: PrReview | null | undefined, job: Pick<ReviewJ
   if (review) return review.stopped ? null : review.routeId;
   return job?.routeId && (job.step === 'generating' || job.step === 'ready') ? job.routeId : null;
 }
+
+// ------------------------------------------------------------ the snapshot: who has reviewed, and the review's phase
+export type ReviewState = 'changes' | 'approved' | 'waiting';
+/** One line of the snapshot's Reviews: a team (reviewed on its behalf, or asked) or a person, and where it stands. */
+export interface ReviewLine {
+  kind: 'team' | 'user';
+  /** A team's name, or a login. */
+  who: string;
+  /** A team's `org/slug`. */
+  slug?: string;
+  state: ReviewState;
+  /** Who reviewed (for a team, the member who did); null while it waits. */
+  by: { login: string; avatarUrl: string | null } | null;
+}
+const STATE_ORDER: Record<ReviewState, number> = { changes: 0, approved: 1, waiting: 2 };
+
+/** Each team and person's review: one line per team a review was made on behalf of (else per reviewer), then each one
+ *  still asked; asked again after reviewing waits again. Changes requested first, then approvals, then those waiting;
+ *  teams before people. */
+export function reviewLines(p: Pick<TrackedPr, 'reviewers' | 'requested'>): ReviewLine[] {
+  const asked = (l: ReviewLine) => (l.kind === 'team' ? p.requested.teams.some((t) => sameName(t.slug, l.slug ?? '')) : p.requested.users.some((u) => sameName(u, l.who)));
+  const lines: ReviewLine[] = p.reviewers.flatMap((r): ReviewLine[] => {
+    const state: ReviewState = r.state === 'APPROVED' ? 'approved' : 'changes';
+    const by = { login: r.login, avatarUrl: r.avatarUrl };
+    return r.teams.length ? r.teams.map((t) => ({ kind: 'team', who: t.name, slug: t.slug, state, by })) : [{ kind: 'user', who: r.login, state, by }];
+  });
+  for (const l of lines) if (asked(l)) l.state = 'waiting';
+  for (const t of p.requested.teams) if (!lines.some((l) => l.kind === 'team' && sameName(l.slug ?? '', t.slug))) lines.push({ kind: 'team', who: t.name, slug: t.slug, state: 'waiting', by: null });
+  for (const u of p.requested.users) if (!lines.some((l) => l.kind === 'user' && sameName(l.who, u))) lines.push({ kind: 'user', who: u, state: 'waiting', by: null });
+  return lines.sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || Number(a.kind === 'user') - Number(b.kind === 'user'));
+}
+
+/** Where a PR's review stands: a Review just started is writing round 1; none when it has no review. */
+export const prPhase = (review: PrReview | null, job: ReviewJob | undefined): Phase | null =>
+  jobRunning(job) ? { kind: 'writing', round: 1 } : review ? phaseOf(review) : null;

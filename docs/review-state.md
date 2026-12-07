@@ -83,6 +83,6 @@ only the review's own URL, never through the hub (ADR 0001).
   deletes it; Reclone and Delete of the clone delete the repository's worktrees with it. A command other than `pr` on a
   PR review without one asks for `reviewroom pr`.
 - `tracker.json`: what the hub's Open PRs tab watches (`TrackerConfig`, `src/hub/tracker.shared.ts`): `host`,
-  `teams` (`org/slug`), `repos` (`{ repo, show }`). The reviewer, the agent and the hub's settings views edit it; a
+  `teams` (`org/slug`; absent: all the viewer's teams), `repos` (`{ repo, show }`). The reviewer, the agent and the hub's settings views edit it; a
   broken file is reported, never overwritten, and a write refuses when the file changed since it was read.
 - `assistant/`: the assistant harness's runtime files.
