@@ -22,10 +22,6 @@
   --_tone: var(--rr-focus);
   --_soft: var(--rr-focus-soft);
 }
-.rr-hb .is-comment {
-  --_tone: var(--rr-comment);
-  --_soft: var(--rr-comment-soft);
-}
 .rr-hb .is-me {
   --_tone: var(--rr-me);
   --_soft: color-mix(in srgb, var(--rr-me) var(--rr-mix-sm), transparent);
@@ -72,10 +68,14 @@
 .rr-hb-snapshot,
 .rr-hb-box,
 .rr-hb-checks,
-.rr-hb-setup {
+.rr-hb-setup,
+.rr-hb-rvs,
+.rr-hb-desc,
+.rr-hb-facts dd {
   display: flex;
   flex-direction: column;
 }
+.rr-hb-card__head > div,
 .rr-hb-group__fold,
 .rr-hb-rail__label,
 .rr-hb-rail__item,
@@ -105,7 +105,10 @@
 .rr-hb-rv__who,
 .rr-hb-rail__name,
 .rr-hb-title,
-.rr-hb-pr__repo {
+.rr-hb-pr__repo,
+.rr-hb-person > span,
+.rr-hb-cell .rr-pill,
+.rr-hb-rv .rr-pill {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -187,7 +190,7 @@
 
 /* ------------------------------------------------------------ shared pieces */
 /* kernel pills, in a tone when they carry one; side by side with a little air */
-.rr-hb .rr-pill:is(.is-ok, .is-warn, .is-risk, .is-accent, .is-comment, .is-me, .is-team) {
+.rr-hb .rr-pill:is(.is-ok, .is-warn, .is-risk, .is-accent, .is-me, .is-team) {
   border-color: transparent;
   background: var(--_soft);
   color: var(--_tone);
@@ -205,27 +208,17 @@
 .rr-hb-person {
   max-width: 10em;
 }
-.rr-hb-person > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .rr-hb-facts .rr-hb-person {
   min-width: 0;
   max-width: none;
 }
-/* CI and a review's server: grey, or the tone; a ring while a review runs with no tab open */
+/* CI: grey, or the tone */
 .rr-hb-dot {
   flex: none;
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--_tone, var(--rr-line-strong));
-}
-.rr-hb-dot.is-idle {
-  background: none;
-  box-shadow: inset 0 0 0 1.5px var(--rr-line-strong);
 }
 .rr-hb-cmd {
   margin-top: var(--rr-space-4);
@@ -438,9 +431,13 @@
   content: ' ▼';
 }
 .rr-hb-group__fold {
-  gap: var(--rr-space-6);
+  min-width: 0;
   color: var(--rr-ink);
   font-weight: 600;
+}
+.rr-hb-group__fold > svg {
+  flex: none;
+  color: var(--rr-muted);
 }
 
 .rr-hb-title {
@@ -448,7 +445,7 @@
   color: var(--rr-ink);
   font-weight: 500;
 }
-.rr-hb-title:not(.is-static):hover {
+a.rr-hb-title:hover {
   text-decoration: underline;
 }
 .rr-hb-title:focus-visible {
@@ -531,9 +528,6 @@
   padding: var(--rr-space-32);
 }
 .rr-hb-card__head > div {
-  display: flex;
-  align-items: center;
-  gap: var(--rr-space-8);
   height: var(--_head);
   padding: 0 var(--rr-space-16) 0 var(--rr-space-12);
 }
@@ -542,14 +536,6 @@
 }
 .rr-hb-cards:not(.is-flat) .rr-hb-card:only-child {
   max-height: 70%;
-}
-.rr-hb-card__head .rr-hb-group__fold {
-  gap: var(--rr-space-8);
-  min-width: 0;
-}
-.rr-hb-card__head .rr-hb-group__fold > svg {
-  flex: none;
-  color: var(--rr-muted);
 }
 /* rows past the card's foot scroll inside it, under a shade that shows only while there are more below: the sheet-coloured
    cover moves with the rows (local) and hides the fixed shade (scroll) once their end reaches the foot */
@@ -603,17 +589,13 @@
   flex: 0 1 auto;
   min-width: 0;
 }
-.rr-hb-cell .rr-pill {
+.rr-hb-cell .rr-pill,
+.rr-hb-rv .rr-pill {
   display: inline-block;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 /* a row that picks its PR wherever it is clicked (its controls do their own thing; every mark keeps its title) */
 .rr-hb-crow.is-clickable {
   cursor: pointer;
-}
-.rr-hb-crow button.rr-hb-title:hover {
-  text-decoration: none;
 }
 
 /* the columns: Open PRs, Active reviews, Track repos */
@@ -634,9 +616,6 @@
 }
 .rr-hb-crow :is(.c-actions, .c-num, .c-act) {
   justify-content: flex-end;
-}
-.rr-hb-crow .c-num {
-  font-variant-numeric: tabular-nums;
 }
 
 /* a GitHub avatar alone, the login in its title */
@@ -810,8 +789,6 @@
   font-size: var(--rr-text-xs);
 }
 .rr-hb-facts dd {
-  display: flex;
-  flex-direction: column;
   gap: var(--rr-space-4);
   min-width: 0;
 }
@@ -820,8 +797,6 @@
 }
 /* a review per team or person: its verdict's mark, the team chip or the person; long names give way */
 .rr-hb-rvs {
-  display: flex;
-  flex-direction: column;
   gap: var(--rr-space-6);
 }
 .rr-hb-rv {
@@ -832,12 +807,7 @@
   flex: none;
 }
 .rr-hb-rv .rr-pill {
-  display: inline-block;
-  min-width: 0;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 /* Track repos: a tracked repository's clone */
 .rr-hb-clone {
@@ -866,8 +836,6 @@
 }
 /* the PR's description: kernel prose.css at the drawer's size, headings as bold text */
 .rr-hb-desc {
-  display: flex;
-  flex-direction: column;
   gap: var(--rr-space-6);
   padding-top: var(--rr-space-12);
   border-top: 1px solid var(--rr-line-soft);
@@ -993,20 +961,16 @@
   .rr-hb-snapshot__close {
     display: inline-flex;
   }
+  .rr-hb-body.is-setup { /* Repos & teams: the identity column gives way first */
+    grid-template-columns: minmax(0, 20em) minmax(0, 60em);
+  }
 }
 @media (min-width: 1280px) and (max-width: 1439px) {
   .rr-hb-body.has-snapshot {
     --_snapshot: 288px;
   }
 }
-/* a phone or a narrow window: the PR and its state; the rest is in the snapshot */
-/* Repos & teams, narrower: the identity column gives way first; then Track repos fills the screen, identity under it,
-   and the page scrolls */
-@media (max-width: 1279px) {
-  .rr-hb-body.is-setup {
-    grid-template-columns: minmax(0, 20em) minmax(0, 60em);
-  }
-}
+/* Repos & teams, narrower: Track repos fills the screen, identity under it, and the page scrolls */
 @media (max-width: 1079px) {
   .rr-hb-body.is-setup {
     grid-template-rows: 100% max-content;
@@ -1018,6 +982,7 @@
     overflow: visible;
   }
 }
+/* a phone or a narrow window: the PR and its state; the rest is in the snapshot */
 @media (max-width: 799px) {
   .rr-hb-inbox {
     --_cols: minmax(0, 1fr) 1.5em 1.5em 6.5em;
