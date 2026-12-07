@@ -7,8 +7,8 @@ import type { InboxFilter, InboxGroup } from './inbox.model';
 import type { ReviewsFacet, ReviewsGroup } from './reviews.model';
 import type { StatusItem } from './status';
 
-export type Route = 'prs' | 'reviews' | 'track' | 'settings';
-export const ROUTES: readonly Route[] = ['prs', 'reviews', 'track', 'settings'];
+export type Route = 'prs' | 'reviews' | 'track';
+export const ROUTES: readonly Route[] = ['prs', 'reviews', 'track'];
 
 export interface Sort {
   column: string;
@@ -31,13 +31,18 @@ export interface State {
   notice: Notice | null;
   /** The Open PRs tab: bucket, text, sort, grouping, the rail's filters, folded groups. */
   inbox: InboxFilter & { query: string; sort: Sort; group: InboxGroup; collapsed: string[]; allRepos: boolean };
-  /** The PR url whose drawer is open, and each opened PR's description (rendered, sanitized HTML) once fetched. */
-  drawer: string | null;
+  /** Open PRs: the PR url picked for the snapshot (null: the first shown), the one it showed last (it keeps showing
+   *  while shown, so a sync that re-sorts the rows doesn't swap it), and each shown PR's description (rendered,
+   *  sanitized HTML) once fetched. */
+  picked: string | null;
+  shown: string | null;
   details: Record<string, { html: string } | { error: string }>;
   /** Track repos: a repo being checked, why the last one wasn't tracked, or the one just tracked. */
   repoForm: { busy: boolean; error: string | null; done: string | null };
-  /** Track repos: the list's text filter, sort and folded owners; the viewer's repositories once fetched. */
-  repos: { query: string; sort: Sort; collapsed: string[] };
+  /** Track repos: the list's text filter, sort and folded owners; the repositories tracked or untracked on this visit,
+   *  each with whether it was tracked before (it sorts as it was until the list is sorted again); the viewer's
+   *  repositories once fetched. */
+  repos: { query: string; sort: Sort; collapsed: string[]; held: Record<string, boolean> };
   repoList: RepoList | null;
 }
 
@@ -66,10 +71,11 @@ export const initialState = (route: Route): State => ({
   warnings: [],
   notice: null,
   inbox: { bucket: 'mine-to-review', query: '', sort: { column: 'updated', dir: 'desc' }, group: 'repo', ready: true, drafts: false, failing: false, team: null, repos: [], collapsed: [], allRepos: false },
-  drawer: null,
+  picked: null,
+  shown: null,
   details: {},
   repoForm: { busy: false, error: null, done: null },
-  repos: { query: '', sort: { column: 'track', dir: 'asc' }, collapsed: [] },
+  repos: { query: '', sort: { column: 'track', dir: 'asc' }, collapsed: [], held: {} },
   repoList: null,
 });
 

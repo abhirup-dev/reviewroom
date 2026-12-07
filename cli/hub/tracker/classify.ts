@@ -3,12 +3,12 @@
 // author, my latest review. Each PR becomes one row, in every bucket it matches, with what tracks it (Tracking).
 // Team requests are told apart from direct ones by reviewRequests, not by a second search;
 // GitHub drops a team's request once any member reviews, so "my teams" shows what still waits on the team.
-import { BUCKETS, type Bucket, type InboxRow, type PrReview, type Team, type TrackedPr, type TrackerConfig, type Tracking } from '../../../src/hub/tracker.shared.ts';
+import { BUCKETS, type Bucket, type InboxRow, type PrReview, type Team, type TrackedPr, type ResolvedConfig, type Tracking } from '../../../src/hub/tracker.shared.ts';
 import type { Fetched } from './fetch.ts';
 
 interface ClassifyInput {
   fetched: Fetched;
-  config: TrackerConfig;
+  config: ResolvedConfig;
   /** Every team the viewer is in (identity), for chip names and for team requests to unticked teams. */
   teams: readonly Team[];
   /** The reviewroom review of a PR url, if any. */
@@ -29,7 +29,7 @@ const isAuthor = (pr: TrackedPr, me: Me) => me.login !== null && pr.author?.logi
 const returned = (pr: TrackedPr) => pr.myReviewOid !== null && pr.myReviewOid !== pr.headOid;
 
 /** Each PR once, with every bucket it matched. */
-function collect(fetched: Fetched, config: TrackerConfig, me: Me) {
+function collect(fetched: Fetched, config: ResolvedConfig, me: Me) {
   const ticked = new Set(config.teams.map((t) => t.toLowerCase()));
   const trackedRepos = new Map(config.repos.map((r) => [r.repo.toLowerCase(), r.show]));
   const byUrl = new Map<string, { pr: TrackedPr; buckets: Set<Bucket> }>();

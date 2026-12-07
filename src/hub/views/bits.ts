@@ -1,24 +1,40 @@
-// Small template pieces the views share: times, chips, diff sizes, avatars, sortable heads, segmented controls, the
-// review state of a PR, and banners. ui-sdk elements are bound by attribute (live), never by property: a property set
+// Small template pieces the views share: times, chips, diff sizes, avatars, CI and approval marks, a review's phase,
+// sortable heads, segmented controls and banners. Marks say little and their titles say the rest. ui-sdk elements are bound by attribute (live), never by property: a property set
 // before the lazy chunk (ui.ts) defines the element would shadow its accessor.
-import { html, nothing, type TemplateResult } from 'lit-html';
+import { html, nothing } from 'lit-html';
 import { avatarUrl, copyText, icon, plural, relTime } from '../../kernel/dom';
-import { WAITING } from '../reviews.model';
+import type { Phase } from '../reviews.model';
 import type { Sort, State } from '../store';
 import { status, type StatusItem } from '../status';
-import { jobRunning, type PrReview, type ReviewJob, type TrackedPr, type Tracking } from '../tracker.shared';
+import { approvals, jobRunning, type ReviewJob, type TrackedPr, type Tracking } from '../tracker.shared';
 import type { Actions } from '../app';
 
 /** "5 min. ago" within a week, else the day ("Oct 8"). */
 export const ago = (iso: string) => (Date.now() - Date.parse(iso) < 7 * 86400e3 ? relTime(iso) : new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }));
 
+/** How long ago, in a few letters: now, 5m, 3h, 2d, then the day (Oct 8). */
+export function since(iso: string, now = Date.now()) {
+  const m = Math.floor((now - Date.parse(iso)) / 60_000);
+  if (m < 1) return 'now';
+  if (m < 60) return `${m}m`;
+  if (m < 1440) return `${Math.floor(m / 60)}h`;
+  if (m < 7 * 1440) return `${Math.floor(m / 1440)}d`;
+  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
 export const diff = (add: number | null, del: number | null) =>
   add === null ? nothing : html`<span class="rr-delta rr-delta--small"><span class="rr-add">+${add}</span><span class="rr-del">\u2212${del ?? 0}</span></span>`;
 
+const img = (login: string, url: string | null | undefined) =>
+  html`<img class="rr-avatar rr-avatar--gh" src=${avatarUrl(url ?? `https://avatars.githubusercontent.com/${login}`, 40)} alt="" loading="lazy" />`;
+
+/** A GitHub avatar with the login beside it (the snapshot). */
 export const avatar = (login: string | null | undefined, url: string | null | undefined) =>
-  login
-    ? html`<span class="rr-who rr-hb-person"><img class="rr-avatar rr-avatar--gh" src=${avatarUrl(url ?? `https://avatars.githubusercontent.com/${login}`, 36)} alt="" loading="lazy" /><span>${login}</span></span>`
-    : html`<span class="rr-hb-dim">–</span>`;
+  login ? html`<span class="rr-who rr-hb-person">${img(login, url)}<span>${login}</span></span>` : html`<span class="rr-hb-dim">–</span>`;
+
+/** A GitHub avatar alone, the login in its title (the lists). */
+export const face = (login: string | null | undefined, url: string | null | undefined) =>
+  login ? html`<span class="rr-hb-face" title=${login} role="img" aria-label=${login}>${img(login, url)}</span>` : html`<span class="rr-hb-faint" title="No author">–</span>`;
 
 /** What tracks a PR besides its repo: asked of me, of one of my teams (by name), returned to me after a push, or mine. */
 export function trackingChip(w: Tracking) {
@@ -36,37 +52,62 @@ export function trackingChip(w: Tracking) {
   }
 }
 
-/** CI checks as a dot and a count, then approvals. */
-export function checksText(p: TrackedPr) {
+const CI_TIP = (p: TrackedPr) => {
+  const c = p.checks;
+  return c.state === 'none' ? 'No CI checks on the head commit' : `CI on the head commit: ${c.passed} passed, ${c.failed} failed, ${c.pending} running`;
+};
+/** CI as one mark: a tick, a cross, a dot while it runs, a dash with none. */
+export function ciMark(p: TrackedPr) {
+  const s = p.checks.state;
+  const mark = s === 'success' ? html`<span class="rr-hb-tone is-ok">${icon('check', 14)}</span>` : s === 'failure' ? html`<span class="rr-hb-tone is-risk">${icon('close', 14)}</span>` : s === 'pending' ? html`<span class="rr-hb-dot is-warn"></span>` : html`<span class="rr-hb-faint">–</span>`;
+  return html`<span class="rr-hb-mark-cell" role="img" aria-label=${CI_TIP(p)} title=${CI_TIP(p)}>${mark}</span>`;
+}
+/** CI in a few words (the snapshot). */
+export function ciText(p: TrackedPr) {
   const c = p.checks;
   const total = c.passed + c.failed + c.pending;
-  const [tone, text] =
-    c.state === 'failure' ? ['is-risk', `${c.failed} failing`] : c.state === 'pending' ? ['is-warn', `${c.pending} running`] : c.state === 'success' ? ['is-ok', `${c.passed}/${total}`] : ['', 'no checks'];
-  const tip = c.state === 'none' ? 'No CI checks reported on the head commit' : `CI checks on the head commit: ${c.passed} passed, ${c.failed} failed, ${c.pending} running`;
-  return html`<span class="rr-hb-ci" title=${tip}><span class=${`rr-hb-dot ${tone}`} aria-hidden="true"></span>${text}</span>`;
+  const [tone, text] = c.state === 'failure' ? ['is-risk', `${c.failed} of ${total} failing`] : c.state === 'pending' ? ['is-warn', `${c.pending} of ${total} running`] : c.state === 'success' ? ['is-ok', `${total} passed`] : ['', 'No checks'];
+  return html`<span class="rr-hb-ci" title=${CI_TIP(p)}><span class=${`rr-hb-dot ${tone}`} aria-hidden="true"></span>${text}</span>`;
 }
 
-export const approvalsText = (p: TrackedPr) =>
-  html`<span title=${p.reviewDecision === 'CHANGES_REQUESTED' ? 'Changes requested' : `${plural(p.approvals, 'approving review')}${p.reviewDecision === 'REVIEW_REQUIRED' ? '; the repo requires review' : ''}`}
-    class=${p.reviewDecision === 'CHANGES_REQUESTED' ? 'rr-hb-tone is-warn' : p.reviewDecision === 'APPROVED' ? 'rr-hb-tone is-ok' : ''}
-    >${p.reviewDecision === 'CHANGES_REQUESTED' ? 'changes requested' : `${p.approvals} approved`}</span
-  >`;
-
-/** A PR's review in reviewroom: round, generation, whose move, new commits. */
-export function reviewState(r: PrReview) {
-  const gen = r.stopped ? 'stopped' : r.generation === 'idle' ? null : r.generation;
-  return html`${[r.round ? `R${r.round}` : null, gen].filter(Boolean).join(' · ')}${r.waitingOn
-    ? html`${r.round || gen ? ' · ' : ''}${r.waitingOn === 'reviewer' ? html`<b>${WAITING.reviewer}</b>` : WAITING.agent}`
-    : nothing}${r.newCommits ? html` · <span class="rr-hb-tone is-accent" title="The PR has commits the review hasn't fetched: Add it again to pick them up">new commits</span>` : nothing}`;
+/** Approvals as a mark and a count; changes requested in its tone; a dash with none. */
+export function approvalsMark(p: TrackedPr) {
+  const n = approvals(p);
+  const changes = p.reviewDecision === 'CHANGES_REQUESTED';
+  const tip = changes ? 'Changes requested' : `${plural(n, 'approving review')}${p.reviewDecision === 'REVIEW_REQUIRED' ? '; the repository requires review' : ''}`;
+  return html`<span class="rr-hb-mark-cell" title=${tip} role="img" aria-label=${tip}>${changes
+    ? html`<span class="rr-hb-tone is-risk">${icon('changes', 14)}</span>`
+    : n
+      ? html`<span class="rr-hb-tone is-ok">${icon('approved', 14)}</span><span>${n}</span>`
+      : html`<span class="rr-hb-faint">–</span>`}</span>`;
 }
 
-/** A column head that sorts: the first click sorts by it (`first` direction), the next one flips it. */
-export function sortHead(label: string, column: string, sort: Sort, set: (s: Sort) => void, opts: { cls?: string; tip?: string; first?: Sort['dir'] } = {}) {
+const PHASE_TIP: Record<Phase['kind'], (n: number) => string> = {
+  ready: () => 'The review is written: open it',
+  writing: (n) => `Claude is writing round ${n}`,
+  active: (n) => `Round ${n} is under way`,
+  stopped: () => 'Stopped: Resume starts it again',
+};
+/** Where a review stands, in one mark and a word or two: the rr mark (grey once stopped), a spinner while Claude writes. As
+ *  a link (`href`), a button (`click`) or text. */
+export function phaseBadge(ph: Phase, to: { href?: string; click?: () => void; title?: string } = {}) {
+  const mark = ph.kind === 'writing' ? html`<span class="rr-hb-spin" aria-hidden="true"></span>` : html`<span class="rr-mark rr-hb-mark" aria-hidden="true">rr</span>`;
+  const text = ph.kind === 'ready' ? 'Ready' : ph.kind === 'stopped' ? 'Stopped' : `Round ${ph.round}`;
+  const title = to.title ?? PHASE_TIP[ph.kind](ph.round);
+  const cls = `rr-hb-phase is-${ph.kind}`;
+  if (to.href) return html`<a class=${cls} href=${to.href} target="_blank" rel="noopener" title=${title}>${mark}${text}</a>`;
+  if (to.click) return html`<button class=${cls} type="button" title=${title} @click=${to.click}>${mark}${text}</button>`;
+  return html`<span class=${cls} title=${title}>${mark}${text}</span>`;
+}
+
+/** A column head's sort: its aria-sort, and the button that sorts by it (`first` direction first, then flips). */
+export function sortButton(label: string, column: string, sort: Sort, set: (s: Sort) => void, opts: { tip?: string; first?: Sort['dir'] } = {}) {
   const on = sort.column === column;
-  return html`<th class=${opts.cls ?? nothing} scope="col" aria-sort=${on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : nothing}>
-    <button type="button" class="rr-hb-sort" title=${opts.tip ?? 'Sort column'}
-      @click=${() => set({ column, dir: on ? (sort.dir === 'asc' ? 'desc' : 'asc') : (opts.first ?? 'asc') })}>${label}</button>
-  </th>`;
+  return {
+    ariaSort: on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined,
+    button: html`<button type="button" class="rr-hb-sort" title=${opts.tip ?? 'Sort column'}
+      @click=${() => set({ column, dir: on ? (sort.dir === 'asc' ? 'desc' : 'asc') : (opts.first ?? 'asc') })}>${label}</button>`,
+  };
 }
 
 /** A segmented control (ui-segmented-control): one of `options`, `value` checked. */
@@ -77,14 +118,6 @@ export function segmented<T extends string>(label: string, options: readonly { v
     ${options.map((o) => html`<ui-segmented-control-item class="rr-hb-seg__item" value=${o.value} title=${o.title ?? nothing}>${o.label}</ui-segmented-control-item>`)}
   </ui-segmented-control>`;
 }
-
-/** An on/off switch (ui-switch) with its label. */
-export const toggle = (label: TemplateResult | string, on: boolean, set: (on: boolean) => void, title?: string) =>
-  html`<label class="rr-hb-switch" title=${title ?? nothing}
-    ><ui-switch class="rr-hb-switch__track" ?checked=${on} @checkedchange=${(e: CustomEvent<{ value: boolean }>) => set(e.detail.value)}
-      ><ui-switch-thumb class="rr-hb-switch__thumb"></ui-switch-thumb></ui-switch
-    >${label}</label
-  >`;
 
 /** A click handler that copies `text` and says so on the button: in its label, or its title when it shows an icon. */
 export const copyOnClick = (text: string) => (e: Event) => {
@@ -109,10 +142,10 @@ export const inlineStatus = (s: State) => status(s).inline.map((i) => banner(sta
 export const banner = (text: unknown, tone: 'risk' | 'warn' | 'ok' | 'info' = 'info', role: 'alert' | 'status' = tone === 'risk' ? 'alert' : 'status') =>
   html`<div class=${`rr-hb-banner is-${tone}`} role=${role}>${text}</div>`;
 
-/** Start a review of a PR (Retry after a failed one, saying why it failed); off while one runs. */
-export function reviewButton(url: string, job: ReviewJob | undefined, a: Pick<Actions, 'startReview'>, cls = '') {
+/** Start a review of a PR with its walkthrough (Retry after a failed one, saying why it failed); off while one runs. */
+export function reviewButton(url: string, job: ReviewJob | undefined, a: Pick<Actions, 'startReview'>, cls = 'rr-btn--primary', label = 'Review') {
   const failed = job?.step === 'failed';
-  return html`<button class=${`rr-btn rr-btn--primary ${cls}`} type="button" ?disabled=${jobRunning(job)}
+  return html`<button class=${`rr-btn ${cls}`} type="button" ?disabled=${jobRunning(job)}
     title=${failed ? `The last try failed: ${job.error ?? ''}. Try again` : 'Set up a review of this PR; the built-in assistant writes its walkthrough and report'}
-    @click=${() => void a.startReview(url, 'walkthrough')}>${icon('play', 12)}${failed ? 'Retry' : 'Review'}</button>`;
+    @click=${() => void a.startReview(url, 'walkthrough')}>${failed ? 'Retry' : label}</button>`;
 }

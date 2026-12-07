@@ -11,8 +11,9 @@ export type RepoShow = (typeof REPO_SHOWS)[number];
 
 export interface TrackerConfig {
   host: string;
-  /** `org/team-slug`s that count as "mine": a PR asking one of them is in My teams, with that team's chip. */
-  teams: string[];
+  /** `org/team-slug`s that count as "mine": a PR asking one of them is in My teams, with that team's chip. Absent: every
+   *  team GitHub lists for the viewer, until one is unticked (then the file keeps the list). */
+  teams?: string[];
   /** `owner/name`s, each with which of its open PRs the inbox lists. */
   repos: { repo: string; show: RepoShow }[];
   /** Keys this version doesn't know survive a rewrite. */
@@ -46,7 +47,7 @@ export type CheckState = 'success' | 'failure' | 'pending' | 'none';
 
 /** A PR the tracker found, flattened from GitHub's GraphQL shape (cli/hub/tracker/fetch.ts). */
 export interface TrackedPr {
-  /** `https://github.com/owner/name/pull/n`: the key everywhere (the review join, the drawer). */
+  /** `https://github.com/owner/name/pull/n`: the key everywhere (the review join, the snapshot). */
   url: string;
   repo: string; // owner/name
   number: number;
@@ -63,15 +64,23 @@ export interface TrackedPr {
   changedFiles: number;
   /** APPROVED, CHANGES_REQUESTED, REVIEW_REQUIRED, or null when the repo requires no review. */
   reviewDecision: string | null;
-  approvals: number;
-  /** Approving or changes-requested reviews (GitHub's latest per reviewer); 0 is "no review yet". */
-  reviews: number;
+  /** Each reviewer's latest approving or changes-requested review (GitHub's latestOpinionatedReviews), with the teams
+   *  it was made on behalf of: a member's review takes the team off `requested`. None is "no review yet". */
+  reviewers: Reviewer[];
   checks: { state: CheckState; passed: number; failed: number; pending: number };
   /** Who review is asked of right now: user logins and team `org/slug`s. */
   requested: { users: string[]; teams: { slug: string; name: string }[] };
   /** The commit my latest review was on; null when I haven't reviewed it. */
   myReviewOid: string | null;
 }
+
+export interface Reviewer {
+  login: string;
+  avatarUrl: string | null;
+  state: 'APPROVED' | 'CHANGES_REQUESTED';
+  teams: { slug: string; name: string }[];
+}
+export const approvals = (p: Pick<TrackedPr, 'reviewers'>) => p.reviewers.filter((r) => r.state === 'APPROVED').length;
 
 /** The reviewroom review of a PR, when there is one (joined by Review ID from the folders on disk). */
 export interface PrReview {
@@ -127,12 +136,16 @@ export interface SourceError {
   message: string;
 }
 
+/** tracker.json with `teams` filled in: as the file has it, or every team GitHub lists for the viewer. */
+export type ResolvedConfig = TrackerConfig & { teams: string[] };
+export const resolveConfig = (config: TrackerConfig, teams: readonly Team[]): ResolvedConfig => ({ ...config, teams: config.teams ?? teams.map((t) => t.slug) });
+
 export interface TrackerSnapshot {
   /** When GitHub was last asked; null before the first fetch. */
   syncedAt: string | null;
   /** A fetch is running now. */
   syncing: boolean;
-  config: TrackerConfig;
+  config: ResolvedConfig;
   /** tracker.json doesn't parse: shown as a banner, never overwritten. */
   configError: string | null;
   identity: Identity | null;
@@ -199,8 +212,8 @@ export interface RepoList {
   error: string | null;
 }
 
-// ------------------------------------------------------------ the PR drawer
-/** What the drawer fetches when it opens (GET api/tracker/pr): the PR's description, as its author wrote it (markdown). */
+// ------------------------------------------------------------ the PR snapshot
+/** What the snapshot fetches for the PR it shows (GET api/tracker/pr): the PR's description, as its author wrote it (markdown). */
 export interface PrDetail {
   body: string;
 }

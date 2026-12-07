@@ -30,10 +30,12 @@ type Node = {
   repository: { nameWithOwner: string };
   author: { login: string; avatarUrl: string } | null;
   reviewRequests: { nodes: ({ requestedReviewer: { __typename: string; login?: string; slug?: string; name?: string; organization?: { login: string } } | null } | null)[] } | null;
-  latestOpinionatedReviews: { nodes: ({ state: string } | null)[] } | null;
+  latestOpinionatedReviews: { nodes: (Review | null)[] } | null;
   viewerLatestReview: { commit: { oid: string } | null } | null;
   commits: { nodes: ({ commit: { statusCheckRollup: Rollup | null } } | null)[] } | null;
 };
+type TeamNode = { slug?: string; name?: string; organization?: { login: string } } | null;
+type Review = { state: string; author: { login: string; avatarUrl: string } | null; onBehalfOf?: { nodes: TeamNode[] } | null };
 type Count = { state: string; count: number };
 type Rollup = { state: string; contexts: { checkRunCountsByState: Count[] | null; statusContextCountsByState: Count[] | null } };
 
@@ -51,6 +53,17 @@ function checks(rollup: Rollup | null | undefined): TrackedPr['checks'] {
   return { state, ...c };
 }
 
+const teamOf = (t: TeamNode) => (t?.slug && t.organization ? { slug: `${t.organization.login}/${t.slug}`, name: t.name ?? t.slug } : null);
+
+/** Each reviewer's latest approving or changes-requested review, and the teams it stands for. */
+function reviewers(n: Partial<Node>): TrackedPr['reviewers'] {
+  return (n.latestOpinionatedReviews?.nodes ?? []).flatMap((r) =>
+    r?.author && (r.state === 'APPROVED' || r.state === 'CHANGES_REQUESTED')
+      ? [{ login: r.author.login, avatarUrl: r.author.avatarUrl || null, state: r.state, teams: (r.onBehalfOf?.nodes ?? []).map(teamOf).filter((t) => t !== null) }]
+      : [],
+  );
+}
+
 /** Who review is asked of: user logins, and teams as `org/slug` with their display name. */
 function requested(n: Partial<Node>): TrackedPr['requested'] {
   const users: string[] = [];
@@ -58,7 +71,8 @@ function requested(n: Partial<Node>): TrackedPr['requested'] {
   for (const r of n.reviewRequests?.nodes ?? []) {
     const who = r?.requestedReviewer;
     if (who?.__typename === 'User' && who.login) users.push(who.login);
-    if (who?.__typename === 'Team' && who.slug && who.organization) teams.push({ slug: `${who.organization.login}/${who.slug}`, name: who.name ?? who.slug });
+    const team = who?.__typename === 'Team' ? teamOf(who) : null;
+    if (team) teams.push(team);
   }
   return { users, teams };
 }
@@ -79,8 +93,7 @@ export function toTrackedPr(node: Partial<Node> | null | undefined): TrackedPr |
     isDraft: n.isDraft, createdAt: n.createdAt, updatedAt: n.updatedAt,
     baseRef: n.baseRefName, headRef: n.headRefName, headOid: n.headRefOid,
     additions: n.additions, deletions: n.deletions, changedFiles: n.changedFiles, reviewDecision: n.reviewDecision,
-    approvals: (n.latestOpinionatedReviews?.nodes ?? []).filter((r) => r?.state === 'APPROVED').length,
-    reviews: (n.latestOpinionatedReviews?.nodes ?? []).filter((r) => r != null).length,
+    reviewers: reviewers(n),
     checks: checks(n.commits?.nodes?.[0]?.commit.statusCheckRollup),
     requested: requested(n),
     myReviewOid: n.viewerLatestReview?.commit?.oid ?? null,

@@ -46,7 +46,7 @@
   list-style: none;
 }
 /* buttons and links drawn as text */
-:where(.rr-hb-sort, .rr-hb-group__fold, .rr-hb-title, .rr-hb-review, .rr-hb-tile, .rr-hb-rail__item, .rr-hb-pill__x) {
+:where(.rr-hb-sort, .rr-hb-group__fold, .rr-hb-title, .rr-hb-phase, .rr-hb-lens, .rr-hb-rail__item, .rr-hb-pill__x) {
   padding: 0;
   border: 0;
   background: none;
@@ -62,55 +62,47 @@
   accent-color: var(--rr-ink);
 }
 .rr-hb-main,
-.rr-hb-list,
+.rr-hb-board,
+.rr-hb-cards,
+.rr-hb-cards__stack,
+.rr-hb-card,
+.rr-hb-lens,
 .rr-hb-rail,
 .rr-hb-rail__section,
-.rr-hb-tile,
-.rr-hb-drawer,
+.rr-hb-snapshot,
 .rr-hb-box,
 .rr-hb-checks,
-.rr-hb-page {
+.rr-hb-setup {
   display: flex;
   flex-direction: column;
 }
-.rr-hb-top,
-.rr-hb-group__row,
 .rr-hb-group__fold,
 .rr-hb-rail__label,
 .rr-hb-rail__item,
-.rr-hb-rail__check,
-.rr-hb-drawer__head,
-.rr-hb-drawer__actions,
+.rr-hb-snapshot__head,
+.rr-hb-snapshot__actions,
+.rr-hb-tools,
+.rr-hb-rv,
 .rr-hb-teams li,
 .rr-hb-teams label {
   display: flex;
   align-items: center;
   gap: var(--rr-space-8);
 }
-.rr-hb-switch,
-.rr-hb-threads {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--rr-space-8);
-}
 .rr-hb-ci,
-.rr-hb-agent,
 .rr-hb-cmd,
 .rr-hb-find,
-.rr-hb-review {
+.rr-hb-mark-cell,
+.rr-hb-threads {
   display: inline-flex;
   align-items: center;
   gap: var(--rr-space-4);
 }
-.rr-hb-tool,
-.rr-hb-agent__mark,
-.rr-hb-split,
-.rr-hb-pill__x {
-  display: inline-flex;
-}
 /* one line that gives way */
 .rr-hb-header__meta,
-.rr-hb-tile__sub,
+.rr-hb-lens__cap,
+.rr-hb-line,
+.rr-hb-rv__who,
 .rr-hb-rail__name,
 .rr-hb-title,
 .rr-hb-pr__repo {
@@ -120,7 +112,7 @@
   white-space: nowrap;
 }
 .rr-hb-pill__x:hover,
-.rr-hb-tile:hover,
+.rr-hb-lens:hover,
 .rr-hb-rail__item:hover {
   background: var(--rr-hover);
 }
@@ -140,11 +132,18 @@
   color: var(--rr-muted);
   font-size: var(--rr-text-xs);
 }
+.rr-hb-faint {
+  color: var(--rr-faint);
+  font-size: var(--rr-text-xs);
+}
 .rr-hb-mono {
   font-family: var(--rr-mono);
 }
 .rr-hb a:not([class]) {
   color: var(--rr-ink);
+}
+.rr-hb a.rr-btn {
+  text-decoration: none;
 }
 /* between the lists and the setup pages: takes the slack, so no text in it moves the links */
 .rr-hb-header__meta {
@@ -197,6 +196,7 @@
   margin-left: var(--rr-space-4);
 }
 .rr-hb-pill__x {
+  display: inline-flex;
   margin: 0 calc(-1 * var(--rr-space-4)) 0 var(--rr-space-2);
   padding: var(--rr-space-2);
   border-radius: var(--rr-radius-sm);
@@ -209,6 +209,11 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rr-hb-facts .rr-hb-person {
+  min-width: 0;
+  max-width: none;
 }
 /* CI and a review's server: grey, or the tone; a ring while a review runs with no tab open */
 .rr-hb-dot {
@@ -262,7 +267,7 @@
   color: var(--rr-ink);
 }
 .rr-hb-seg__item:focus-visible,
-.rr-hb-tile:focus-visible {
+.rr-hb-lens:focus-visible {
   outline-offset: -2px;
 }
 .rr-hb-seg__indicator {
@@ -283,53 +288,37 @@
   transition: none;
 }
 
-/* ui-switch */
-.rr-hb-switch {
-  cursor: pointer;
-}
-.rr-hb-switch__track {
-  position: relative;
-  flex: none;
-  width: 28px;
-  height: 16px;
-  border-radius: var(--rr-radius-md);
-  background: var(--rr-line-strong);
-  transition: background-color 0.15s;
-}
-.rr-hb-switch__track[data-checked] {
-  background: var(--rr-ok);
-}
-.rr-hb-switch__thumb {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--rr-surface-sheet);
-  box-shadow: var(--rr-shadow-sm);
-  transition: translate 0.15s;
-}
-.rr-hb-switch__thumb[data-checked] {
-  translate: 12px 0;
-}
-
-/* ------------------------------------------------------------ tiles */
-.rr-hb-strip {
+/* ------------------------------------------------------------ lenses: a count and its caption, each a filter */
+.rr-hb-lenses {
   flex: none;
   display: flex;
+  gap: var(--rr-space-4);
+  padding-bottom: var(--rr-space-4);
   overflow-x: auto;
-  border-bottom: 1px solid var(--rr-line);
 }
-.rr-hb-tile {
-  flex: 1 1 10em;
+.rr-hb-lens {
+  flex: 1 1 0;
   gap: var(--rr-space-2);
-  padding: var(--rr-space-10) var(--rr-space-16);
-  border-right: 1px solid var(--rr-line);
+  min-width: 7em;
+  padding: var(--rr-space-8) var(--rr-space-12);
+  border-radius: var(--rr-radius-lg);
 }
-.rr-hb-tile[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--rr-focus) var(--rr-mix-sm), var(--rr-surface-sheet));
-  box-shadow: inset 3px 0 0 var(--rr-focus);
+.rr-hb-lens[aria-pressed='true'] {
+  background: var(--rr-active);
+}
+.rr-hb-lens__n {
+  color: var(--rr-ink);
+  font-family: var(--rr-font-display);
+  font-size: var(--rr-text-xl);
+  font-weight: 600;
+  letter-spacing: var(--rr-tracking-tight);
+}
+.rr-hb-lens__n.is-zero {
+  color: var(--rr-faint);
+}
+.rr-hb-lens__cap {
+  color: var(--rr-muted);
+  font-size: var(--rr-text-xs);
 }
 /* an empty list's ways out; a repo just tracked, lit once */
 .rr-hb-exits {
@@ -337,7 +326,7 @@
   gap: var(--rr-space-8);
   margin-top: var(--rr-space-12);
 }
-.rr-hb-row.is-new {
+.rr-hb-crow.is-new {
   animation: rr-hb-new 2.4s ease-out;
 }
 @keyframes rr-hb-new {
@@ -345,38 +334,43 @@
     background: var(--rr-ok-soft);
   }
 }
-.rr-hb-tile__label,
-.rr-hb-rail__label {
+.rr-hb-rail__label,
+.rr-hb-label {
   color: var(--rr-ink-2);
   font-size: var(--rr-text-sm);
   font-weight: 600;
 }
-.rr-hb-tile__num {
-  display: flex;
-  align-items: baseline;
-  gap: var(--rr-space-6);
-  min-width: 0;
-}
-.rr-hb-tile__value {
-  font-family: var(--rr-font-display);
-  font-size: var(--rr-text-2xl);
-  font-weight: 600;
-  letter-spacing: var(--rr-tracking-tight);
-}
 
-/* ------------------------------------------------------------ the body: rail | list | drawer */
+/* ------------------------------------------------------------ the body: rail | board | snapshot, all on the paper */
 .rr-hb-body {
   flex: 1;
   min-height: 0;
-  display: flex;
+  display: grid;
+  grid-template-columns: var(--rr-rail-width) minmax(0, 1fr);
+  gap: var(--rr-space-8);
+  padding: 0 var(--rr-space-12) var(--rr-space-8) 0;
+}
+.rr-hb-body.has-snapshot {
+  --_snapshot: 539px; /* 288px from 1280 to 1439px (below) */
+  position: relative;
+  grid-template-columns: var(--rr-rail-width) minmax(0, 1fr) var(--_snapshot);
+}
+/* the snapshot's left edge drags to resize it: a strip over the gap before it; only the pointer changes */
+.rr-hb-snapshot__resize {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: calc(var(--rr-space-12) + var(--_snapshot) + var(--rr-space-4) - var(--rr-space-6));
+  bottom: var(--rr-space-8);
+  width: var(--rr-space-12);
+  cursor: col-resize;
+  touch-action: none;
 }
 .rr-hb-rail {
-  flex: none;
   gap: var(--rr-space-24);
-  width: var(--rr-rail-width);
+  min-height: 0;
   overflow-y: auto;
-  padding: var(--rr-space-16) var(--rr-space-12);
-  border-right: 1px solid var(--rr-line);
+  padding: var(--rr-space-8) var(--rr-space-12) var(--rr-space-12);
 }
 .rr-hb-rail__section {
   gap: var(--rr-space-2);
@@ -389,8 +383,7 @@
   width: var(--rr-control-sm);
   height: var(--rr-control-sm);
 }
-.rr-hb-rail__item,
-.rr-hb-rail__check {
+.rr-hb-rail__item {
   height: var(--rr-control-sm);
   padding: 0 var(--rr-space-6);
   border-radius: var(--rr-radius-md);
@@ -426,69 +419,14 @@
   color: var(--rr-surface-sheet);
 }
 
-.rr-hb-list {
-  flex: 1;
-  min-width: 0;
-}
-.rr-hb-list,
-.rr-hb-pagewrap {
-  background: var(--rr-surface-sheet);
-}
-.rr-hb-bar {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--rr-bar-gap);
-  min-height: var(--rr-bar-h);
-  padding: var(--rr-space-4) var(--rr-space-12);
-  border-bottom: 1px solid var(--rr-line-strong);
-  background: var(--rr-surface-sheet-2);
-}
-.rr-hb-bar__count {
-  font-weight: 500;
-}
 .rr-hb-find {
   color: var(--rr-muted);
 }
 .rr-hb-find .rr-input {
   width: 16em;
 }
-.rr-hb-bar .rr-input,
-.rr-hb-top .rr-input {
-  height: var(--rr-control-sm);
-}
-.rr-hb-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-}
 
-/* ------------------------------------------------------------ tables */
-.rr-hb-table {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-  font-size: var(--rr-text-sm);
-}
-.rr-hb-table :is(th, td) {
-  height: var(--rr-bar-h);
-  padding: 0 var(--rr-space-8);
-  border-bottom: 1px solid var(--rr-line);
-  text-align: left;
-  white-space: nowrap;
-}
-.rr-hb-table thead th {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  height: var(--rr-control);
-  border-bottom-color: var(--rr-line-strong);
-  background: var(--rr-surface-sheet-2);
-  color: var(--rr-muted);
-  font-size: var(--rr-text-xs);
-  font-weight: 600;
-}
+/* ------------------------------------------------------------ sortable column heads */
 .rr-hb-sort:hover,
 [aria-sort] > .rr-hb-sort {
   color: var(--rr-ink-2);
@@ -499,61 +437,12 @@
 [aria-sort='descending'] > .rr-hb-sort::after {
   content: ' ▼';
 }
-.rr-hb-row:hover td {
-  background: var(--rr-surface-sheet-2);
-}
-.rr-hb-row:is([aria-selected='true'], .is-selected) td {
-  background: var(--rr-focus-soft);
-}
-.rr-hb-row.is-selected td.c-sel {
-  box-shadow: inset 2px 0 var(--rr-focus);
-}
-.rr-hb-row.is-down td {
-  color: var(--rr-muted);
-}
-.rr-hb-table .rr-hb-group th {
-  height: var(--rr-control);
-  background: var(--rr-surface-paper);
-  color: var(--rr-ink-2);
-  font-weight: 500;
-}
 .rr-hb-group__fold {
   gap: var(--rr-space-6);
   color: var(--rr-ink);
   font-weight: 600;
 }
 
-/* the lists' columns: the first takes what the others leave; with the drawer open, the inbox keeps only PR, tracking,
-   updated, reviewroom. Several teams' chips wrap rather than widen the table */
-.rr-hb-inbox .c-pr,
-.rr-hb-reviews .c-review,
-.rr-hb-repolist .c-repo {
-  width: 100%;
-  max-width: 0;
-  min-width: 16em;
-}
-.rr-hb-reviews :is(.c-sel, .c-actions) {
-  width: 1%;
-}
-.rr-hb-inbox td.c-tracking {
-  max-width: 14em;
-  white-space: normal;
-}
-.rr-hb-body.has-drawer :is(.c-author, .c-size, .c-checks) {
-  display: none;
-}
-.rr-hb-pr {
-  display: flex;
-  align-items: baseline;
-  gap: var(--rr-space-6);
-  min-width: 0;
-}
-.rr-hb-pr > * {
-  flex: none;
-}
-.rr-hb-pr > :is(.rr-hb-dot, .rr-hb-tool) {
-  align-self: center;
-}
 .rr-hb-title {
   flex: 0 1 auto;
   color: var(--rr-ink);
@@ -572,34 +461,254 @@
   flex: 0 100 auto;
 }
 
-/* the reviewroom column */
-.rr-hb-review {
+/* ------------------------------------------------------------ the boards: lenses, tools, then cards */
+.rr-hb-board {
+  min-height: 0;
+  min-width: 0;
+}
+.rr-hb-tools {
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--rr-space-8);
+  min-height: var(--rr-bar-h);
+  padding: 0 0 var(--rr-space-4) var(--rr-space-4);
+}
+.rr-hb-tools .rr-input {
+  height: var(--rr-control);
+}
+.rr-hb-tools .rr-hb-form {
+  flex: 0 1 26em;
+}
+
+/* cards share one head row and one column template (--_cols, set per board): the columns line up across cards */
+.rr-hb-cards {
+  flex: 1;
+  min-height: 0;
+  --_row: calc(var(--rr-control) + var(--rr-space-12));
+  font-size: var(--rr-text-sm); /* one size for every row: the column template's em widths resolve alike */
+}
+.rr-hb-crow {
+  display: grid;
+  grid-template-columns: var(--_cols);
+  align-items: center;
+  column-gap: var(--rr-space-8);
+  padding: 0 var(--rr-space-10);
+}
+.rr-hb-crow.is-head {
+  flex: none;
+  height: var(--rr-control-sm);
+  margin: 0 var(--rr-space-6);
+  color: var(--rr-muted);
+  font-weight: 500;
+}
+.rr-hb-crow.is-head > .rr-hb-cell {
+  font-size: var(--rr-text-xs);
+}
+.rr-hb-cards__stack {
+  flex: 1;
+  min-height: 0;
+  gap: var(--rr-space-8);
+  overflow-y: auto;
+  padding: var(--rr-space-2) 1px 1px;
+  scrollbar-width: none; /* a scrollbar would shift the cards' columns off the head's */
+}
+.rr-hb-cards__stack::-webkit-scrollbar {
+  display: none;
+}
+/* a card fits its rows (a card alone, up to 70% of the stack); cards that don't all fit shrink (the longest most) to
+   4½ rows each (--_n: the rows it shows), then the stack scrolls */
+.rr-hb-card {
+  --_head: calc(var(--rr-control) + var(--rr-space-12));
+  flex: 0 1 auto;
+  min-height: calc(var(--_head) + min(var(--_n, 0), 4.5) * var(--_row) + var(--rr-space-6));
+  overflow: hidden;
+  border-radius: var(--rr-radius-lg);
+  background: var(--rr-surface-sheet);
+  box-shadow: var(--rr-sheet-shadow);
+}
+.rr-hb-card.rr-empty {
+  display: block; /* a sentence with links, not a column of cards' parts */
+  padding: var(--rr-space-32);
+}
+.rr-hb-card__head > div {
+  display: flex;
+  align-items: center;
+  gap: var(--rr-space-8);
+  height: var(--_head);
+  padding: 0 var(--rr-space-16) 0 var(--rr-space-12);
+}
+.rr-hb-card__head {
+  flex: none;
+}
+.rr-hb-cards:not(.is-flat) .rr-hb-card:only-child {
+  max-height: 70%;
+}
+.rr-hb-card__head .rr-hb-group__fold {
+  gap: var(--rr-space-8);
+  min-width: 0;
+}
+.rr-hb-card__head .rr-hb-group__fold > svg {
+  flex: none;
+  color: var(--rr-muted);
+}
+/* rows past the card's foot scroll inside it, under a shade that shows only while there are more below: the sheet-coloured
+   cover moves with the rows (local) and hides the fixed shade (scroll) once their end reaches the foot */
+.rr-hb-card__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--rr-space-6) var(--rr-space-6);
+  background:
+    linear-gradient(transparent, var(--rr-surface-sheet) 40%) bottom / 100% var(--rr-space-24) no-repeat local,
+    linear-gradient(transparent, var(--rr-line-strong)) bottom / 100% var(--rr-space-12) no-repeat scroll;
+  scrollbar-width: none;
+}
+.rr-hb-card__body::-webkit-scrollbar {
+  display: none;
+}
+/* no groups: one card, as tall as its rows up to the board's height */
+.rr-hb-cards.is-flat .rr-hb-card {
+  min-height: 0;
+}
+.rr-hb-cards.is-flat .rr-hb-card__body {
+  padding-top: var(--rr-space-6);
+}
+.rr-hb-card__body > .rr-hb-crow {
+  position: relative;
+  height: var(--_row);
+  border-radius: var(--rr-radius-md);
+  color: var(--rr-ink-2);
+}
+.rr-hb-card__body > .rr-hb-crow:hover {
+  background: var(--rr-hover);
+}
+.rr-hb-card__body > .rr-hb-crow:is([aria-selected='true'], .is-selected) {
+  background: var(--rr-active);
+}
+.rr-hb-card__body > .rr-hb-crow.is-down {
+  color: var(--rr-muted);
+}
+.rr-hb-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--rr-space-6);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.rr-hb-cell > * {
+  flex: none;
+}
+.rr-hb-cell > :is(.rr-hb-title, .rr-pill, .rr-hb-pr__repo) {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.rr-hb-cell .rr-pill {
+  display: inline-block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* a row that picks its PR wherever it is clicked (its controls do their own thing; every mark keeps its title) */
+.rr-hb-crow.is-clickable {
+  cursor: pointer;
+}
+.rr-hb-crow button.rr-hb-title:hover {
+  text-decoration: none;
+}
+
+/* the columns: Open PRs, Active reviews, Track repos */
+.rr-hb-inbox {
+  --_cols: minmax(0, 1fr) 8.5em 1.5em 5.5em 1.5em 5em 4.5em 6.5em;
+}
+.rr-hb-reviews {
+  --_cols: 1em minmax(0, 1fr) 7.5em 1.5em 6em 3.5em 8em;
+}
+.rr-hb-repos {
+  --_cols: minmax(0, 1fr) 3.5em 4em 8.5em 13.5em 5.5em;
+}
+.rr-hb-repos .rr-hb-crow {
+  column-gap: var(--rr-space-16);
+}
+.rr-hb-private {
+  flex: none; /* the name gives way first */
+}
+.rr-hb-crow :is(.c-actions, .c-num, .c-act) {
+  justify-content: flex-end;
+}
+.rr-hb-crow .c-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* a GitHub avatar alone, the login in its title */
+.rr-hb-face {
+  display: inline-flex;
+}
+.rr-hb-face > img {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--rr-surface-paper-2);
+}
+.rr-hb-mark-cell {
+  gap: var(--rr-space-4);
   color: var(--rr-ink-2);
   font-size: var(--rr-text-xs);
 }
-.rr-hb-review:hover {
+
+/* where a review stands: the rr mark (grey once stopped), or Claude's spinner, and a word */
+.rr-hb-phase {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rr-space-6);
+  height: var(--rr-control-sm);
+  margin-left: calc(-1 * var(--rr-space-6));
+  padding: 0 var(--rr-space-6);
+  border-radius: var(--rr-radius-md);
   color: var(--rr-ink);
+  font-size: var(--rr-text-xs);
+  font-weight: 500;
+  white-space: nowrap;
 }
-.rr-hb-review.is-busy {
-  color: var(--rr-comment); /* Claude at work: its colour */
+:is(a, button).rr-hb-phase:hover {
+  background: var(--rr-hover);
 }
-.rr-hb-split__main {
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
+.rr-hb-phase .rr-hb-mark {
+  width: 16px;
+  height: 16px;
+  border-radius: var(--rr-radius-sm);
+  font-size: 0.55em;
 }
-.rr-hb-split__more {
-  margin-left: 1px;
-  padding: 0 var(--rr-space-4);
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
+.rr-hb-phase.is-stopped {
+  color: var(--rr-muted);
+}
+.rr-hb-phase.is-stopped .rr-hb-mark {
+  background: var(--rr-faint);
+}
+.rr-hb-spin {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin: 0 var(--rr-space-2);
+  border: 1.5px solid color-mix(in srgb, var(--rr-comment) var(--rr-mix-md), transparent);
+  border-top-color: var(--rr-comment); /* Claude at work: its colour */
+  border-radius: 50%;
+  animation: rr-hb-spin 0.9s linear infinite;
+}
+
+/* Active reviews' select box: shown on the row's hover, once ticked, or while any is */
+.rr-hb .rr-hb-selbox {
+  width: 14px;
+  height: 14px;
+  opacity: 0;
+}
+.rr-hb-crow:hover .rr-hb-selbox,
+.rr-hb-crow.is-head .rr-hb-selbox,
+.rr-hb-selbox:is(:checked, :focus-visible),
+.rr-hb-cards:has(.rr-hb-card .rr-hb-selbox:checked) .rr-hb-selbox {
+  opacity: 1;
 }
 
 /* ------------------------------------------------------------ the Reviews tab */
-.rr-hb-top {
-  flex: none;
-  gap: var(--rr-space-16);
-  padding: var(--rr-space-8) var(--rr-space-16) 0;
-}
 /* Add PR, Track: an input and its button */
 .rr-hb-form {
   flex: 1;
@@ -610,35 +719,28 @@
 .rr-hb-form .rr-input {
   flex: 1;
 }
-.rr-hb-threads,
-.rr-hb-agent {
-  color: var(--rr-muted);
+.rr-hb-form .rr-btn {
+  height: var(--rr-control); /* the input's height */
 }
-.rr-hb-threads .is-open {
+.rr-hb-threads {
+  color: var(--rr-faint);
+  font-size: var(--rr-text-xs);
+}
+.rr-hb-threads.is-open {
   color: var(--rr-comment);
   font-weight: 600;
 }
-.rr-hb-threads__track {
-  display: flex;
-  width: 3em;
-  height: 4px;
-  overflow: hidden;
-  border-radius: var(--rr-radius-sm);
-  background: var(--rr-line);
-}
-.rr-hb-threads__track > span {
-  background: var(--rr-muted);
-}
-.rr-hb-agent__mark {
-  font-size: var(--rr-text-lg); /* the marks are 1em */
-}
 .rr-hb-actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: var(--rr-space-2);
 }
-.rr-hb-actions .is-play {
-  color: var(--rr-ok);
+.rr-hb-actions > .rr-btn {
+  min-width: 5.5em;
+}
+.rr-menu__item.is-risk {
+  color: var(--rr-risk);
 }
 /* the prompt for your own agent (a dialog) */
 .rr-hb-prompt {
@@ -653,44 +755,89 @@
   user-select: all;
 }
 
-/* ------------------------------------------------------------ the drawer */
-.rr-hb-drawer {
-  flex: none;
-  gap: var(--rr-space-12);
-  width: min(420px, 40vw);
-  min-width: 320px;
+/* ------------------------------------------------------------ the PR snapshot: a sheet beside the board */
+.rr-hb-snapshot {
+  gap: var(--rr-space-16);
+  min-height: 0;
   overflow-y: auto;
-  padding: var(--rr-space-16);
-  border-left: 1px solid var(--rr-line-strong);
+  padding: var(--rr-space-12) var(--rr-space-16) var(--rr-space-16);
+  border-radius: var(--rr-radius-lg);
   background: var(--rr-surface-sheet);
-  box-shadow: var(--rr-shadow);
+  box-shadow: var(--rr-sheet-shadow);
 }
-.rr-hb-drawer:focus {
+.rr-hb-snapshot.is-empty {
+  background: none;
+  box-shadow: none;
+}
+.rr-hb-snapshot:focus {
   outline: none;
 }
-.rr-hb-drawer__head {
-  justify-content: space-between;
+.rr-hb-snapshot__head {
+  min-height: var(--rr-control-sm);
 }
-.rr-hb-drawer__title {
+.rr-hb-snapshot__close {
+  display: none; /* only over the list (narrow windows) */
+  margin-left: auto;
+}
+.rr-hb-snapshot__title {
+  margin-top: calc(-1 * var(--rr-space-8));
+  font-family: var(--rr-font-display);
   font-size: var(--rr-text-lg);
   font-weight: 600;
+  letter-spacing: var(--rr-tracking-tight);
   overflow-wrap: anywhere;
 }
-.rr-hb-drawer__actions {
-  flex-wrap: wrap;
+.rr-hb-snapshot__actions {
+  gap: var(--rr-space-6);
+}
+.rr-hb-grow {
+  flex: 1;
+  min-width: 0;
+}
+.rr-hb-square {
+  width: var(--rr-control-lg);
+  padding: 0;
 }
 .rr-hb-facts {
   display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: var(--rr-space-8) var(--rr-space-12);
+  grid-template-columns: 6.5em minmax(0, 1fr);
+  gap: var(--rr-space-12);
   font-size: var(--rr-text-sm);
 }
 .rr-hb-facts dt {
+  padding-top: var(--rr-space-2);
   color: var(--rr-muted);
+  font-size: var(--rr-text-xs);
 }
 .rr-hb-facts dd {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rr-space-4);
   min-width: 0;
-  overflow-wrap: anywhere;
+}
+.rr-hb-facts dd.rr-hb-rv {
+  flex-direction: row;
+}
+/* a review per team or person: its verdict's mark, the team chip or the person; long names give way */
+.rr-hb-rvs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rr-space-6);
+}
+.rr-hb-rv {
+  gap: var(--rr-space-6);
+  min-width: 0;
+}
+.rr-hb-rv > :not(.rr-hb-rv__who, .rr-hb-person) {
+  flex: none;
+}
+.rr-hb-rv .rr-pill {
+  display: inline-block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* Track repos: a tracked repository's clone */
 .rr-hb-clone {
@@ -702,10 +849,10 @@
   color: var(--rr-risk);
 }
 .rr-hb-clone progress {
-  inline-size: 6em;
+  inline-size: 3.5em;
   accent-color: var(--rr-focus);
 }
-/* a box on the page: the drawer's progress, a settings column, a tracked repo */
+/* a box: the snapshot's review progress; on Identity & teams, a card like Track repos' */
 .rr-hb-box {
   gap: var(--rr-space-12);
   padding: var(--rr-space-12);
@@ -719,8 +866,11 @@
 }
 /* the PR's description: kernel prose.css at the drawer's size, headings as bold text */
 .rr-hb-desc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rr-space-6);
   padding-top: var(--rr-space-12);
-  border-top: 1px solid var(--rr-line);
+  border-top: 1px solid var(--rr-line-soft);
 }
 .rr-hb-desc .rr-prose {
   font: var(--rr-text-sm) / var(--rr-leading-prose) var(--rr-font);
@@ -779,16 +929,31 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .is-now > .rr-hb-checks__mark {
+  .is-now > .rr-hb-checks__mark,
+  .rr-hb-spin {
     animation: none;
   }
 }
 
-/* ------------------------------------------------------------ pages: Track repos, Identity & teams */
-.rr-hb-page {
+/* ------------------------------------------------------------ Repos & teams: identity left, Track repos right
+   Centred on the paper, each as wide as it needs; the identity column scrolls on its own. */
+.rr-hb-body.is-setup {
+  grid-template-columns: minmax(0, 26em) minmax(0, 60em);
+  justify-content: center;
   gap: var(--rr-space-16);
-  max-width: 1200px;
-  padding: var(--rr-space-16) var(--rr-space-24) var(--rr-space-48);
+  padding: var(--rr-space-8) var(--rr-space-12);
+}
+.rr-hb-setup {
+  gap: var(--rr-space-8);
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1px; /* the cards' hairline shadow */
+}
+.rr-hb-setup > .rr-hb-box {
+  padding: var(--rr-space-12) var(--rr-space-16) var(--rr-space-16);
+  border: 0;
+  background: var(--rr-surface-sheet);
+  box-shadow: var(--rr-sheet-shadow);
 }
 .rr-hb-teams li {
   padding: var(--rr-space-6) 0;
@@ -802,14 +967,74 @@
   overflow-wrap: anywhere;
 }
 
-/* the drawer needs the room: below a wide screen the rail gives way to it, and below a laptop's it is gone */
-@media (max-width: 1599px) {
-  .rr-hb-body.has-drawer .rr-hb-rail {
+/* narrower: the rail goes first; then the snapshot lays over the board, and only once a PR is picked */
+@media (max-width: 1279px) {
+  .rr-hb-body,
+  .rr-hb-body.has-snapshot {
+    grid-template-columns: minmax(0, 1fr);
+    padding-left: var(--rr-space-12);
+  }
+  .rr-hb-rail {
     display: none;
   }
+  .rr-hb-snapshot__resize {
+    display: none;
+  }
+  .rr-hb-snapshot {
+    position: absolute;
+    z-index: 3;
+    inset: 0 var(--rr-space-12) var(--rr-space-8) auto;
+    width: min(360px, 92vw);
+    box-shadow: var(--rr-shadow-lg);
+  }
+  .rr-hb-body:not(.is-picked) .rr-hb-snapshot {
+    display: none;
+  }
+  .rr-hb-snapshot__close {
+    display: inline-flex;
+  }
 }
-@media (max-width: 1099px) {
-  .rr-hb-rail {
+@media (min-width: 1280px) and (max-width: 1439px) {
+  .rr-hb-body.has-snapshot {
+    --_snapshot: 288px;
+  }
+}
+/* a phone or a narrow window: the PR and its state; the rest is in the snapshot */
+/* Repos & teams, narrower: the identity column gives way first; then Track repos fills the screen, identity under it,
+   and the page scrolls */
+@media (max-width: 1279px) {
+  .rr-hb-body.is-setup {
+    grid-template-columns: minmax(0, 20em) minmax(0, 60em);
+  }
+}
+@media (max-width: 1079px) {
+  .rr-hb-body.is-setup {
+    grid-template-rows: 100% max-content;
+    grid-template-columns: minmax(0, 1fr);
+    overflow-y: auto;
+  }
+  .rr-hb-setup {
+    order: 1;
+    overflow: visible;
+  }
+}
+@media (max-width: 799px) {
+  .rr-hb-inbox {
+    --_cols: minmax(0, 1fr) 1.5em 1.5em 6.5em;
+  }
+  .rr-hb-inbox :is(.c-tracking, .c-size, .c-appr, .c-updated) {
+    display: none;
+  }
+  .rr-hb-reviews {
+    --_cols: minmax(0, 1fr) 7.5em 8em;
+  }
+  .rr-hb-reviews :is(.c-sel, .c-author, .c-size, .c-threads) {
+    display: none;
+  }
+  .rr-hb-repos {
+    --_cols: minmax(0, 1fr) 3em 5.5em;
+  }
+  .rr-hb-repos :is(.c-pushed, .c-clone, .c-track, .rr-hb-private) {
     display: none;
   }
 }
