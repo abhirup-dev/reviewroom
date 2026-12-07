@@ -1,33 +1,3 @@
-/* Mermaid diagrams follow the active review theme. */
-rr-mermaid {
-  display: block;
-  min-width: 0;
-  margin: var(--rr-space-12) 0 var(--rr-space-24);
-  padding: var(--rr-space-16);
-  border-radius: var(--rr-radius-lg);
-  background: var(--pele-bg);
-  /* Sheets: each node a small sheet on a paper well, as the review's panels sit on the paper */
-  --pele-bg: var(--rr-surface-paper);
-  --pele-fg: var(--rr-ink);
-  --pele-muted: var(--rr-muted);
-  --pele-line: var(--rr-muted);
-  --pele-surface: var(--rr-surface-sheet);
-  --pele-surface-alt: var(--rr-surface-sheet-2);
-  --pele-border: var(--rr-line);
-  --pele-accent: var(--rr-focus);
-  --pele-font: var(--rr-font);
-  --pele-font-mono: var(--rr-mono);
-  --pele-radius: var(--rr-radius-lg);
-}
-rr-mermaid .pele-node {
-  filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--rr-ink) var(--rr-mix-xs), transparent)) drop-shadow(0 3px 6px color-mix(in srgb, var(--rr-ink) var(--rr-mix-xs), transparent));
-}
-.rr-mermaid__diagram { width: 100%; min-width: 0; overflow: hidden; }
-.rr-mermaid__diagram svg { display: block; max-width: 100%; height: auto; margin-inline: auto; } /* a narrow diagram sits in the middle of a wide panel */
-.rr-mermaid__source { font: var(--rr-text-sm)/1.5 var(--rr-font); margin-top: var(--rr-space-8); color: var(--rr-muted); }
-.rr-mermaid__source summary { cursor: pointer; width: fit-content; }
-.rr-mermaid__source pre { overflow: auto; max-height: 280px; white-space: pre-wrap; font-family: var(--rr-mono); color: var(--rr-ink); }
-.rr-mermaid__foot { display: flex; align-items: flex-start; gap: var(--rr-space-8); }
 .rr-mermaid__foot > .rr-mermaid__source { flex: 1; min-width: 0; }
 .rr-mermaid__expand { flex: none; margin-top: var(--rr-space-4); color: var(--rr-muted); }
 /* one diagram, full screen: the whole dialog is its zoom frame, the diagram fit inside it both ways */

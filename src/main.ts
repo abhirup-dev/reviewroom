@@ -98,9 +98,22 @@ async function pickProvider(root: HTMLElement, meta: Partial<ReviewMeta>, fx: Fi
 
 /** Agent-supplied colours: { "theme": { "light": { "surface-sheet": "#fffdf8" }, "dark": { "surface-paper": "#000" } } } in #rr-meta. */
 export type ThemeOverrides = { light?: Record<string, string>; dark?: Record<string, string> };
+/** Surfaces Stage 1 renamed: an older report's override still lands on the new token, unless it names that token too. */
+const LEGACY_SURFACES: Record<string, string> = {
+  bg: 'surface-paper',
+  'surface-nav': 'surface-paper',
+  'surface-nav-2': 'surface-paper-2',
+  'surface-doc': 'surface-sheet',
+  'surface-doc-2': 'surface-sheet-2',
+};
 function applyThemeOverrides(t: ThemeOverrides) {
+  const bare = (k: string) => k.replace(/^--rr-/, '');
+  const renamed = (o: Record<string, string>) => {
+    const named = new Set(Object.keys(o).map(bare));
+    return Object.entries(o).map(([k, v]): [string, string] => (LEGACY_SURFACES[bare(k)] && !named.has(LEGACY_SURFACES[bare(k)]) ? [LEGACY_SURFACES[bare(k)], v] : [k, v]));
+  };
   const decl = (o: Record<string, string> = {}) =>
-    Object.entries(o)
+    renamed(o)
       .filter(([k, v]) => /^[\w-]+$/.test(k) && !/[;{}<]/.test(v))
       .map(([k, v]) => `${k.startsWith('--') ? k : '--rr-' + k}:${v};`)
       .join('');

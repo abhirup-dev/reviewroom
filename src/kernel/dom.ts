@@ -295,3 +295,10 @@ export function backdropCloses(e: MouseEvent) {
   e.preventDefault();
   (e.currentTarget as HTMLDialogElement).close();
 }
+
+/** The browser's chrome (the PWA's title bar, Safari's tint) in the page's paper, once the theme resolves: the
+ *  server's <meta name="theme-color"> (cli/lib/pwa.ts) only guesses it from the system's mode. */
+export function syncThemeColor() {
+  const paper = getComputedStyle(document.documentElement).getPropertyValue('--rr-surface-paper').trim();
+  if (paper) document.head.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => (m.content = paper));
+}

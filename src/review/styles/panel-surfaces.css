@@ -1,9 +1,8 @@
 /* Panels: generic scroll areas, side panels, code panel, walkthrough. */
 /* Each panel kind sits on its own surface; components inside just use --rr-panel/--rr-panel-2. */
-/* a thread in its own window is the thread panel it docks into, on the same surfaces */
-.rr-panel-host[data-rr-kind='narrative'],
-.rr-panel-host[data-rr-kind='description'],
-.rr-panel-host[data-rr-kind='thread'],
+/* by default a panel is on the sheet its dock group paints (dockview.css), so frame and body agree for any kind not
+   listed below (the assistant's); a thread in its own window is the thread panel it docks into, on the same surfaces */
+.rr-panel-host,
 .rr-modal:has(> .rr-thread) {
   --rr-panel: var(--rr-surface-sheet);
   --rr-panel-2: var(--rr-surface-sheet-2);

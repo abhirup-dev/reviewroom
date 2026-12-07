@@ -69,8 +69,12 @@
   margin-right: auto;
 }
 /* the query's matches in each label (CSS Highlight API) */
+/* in ink, underlined in blue: blue text on the selected row reads too faint */
 ::highlight(rr-palette-hit) {
-  color: var(--rr-focus);
+  color: var(--rr-ink);
+  text-decoration-line: underline;
+  text-decoration-color: var(--rr-focus);
+  text-decoration-thickness: from-font;
 }
 .rr-palette__item.is-resolved .rr-palette__label {
   color: var(--rr-muted);
@@ -98,9 +102,6 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-}
-.rr-palette__avatar--agent {
-  border-radius: 0;
 }
 .rr-palette__kind--you {
   border-radius: 50%;
@@ -153,7 +154,7 @@
   gap: var(--rr-space-4);
   height: var(--rr-control-sm);
   padding: 0 var(--rr-space-8);
-  border: 1px solid var(--rr-line);
+  border: 0;
   border-radius: var(--rr-radius-md);
   background: transparent;
   color: var(--rr-muted);
@@ -164,7 +165,6 @@
   background: var(--rr-hover);
 }
 .rr-palette__mode[aria-pressed='true'] {
-  border-color: var(--rr-focus);
   background: var(--rr-focus-soft);
   color: var(--rr-ink);
 }

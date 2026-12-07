@@ -8,7 +8,7 @@ import type { Commands } from './kernel/commands';
 import { Emitter, loadLocal, saveLocal } from './kernel/store';
 import { refLabel } from './kernel/refs/browser';
 import { anchorRef, symbolHits, symbolQuery, PR_DESCRIPTION, parseRef, type Ref } from './kernel/refs/refs.shared';
-import { h, uid } from './kernel/dom';
+import { h, syncThemeColor, uid } from './kernel/dom';
 import { renderMarkdown } from './kernel/markdown';
 import { describeElement, findDocElement } from './kernel/refs/describe';
 import { emptyState, type ChangedFile, type Commit, type DiffRange, type GitHubSnapshot, type ReviewMeta, type ReviewState, type SearchHit } from './kernel/state/model.shared';
@@ -298,6 +298,7 @@ export class ReviewApp {
     document.documentElement.dataset.rrTheme = t;
     document.documentElement.style.colorScheme = t;
     document.documentElement.dataset.rrType = this.prefs.typeface;
+    syncThemeColor();
     this.bus.emit('theme', t);
   }
 

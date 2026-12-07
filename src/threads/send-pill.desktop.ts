@@ -29,8 +29,10 @@ export function mountSendPill(app: ReviewApp) {
     const n = team ? (app.github?.pending?.drafts ?? 0) : queuedReplies(app);
     el.hidden = n === 0 && !sending;
     el.classList.toggle('is-sending', sending);
-    el.title = team ? `Submit your review on GitHub with ${plural(n, 'draft comment')}` : `Send ${replies(n)} to ${AGENT.name}: finishes round ${app.state.round}`;
-    el.replaceChildren(icon('send', 14), h('span', { class: 'rr-tw-pill__label' }, team ? 'Submit review' : sending ? 'Sending' : 'Send'), h('span', { class: 'rr-badge' }, String(n)));
+    // with no server to finish the round (a static report), the feedback goes to the clipboard: say so
+    const live = !!app.backend.finish;
+    el.title = team ? `Submit your review on GitHub with ${plural(n, 'draft comment')}` : live ? `Send ${replies(n)} to ${AGENT.name}: finishes round ${app.state.round}` : `Copy ${replies(n)} as feedback to paste to ${AGENT.name}`;
+    el.replaceChildren(icon(team || live ? 'send' : 'copy', 14), h('span', { class: 'rr-tw-pill__label' }, team ? 'Submit review' : !live ? 'Export' : sending ? 'Sending' : 'Send'), h('span', { class: 'rr-badge' }, String(n)));
   };
   paint();
   pillDock().append(el); // on the right of Threads

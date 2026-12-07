@@ -1,6 +1,6 @@
 // The desktop's palette (⌘P, ⌘K): go to anything in the review, or narrow it by a prefix (@ symbols, # threads,
 // > commands, / code text). Rows come from palette.ts; the phone keeps the shared palette (overlays.ts) and its variant.
-import { h, icon, debounce, backdropCloses, avatarUrl, plural } from '../kernel/dom';
+import { h, icon, debounce, backdropCloses, avatarUrl, plural, agentMark } from '../kernel/dom';
 import { AGENT } from '../kernel/agent';
 import { keyLabel } from '../kernel/commands';
 import { ensurePanel } from '../kernel/dock';
@@ -29,7 +29,7 @@ function rowMark(it: Target): HTMLElement {
   const o = it.origin;
   if (o?.kind === 'github')
     return h('span', { class: 'rr-palette__kind', title: o.login ?? 'GitHub' }, o.avatar ? h('img', { class: 'rr-palette__avatar', src: avatarUrl(o.avatar, 36), alt: '', loading: 'lazy' }) : icon('github', 14));
-  if (o?.kind === 'agent') return h('span', { class: 'rr-palette__kind', title: AGENT.name }, h('img', { class: 'rr-palette__avatar rr-palette__avatar--agent', src: AGENT.mark, alt: '' }));
+  if (o?.kind === 'agent') return h('span', { class: 'rr-palette__kind', title: AGENT.name }, agentMark(18));
   if (o?.kind === 'you') return h('span', { class: 'rr-palette__kind rr-palette__kind--you', title: 'You' }, 'Y');
   // a command's heading says what it is: an empty slot keeps its label in line with the others
   if (it.kind === 'command') return h('span', { class: 'rr-palette__kind rr-palette__kind--blank' });

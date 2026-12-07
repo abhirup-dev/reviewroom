@@ -245,7 +245,7 @@ function underlineLinks(diagram: HTMLElement) {
 
 class RRMermaid extends HTMLElement {
   private generation = 0;
-  private mounted?: Awaited<ReturnType<typeof import('./markdown/diagram').mountDiagram>>;
+  private mounted?: Awaited<ReturnType<typeof import('../kernel/diagram').mountDiagram>>;
   constructor() {
     super();
     // a `click N "rr:…"` statement opens the code like any rr: link
@@ -270,7 +270,7 @@ class RRMermaid extends HTMLElement {
     // the walkthrough's diagrams (not the guided walkthrough's) open full screen, for one too big to read in the column
     const expand = !max && this.closest('rr-review') && h('button', { class: 'rr-icon-btn rr-mermaid__expand', title: 'Expand diagram', 'aria-label': 'Expand diagram', onclick: () => maximizeDiagram(this, source) }, icon('maximize', 16));
     this.replaceChildren(diagram, expand ? h('div', { class: 'rr-mermaid__foot' }, sourceView, expand) : sourceView);
-    void import('./markdown/diagram').then(async ({ mountDiagram }) => {
+    void import('../kernel/diagram').then(async ({ mountDiagram }) => {
       if (generation !== this.generation || !this.isConnected) return;
       // every render, redraws for a new width too (they replace the nodes): the guided walkthrough relights them
       // where the presentation asks (a phone), the walkthrough's diagrams keep their layout, fit to the width, and zoom:

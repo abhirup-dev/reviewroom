@@ -191,6 +191,11 @@
   font: inherit;
   min-width: 0;
 }
+/* a filter or search field in a bar: borderless, a shade off the surface it sits on, like the bar's other tools */
+.rr-input--quiet {
+  border-color: transparent;
+  background: var(--rr-panel-2);
+}
 .rr-input:focus,
 .rr-composer__input:focus {
   outline: 2px solid var(--rr-focus-soft);

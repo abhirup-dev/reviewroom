@@ -5,6 +5,11 @@
   gap: var(--rr-space-4);
   font-size: var(--rr-text-sm);
 }
+/* who wrote it: a GitHub avatar, or the agent's mark at the same size */
+.rr-embed__msg > .rr-agent-mark {
+  margin-right: var(--rr-space-6);
+  vertical-align: -3px;
+}
 .rr-embed__avatar {
   width: 16px;
   height: 16px;

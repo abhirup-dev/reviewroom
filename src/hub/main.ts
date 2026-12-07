@@ -1,8 +1,10 @@
 // The hub page's entry (dist/hub.js, served at /): theme, the update flow, then the app (app.ts).
 import '../kernel/install'; // first: it listens for Chrome's install prompt
 import { mountTooltips } from '../kernel/tooltip';
+import { syncThemeColor } from '../kernel/dom';
 import { startUpdates } from '../kernel/pwa';
 import { startApp } from './app';
+import './mermaid'; // a PR description's diagrams
 
 // the theme follows the system
 const dark = matchMedia('(prefers-color-scheme: dark)');
@@ -10,6 +12,7 @@ const applyTheme = () => {
   const t = dark.matches ? 'dark' : 'light';
   document.documentElement.dataset.rrTheme = t;
   document.documentElement.style.colorScheme = t;
+  syncThemeColor();
 };
 applyTheme();
 dark.addEventListener('change', applyTheme);

@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import { installDOM } from '../../testing/dom';
+import { installDOM } from '../testing/dom';
 
 // DOMPurify binds to the global window when it loads
 const dom = installDOM();

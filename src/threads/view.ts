@@ -322,6 +322,7 @@ export function threadView(app: ReviewApp, o: ThreadViewOpts): { el: HTMLElement
       t?.gh?.outdated ? h('span', { class: 'rr-pill', title: 'Code has changed' }, 'outdated') : null,
       h('span', { class: 'rr-toolbar__spacer' }),
       readonly && t && (t.status === 'open' ? t.gh!.canResolve : t.gh!.canUnresolve) ? resolveBtn(t) : null,
+      t ? h('button', { class: 'rr-icon-btn', title: 'Copy thread link', 'aria-label': 'Copy link to thread', onclick: () => { void copyText(formatRef({ type: 'thread', id: t.id })); app.toast('Link to this thread copied'); } }, icon('link', 14)) : null,
       t?.gh ? h('a', { class: 'rr-icon-btn', href: t.gh.url, target: '_blank', rel: 'noopener', title: 'Open on GitHub', 'aria-label': 'Open on GitHub' }, icon('github', 14)) : null,
       pg && pg.of > 1
         ? h(
@@ -345,7 +346,8 @@ export function threadView(app: ReviewApp, o: ThreadViewOpts): { el: HTMLElement
   /** The opening message as the title, when it is a short question nobody can still edit; else none. */
   const promoted = (t: Thread) => {
     const m = t.messages[0];
-    if (!o.window || !m || m.gh?.canEdit || yoursIn(m, app.state.round) || t.messages.length < 2) return null;
+    // not GitHub's (its message keeps its permalink and actions), nor one with a link: a title is plain text
+    if (!o.window || !m || m.gh || yoursIn(m, app.state.round) || t.messages.length < 2 || /\]\(|<a\s|https?:\/\/|rr:/.test(m.body)) return null;
     const text = plainExcerpt(m.body, 400);
     return text.length <= 180 && !m.body.trim().includes('\n') ? { m, text } : null;
   };

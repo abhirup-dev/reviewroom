@@ -392,7 +392,7 @@ each row copying its value (and a PR opens on GitHub), not in the header. Every 
 floating window's title bar) is 36px with 8px padding at its ends and 6px between controls. A file's band, its status,
 path, size and Viewed above its code, is 38px and is the same component in the code panel and the report.
 
-The dock is a desk: each group is a sheet (`sheet-radius` 8px, `sheet-shadow` hairline ring), `sheet-gap` (6px)
+The dock is a desk: each group is a sheet (`--rr-radius-lg`, 10px, `sheet-shadow` hairline ring), `sheet-gap` (6px)
 apart and from the window's edges, with no separators; its tab bar sits on the paper above the sheet. Panels pick
 their surface by kind (`data-rr-kind`): navigation on `surface-paper` with no sheet, the report and threads on
 `surface-sheet`, code on `surface-code`. A floating window is a rounded frame with the sheet square inside it. A component paints `--rr-panel` and `--rr-panel-2`, which the panel holding it

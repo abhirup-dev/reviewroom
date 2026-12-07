@@ -213,7 +213,7 @@ body > [hidden] {
   border-radius: var(--rr-radius-md);
   border: 1px solid var(--rr-line-strong);
   background: var(--rr-surface-sheet);
-  color: var(--rr-faint);
+  color: var(--rr-muted); /* faint reads under 4.5:1 at this size */
   font: inherit;
   font-size: var(--rr-text-sm);
   cursor: pointer;

@@ -110,13 +110,8 @@
 }
 .rr-tw__search {
   flex: 1;
-  min-width: 0;
   height: var(--rr-control-sm);
-  padding: 0 var(--rr-space-8);
-  border: 1px solid var(--rr-line-strong);
-  border-radius: var(--rr-radius-md);
-  background: var(--rr-surface-sheet);
-  color: var(--rr-ink);
+  background: var(--rr-surface-paper-2);
   font: var(--rr-text-sm) / 1 var(--rr-font);
 }
 .rr-tw__items {
@@ -275,8 +270,25 @@
 .rr-tw__thread > .rr-thread {
   height: 100%;
 }
+/* nothing picked, or nothing to pick: a quiet note in the middle of the pane */
 .rr-tw__none {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--rr-space-6);
   margin: auto;
+  text-align: center;
+}
+.rr-tw__none > .rr-icon {
+  margin-bottom: var(--rr-space-4);
+  color: var(--rr-faint);
+}
+.rr-tw__none > p {
+  margin: 0;
+}
+.rr-tw__none-hint {
+  color: var(--rr-faint);
+  font-size: var(--rr-text-xs);
 }
 .rr-thread__head.is-window {
   gap: var(--rr-space-6);
@@ -310,11 +322,14 @@
   min-width: 3.5em;
   text-align: center;
 }
+/* the foot fades out above the composer, so a message cut by the edge reads as more below, not as a clipped line;
+   the padding is as tall as the fade, so the last message ends clear of it */
 .rr-tw .rr-thread__scroll {
   display: flex;
   flex-direction: column;
   gap: var(--rr-space-16);
-  padding: var(--rr-space-4) var(--rr-space-24) var(--rr-space-16);
+  padding: var(--rr-space-4) var(--rr-space-24) var(--rr-space-24);
+  mask-image: linear-gradient(to bottom, var(--rr-ink) calc(100% - var(--rr-space-24)), transparent); /* only its alpha counts */
 }
 .rr-thread__q {
   margin: 0;

@@ -89,6 +89,44 @@ function listItem(app: ReviewApp, t: Thread, on: boolean, select: () => void, ju
   );
 }
 
+type Source = 'agent' | 'github';
+
+/** The filter's Show items on a GitHub PR: agent or GitHub threads, over what the review mode lists (null: the mode's).
+ *  One always stays on. */
+function sourceItems(app: ReviewApp, sources: Set<Source> | null, pick: (next: Set<Source>) => void) {
+  if (!app.github?.ok) return [];
+  const mode = app.prefs.reviewMode;
+  const on = sources ?? new Set<Source>(mode === 'all' ? ['agent', 'github'] : [mode === 'team' ? 'github' : 'agent']);
+  const toggle = (s: Source) => () => {
+    const next = new Set(on);
+    if (next.has(s) && next.size > 1) next.delete(s);
+    else next.add(s);
+    pick(next);
+  };
+  const all = app.services.threads.threads();
+  return [
+    menuLabel('Show'),
+    menuItem('Agent threads', toggle('agent'), { checked: on.has('agent'), hint: String(all.filter((t) => !t.gh).length) }),
+    menuItem('GitHub threads', toggle('github'), { checked: on.has('github'), hint: String(all.filter((t) => !!t.gh).length) }),
+  ];
+}
+
+/** The list's search field; Escape with a query clears it and closes the field. */
+const searchField = (value: string, onInput: (q: string) => void, onClear: () => void) =>
+  h('input', {
+    class: 'rr-input rr-input--quiet rr-tw__search', type: 'search', placeholder: 'Search threads', 'aria-label': 'Search threads', value,
+    oninput: (e: Event) => onInput((e.target as HTMLInputElement).value),
+    onkeydown: (e: KeyboardEvent) => { if (e.key === 'Escape' && (e.target as HTMLInputElement).value) { e.preventDefault(); e.stopPropagation(); onClear(); } },
+  });
+
+/** The thread pane with no thread picked: why, and what to do about it. */
+function nonePane(any: boolean, narrowed: boolean, tab: ThreadsTab) {
+  const [say, hint] = any ? ['Pick a thread on the left', 'j and k step through them']
+    : narrowed ? ['No thread matches', 'Clear the search or the filter to see the rest']
+    : [tab === 'resolved' ? 'No resolved threads yet' : 'No open threads', 'Select text or a line of code and comment to start one'];
+  return h('div', { class: 'rr-empty rr-tw__none' }, icon('thread', 24), h('p', null, say), h('p', { class: 'rr-tw__none-hint' }, hint));
+}
+
 export function mountThreadsWindow(app: ReviewApp) {
   const threads = app.services.threads;
   let tab: ThreadsTab = 'open';
@@ -96,6 +134,7 @@ export function mountThreadsWindow(app: ReviewApp) {
   let selected: string | null = null;
   const where = new Set<Where>();
   const by = new Set<By>();
+  let sources: Set<Source> | null = null; // sourceItems
   let query = '';
   let searching = false;
   let pane: { id: string; el: HTMLElement; dispose(): void } | null = null;
@@ -129,7 +168,7 @@ export function mountThreadsWindow(app: ReviewApp) {
   /** The threads this review mode shows (Agent: the agent's, Team: GitHub's), the PR conversation among them. */
   const base = () => {
     const mode = app.github?.ok ? app.prefs.reviewMode : 'all';
-    return threads.threads().filter((t) => mode === 'all' || (mode === 'team') === !!t.gh);
+    return threads.threads().filter((t) => (sources ? sources.has(t.gh ? 'github' : 'agent') : mode === 'all' || (mode === 'team') === !!t.gh));
   };
   const filtered = (ts: Thread[]) => {
     const q = query.trim().toLowerCase();
@@ -170,7 +209,9 @@ export function mountThreadsWindow(app: ReviewApp) {
     const ts = base();
     const toggle = <T,>(set: Set<T>, v: T) => () => { if (set.has(v)) set.delete(v); else set.add(v); render(); filterMenu(listHead.querySelector('.rr-tw__filter') as HTMLElement); };
     const n = (f: (t: Thread) => boolean) => String(ts.filter(f).length);
+    const pick = (next: Set<Source>) => { sources = next; render(); filterMenu(listHead.querySelector('.rr-tw__filter') as HTMLElement); };
     popMenu(btn, () => [
+      ...sourceItems(app, sources, pick),
       menuLabel('Where'),
       ...(Object.keys(WHERE) as Where[]).map((w) => menuItem(WHERE[w], toggle(where, w), { checked: where.has(w), hint: n((t) => whereOf(t) === w) })),
       menuLabel('Started by'),
@@ -205,23 +246,17 @@ export function mountThreadsWindow(app: ReviewApp) {
   }
 
   function renderListHead() {
-    const on = where.size + by.size;
+    const on = where.size + by.size + (sources ? 1 : 0);
     const filterBtn: HTMLElement = h(
       'button',
-      { class: 'rr-btn rr-btn--small rr-tw__filter' + (on ? ' is-on' : ''), title: 'Filter threads', 'aria-haspopup': 'menu', onclick: () => filterMenu(filterBtn) },
+      { class: 'rr-btn rr-btn--small rr-btn--ghost rr-tw__filter' + (on ? ' is-on' : ''), title: 'Filter threads', 'aria-haspopup': 'menu', onclick: () => filterMenu(filterBtn) },
       icon('filter', 13),
       on ? `Filter · ${on}` : 'Filter',
     );
-    const search = searching
-      ? h('input', {
-          class: 'rr-tw__search', type: 'search', placeholder: 'Search threads', 'aria-label': 'Search threads', value: query,
-          oninput: (e: Event) => { query = (e.target as HTMLInputElement).value; renderList(); renderHead(); },
-          onkeydown: (e: KeyboardEvent) => { if (e.key === 'Escape' && query) { e.preventDefault(); e.stopPropagation(); query = ''; toggleSearch(false); } },
-        })
-      : null;
+    const search = searching ? searchField(query, (q) => { query = q; renderList(); renderHead(); }, () => { query = ''; toggleSearch(false); }) : null;
     listHead.replaceChildren(
       ...[filterBtn,
-      on ? h('button', { class: 'rr-btn rr-btn--small rr-btn--ghost', title: 'Show every thread', onclick: () => { where.clear(); by.clear(); render(); } }, 'Clear') : null,
+      on ? h('button', { class: 'rr-btn rr-btn--small rr-btn--ghost', title: 'Show every thread', onclick: () => { where.clear(); by.clear(); sources = null; render(); } }, 'Clear') : null,
       search].filter((x) => x !== null),
     );
   }
@@ -275,7 +310,7 @@ export function mountThreadsWindow(app: ReviewApp) {
   function renderPane(focusComposer = false) {
     if (!selected || !threads.thread(selected)) {
       dropPane();
-      side.replaceChildren(h('div', { class: 'rr-empty rr-tw__none' }, shown().length ? 'Pick a thread' : ''));
+      side.replaceChildren(nonePane(shown().length > 0, !!(query || where.size || by.size || sources), tab));
       return;
     }
     if (pane?.id === selected && side.contains(pane.el)) return; // it keeps itself current
@@ -330,7 +365,7 @@ export function mountThreadsWindow(app: ReviewApp) {
     const t = selected ? threads.thread(selected) : undefined;
     if (e.key === 'j' || e.key === 'k') step(e.key === 'j' ? 1 : -1);
     else if (e.key === '/') toggleSearch(true);
-    else if (e.key === 'e' && t?.status === 'open') void threads.setStatus(t.id, 'resolved');
+    else if (e.key === 'e' && t?.status === 'open' && (!t.gh || t.gh.canResolve)) void threads.setStatus(t.id, 'resolved'); // as the Resolve button: not where GitHub refuses it
     else if (e.key === 'E' && tab === 'round') {
       const g = groups()[0];
       if (g.ts.length) resolveAll(g.ts);

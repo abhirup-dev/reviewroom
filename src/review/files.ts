@@ -47,7 +47,7 @@ class FilesPanel implements PanelInstance {
     const types = [...new Set(app.files.map((f) => fileType(f.path)))].sort();
     const hasTests = app.files.some((f) => isTestFile(f.path));
     const ranges = app.range ? app.services.code.ranges() : [];
-    const search = h('input', { class: 'rr-input', type: 'search', placeholder: 'Filter', value: this.q, 'aria-label': 'Filter files' });
+    const search = h('input', { class: 'rr-input rr-input--quiet', type: 'search', placeholder: 'Filter', value: this.q, 'aria-label': 'Filter files' });
     search.addEventListener('input', () => {
       this.q = search.value;
       this.renderList();
@@ -56,7 +56,7 @@ class FilesPanel implements PanelInstance {
     const range = app.range;
     const scope =
       ranges.length > 1 && range
-        ? h('button', { class: 'rr-btn rr-btn--small rr-files__menu', 'aria-haspopup': 'menu', title: 'Diff range: ' + range.label, onclick: (e: MouseEvent) => popMenu(e.currentTarget as HTMLElement, (close) => [menuLabel('Diff range'), ...ranges.map((r) => menuItem(r.label, () => { close(); void app.setRange(r); }, { checked: r.key === range.key }))]) }, range.key === 'all' ? 'All' : range.label.split(' · ')[0], icon('chevronDown', 12))
+        ? h('button', { class: 'rr-btn rr-btn--small rr-btn--ghost rr-files__menu', 'aria-haspopup': 'menu', title: 'Diff range: ' + range.label, onclick: (e: MouseEvent) => popMenu(e.currentTarget as HTMLElement, (close) => [menuLabel('Diff range'), ...ranges.map((r) => menuItem(r.label, () => { close(); void app.setRange(r); }, { checked: r.key === range.key }))]) }, range.key === 'all' ? 'All' : range.label.split(' · ')[0], icon('chevronDown', 12))
         : null;
     const GROUPS = { tree: ['By folder', 'Tree'], type: ['By file type, tests apart', 'Type'], flat: ['Plain list of paths', 'Flat'] } as const;
     const grouping = h('button', { class: 'rr-icon-btn rr-files__menu', 'aria-haspopup': 'menu', 'aria-label': 'Group files', title: 'Group files: ' + GROUPS[p.fileGroup][0], onclick: (e: MouseEvent) => popMenu(e.currentTarget as HTMLElement, (close) => [menuLabel('Group files'), ...(['tree', 'type', 'flat'] as const).map((g) => menuItem(GROUPS[g][0], () => { close(); app.setPref('fileGroup', g); }, { checked: p.fileGroup === g }))]) }, icon(p.fileGroup === 'tree' ? 'toc' : 'menu', 16));
