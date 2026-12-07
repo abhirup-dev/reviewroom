@@ -702,21 +702,23 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     align(was);
   };
   // A slide's text sits centred on the code pane (where placement.ts centres its focus), or on the narration with no code;
-  // lifted by a quarter of the prerequisites and covered under it, at most 48px. Under an intro, the slides walk one
-  // context: the text stays at the top. The drop gives way before the text would scroll (slides.css). Offsets, not
-  // boxes: the player's scale as it opens doesn't count.
+  // lifted by a quarter of the prerequisites and covered under it, at most 48px. A chapter's intro and the text under
+  // it centre as one block. The drop gives way before the text would scroll (slides.css). Offsets, not boxes: the
+  // player's scale as it opens doesn't count.
   function align(was = textY()) {
     const text = stepText.querySelector<HTMLElement>(':scope > .rr-tour__prose:not(.is-leaving)');
     const spacer = getComputedStyle(left, '::before');
     const beside = right.offsetHeight > 0 && right.offsetLeft >= left.offsetLeft + left.offsetWidth - 1;
     let drop = 0;
-    if (ctx().doc && text && spacer.display !== 'none' && (beside || split.classList.contains('is-solo')) && !current(ctx()).chapter.lead) {
+    if (ctx().doc && text && spacer.display !== 'none' && (beside || split.classList.contains('is-solo'))) {
       const band = parseFloat(getComputedStyle(right).getPropertyValue('--rr-band-h')) || 0;
       const middle = beside ? right.offsetTop + (right.offsetHeight + band) / 2 - left.offsetTop : left.clientHeight / 2;
-      const top = stepText.offsetTop - (parseFloat(spacer.height) || 0); // the text's top with no drop
+      const first = lead.hidden ? stepText : lead;
+      const top = first.offsetTop - (parseFloat(spacer.height) || 0); // the block's top with no drop
+      const height = stepText.offsetTop - first.offsetTop + text.offsetHeight;
       const c = slideContext.contextEl;
       const lift = c.hidden ? 0 : Math.min(48, Math.round((c.offsetHeight + (parseFloat(getComputedStyle(c).marginTop) || 0)) / 4));
-      drop = Math.max(0, Math.round(middle - top - text.offsetHeight / 2 - lift));
+      drop = Math.max(0, Math.round(middle - top - height / 2 - lift));
     }
     if (drop !== dropped) left.style.setProperty('--_drop', `${(dropped = drop)}px`);
     const moved = was - textY(); // the text fading out stays where it was
@@ -724,7 +726,7 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
   }
   if (root.dataset.form === 'desktop') {
     const sized = new ResizeObserver(() => align());
-    [left, right, stepText, slideContext.contextEl, slideContext.returnBar].forEach((el) => sized.observe(el));
+    [left, right, lead, stepText, slideContext.contextEl, slideContext.returnBar].forEach((el) => sized.observe(el));
     app.onDispose(() => sized.disconnect());
   }
   app.bus.on('state', paintThreads);
