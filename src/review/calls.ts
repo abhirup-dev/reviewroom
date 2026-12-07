@@ -1,194 +1,108 @@
-// The Calls panel: the call graph around one declaration, opened on demand (a symbol's preview card). Callers above,
-// callees below, five hops each way; a node at the edge goes five further when asked. Links the index resolved are
-// solid and walked; uses it could not resolve are dashed, listed, and never walked past, with sem's reasons in words.
-import { h, icon } from '../kernel/dom';
+// Call stacks in two hosts — the dockable Calls side panel and `<rr-calls>` in the report — both rendered by the single
+// CallStack component (call-stack.ts). Opened on demand from symbol hover cards, right-click menus in the report or
+// code view, or an embedded stack's popout button.
+import { h } from '../kernel/dom';
 import { addPanelAt, definePanel, setPanelTitle, showPanel, type PanelInstance } from '../kernel/dock';
-import type { CallGraph, CallNode, CallQuery, CallReason, CallSide } from '../kernel/state/model.shared';
+import { parseRef } from '../kernel/refs/refs.shared';
+import type { CallGraph, CallQuery, CallSide } from '../kernel/state/model.shared';
 import type { ReviewApp } from '../app';
-import { fullName as label, mark, type Mark } from './call-stack.shared';
+import { CallStack, failure, noGraph, STEP } from './call-stack';
 
 const PANEL = 'calls';
-/** Hops a first look and each further step go. */
-export const STEP = 5;
+const hops = (v: string | null, fallback: number) => (v === null || v.trim() === '' || !Number.isFinite(+v) ? fallback : Math.min(Math.max(Math.trunc(+v), 0), STEP));
 
-/** sem's reason codes, in words; an unknown code shows as it is. */
-const REASONS: Record<string, string> = {
-  untyped_member_calls: 'called on a value of unknown type (an interface?)',
-  value_refs: 'passed around as a value (a callback?)',
-  string_keys: 'named in a string (a dispatch table?)',
-  unresolved_calls: 'called by a name the index can’t trace',
-  constructor: 'built as a constructor',
-  alias: 'used through an alias',
-};
-const SITES: Record<string, string> = { call: 'call', member_call: 'method call', value_ref: 'used as a value' };
+/** `<rr-calls ref="rr:sym/Owner.name" up="2" down="2">` (up/down: hops of callers and callees, 0 to 5, default 2; 0
+ *  leaves that side out). Without a symbol index (a static or GitHub review) it shows the declaration's link alone.
+ *  Exported for elements.ts. */
+export class RRCalls extends HTMLElement {
+  private stack?: CallStack;
+  /** Set by elements.ts: runs `fn` once the app is up. */
+  static withApp?: (fn: (app: ReviewApp) => void) => void;
 
-/** Why a caller set may be incomplete, most uses first. */
-export function unprovenText(u: NonNullable<CallSide['unproven']>): string {
-  if (!u.reasons.length) return 'The index can’t tell which declaration this is: its callers are unknown';
-  const [top, ...rest] = [...u.reasons].sort((a: CallReason, b: CallReason) => b.count - a.count).map((r) => REASONS[r.code] ?? r.code);
-  return 'May have more callers: ' + top + (rest.length ? `, and ${rest.length} more ${rest.length === 1 ? 'reason' : 'reasons'}` : '');
+  connectedCallback() {
+    if (this.dataset.ready) {
+      this.stack?.listen();
+      return;
+    }
+    this.dataset.ready = '1';
+    this.classList.add('rr-stack', 'rr-calls-embed');
+    this.note('Finding calls\u2026');
+    RRCalls.withApp?.((app) => void this.mount(app));
+  }
+  disconnectedCallback() {
+    this.stack?.stop();
+  }
+
+  private note(...body: (Node | string)[]) {
+    this.replaceChildren(h('div', { class: 'rr-calls-embed__note' }, ...body));
+  }
+
+  private async mount(app: ReviewApp) {
+    const ref = parseRef(this.getAttribute('ref') ?? '');
+    const up = hops(this.getAttribute('up'), 2), down = hops(this.getAttribute('down'), 2);
+    if (ref?.type !== 'sym') return this.note('<rr-calls> needs ref="rr:sym/<name>"');
+    const link = h('a', { href: `rr:sym/${ref.name}`, class: 'rr-calls-embed__link' }, ref.name);
+    if (!app.services.code.hasCalls()) return this.note('Calls of ', link, ': the call graph needs the local server.');
+    let g: CallGraph | null;
+    try {
+      g = await app.services.code.calls({ name: ref.name, up, down });
+    } catch (e) {
+      return this.note(link, ' \u00b7 ', failure(e));
+    }
+    if (!g?.root) return this.note(link, ' \u00b7 ', noGraph(g));
+    const root = g.root;
+    this.stack = new CallStack(app, this, { ...g, root }, {
+      up: up > 0,
+      down: down > 0,
+      onPopout: () => openCalls(app, { id: root.id }),
+      onFocus: (id) => openCalls(app, { id }),
+    });
+    this.stack.listen();
+    this.stack.draw();
+  }
 }
-
-/** Graft a further answer's side onto the node it was rooted at. */
-export function graft(node: CallNode, side: CallSide) {
-  node.side = side;
-  node.more = false;
-}
-
-const touched = (n: Pick<CallNode, 'changed' | 'change'>) => !!(n.changed || n.change);
-/** Possible callers found beyond those listed. */
-const morePossible = (s: CallSide) => (s.unproven ? s.unproven.possible - s.nodes.filter((n) => n.link === 'possible').length : 0);
-const reasonsTitle = (u: NonNullable<CallSide['unproven']>) =>
-  [unprovenText(u), ...u.reasons.map((r) => `${r.count} × ${REASONS[r.code] ?? r.code}`)].join('\n');
-
-const MARKS: Record<Mark, [state: string, title: string]> = {
-  '+': ['is-added', 'The diff adds this call'],
-  '\u2212': ['is-removed', 'The diff removes this call'],
-  '\u00b1': ['is-changed', 'The diff changes this declaration'],
-  '': ['', ''],
-};
-/** The diff gutter: + a call the diff adds, - one it removes, \u00b1 a declaration it changes. `cls` places it. */
-export function diffMark(m: Mark, cls = '') {
-  const [state, title] = MARKS[m];
-  return h('span', { class: ['rr-calls__mark', state, cls].filter(Boolean).join(' '), ...(title && { title }) }, m);
-}
-
-/** Open a line of a call graph in the code view: in the diff when the diff touches it (`changed`) and its file is in the
- *  diff, else in the read-only file (the base for a removed call). */
-export function revealNode(app: ReviewApp, n: Pick<CallNode, 'path' | 'line' | 'change' | 'changed'>) {
-  const side = n.change === 'removed' ? 'base' : 'head';
-  const view = (n.changed || n.change) && app.files.some((f) => f.path === n.path) ? 'diff' : 'file';
-  app.bus.emit('reveal-code', { path: n.path, side, start: n.line, end: n.line, view });
-}
-
-export const failure = (e: unknown) => 'Could not load the call graph: ' + (e instanceof Error ? e.message : String(e));
-export const noGraph = (g: CallGraph | null) => (!g ? 'This review has no symbol index: call graphs need the local server' : (g.error ?? 'No declaration there'));
-
-/** A quiet ? when callers may be missing and none are listed as possible. */
-function unknownMark(s: CallSide) {
-  return s.unproven && !s.unproven.possible ? h('span', { class: 'rr-calls__hint', title: reasonsTitle(s.unproven) }, '?') : null;
-}
-
-/** A muted line in the tree: what isn't listed, or that nothing is there. */
-const leaf = (depth: number, text: string, title: string) => h('div', { class: 'rr-calls__leaf', style: `--depth: ${depth}`, title }, text);
 
 class CallsPanel implements PanelInstance {
   element: HTMLElement;
-  private head = h('div', { class: 'rr-side-head rr-calls__head' });
   private body = h('div', { class: 'rr-scroll rr-calls' });
-  private graph: CallGraph | null = null;
-  private folded = new WeakSet<CallNode>();
+  private host = h('div', { class: 'rr-stack' });
+  private stack?: CallStack;
   private ctl?: AbortController;
 
   constructor(private app: ReviewApp, query: CallQuery) {
-    this.element = h('div', { class: 'rr-side' }, this.head, this.body);
+    this.element = h('div', { class: 'rr-side' }, this.body);
     void this.load(query);
   }
 
   /** Root the panel at a declaration. */
   async load(query: CallQuery) {
     this.ctl?.abort();
+    this.stack?.stop();
+    this.stack = undefined;
     const ctl = (this.ctl = new AbortController());
-    this.head.replaceChildren();
-    this.body.replaceChildren(h('div', { class: 'rr-empty' }, 'Finding calls… the first look indexes the repository'));
+    this.body.replaceChildren(h('div', { class: 'rr-empty' }, 'Finding calls\u2026 the first look indexes the repository'));
     try {
       const g = await this.app.services.code.calls({ ...query, up: STEP, down: STEP }, { signal: ctl.signal });
       if (ctl.signal.aborted) return;
-      this.graph = g;
-      if (g?.root) setPanelTitle(this.app, PANEL, 'Calls · ' + g.root.name);
-      this.render();
+      if (!g?.root) {
+        this.body.replaceChildren(h('div', { class: 'rr-empty' }, noGraph(g)));
+        return;
+      }
+      setPanelTitle(this.app, PANEL, 'Calls \u00b7 ' + g.root.name);
+      this.body.replaceChildren(this.host);
+      this.stack = new CallStack(this.app, this.host, { ...g, root: g.root }, {
+        onFocus: (id) => void this.load({ id }),
+      });
+      this.stack.listen();
+      this.stack.draw();
     } catch (e) {
       if (!ctl.signal.aborted) this.body.replaceChildren(h('div', { class: 'rr-empty' }, failure(e)));
     }
   }
 
-  /** Five more hops past a node, on its side. */
-  private async further(node: CallNode, dir: 'callers' | 'callees', btn: HTMLButtonElement) {
-    btn.disabled = true;
-    btn.classList.add('is-busy');
-    try {
-      const g = await this.app.services.code.calls({ id: node.id, up: dir === 'callers' ? STEP : 0, down: dir === 'callees' ? STEP : 0 });
-      if (g && !g.error) graft(node, g[dir]);
-      this.render();
-    } catch {
-      btn.disabled = false;
-      btn.classList.remove('is-busy');
-      btn.title = 'Could not load: try again';
-    }
-  }
-
-
-  private row(n: CallNode, depth: number, dir: 'callers' | 'callees'): HTMLElement[] {
-    const kids = n.side.nodes.length > 0 || !!n.side.hidden || morePossible(n.side) > 0;
-    const open = kids && !this.folded.has(n);
-    const toggle = kids
-      ? h('button', { class: 'rr-calls__toggle', 'aria-expanded': String(open), title: open ? 'Collapse' : 'Expand', onclick: (e: Event) => { e.stopPropagation(); if (open) this.folded.add(n); else this.folded.delete(n); this.render(); } }, icon(open ? 'chevronDown' : 'chevron', 10))
-      : h('span', { class: 'rr-calls__toggle' + (n.link === 'possible' ? ' is-possible' : '') });
-    const why = n.link === 'possible' ? `possible: the index could not resolve this use (${(n.sites ?? []).map((s) => SITES[s] ?? s).join(', ')}), so it is not followed` : '';
-    const more = n.more
-      ? h('button', { class: 'rr-calls__more', title: `${STEP} more hops past ${label(n)}`, onclick: (e: Event) => { e.stopPropagation(); void this.further(n, dir, e.currentTarget as HTMLButtonElement); } }, `+${STEP}`)
-      : null;
-    const el = h(
-      'div',
-      {
-        class: `rr-calls__row is-${n.link}` + (touched(n) ? ' is-touched' : '') + (n.change ? ` is-${n.change}` : ''),
-        style: `--depth: ${depth}`,
-        role: 'treeitem',
-        'aria-level': String(depth + 1),
-        ...(kids && { 'aria-expanded': String(open) }),
-        title: [`${n.kind} · ${n.path}:${n.line}`, why].filter(Boolean).join('\n'),
-        onclick: () => revealNode(this.app, n),
-      },
-      diffMark(mark(n)),
-      toggle,
-      h('span', { class: 'rr-calls__name' }, label(n)),
-      n.cycle ? h('span', { class: 'rr-calls__hint', title: 'Recursion: already further in on this branch, not followed again' }, '⇄') : null,
-      unknownMark(n.side),
-      h('span', { class: 'rr-calls__where' }, `${n.path.split('/').pop()}:${n.line}`),
-      more,
-    );
-    return [el, ...(open ? this.side(n.side, depth + 1, dir) : [])];
-  }
-
-  private side(s: CallSide, depth: number, dir: 'callers' | 'callees'): HTMLElement[] {
-    const extra = morePossible(s);
-    return [
-      ...s.nodes.flatMap((n) => this.row(n, depth, dir)),
-      ...(s.hidden ? [leaf(depth, `${s.hidden} more`, 'Not listed: each node lists a few')] : []),
-      ...(extra && s.unproven ? [leaf(depth, `${extra} more possible`, reasonsTitle(s.unproven))] : []),
-    ];
-  }
-
-  private section(title: string, s: CallSide, dir: 'callers' | 'callees') {
-    const rows = this.side(s, 0, dir);
-    return h(
-      'section',
-      { class: 'rr-calls__section' },
-      h('div', { class: 'rr-group-label rr-calls__label' }, title),
-      h('div', { role: 'tree', 'aria-label': title }, ...(rows.length ? rows : [leaf(0, 'None', dir === 'callers' ? 'Nothing in the repository calls it' : 'It calls nothing in the repository')])),
-    );
-  }
-
-  private render() {
-    const g = this.graph;
-    if (!g?.root) {
-      this.body.replaceChildren(h('div', { class: 'rr-empty' }, noGraph(g)));
-      return;
-    }
-    const r = g.root;
-    this.head.replaceChildren(
-      h('div', { class: 'rr-side-head__row' },
-        diffMark(mark(r)),
-        h('button', { class: 'rr-calls__root', title: `${r.kind} · go to ${r.path}:${r.line}`, onclick: () => revealNode(this.app, r) }, label(r)),
-        unknownMark(g.callers),
-        h('span', { class: 'rr-calls__where rr-calls__where--head', title: `${r.path}:${r.line}` }, `${r.path.split('/').pop()}:${r.line}`),
-      ),
-    );
-    this.body.replaceChildren(this.section('Callers', g.callers, 'callers'), this.section('Callees', g.callees, 'callees'));
-  }
-
   dispose() {
     this.ctl?.abort();
+    this.stack?.stop();
     live.delete(this.app);
   }
 }
@@ -200,8 +114,8 @@ const live = new WeakMap<ReviewApp, CallsPanel>();
 export function callsFooter(app: ReviewApp, name: string, done: () => void): HTMLElement | null {
   if (!app.services.code.hasCalls()) return null;
   let query: CallQuery | null = null;
-  const counts = h('span', { class: 'rr-calls__counts' }, 'Counting calls…');
-  const btn = h('button', { class: 'rr-btn rr-btn--ghost rr-btn--small', disabled: true, title: 'Open the call graph: who calls it and what it calls, five hops each way' }, 'Calls →');
+  const counts = h('span', { class: 'rr-calls__counts' }, 'Counting calls\u2026');
+  const btn = h('button', { class: 'rr-btn rr-btn--ghost rr-btn--small', disabled: true, title: 'Open the call stack: who calls it and what it calls, five hops each way' }, 'Calls \u2192');
   btn.onclick = () => {
     if (!query) return;
     done();
@@ -218,15 +132,15 @@ export function callsFooter(app: ReviewApp, name: string, done: () => void): HTM
     };
     const possible = g.callers.unproven?.possible ?? 0;
     counts.replaceChildren(
-      '↑ ' + n(g.callers, 'caller'),
+      '\u2191 ' + n(g.callers, 'caller'),
       ...(possible ? [h('span', { class: 'rr-calls__faint', title: `${possible} possible callers the index could not resolve` }, ` (${possible}?)`)] : []),
-      ' · ↓ ' + n(g.callees, 'callee'),
+      ' \u00b7 \u2193 ' + n(g.callees, 'callee'),
     );
   })();
   return h('div', { class: 'rr-hovercard__foot' }, counts, btn);
 }
 
-/** Open the Calls panel rooted at a declaration (its id, or a head line inside it); an open one re-roots. */
+/** Open the Calls panel rooted at a declaration (its id, name, or a head line inside it); an open one re-roots. */
 export function openCalls(app: ReviewApp, query: CallQuery) {
   const panel = live.get(app);
   if (panel && showPanel(app, PANEL)) return void panel.load(query);

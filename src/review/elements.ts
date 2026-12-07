@@ -16,7 +16,7 @@ import { renderMarkdown } from '../kernel/markdown';
 import type { ReviewApp } from '../app';
 import { codeOptions, range, renderPreview } from './previews';
 import { parseRef } from '../kernel/refs/refs.shared';
-import { RRCalls } from './call-stack';
+import { RRCalls } from './calls';
 
 let APP: ReviewApp | null = null;
 let diagramLinks: ((ref: string) => boolean) | undefined;

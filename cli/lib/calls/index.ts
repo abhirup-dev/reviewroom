@@ -48,8 +48,10 @@ export function reviewCalls(src: CallSource, indexOf: (repo: string, rev: string
       const root = q.id ? entityById(graph, q.id) : q.name ? byName() : q.path && q.line ? entityAt(graph, q.path, q.line) : undefined;
       if (!root) return empty(up, down, q.id ? 'That declaration is no longer in the code' : q.name ? `No declaration of ${q.name}` : 'No declaration there');
       const callers = walk(graph, root, 'callers', up, o), callees = walk(graph, root, 'callees', down, o);
-      const ids = evidenceIds(callers);
-      annotate(graph, callers, new Map(await Promise.all(ids.map(async (id) => [id, await index.callers(id)] as const))), o);
+      if (up > 0) {
+        const ids = evidenceIds(callers);
+        annotate(graph, callers, new Map(await Promise.all(ids.map(async (id) => [id, await index.callers(id)] as const))), o);
+      }
       if (src.read) {
         const files = new Map<string, string[] | null>();
         const read = (p: string) => (files.has(p) ? files.get(p)! : files.set(p, src.read!(h, p)?.split('\n') ?? null).get(p)!);

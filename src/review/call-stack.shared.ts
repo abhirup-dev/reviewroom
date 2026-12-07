@@ -49,7 +49,7 @@ export interface FrameRow extends Base {
   /** The unchanged own methods it was reached through, with skipSelf. */
   via: { name: string; mark: Mark }[];
   /** Kept with skipSelf though it is an own method: the diff touches it. */
-  kept?: 'new' | 'changed';
+  kept?: 'new' | 'changed' | 'removed';
   kids: boolean;
   open: boolean;
   /** The folded frame's summary: callers or callees past it, or a change further in. */
@@ -175,7 +175,7 @@ export function stackRows(g: CallGraph & { root: Root }, o: StackOptions, opened
     return {
       type: 'frame', key, side, node: n, name: callName(n, above),
       via: e.via.map((x) => ({ name: callName(x, above), mark: mark(x) })),
-      ...(o.skipSelf && sameOwner(n, above) && { kept: n.change === 'added' ? 'new' as const : 'changed' as const }),
+      ...(o.skipSelf && sameOwner(n, above) && { kept: n.change === 'added' ? 'new' as const : n.change === 'removed' ? 'removed' as const : 'changed' as const }),
       kids, open, ...(hint && { hint }), ...(n.path !== hideFile && { file: fileName(n.path) }),
       site: site(e, side, above), touched: touched(e),
     };
@@ -244,7 +244,7 @@ export function stackRows(g: CallGraph & { root: Root }, o: StackOptions, opened
       }
       const gk = side + '#' + x.path, n = x.items.length;
       const a = x.items.filter((e) => e.n.change === 'added').length, c = x.items.filter((e) => e.n.changed && !e.n.change).length, deep = x.items.some((e) => below(e.n));
-      const noun = x.items.every((e) => e.n.name.startsWith('Test')) ? 'tests' : side === 'up' ? 'callers' : 'calls';
+      const noun = isTestFile(x.path) || x.items.every((e) => e.n.name.startsWith('Test')) ? 'tests' : side === 'up' ? 'callers' : 'calls';
       const note = (a === n ? `${n} new ${noun}` : `${n} ${noun}` + (a ? ` \u00b7 ${a} new` : '') + (c ? ` \u00b7 ${c} changed` : '')) + (deep && !a && !c ? ' \u00b7 \u00b1 below' : '');
       const open = isOpen(gk, x.items.some((e) => touched(e) || count(e.n.side, e.n) > 0));
       place(out, { type: 'group', key: gk, path: x.path, where: x.path === root.path ? 'same file' : dirOf(x.path), open, note,
@@ -263,11 +263,13 @@ export function stackRows(g: CallGraph & { root: Root }, o: StackOptions, opened
   return {
     up: up.rows,
     down: down.rows,
-    upCount: headCount(up.listed) + (g.callers.unproven ? ' \u00b7 may be more' : ''),
+    upCount: headCount(up.listed),
+    upUnproven: !!g.callers.unproven,
     upNew: added(up.listed),
     downCount: headCount(down.listed),
     downNew: added(down.listed),
-    downChangedBelow: down.listed.entries.filter((e) => !e.n.change && touched(e)).length,
+    downChanged: down.listed.entries.filter((e) => !e.n.change && e.n.changed).length,
+    downChangedBelow: down.listed.entries.filter((e) => !e.n.change && !e.n.changed && touched(e)).length,
     /** By file would group some callers. */
     groupable: up.groupable,
   };

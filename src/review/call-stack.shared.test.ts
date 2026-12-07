@@ -77,3 +77,27 @@ test('hasSelfCalls: only when some frame shares its parent struct', () => {
   g.callees.nodes = [node('log')];
   expect(hasSelfCalls(g)).toBe(false);
 });
+
+test('distinguishes direct changed callees from changed below, removed self calls, and non-Go test file groups', () => {
+  const g = graph();
+  g.callers.nodes = [
+    node('handlesEmpty', { path: 'pkg/a.test.ts' }),
+    node('handlesNull', { path: 'pkg/a.test.ts' }),
+    node('Run', { path: 'pkg/run.ts' }),
+  ];
+  g.callees.nodes = [
+    own('gone', { change: 'removed' }),
+    own('direct', { changed: true }),
+    own('parent', {}, [node('deep', { path: 'b.go', changed: true })]),
+  ];
+  const s = stackRows(g, opts({ skipTests: false, skipSelf: true, byFile: true }), new Map());
+  expect(s.downChanged).toBe(2); // direct + deep lifted through parent via skipSelf
+  expect(s.downChangedBelow).toBe(0);
+  const sNoSkip = stackRows(g, opts({ skipTests: false, skipSelf: false, byFile: true }), new Map());
+  expect(sNoSkip.downChanged).toBe(1);
+  expect(sNoSkip.downChangedBelow).toBe(1);
+  const removed = s.down.find((r) => r.type === 'frame' && r.node.name === 'gone');
+  expect(removed?.type === 'frame' && removed.kept).toBe('removed');
+  const testGroup = s.up.find((r) => r.type === 'group');
+  expect(testGroup?.type === 'group' && testGroup.note).toBe('2 tests');
+});

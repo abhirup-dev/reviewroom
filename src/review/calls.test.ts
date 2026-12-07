@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { CallNode } from '../kernel/state/model.shared';
-import { graft, unprovenText } from './calls';
+import { graft, unprovenText } from './call-stack';
 
 test('why callers may be missing: most uses first, in words; an unknown declaration says so', () => {
   expect(unprovenText({ reasons: [{ code: 'value_refs', count: 2 }, { code: 'untyped_member_calls', count: 25 }, { code: 'new_code', count: 1 }], possible: 4 }))
