@@ -22,13 +22,11 @@
   display: grid;
   grid-template-rows: 44px minmax(0, 1fr) 52px;
   background: var(--rr-surface-overlay);
-  border: 1px solid var(--rr-line-strong);
+  border: 1px solid var(--rr-line-soft);
   border-radius: var(--rr-radius-lg);
   box-shadow: var(--rr-shadow-lg);
   overflow: hidden;
   pointer-events: auto;
-  transform-origin: calc(100% - 90px) calc(100% - 20px);
-  transition: transform 0.3s ease, opacity 0.25s ease;
 }
 /* it takes focus on open only to hold it inside: no ring around the whole player */
 .rr-tour .rr-tour__player:focus-visible {
@@ -45,11 +43,10 @@
   pointer-events: none;
 }
 .rr-tour[data-mode='paused'] .rr-tour__player {
-  transform: scale(0.08);
   opacity: 0;
   pointer-events: none;
   visibility: hidden;
-  transition: transform 0.3s ease, opacity 0.25s ease, visibility 0s 0.3s;
+  transition: opacity 0.25s ease, visibility 0s 0.25s;
 }
 
 /* top bar */
@@ -115,7 +112,7 @@
   --_share: 36%;
   /* the narration: its shape's share, wider while the chapter's code (--_code, player.ts and fit.ts: what its longest
      changed line needs) keeps its room, up to half */
-  --_narration: minmax(var(--_least), max(var(--_share), min(50%, 100% - var(--_code, 100%))));
+  --_narration: minmax(min(var(--_least), 50%), max(var(--_share), min(50%, 100% - var(--_code, 100%))));
   grid-template-columns: var(--rr-tour-split, var(--_narration)) minmax(0, 1fr);
   grid-template-rows: [toolbar] auto [chapter] auto [narration] minmax(0, 1fr) [bottom] var(--_footer-height, 52px);
   inset: var(--rr-space-12);
@@ -166,7 +163,7 @@
   min-height: var(--rr-band-h);
   padding: var(--rr-space-8) var(--rr-space-24) var(--rr-space-8) calc(var(--rr-space-24) - var(--rr-space-8));
   border: 0;
-  border-right: 1px solid var(--rr-line);
+  border-right: 1px solid var(--rr-line-soft);
   background: var(--rr-surface-sheet);
   flex-wrap: nowrap;
   align-items: flex-start;
@@ -252,6 +249,7 @@
   border-right: 0;
 }
 .rr-tour[data-form='desktop'] .rr-tour__right {
+  --_file-radius: var(--rr-radius-md);
   grid-area: chapter / 2 / bottom;
 }
 .rr-tour[data-form='desktop'] .rr-tour__bottom {
@@ -272,6 +270,10 @@
   cursor: col-resize;
   touch-action: none;
 }
+/* At the intersection, keep the prose/code divider available for drag and reset. */
+.rr-tour__right > .rr-tour__resize {
+  z-index: 3;
+}
 /* the same handle across the line between stacked files, kept thin so it never covers the next file's band */
 .rr-tour__resize--row {
   inset: auto 0 calc(-1 * var(--rr-space-6));
@@ -290,7 +292,7 @@
 .rr-tour__left {
   contain: paint; /* author prose (maybe from a PR) can't paint over the controls, even position: fixed */
   background: var(--rr-surface-sheet);
-  border-right: 1px solid var(--rr-line);
+  border-right: 1px solid var(--rr-line-soft);
   overflow: auto;
   padding: var(--rr-space-24) var(--rr-space-24) var(--rr-space-16);
   display: flex;
@@ -790,7 +792,7 @@
 }
 .rr-tour__chunk.is-stacked {
   position: relative;
-  border-bottom: 1px solid var(--rr-line-strong);
+  border-bottom: 1px solid var(--rr-line-soft);
 }
 /* stacked files: each band names its file; its own switches (Diff / Before / After, Viewed) show while it is pointed
    at or holds focus. The one Auto / Split / Unified stays. */
@@ -897,21 +899,8 @@ button.rr-tour__chunk-head:hover {
   height: 14px;
 }
 
-/* a short screen (a phone on its side): the player takes all of it, still side by side */
-@media (max-height: 500px) {
-  .rr-tour__player {
-    inset: 0;
-    border-radius: 0;
-  }
-  .rr-tour[data-form='desktop'] .rr-tour__player {
-    grid-template-columns: var(--rr-tour-split, minmax(0, 1fr)) minmax(0, 1fr);
-  }
-}
-/* narrow (but not short): the narration over the code */
+/* Narrow, tall desktop windows stack narration over code. Side-by-side windows stay adaptive. */
 @media (max-width: 900px) and (min-height: 501px) {
-  .rr-tour__player {
-    inset: 10px;
-  }
   .rr-tour[data-form='desktop'] .rr-tour__player {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: [toolbar] auto [chapter] auto [narration] minmax(0, 40%) [code] minmax(0, 1fr) [bottom] var(--_footer-height, 52px);
@@ -928,7 +917,7 @@ button.rr-tour__chunk-head:hover {
   }
   .rr-tour__left {
     border-right: 0;
-    border-bottom: 1px solid var(--rr-line);
+    border-bottom: 1px solid var(--rr-line-soft);
   }
   .rr-tour__resize {
     display: none;
@@ -1017,7 +1006,7 @@ button.rr-tour__chunk-head:hover {
   --_muted: color-mix(in srgb, var(--rr-on-solid) var(--rr-mix-lg), var(--rr-solid));
   --_track: color-mix(in srgb, var(--rr-on-solid) var(--rr-mix-md), var(--rr-solid));
 }
-/* Contents scrolled well in (contents.ts): the card narrows to a pill, its kicker and play circle; in full at the top */
+/* When Contents scrolls, the card keeps its status and action. */
 .rr-side.is-scrolled .rr-wt-card:not(.is-broken) {
   padding: var(--rr-space-6) var(--rr-space-6) var(--rr-space-6) var(--rr-space-12);
 }
@@ -1041,6 +1030,15 @@ button.rr-tour__chunk-head:hover {
   font-size: var(--rr-text-xs);
   color: var(--_muted);
 }
+.rr-wt-card__kicker strong {
+  color: var(--rr-on-solid);
+  font-weight: 600;
+}
+.rr-wt-card:not(.is-broken) .rr-wt-card__note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .rr-wt-card__play {
   flex: none;
   display: grid;
@@ -1051,6 +1049,15 @@ button.rr-tour__chunk-head:hover {
   background: var(--rr-focus); /* blue: where the reader is, like the track */
   color: var(--rr-on-focus);
   transition: transform 0.12s ease-out;
+}
+.rr-wt-card.is-finished .rr-wt-card__play {
+  display: inline-flex;
+  gap: var(--rr-space-4);
+  width: auto;
+  padding-inline: var(--rr-space-8);
+  border-radius: var(--rr-radius-full);
+  font-size: var(--rr-text-xs);
+  font-weight: 600;
 }
 .rr-wt-card__title {
   font: 600 var(--rr-text-md) / 1.25 var(--rr-font-display);

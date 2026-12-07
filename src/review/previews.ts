@@ -1,10 +1,12 @@
 // Review previews depend on review data, never on panels or optional feature implementations.
-import { FileDiff, File as PierreFile, parseDiffFromFile } from '@pierre/diffs';
+import { EMPTY_RENDER_RANGE, FileDiff, File as PierreFile, type FileDiffMetadata } from '@pierre/diffs';
 import { authorMark, authorName, h } from '../kernel/dom';
 import { authorOf } from '../kernel/state/threads.shared';
 import { plainExcerpt } from '../kernel/markdown';
 import type { ReviewApp } from '../app';
 import { parseRef, type Ref } from '../kernel/refs/refs.shared';
+import { loadDiffs } from './diff-source';
+import { changeBlocks, touchedBlocks } from './hunks';
 
 
 export type PreviewOptions = { compact?: boolean };
@@ -45,7 +47,27 @@ export function registerPreviewExtensions(next: PreviewExtensions) {
  *  - the light theme's changed words: text in --_word-ink over their solid highlight (diffs.css), hence !important,
  *    and left as it is. */
 const DARK_INK = 'oklch(from var(--diffs-token-dark,var(--diffs-dark)) calc(l + (1 - l) * var(--rr-code-contrast)) c h)';
+/** Pierre's line groups can round next to annotations in either layout. */
+const CODE_CORNERS_CSS = `
+  :is([data-diff], [data-file]) {
+    margin-inline: var(--_file-inset, 0);
+    clip-path: inset(0 round var(--_file-radius));
+
+    & [data-column-number]:is(:last-child, :has(+ [data-gutter-buffer="annotation"])) {
+      border-end-start-radius: var(--_file-radius, 0);
+    }
+    & [data-gutter-buffer="annotation"] + [data-column-number] {
+      border-start-start-radius: var(--_file-radius, 0);
+    }
+    & [data-line]:is(:last-child, :has(+ [data-line-annotation])) {
+      border-end-end-radius: var(--_file-radius, 0);
+    }
+    & [data-line-annotation] + [data-line] {
+      border-start-end-radius: var(--_file-radius, 0);
+    }
+  }`;
 export const CODE_CSS =
+  CODE_CORNERS_CSS +
   `[data-line] span,[data-edit-prediction-suffix] span{color:light-dark(oklch(from var(--diffs-token-light,var(--diffs-light)) calc(l * (1 - var(--rr-code-contrast))) c h),${DARK_INK})}` +
   `[data-diff-span] span{--diffs-token-light:var(--_word-ink)!important;color:light-dark(var(--diffs-token-light),${DARK_INK})}` +
   // the unmodified-line rows between hunks (on the code's own surface, diffs.css): faint until pointed at
@@ -86,36 +108,61 @@ const track = (box: HTMLElement, inst: { cleanUp(): void }) => {
 };
 export const range = (start: number, end: number) => ({ startingLine: start - 1, totalLines: end - start + 1, bufferBefore: 0, bufferAfter: 0 });
 
-async function snippet(app: ReviewApp, r: Extract<Ref, { type: 'code' | 'file' }>, context = 2, opts: { endAt?: number } = {}): Promise<HTMLElement> {
-  const rev = app.services.code.revOf(r.rev);
-  const text = await app.services.code.read(r.path, rev);
-  if (text === null) return h('div', { class: 'rr-empty' }, `${r.path.split('/').pop()} isn't in this version`);
-  const box = h('div', { class: 'rr-snippet', 'aria-busy': 'true' });
+function renderDiffExcerpt(box: HTMLElement, diff: FileDiffMetadata, side: 'additions' | 'deletions', [s, e]: [number, number], [start, end]: [number | undefined, number | undefined]) {
   const onPostRender = () => box.setAttribute('aria-busy', 'false');
-  // a changed file without lines: its hunks
-  const diff = !r.start && r.type === 'code' && r.rev === 'head' ? await changedDiff(app, r.path, text) : null;
-  if (diff?.hunks.length) {
-    const fd = new FileDiff({ ...codeOptions(), diffStyle: 'unified', hunkSeparators: 'simple', onPostRender });
-    fd.render({ fileDiff: diff, containerWrapper: box });
+  const options = codeOptions();
+  const fd = new FileDiff({
+    ...options, diffStyle: 'unified', hunkSeparators: 'simple', expandUnchanged: start !== undefined, disableVirtualizationBuffers: start !== undefined, onPostRender,
+    unsafeCSS: options.unsafeCSS + '[data-selected-line]{--diffs-bg-selection-override:var(--diffs-computed-diff-line-bg);--diffs-bg-selection-number-override:var(--diffs-computed-diff-line-bg)}[data-column-number][data-selected-line]{box-shadow:inset 1px 0 var(--rr-ink)}',
+  });
+  const props = { fileDiff: diff, containerWrapper: box };
+  if (!start) {
+    fd.render(props);
     track(box, fd);
     return box;
   }
+  // Pierre's unified row indices count removed lines too. Include the counterpart of each change touched by the excerpt.
+  fd.render({ ...props, renderRange: EMPTY_RENDER_RANGE, preventEmit: true });
+  const lineCount = side === 'additions' ? diff.additionLines.length : diff.deletionLines.length;
+  const lastLine = !diff.isPartial || diff.type === 'new' || diff.type === 'deleted' ? Math.min(e, lineCount) : e;
+  const first = fd.getLineIndex(s, side)?.[0];
+  const last = fd.getLineIndex(lastLine, side)?.[0];
+  if (first !== undefined && last !== undefined) {
+    const opposite = side === 'additions' ? 'deletions' : 'additions';
+    const counterparts = touchedBlocks(changeBlocks(diff), side, s, lastLine).flatMap(block => {
+      const span = opposite === 'additions' ? block.add : block.del;
+      return span?.flatMap(line => fd.getLineIndex(line, opposite)?.[0] ?? []) ?? [];
+    });
+    fd.render({ ...props, renderRange: range(Math.min(first, ...counterparts) + 1, Math.max(last, ...counterparts) + 1) });
+    fd.setSelectedLines({ start, end: end ?? start, side }, { notify: false });
+    track(box, fd);
+    return box;
+  }
+  fd.cleanUp();
+  return null;
+}
+
+async function snippet(app: ReviewApp, r: Extract<Ref, { type: 'code' | 'file' }>, context = 2, opts: { endAt?: number } = {}): Promise<HTMLElement> {
+  const sideRef = r.rev === 'base' || r.rev === 'head' ? r.rev : undefined;
+  const rev = app.services.code.revOf(r.rev);
+  const changed = r.type === 'code' && sideRef ? app.files.find(f => f.path === r.path || (sideRef === 'base' && f.prevPath === r.path)) : undefined;
+  const path = sideRef === 'base' ? changed?.prevPath ?? r.path : r.path;
+  const [text, [diff]] = await Promise.all([
+    app.services.code.read(path, rev),
+    changed ? loadDiffs(app, [changed], { full: true }) : Promise.resolve([]),
+  ]);
+  if (text === null) return h('div', { class: 'rr-empty' }, `${r.path.split('/').pop()} isn't in this version`);
+  const box = h('div', { class: 'rr-snippet', 'aria-busy': 'true' });
+  const onPostRender = () => box.setAttribute('aria-busy', 'false');
   const lines = text.split('\n').length;
-  const file = new PierreFile({ ...codeOptions(), onPostRender });
   const [s, e] = r.start ? [Math.max(1, r.start - context), Math.min(lines, (opts.endAt ?? r.end ?? r.start) + context)] : [1, Math.min(lines, 25)];
-  file.render({ file: { name: r.path, contents: text }, containerWrapper: box, renderRange: range(s, e) });
+  const side = r.rev === 'base' ? 'deletions' : 'additions';
+  if (diff?.hunks.length && renderDiffExcerpt(box, diff, side, [s, e], [r.start, r.end])) return box;
+  const file = new PierreFile({ ...codeOptions(), onPostRender });
+  file.render({ file: { name: path, contents: text }, containerWrapper: box, renderRange: range(s, e) });
   track(box, file);
   if (r.start) file.setSelectedLines({ start: r.start, end: r.end ?? r.start }, { notify: false });
   return box;
-}
-
-/** The diff of a changed file against the base. */
-async function changedDiff(app: ReviewApp, path: string, head: string) {
-  const f = app.files.find((x) => x.path === path);
-  if (!f || (f.status !== 'modified' && f.status !== 'renamed')) return null;
-  const base = await app.services.code.read(f.prevPath ?? path, app.services.code.revFor('base'));
-  if (base === null) return null;
-  return parseDiffFromFile({ name: f.prevPath ?? path, contents: base }, { name: path, contents: head });
 }
 
 // shortcut: bracket/indent heuristic, not a parser (braces in strings can end it early); swap for a provider symbol range if that lands.

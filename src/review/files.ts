@@ -6,7 +6,7 @@ import { openCentered } from './focus';
 import type { ChangedFile } from '../kernel/state/model.shared';
 import { definePanel, setPanelTitle, type PanelInstance } from '../kernel/dock';
 import type { ReviewApp } from '../app';
-import { codeThreadsOn, defaultSide, fileType, isTestFile, reviewOrder } from './files.shared';
+import { defaultSide, fileType, isTestFile, openCodeThreadsOn, reviewOrder } from './files.shared';
 
 const TYPE_LABEL: Record<string, string> = { go: 'Go', ts: 'TypeScript', tsx: 'TSX', js: 'JavaScript', py: 'Python', proto: 'Protobuf', sql: 'SQL', md: 'Markdown', yaml: 'YAML', yml: 'YAML', json: 'JSON', java: 'Java', kt: 'Kotlin', rs: 'Rust', sh: 'Shell', css: 'CSS', html: 'HTML' };
 
@@ -82,7 +82,7 @@ class FilesPanel implements PanelInstance {
 
   private row(f: ChangedFile, label: string, depth: number) {
     const app = this.app;
-    const threads = codeThreadsOn(app.services.threads.threads(), f.path).filter((t) => t.status === 'open');
+    const threads = openCodeThreadsOn(app.services.threads.threads(), f.path);
     const viewed = app.state.viewed[f.path] !== undefined;
     return h(
       'button',

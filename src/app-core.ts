@@ -72,7 +72,7 @@ export interface AppEvents extends Record<string, unknown> {
   'code-landed': { panel: string };
   'reveal-doc': { id: string; path?: string; threadId?: string };
   picker: boolean | 'alt';
-  'open-thread': { id: string; focusComposer?: boolean };
+  'open-thread': { id: string; focusComposer?: boolean; file?: string };
   'compose-thread': { anchor: Anchor; quote?: string; to?: 'agent' | 'github' };
   /** ask the assistant (when the server runs one) about a code range or walkthrough block, with its text if known */
   'ask-assistant': {
@@ -113,11 +113,13 @@ export interface AppEvents extends Record<string, unknown> {
   /** the page's live event stream to its server went up or down (ServerState's own, not the round's badge) */
   connection: Connection;
   /** play the walkthrough at a step (ids; missing: the first) */
-  'walkthrough-open': { chapter?: string; step?: string };
+  'walkthrough-open': { chapter?: string; step?: string; origin?: DOMRect };
   /** walkthrough.json loaded (null: none, or invalid) */
   walkthrough: Walkthrough | null;
   /** where the walkthrough player is (ids), playing or paused over the review; null: closed */
   'walkthrough-at': { chapter: string; step: string; paused: boolean } | null;
+  /** The reader clicked Finish on the last slide. */
+  'walkthrough-finished': void;
   toast: { text: string; kind?: 'info' | 'error'; action?: { label: string; run: () => void } };
 }
 

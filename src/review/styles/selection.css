@@ -37,13 +37,4 @@
 ::highlight(rr-thread) {
   background-color: var(--rr-highlight);
 }
-::highlight(rr-thread-hot) {
-  background-color: var(--rr-highlight-hot);
-}
-/* a thread on a whole block is marked by its chip in the thread rail alone (no rule down the block's edge); hovering
-   the chip lights the block */
-.rr-doc [data-rr-hot] {
-  background: var(--rr-highlight);
-  border-radius: var(--rr-radius-md);
-}
 

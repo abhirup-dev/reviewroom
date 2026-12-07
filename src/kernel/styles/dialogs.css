@@ -7,7 +7,7 @@
   flex-direction: column;
   background: var(--rr-panel);
   color: var(--rr-ink);
-  border: 1px solid var(--rr-line);
+  border: 1px solid var(--rr-line-soft);
   border-radius: var(--rr-radius-lg);
   box-shadow: var(--rr-shadow-lg);
   overflow: hidden;

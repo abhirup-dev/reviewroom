@@ -37,6 +37,21 @@ test.skipIf(!browser)('audit keeps readiness and defect detection across viewpor
   });
 }, 90_000);
 
+test.skipIf(!browser)('short desktop walkthroughs size their columns by chapter above and below 900px', async () => {
+  await withServer(repo, dir, async (url) => {
+    for (const width of [880, 1280]) {
+      await withPage(url, { width, height: 500 }, async (page) => {
+        const chapterWidth = async (chapter: string, step: string) => {
+          expect((await page.audit(chapter, step)).settled).toBe(true);
+          return page.evaluate<number>(`document.querySelector('.rr-tour__left').getBoundingClientRect().width`);
+        };
+        const codeHeavy = await chapterWidth('motion', 'trace');
+        expect(await chapterWidth('budget', 'overflow')).toBeGreaterThan(codeHeavy);
+      }, 1, { animations: false });
+    }
+  });
+}, 30_000);
+
 test.skipIf(!browser)('the headless animations flag suppresses Pele SVG motion and fades, including lazy diagrams, without changing focus', async () => {
   await withServer(repo, dir, async (url) => {
     for (const animations of [true, false]) {

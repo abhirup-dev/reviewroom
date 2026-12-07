@@ -176,14 +176,22 @@ export const diffstat = (files: readonly { additions: number; deletions: number 
 /** `1 file`, `3 files`. */
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-/** Open-thread counts for a file or section, one chip per kind (on GitHub / with the agent). */
-export function threadCounts(ts: { gh?: unknown }[], where: string) {
-  const gh = ts.filter((t) => t.gh).length;
-  const agent = ts.length - gh;
-  return [
-    gh ? h('span', { class: 'rr-count-chip is-gh', title: `${plural(gh, 'open GitHub thread')} ${where}` }, icon('github', 18), String(gh)) : null,
-    agent ? h('span', { class: 'rr-count-chip', title: `${plural(agent, 'open thread')} with the agent ${where}` }, clawd(false, 18), String(agent)) : null,
-  ];
+/** Open-thread buttons for a file, one per source. */
+export function threadCounts<T extends { gh?: unknown }>(threads: T[], open: (thread: T) => void) {
+  const chip = (group: T[], github: boolean) => {
+    const count = group.length;
+    if (!count) return null;
+    const summary = (github ? plural(count, 'open GitHub thread') : `${plural(count, 'open thread')} with the agent`) + ' in this file';
+    const action = threads.length === 1 ? 'Open thread' : threads.length === 2 ? 'Open both threads in this file' : `Open all ${threads.length} threads in this file`;
+    return h('button', {
+      type: 'button',
+      class: github ? 'rr-count-chip is-gh' : 'rr-count-chip',
+      title: action,
+      'aria-label': `${action} · ${summary}`,
+      onclick: () => open(group[0]),
+    }, github ? icon('github', 18) : clawd(false, 18), String(count));
+  };
+  return [chip(threads.filter((t) => t.gh), true), chip(threads.filter((t) => !t.gh), false)];
 }
 
 /** Open threads on a contents entry or a file, as one quiet mark in the talk colour: a ring, filled when the agent

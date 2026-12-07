@@ -100,7 +100,7 @@ export function mountThreadsWindow(app: ReviewApp) {
   const filterBtn: HTMLElement = h('button', { class: 'rr-btn rr-btn--small rr-btn--ghost rr-tw__filter', title: 'Filter threads', 'aria-haspopup': 'menu', onclick: () => f.menu(filterBtn, render) });
   let query = '';
   let searching = false;
-  let pane: { id: string; el: HTMLElement; dispose(): void } | null = null;
+  let pane: (ReturnType<typeof threadView> & { id: string; wide: boolean; position: string }) | null = null;
 
   // it grows out of what opened it (the pill, a thread's marker) and shrinks back into it: Esc, ×, the backdrop
   let origin: Element | null = null;
@@ -117,6 +117,7 @@ export function mountThreadsWindow(app: ReviewApp) {
     box.classList.add('is-closing');
     const pill = document.querySelector('.rr-tw-pill');
     await shrink(box, origin?.isConnected && !wide ? origin : pill);
+    if (!closing) return; // a new open interrupted the close
     box.close();
     box.classList.remove('is-closing');
     closing = false;
@@ -130,13 +131,13 @@ export function mountThreadsWindow(app: ReviewApp) {
 
   /** The threads the filter lets through (filter.ts: by default the review mode's), the PR conversation among them,
    *  and the search. */
-  const filtered = () => {
+  const filtered = (status?: Thread['status']) => {
     const q = query.trim().toLowerCase();
-    return threads.threads().filter((t) => f.matches(t) && (!q || (t.title ?? '').toLowerCase().includes(q) || t.messages.some((m) => m.body.toLowerCase().includes(q))));
+    return f.inScope(threads.threads(), status).filter(t => !q || (t.title ?? '').toLowerCase().includes(q) || t.messages.some(m => m.body.toLowerCase().includes(q)));
   };
   const tabs = () => {
     const ts = filtered();
-    return { round: roundThreads(app, ts), open: ts.filter((t) => t.status === 'open'), resolved: ts.filter((t) => t.status === 'resolved') };
+    return { round: roundThreads(app, ts), open: filtered('open'), resolved: filtered('resolved') };
   };
   /** The list's groups, in the order it shows them. */
   const groups = (): { label: string; ts: Thread[]; resolveAll?: boolean }[] => {
@@ -189,11 +190,14 @@ export function mountThreadsWindow(app: ReviewApp) {
   function renderListHead() {
     const on = f.narrowed();
     filterBtn.classList.toggle('is-on', on > 0);
-    filterBtn.replaceChildren(icon('filter', 13), on ? `Filter · ${on}` : 'Filter');
+    filterBtn.title = f.file ? `Filter threads in ${f.file}` : 'Filter threads';
+    filterBtn.replaceChildren(icon('filter', 13), f.file
+      ? h('span', { class: 'rr-tw__filter-file' }, f.file.split('/').pop())
+      : on ? `Filter · ${on}` : 'Filter');
     const search = searching ? searchField(query, (q) => { query = q; renderList(); renderHead(); }, () => { query = ''; toggleSearch(false); }) : null;
     listHead.replaceChildren(
       ...[filterBtn,
-      on ? h('button', { class: 'rr-btn rr-btn--small rr-btn--ghost', title: 'Show every thread', onclick: () => { f.clear(); render(); } }, 'Clear') : null,
+      on ? h('button', { class: 'rr-btn rr-btn--small rr-btn--ghost', title: 'Clear thread filters', onclick: () => { f.clear(); render(); } }, 'Clear') : null,
       search].filter((x) => x !== null),
     );
   }
@@ -220,7 +224,7 @@ export function mountThreadsWindow(app: ReviewApp) {
         ...g.ts.map(item),
       );
     // what the review mode leaves out, with the way to see it
-    const hidden = !out.length && !query && !f.narrowed() && threads.threads().some((t) => !f.matches(t));
+    const hidden = !out.length && !query && !f.narrowed() && threads.threads().length > f.inScope(threads.threads()).length;
     if (!out.length)
       out.push(
         hidden ? h('div', { class: 'rr-empty' }, `No ${f.describe()}. `, h('button', { class: 'rr-link-btn', onclick: () => { f.showAll(); render(); } }, 'Show all threads'))
@@ -251,30 +255,40 @@ export function mountThreadsWindow(app: ReviewApp) {
   }
 
   function renderPane(focusComposer = false) {
+    if (selected && f.file && !shown().some(t => t.id === selected)) selected = shown()[0]?.id ?? null;
     if (!selected || !threads.thread(selected)) {
       dropPane();
       side.replaceChildren(nonePane(shown().length > 0, !!query || f.narrowed() > 0, tab));
       return;
     }
-    if (pane?.id === selected && side.contains(pane.el)) return; // it keeps itself current
-    dropPane();
     const id = selected;
+    const pager = () => {
+      const ts = shown();
+      const at = ts.findIndex((t) => t.id === id) + 1;
+      return at ? { at, of: ts.length, prev: () => step(-1), next: () => step(1) } : null;
+    };
+    const pg = pager();
+    const position = pg ? `${pg.at}/${pg.of}` : '';
+    if (pane?.id === id && pane.wide === wide && side.contains(pane.el)) {
+      if (pane.position !== position) {
+        pane.position = position;
+        pane.refreshHeader();
+      }
+      return;
+    }
+    dropPane();
     const v = threadView(app, {
       id,
       autofocus: focusComposer,
       onClose: wide ? undefined : () => void hide(),
       onResolve: () => void Promise.resolve(threads.setStatus(id, 'resolved')),
+      pager,
       window: {
-        pager: () => {
-          const ts = shown();
-          const at = ts.findIndex((t) => t.id === id) + 1;
-          return at ? { at, of: ts.length, prev: () => step(-1), next: () => step(1) } : null;
-        },
         onAll: wide ? undefined : () => { wide = true; render(); settle(box); },
         onJump: () => void hide(),
       },
     });
-    pane = { id, ...v };
+    pane = { id, wide, position, ...v };
     side.replaceChildren(v.el);
   }
 
@@ -293,12 +307,12 @@ export function mountThreadsWindow(app: ReviewApp) {
   let lastIndex = 0;
 
   /** Open it if it's closed: true when it just opened (and should grow, once laid out). */
-  function show() {
+  function show(from: Element | null = opener()) {
     if (box.open && !closing) return false;
     if (canAnimate()) box.getAnimations().forEach((a) => a.cancel());
     box.classList.remove('is-closing');
     closing = false;
-    origin = opener();
+    origin = from;
     if (!box.open) box.showModal();
     return true;
   }
@@ -310,19 +324,28 @@ export function mountThreadsWindow(app: ReviewApp) {
     open(id, o) {
       const t = threads.thread(id);
       if (!t) return;
+      if (f.file) f.clear();
       selected = t.id;
-      wide = false;
+      wide = !!o?.file;
       // the tab that holds it, so the pager pages its neighbours
       tab = roundThreads(app, threads.threads()).some((x) => x.id === t.id) && tab === 'round' ? 'round' : t.status === 'resolved' ? 'resolved' : 'open';
+      if (o?.file) {
+        f.forFile(o.file);
+        query = '';
+        searching = false;
+        tab = 'open';
+      }
+      dropPane();
       const fresh = show();
       render(o?.focusComposer);
       if (fresh) grow(box, origin);
     },
     list(to) {
+      if (f.file) f.clear();
       wide = true;
       tab = to ?? (roundThreads(app, filtered()).length ? 'round' : 'open');
       selected = null;
-      const fresh = show();
+      const fresh = show(document.querySelector('.rr-tw-pill'));
       render();
       if (fresh) grow(box, origin);
     },

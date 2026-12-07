@@ -48,6 +48,61 @@ flowchart TD
 </tbody></table>
 <p>Ran <code>go test ./...</code>: passed. The tests use a controlled clock. They establish burst and refill behavior, not end-to-end recovery from 429, configuration completeness, or a quota shared across processes.</p>
 </section>
+<section id="diagram-examples"><h2>Diagram examples</h2>
+<section id="retry-flow"><h3>Retry flow</h3>
+<rr-mermaid id="retry-flow-diagram" class="rr-diagram-soft">
+flowchart LR
+  A[Send upload] --> B[Read Retry-After]
+  B --> C[Wait and retry]
+  click A "rr:sym/Send"
+  click B "rr:code/internal/upload/handler.go#L21-25"
+</rr-mermaid>
+</section>
+<section id="bucket-states"><h3>Bucket states</h3>
+<rr-mermaid id="bucket-states-diagram" class="rr-diagram-warm">
+stateDiagram-v2
+  [*] --> Available
+  Available --> Empty: Last token spent
+  Empty --> Available: Token refilled
+  click Available href "rr:sym/Take"
+  click Empty href "rr:code/internal/upload/handler.go#L21-25"
+</rr-mermaid>
+</section>
+<section id="upload-contract"><h3>Upload contracts</h3>
+<rr-mermaid id="upload-contract-diagram" class="rr-diagram-square">
+classDiagram
+  class Uploads {
+    +Take(account, plan)
+  }
+  class Account {
+    +ID
+    +Plan
+  }
+  Uploads --> Account : checks allowance
+  click Uploads href "rr:sym/Uploads"
+  click Account href "rr:sym/Account"
+</rr-mermaid>
+</section>
+<section id="upload-diagram-sizes"><h3>Upload overview</h3>
+<rr-mermaid id="upload-tiny-diagram" class="rr-diagram-raised">
+flowchart LR
+  Upload
+</rr-mermaid>
+<rr-mermaid id="upload-wide-diagram" class="rr-diagram-blueprint">
+flowchart LR
+  Request[Upload request] --> Auth[Authenticate account] --> Plan[Load account plan] --> Bucket[Look up token bucket] --> Take[Spend allowance token]
+  Take -->|Allowed| Size[Check body size] --> Store[Store under id prefix] --> Reply[Return upload receipt]
+  Take -->|Exhausted| Retry[Calculate retry delay] --> Reject[Return 429 with Retry-After]
+</rr-mermaid>
+<rr-mermaid id="upload-tall-diagram" class="rr-diagram-signal">
+flowchart TD
+  Request[Upload request] --> Auth[Authenticate account] --> Plan[Load account plan] --> Bucket[Look up token bucket] --> Refill[Refill from elapsed time]
+  Refill --> Take[Spend allowance token] -->|Allowed| Size[Check body size] --> ID[Generate upload ID]
+  ID --> Path[Choose destination prefix] --> Write[Write temporary file] --> Rename[Move file into place] --> Reply[Return upload receipt]
+  Take -->|Exhausted| Reject[Return 429 with Retry-After]
+</rr-mermaid>
+</section>
+</section>
 <section id="your-questions"><h2>Your questions</h2>
 <section id="shared-account" data-round="2"><h3>Sharing an allowance</h3>
 <p><a href="rr:thread/t_seq01">Your question about account scope</a> asks whether users compete for tokens. <a href="rr:code/internal/limit/bucket.go#L37-42">The bucket map uses the account id</a>, so they do. A per-user policy would need a different key and an explicit decision about the account-wide cap.</p>

@@ -14,3 +14,29 @@ test('a doc preview is a copy without ids or scripts, its widgets reset to their
   const alone = await renderPreview(f.app, 'rr:doc/m'); // the widget itself is the element linked to
   expect(alone.firstElementChild!.textContent).toBe('graph TD; a');
 });
+
+test('a diff excerpt keeps the provider hunk and both revisions from its original comparison', async () => {
+  const { app } = fixture = await mountReview('');
+  const [file] = app.files;
+  app.provider.patch = async () => [
+    `diff --git a/${file.path} b/${file.path}`,
+    `--- a/${file.path}`,
+    `+++ b/${file.path}`,
+    '@@ -2 +2 @@',
+    '-old',
+    '+new',
+    '',
+  ].join('\n');
+  const reads: string[] = [];
+  app.provider.read = async (_path, rev) => {
+    reads.push(rev);
+    return rev === 'base' ? 'lead\nold\nold context\n' : 'lead\nnew\nnew context\n';
+  };
+  const { loadDiffs } = await import('./diff-source');
+  const excerpt = loadDiffs(app, [file], { full: true });
+  app.range = { ...app.range, head: 'other-head' };
+  const [diff] = await excerpt;
+  expect(reads).toEqual(['base', 'head']);
+  expect(diff?.isPartial).toBe(false);
+  expect(diff?.hunks[0]?.additionCount).toBe(1);
+});

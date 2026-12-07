@@ -41,7 +41,6 @@
   padding: 0;
   gap: 0;
 }
-.is-phone .rr-rail-chip::before,
 .is-phone .rr-rail-chip > :not(.rr-tbadge) {
   display: none;
 }
@@ -129,16 +128,20 @@
 .is-phone .rr-file__head {
   background: var(--rr-surface-paper);
 }
-/* the phone's files stay full-width bands between hairlines, not the computer's rounded bar (code.css) */
 .is-phone .rr-code-scroll diffs-container {
   box-shadow: 0 -1px 0 var(--rr-line), 0 1px 0 var(--rr-line);
 }
-.is-phone .rr-code-scroll .rr-file__head:not(.rr-toolbar) {
+/* The main review's phone file list uses full-width sticky bands. */
+.is-phone .rr-code-panel--review {
+  --_file-inset: 0;
+  --_file-radius: initial;
+}
+.is-phone .rr-code-panel--review .rr-file__head {
   padding: 0 var(--rr-space-8) 0 var(--rr-space-4);
   border-bottom: 1px solid var(--rr-line);
   background: var(--rr-surface-paper);
 }
-.is-phone .rr-code-scroll .rr-file__head:not(.rr-toolbar)::before {
+.is-phone .rr-code-panel--review .rr-file__head::before {
   content: none;
 }
 .rr-file__pos {

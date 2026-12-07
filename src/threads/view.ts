@@ -1,10 +1,10 @@
 // Thread view: used as the centred popup AND as a dockable panel ("thread:<id>").
-// Markdown with live preview, rr: link chips/embeds, rounds, resolve, dock/undock.
+// Markdown with rr: link chips/embeds, rounds, resolve, dock/undock.
 import { h, icon, copyText, relTime, authorName } from '../kernel/dom';
 import { threadsHost } from './host';
 import { loadRaw } from '../kernel/store';
 import { reloadOnChunkError } from '../kernel/pwa';
-import { plainExcerpt, renderMarkdown } from '../kernel/markdown';
+import { plainExcerpt } from '../kernel/markdown';
 import { anchorRef, formatRef, parseRef, type Ref } from '../kernel/refs/refs.shared';
 import { refIcon } from '../kernel/refs/browser';
 import type { Editor } from './editor';
@@ -14,6 +14,7 @@ import { authorOf, messageAccess, replyWords, threadAccess, yoursIn } from '../k
 import { closePanel, definePanel } from '../kernel/dock';
 import type { ReviewApp } from '../app';
 import { renderPreview } from '../review/previews';
+import { codeThreadsOn } from '../review/files.shared';
 import { messageList } from './messages';
 import { popMenu } from '../kernel/menus';
 import { trackKeyboard } from '../kernel/keyboard';
@@ -43,6 +44,8 @@ export interface ThreadViewOpts {
   onResolve?(): void;
   /** The Threads window's form (window.desktop.ts). */
   window?: ThreadWindowChrome;
+  /** Position and navigation in the thread list supplied by the host. */
+  pager?: () => { at: number; of: number; prev(): void; next(): void } | null;
   /** Put the caret in the reply box on open (default); the window leaves it out, so J and K page. */
   autofocus?: boolean;
 }
@@ -50,8 +53,6 @@ export interface ThreadViewOpts {
 /** The Threads window's form of a thread: where it is as a jump link, a pager, the question as the title over the
  *  conversation, Resolve beside Reply. */
 export interface ThreadWindowChrome {
-  /** Its place in the list the window shows. */
-  pager?: () => { at: number; of: number; prev(): void; next(): void } | null;
   /** Back to the list with this thread selected (the one-thread form). */
   onAll?(): void;
   /** A jump to where the thread is: the window gets out of the way. */
@@ -110,7 +111,6 @@ export function composer(app: ComposerContext, opts: { placeholder: string; butt
   const buttons = opts.buttons;
   const main = buttons.find((b) => b.main && !b.off) ?? buttons.find((b) => !b.off) ?? buttons[0];
   const ed = h('div', { class: 'rr-composer__input' });
-  const preview = h('div', { class: 'rr-composer__preview rr-prose', hidden: true });
   // unsent text survives a reload (localStorage, per thread or anchor)
   const keepDraft = (md: string) => {
     if (!opts.draftKey) return;
@@ -188,18 +188,6 @@ export function composer(app: ComposerContext, opts: { placeholder: string; butt
     insert(embed ? `\n!${link}\n` : link + ' ');
   };
 
-  let mode: 'write' | 'preview' = 'write';
-  const tabW = h('button', { class: 'rr-tab is-on', type: 'button', onclick: () => setMode('write') }, 'Write');
-  const tabP = h('button', { class: 'rr-tab', type: 'button', title: 'Preview comment', onclick: () => setMode('preview') }, 'Preview');
-  const setMode = (m: typeof mode) => {
-    mode = m;
-    tabW.classList.toggle('is-on', m === 'write');
-    tabP.classList.toggle('is-on', m === 'preview');
-    ed.hidden = m === 'preview';
-    preview.hidden = m === 'write';
-    if (m === 'preview') preview.innerHTML = renderMarkdown(serialize() || '_Nothing to preview_');
-    else focus();
-  };
   const wrapSel = (before: string, after = before, placeholder = '') => void ready.then(() => editor?.wrap(before, after, placeholder));
   const linkPicker = async (embed = false) => {
     const ref = await app.pickRef?.();
@@ -230,7 +218,7 @@ export function composer(app: ComposerContext, opts: { placeholder: string; butt
     keepDraft(''); // sending may have destroyed the view, and with it the listener that would clear the draft
     if (editor) editor.clear();
     else stand.value = '';
-    setMode('write');
+    focus();
   };
   ed.addEventListener('click', (e) => {
     const c = (e.target as Element).closest('[data-ref]') as HTMLElement | null;
@@ -245,8 +233,6 @@ export function composer(app: ComposerContext, opts: { placeholder: string; butt
     h(
       'div',
       { class: 'rr-composer__bar' },
-      tabW,
-      tabP,
       h('span', { class: 'rr-toolbar__spacer' }),
       tb(h('strong', null, 'B'), 'Bold', () => wrapSel('**', '**', 'bold')),
       tb(h('em', null, 'I'), 'Italic', () => wrapSel('_', '_', 'italic')),
@@ -260,7 +246,6 @@ export function composer(app: ComposerContext, opts: { placeholder: string; butt
         : null,
     ),
     ed,
-    preview,
     h(
       'div',
       { class: 'rr-composer__foot' },
@@ -296,7 +281,7 @@ export function anchorChip(app: ReviewApp, anchor: Anchor, title?: string) {
   );
 }
 
-export function threadView(app: ReviewApp, o: ThreadViewOpts): { el: HTMLElement; dispose: () => void } {
+export function threadView(app: ReviewApp, o: ThreadViewOpts) {
   loadEditor().catch(() => {}); // a reply is likely: fetch the editor now, so it is there by the tap
   const root = h('div', { class: 'rr-thread' + (o.docked ? ' is-docked' : '') + (o.id ? '' : ' is-new') });
   let off: (() => void) | undefined;
@@ -305,11 +290,22 @@ export function threadView(app: ReviewApp, o: ThreadViewOpts): { el: HTMLElement
   const drop = (n: Element) => n.querySelectorAll('.rr-composer__input').forEach((e) => editors.get(e)?.destroy());
 
   const jumpTo = (ref: string) => { void app.open(ref); o.window?.onJump?.(); };
+  const pager = () => {
+    const pg = o.pager?.();
+    return pg && pg.of > 1
+      ? h(
+          'span',
+          { class: 'rr-pager' },
+          h('button', { class: 'rr-icon-btn', title: 'Previous thread', 'aria-label': 'Previous thread', disabled: pg.at <= 1, onclick: () => pg.prev() }, icon('arrowUp', 14)),
+          h('span', { class: 'rr-pager__at' }, `${pg.at} / ${pg.of}`),
+          h('button', { class: 'rr-icon-btn', title: 'Next thread', 'aria-label': 'Next thread', disabled: pg.at >= pg.of, onclick: () => pg.next() }, icon('arrowDown', 14)),
+        )
+      : null;
+  };
   const windowHeader = (t: Thread | undefined, anchor: Anchor) => {
     const w = o.window!;
     const ref = anchorRef(anchor);
     const r = ref ? parseRef(ref) : null;
-    const pg = w.pager?.();
     const access = t && threadAccess(t);
     const readonly = !!access && !access.reply;
     return h(
@@ -324,15 +320,7 @@ export function threadView(app: ReviewApp, o: ThreadViewOpts): { el: HTMLElement
       readonly && access.toggle ? resolveBtn(t) : null, // else beside Reply, in the composer
       t ? h('button', { class: 'rr-icon-btn', title: 'Copy thread link', 'aria-label': 'Copy link to thread', onclick: () => { void copyText(formatRef({ type: 'thread', id: t.id })); app.toast('Link to this thread copied'); } }, icon('link', 14)) : null,
       t?.gh ? h('a', { class: 'rr-icon-btn', href: t.gh.url, target: '_blank', rel: 'noopener', title: 'Open on GitHub', 'aria-label': 'Open on GitHub' }, icon('github', 14)) : null,
-      pg && pg.of > 1
-        ? h(
-            'span',
-            { class: 'rr-pager' },
-            h('button', { class: 'rr-icon-btn', title: 'Previous thread', 'aria-label': 'Previous thread', disabled: pg.at <= 1, onclick: () => pg.prev() }, icon('arrowUp', 14)),
-            h('span', { class: 'rr-pager__at' }, `${pg.at} / ${pg.of}`),
-            h('button', { class: 'rr-icon-btn', title: 'Next thread', 'aria-label': 'Next thread', disabled: pg.at >= pg.of, onclick: () => pg.next() }, icon('arrowDown', 14)),
-          )
-        : null,
+      pager(),
       o.onClose ? h('button', { class: 'rr-icon-btn', title: 'Close', 'aria-label': 'Close', onclick: () => o.onClose!() }, icon('close', 14)) : null,
     );
   };
@@ -373,6 +361,7 @@ export function threadView(app: ReviewApp, o: ThreadViewOpts): { el: HTMLElement
       t ? h('button', { class: 'rr-icon-btn', title: 'Copy thread link', 'aria-label': 'Copy link to thread', onclick: () => { void copyText(formatRef({ type: 'thread', id: t.id })); app.toast('Link to this thread copied'); } }, icon('link', 14)) : null,
       t && !o.docked && o.onDock ? h('button', { class: 'rr-icon-btn', title: 'Dock as a panel', 'aria-label': 'Dock as a panel', onclick: () => o.onDock!(t.id) }, icon('dock', 14)) : null,
       t && o.docked && o.onUndock ? h('button', { class: 'rr-icon-btn', title: 'Open as popup', 'aria-label': 'Open as popup', onclick: () => o.onUndock!(t.id) }, icon('maximize', 14)) : null,
+      pager(),
       o.onClose ? h('button', { class: 'rr-icon-btn', title: 'Close', 'aria-label': 'Close', onclick: () => o.onClose!() }, icon('close', 14)) : null,
     );
   };
@@ -459,7 +448,27 @@ export function threadView(app: ReviewApp, o: ThreadViewOpts): { el: HTMLElement
     }
   };
   const anchor = (o.id ? app.services.threads.thread(o.id)?.anchor : o.anchor) ?? { kind: 'general' as const };
-  void anchorContext(app, anchor, o.quote).then((ctx) => ctx && ctxHost.replaceChildren(ctx));
+  const refreshHeader = () => {
+    const t = o.id ? app.services.threads.thread(o.id) : undefined;
+    root.querySelector('.rr-thread__head')?.replaceWith(header(t, t?.anchor ?? anchor));
+  };
+  let contextVersion = 0;
+  const refreshContext = () => {
+    const version = ++contextVersion;
+    void anchorContext(app, anchor, o.quote).then((ctx) => {
+      if (version === contextVersion) ctxHost.replaceChildren(...(ctx ? [ctx] : []));
+    });
+  };
+  refreshContext();
+  let ignoreWhitespace = app.prefs.ignoreWhitespace;
+  const contextOffs = o.window && anchor.kind === 'code' ? [
+    app.bus.on('range', refreshContext),
+    app.bus.on('prefs', () => {
+      if (ignoreWhitespace === app.prefs.ignoreWhitespace) return;
+      ignoreWhitespace = app.prefs.ignoreWhitespace;
+      refreshContext();
+    }),
+  ] : [];
   render();
   off = app.bus.on('state', () => {
     // don't clobber an in-progress draft: only re-render the message list
@@ -472,13 +481,13 @@ export function threadView(app: ReviewApp, o: ThreadViewOpts): { el: HTMLElement
       drop(into);
       into.replaceChildren(messages(t));
     }
-    root.querySelector('.rr-thread__head')?.replaceWith(header(t, t.anchor));
+    refreshHeader();
     if (t.messages.length !== lastCount) {
       lastCount = t.messages.length;
       scroll?.scrollTo({ top: scroll.scrollHeight, behavior: 'smooth' });
     }
   });
-  return { el: root, dispose: () => { off?.(); drop(root); } };
+  return { el: root, refreshHeader, dispose: () => { contextVersion++; contextOffs.forEach(stop => stop()); off?.(); drop(root); } };
 }
 
 // ------------------------------------------------------------------ popup host
@@ -546,7 +555,20 @@ export function mountThreadPopup(app: ReviewApp) {
       stopKb = undefined;
       return box.close();
     }
-    current = threadView(app, { ...shown, onClose: close, onDock: dock, onCreate: send, onResolve: () => flow.send({ type: 'resolve' }) });
+    const { file, id } = shown;
+    current = threadView(app, {
+      ...shown,
+      onClose: close,
+      onDock: dock,
+      onCreate: send,
+      onResolve: () => flow.send({ type: 'resolve' }),
+      pager: file ? () => {
+        const ts = codeThreadsOn(app.services.threads.threads(), file).filter((t) => t.status === 'open');
+        const at = ts.findIndex((t) => t.id === id);
+        const go = (i: number) => { if (ts[i]) flow.send({ type: 'open', id: ts[i].id, file }); };
+        return at < 0 ? null : { at: at + 1, of: ts.length, prev: () => go(at - 1), next: () => go(at + 1) };
+      } : undefined,
+    });
     openSheet(box, current.el);
     if (sheet) stopKb ??= trackKeyboard(keepCaret);
   });
@@ -581,10 +603,10 @@ export function mountThreadPopup(app: ReviewApp) {
   };
   app.onDispose(() => { flow.stop(); current?.dispose(); stopKb?.(); box.remove(); });
   flow.start();
-  app.bus.on('open-thread', ({ id, focusComposer }) => {
+  app.bus.on('open-thread', ({ id, focusComposer, file }) => {
     const host = threadsHost(app);
-    if (host) return host.open(id, { focusComposer });
-    if (!app.showPanel('thread:' + id)) flow.send({ type: 'open', id });
+    if (host) return host.open(id, { focusComposer, file });
+    if (file || !app.showPanel('thread:' + id)) flow.send({ type: 'open', id, file });
   });
   app.bus.on('compose-thread', ({ anchor, quote, to }) => flow.send({ type: 'compose', anchor, quote, to }));
 }

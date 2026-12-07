@@ -18,7 +18,8 @@ import type { AppEvents, ReviewApp } from '../app';
 import { desktopPlayer } from './player.desktop';
 import { loadJSON, saveLocal } from '../kernel/store';
 import type { PanelInstance } from '../kernel/dock';
-import { createCodePanel, litFor, loadDiffs, type CodePanelOptions, type Fit } from '../review/code';
+import { createCodePanel, litFor, type CodePanelOptions, type Fit } from '../review/code';
+import { loadDiffs } from '../review/diff-source';
 import type { ChangeBlock } from '../review/hunks';
 import { codeWidth, fitDiff, foldedHeight, shapeOf, stackSize, viewOf } from './fit';
 import { current, deepLink, target, decodeWalkthrough, edgeBetween, inFocus, stepRefs, type SlideAuditOptions, type StepAudit, type Walkthrough } from './model.shared';
@@ -433,7 +434,12 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
   const right = h('div', { class: 'rr-tour__right' }, resize, pane);
   const prev = btn('chevron', 'Previous slide', () => actor.send({ type: 'prev' }));
   prev.classList.add('rr-tour__flip');
-  const next = h('button', { class: 'rr-btn rr-btn--primary rr-tour__next', onclick: () => (current(ctx()).isLast ? dismiss('close') : actor.send({ type: 'next' })) });
+  const next = h('button', { class: 'rr-btn rr-btn--primary rr-tour__next', onclick: () => {
+    if (!current(ctx()).isLast) return actor.send({ type: 'next' });
+    if (form.dismissible === false) return;
+    dismiss('close');
+    app.bus.emit('walkthrough-finished', undefined);
+  } });
   const progress = h('div', { class: 'rr-tour__progress' });
   const bottom = h('div', { class: 'rr-tour__bottom' }, prev, progress, next);
   const dismiss = (type: 'pause' | 'close') => { if (form.dismissible !== false) actor.send({ type }); };
@@ -600,6 +606,7 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     app.bus.emit('walkthrough-at', at);
   };
   let openedFrom: DOMRect | null = null;
+  let requestedOrigin: DOMRect | undefined;
   actor.subscribe((s) => {
     paintReset();
     const mode = s.matches({ open: 'paused' }) ? 'paused' : s.matches('open') ? 'playing' : 'closed';
@@ -609,9 +616,9 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
       root.dataset.mode = 'leaving';
       void shrink(player, openedFrom).then(() => { if (root.dataset.mode === 'leaving') root.dataset.mode = 'closed'; });
     } else root.dataset.mode = mode; // first: the player can't take focus while hidden
-    if (mode === 'playing' && (was === 'closed' || was === 'leaving')) {
+    if (mode === 'playing' && was !== 'playing') {
       // its box, not the element: the card repaints while the walkthrough plays
-      openedFrom = opener()?.getBoundingClientRect() ?? null;
+      openedFrom = requestedOrigin ?? (was === 'paused' ? openedFrom : opener()?.getBoundingClientRect() ?? null);
       grow(player, openedFrom);
     }
     if ((mode === 'playing') !== (was === 'playing')) {
@@ -757,9 +764,11 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     true,
   );
 
-  app.bus.on('walkthrough-open', ({ chapter, step }) => {
+  app.bus.on('walkthrough-open', ({ chapter, step, origin }) => {
     if (!app.walkthrough) return app.toast('No walkthrough for this review');
+    requestedOrigin = origin;
     actor.send({ type: 'open', chapter, step });
+    requestedOrigin = undefined;
   });
   // An open the reader didn't ask for (generation's show, the boot's deep link) waits on a fetch: a close meanwhile
   // cancels it, so a late answer never undoes the close. `autoOpen()` before the fetch, its result after.

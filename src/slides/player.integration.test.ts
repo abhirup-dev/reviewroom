@@ -76,6 +76,40 @@ const contextWalkthrough = {
   ],
 };
 
+test('the Contents card starts, resumes, and restarts a finished walkthrough', async () => {
+  const f = fixture = await mountReview('');
+  using t = scope();
+  t.global('location', f.window.location);
+  t.global('history', f.window.history);
+  f.app.backend.walkthrough = async () => contextWalkthrough;
+  const { walkthroughCards } = await import('./card');
+  const { mountWalkthrough } = await import('./player');
+  const card = walkthroughCards(f.app)();
+  f.app.onDispose(card.dispose);
+  f.app.root.append(card.element);
+  const tour = mountWalkthrough(f.app);
+  await new Promise((r) => setTimeout(r, 0));
+  const button = () => card.element.querySelector('button')!;
+  const status = () => button().querySelector('.rr-wt-card__kicker')?.textContent;
+  expect(status()).toBe('Start: 2 chapters ready');
+  expect(button().querySelector('.rr-wt-card__note')?.textContent).toBe('Token bucket explained.');
+  button().click();
+  tour.actor.send({ type: 'goto', chapter: 1, step: 1 });
+  tour.actor.send({ type: 'close' });
+  expect(status()).toBe('Resume: 1 chapter left');
+  button().click();
+  expect(tour.actor.getSnapshot().context).toMatchObject({ chapter: 1, step: 1 });
+  document.querySelector<HTMLButtonElement>('.rr-tour__next')!.click();
+  expect(tour.actor.getSnapshot().matches('closed')).toBe(true);
+  expect(status()).toBe('Finished.');
+  expect(button().querySelector('.rr-wt-card__title, .rr-wt-card__note')).toBeNull();
+  expect(button().querySelector('.rr-wt-card__play')?.textContent).toBe('Restart');
+  expect([...button().querySelectorAll<HTMLElement>('.rr-wt-card__seg')].map((segment) => segment.style.getPropertyValue('--_done'))).toEqual(['1', '1']);
+  button().click();
+  expect(tour.actor.getSnapshot().context).toMatchObject({ chapter: 0, step: 0 });
+  expect(status()).toBe('Resume: 2 chapters left');
+});
+
 type PlayerOpts = Parameters<(typeof import('./player'))['mountWalkthrough']>[1];
 
 async function mountPlayer(opts: (app: ReviewApp) => PlayerOpts = () => ({})) {

@@ -2,6 +2,7 @@
 // by who started them.
 import { authorName, avatarUrl, h, plural } from '../kernel/dom';
 import { popMenu, menuItem, menuLabel } from '../kernel/menus';
+import { codeThreadsOn, isCodeThreadOn, openCodeThreadsOn } from '../review/files.shared';
 import { PR_DESCRIPTION } from '../kernel/refs/refs.shared';
 import type { Thread } from '../kernel/state/model.shared';
 import { authorOf, shows, type ThreadSource } from '../kernel/state/threads.shared';
@@ -32,6 +33,7 @@ export class ThreadFilter {
   readonly where = new Set<Where>();
   /** Thread starters to show (starter().key); empty = everyone. */
   readonly starters = new Set<string>();
+  file: string | undefined;
   private mode = '';
   constructor(private app: ReviewApp) {}
 
@@ -44,15 +46,21 @@ export class ThreadFilter {
     }
     return this.sources ?? this.app.services.threads.listedSources();
   }
-  matches(t: Thread) {
-    return shows(this.listed(), t) && (!this.where.size || this.where.has(whereOf(t))) && (!this.starters.size || this.starters.has(starter(t).key));
+  inScope(threads: Thread[], status?: Thread['status']) {
+    const sources = this.listed();
+    const scoped = this.file
+      ? status === 'open' ? openCodeThreadsOn(threads, this.file) : codeThreadsOn(threads, this.file)
+      : threads;
+    return scoped.filter(t => (!status || t.status === status) && shows(sources, t)
+      && (!this.where.size || this.where.has(whereOf(t))) && (!this.starters.size || this.starters.has(starter(t).key)));
   }
   /** How many choices narrow the list past the review mode's default (the Filter button's count). */
   narrowed() {
     this.listed(); // a review mode change resets first
-    return (this.sources && !same(this.sources, this.app.services.threads.listedSources()) ? 1 : 0) + this.where.size + this.starters.size;
+    return (this.sources && !same(this.sources, this.app.services.threads.listedSources()) ? 1 : 0) + this.where.size + this.starters.size + Number(!!this.file);
   }
   clear() {
+    this.file = undefined;
     this.sources = null;
     this.where.clear();
     this.starters.clear();
@@ -61,6 +69,11 @@ export class ThreadFilter {
   showAll() {
     this.clear();
     this.sources = new Set(['agent', 'github']);
+  }
+  forFile(path: string) {
+    this.listed();
+    this.showAll();
+    this.file = path;
   }
   /** What the list holds, in words: "GitHub threads started by @ana". */
   describe() {
@@ -71,8 +84,8 @@ export class ThreadFilter {
 
   /** The filter menu under `anchor`; each toggle re-renders (`changed`) and reopens it in place. */
   menu(anchor: HTMLElement, changed: () => void) {
-    const threads = this.app.services.threads.threads().filter((t) => !t.gh?.conversation);
     const src = this.listed();
+    const threads = this.app.services.threads.threads().filter((t) => !t.gh?.conversation && (!this.file || isCodeThreadOn(t, this.file)));
     const again = (fn: () => void) => () => { fn(); changed(); this.menu(anchor, changed); };
     const flip = <T,>(set: Set<T>, v: T) => again(() => (set.has(v) ? set.delete(v) : set.add(v)));
     const toggleSource = (s: ThreadSource) => again(() => {

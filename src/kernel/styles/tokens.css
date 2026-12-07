@@ -119,9 +119,9 @@
   --rr-surface-overlay-2: #f5f4f0;
   --rr-panel: var(--rr-surface-overlay); /* "current surface": redefined per panel */
   --rr-panel-2: var(--rr-surface-overlay-2);
-  /* a sheet: its lift off the paper, the paper between two (its corners are --rr-radius-lg) */
+  /* a sheet's hairline edge and the paper between sheets */
   --rr-sheet-gap: 6px;
-  --rr-sheet-shadow: 0 0 0 1px rgba(27, 26, 23, 0.06), 0 1px 3px rgba(27, 26, 23, 0.05);
+  --rr-sheet-shadow: 0 0 0 1px var(--rr-line-soft);
   --rr-ink: #1b1a17;
   --rr-ink-2: #3d3b36;
   /* the filled controls (walkthrough card, Threads; Send takes --rr-send): stone with black ink text; light mode is a light fill
@@ -145,7 +145,6 @@
   --rr-comment-soft: #fdf0e1;
   --rr-comment-ink: #ffffff; /* text on --rr-comment */
   --rr-highlight: rgba(244, 172, 69, 0.28);
-  --rr-highlight-hot: rgba(244, 152, 32, 0.5);
   --rr-add: #1a7f37;
   --rr-del: #c2402a;
   --rr-ok: #1a7f37;
@@ -188,7 +187,7 @@
   --rr-hover: color-mix(in srgb, var(--rr-ink) var(--rr-mix-xs), transparent);
   --rr-active: color-mix(in srgb, var(--rr-ink) var(--rr-mix-sm), transparent);
   --rr-flash: color-mix(in srgb, var(--rr-focus) var(--rr-mix-sm), transparent);
-  /* the rule under a bar (a pane's tabs, a toolbar, a dialog's or a card's head): the hairline at half */
+  /* the shared hairline at pane and bar edges */
   --rr-line-soft: color-mix(in srgb, var(--rr-line) var(--rr-mix-lg), transparent);
   /* a scrollbar's thumb in the panel that holds focus (controls.css; the code's own bars too, CODE_CSS) */
   --rr-thumb: var(--rr-line-strong);
@@ -213,7 +212,6 @@
   --rr-surface-well: #0a0b0d;
   --rr-surface-overlay: #22262d;
   --rr-surface-overlay-2: #2a2f37;
-  --rr-sheet-shadow: 0 0 0 1px #1f2328;
   --rr-ink: #e8e6e1;
   --rr-ink-2: #c9c6bf;
   --rr-solid: #353a42; /* grey with light text */
@@ -226,6 +224,7 @@
   --rr-muted: #a09c93;
   --rr-faint: #7b776f;
   --rr-line: #2f343b;
+  --rr-line-soft: color-mix(in srgb, var(--rr-line) calc(var(--rr-mix-lg) * 1.2), transparent);
   --rr-line-strong: #40464f;
   --rr-thumb: color-mix(in srgb, var(--rr-line-strong), var(--rr-line) var(--rr-mix-lg)); /* between the two: quieter than the strong line */
   --rr-thumb-scroll: color-mix(in srgb, var(--rr-thumb), var(--rr-faint) var(--rr-mix-md)); /* a step up, not the bright faint */
@@ -236,7 +235,6 @@
   --rr-comment-soft: #33261a;
   --rr-comment-ink: #1c1206;
   --rr-highlight: rgba(240, 163, 94, 0.22);
-  --rr-highlight-hot: rgba(240, 163, 94, 0.42);
   --rr-add: #8fc9a3; /* pastel: diffs stay calm on dark */
   --rr-del: #eea393; /* the light theme's red hue at the green's lightness and chroma: a pair, not pink beside mint */
   --rr-ok: #5fc77a;

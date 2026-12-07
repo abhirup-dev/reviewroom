@@ -56,18 +56,21 @@
   margin-right: var(--rr-space-4);
   vertical-align: middle;
 }
-/* one link treatment everywhere: the text's own ink at medium weight over a thick, faint underline that firms up on
-   hover. No colour: nothing in the walkthrough is blue. */
+/* Prose links use neutral ink and a fill that follows wrapped lines. */
 .rr-prose :where(a[href]) {
   color: inherit;
   font-weight: 500;
-  text-decoration-line: underline;
-  text-decoration-thickness: 2px;
-  text-decoration-color: color-mix(in srgb, currentColor var(--rr-mix-md), transparent);
-  text-underline-offset: 4px;
+  text-decoration: none;
 }
-.rr-prose :where(a[href]:hover) {
-  text-decoration-color: currentColor;
+.rr-prose :where(a[href]:not([data-rr-symbol], svg *)) {
+  padding: 1px 0.2em;
+  border-radius: var(--rr-radius-sm);
+  background: var(--rr-surface-well);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.rr-prose :where(a[href]:not([data-rr-symbol], svg *):is(:hover, :focus-visible)) {
+  background: var(--rr-solid);
 }
 .rr-prose :where(code, kbd, samp) {
   font: 0.84em var(--rr-mono);
@@ -133,7 +136,7 @@
   font-weight: 500;
 }
 
-/* Mermaid diagrams (rr-mermaid: review/elements.ts in a review, hub/mermaid.ts in the hub) follow the active theme. */
+/* Mermaid diagrams (kernel/mermaid.ts) follow the active theme. */
 rr-mermaid {
   display: block;
   min-width: 0;
@@ -159,7 +162,71 @@ rr-mermaid .pele-node {
 }
 .rr-mermaid__diagram { width: 100%; min-width: 0; overflow: hidden; }
 .rr-mermaid__diagram svg { display: block; max-width: 100%; height: auto; margin-inline: auto; } /* a narrow diagram sits in the middle of a wide panel */
-.rr-mermaid__source { font: var(--rr-text-sm)/1.5 var(--rr-font); margin-top: var(--rr-space-8); color: var(--rr-muted); }
-.rr-mermaid__source summary { cursor: pointer; width: fit-content; }
-.rr-mermaid__source pre { overflow: auto; max-height: 280px; white-space: pre-wrap; font-family: var(--rr-mono); color: var(--rr-ink); }
-.rr-mermaid__foot { display: flex; align-items: flex-start; gap: var(--rr-space-8); }
+
+/* A linked node keeps its change styling and carries a neutral corner badge drawn by mermaid.ts. */
+.rr-mermaid__diagram svg a {
+  text-decoration: none; /* outranks `.rr-prose a` */
+  cursor: pointer;
+}
+.rr-mermaid__diagram svg a text {
+  font-weight: 500;
+}
+.rr-mermaid__link-badge > path:first-child {
+  fill: var(--pele-surface);
+  stroke: var(--rr-line-strong);
+}
+.rr-mermaid__link-badge > path:last-child {
+  fill: none;
+  stroke: var(--rr-muted);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.rr-mermaid__diagram svg a:is(:hover, :focus-visible) .rr-mermaid__link-badge > path:first-child {
+  stroke: var(--rr-muted);
+}
+.rr-mermaid__diagram svg a:is(:hover, :focus-visible) .rr-mermaid__link-badge > path:last-child {
+  stroke: var(--pele-fg);
+}
+
+/* Hover keeps the node's geometry fixed so edges remain attached. */
+rr-mermaid:has(> .rr-mermaid__tools) { position: relative; }
+.rr-mermaid__tools {
+  position: absolute;
+  inset: var(--rr-space-4) var(--rr-space-4) auto auto;
+  display: flex;
+  gap: var(--rr-space-2);
+  padding: var(--rr-space-2);
+  background: var(--pele-bg);
+  border: 1px solid var(--rr-line);
+  border-radius: var(--rr-radius-md);
+  box-shadow: var(--rr-shadow-sm);
+}
+@media (hover: hover) and (pointer: fine) {
+  rr-mermaid:not(:hover, :focus-within) > .rr-mermaid__tools {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+.rr-modal:is(.rr-mermaid-max, .rr-mermaid-source) {
+  width: max-content;
+  max-width: calc(100% - 2 * var(--rr-space-16));
+  max-height: calc(100dvh - 2 * var(--rr-space-16));
+}
+.rr-modal.rr-mermaid-max {
+  min-width: min(calc(100% - 2 * var(--rr-space-16)), calc(4 * var(--rr-control-sm) + 2 * var(--rr-space-16)));
+}
+.rr-mermaid-max__body { min-height: 0; overflow: hidden; padding: 0; }
+.rr-mermaid-max:focus { outline: none; }
+.rr-mermaid-max rr-mermaid { margin: 0; }
+.rr-mermaid-max .rr-mermaid__diagram svg {
+  width: auto;
+  max-height: calc(100dvh - var(--rr-bar-h) - 4 * var(--rr-space-16) - 2px);
+}
+.rr-mermaid-source__code {
+  margin: 0;
+  overflow: auto;
+  font: var(--rr-text-sm)/1.5 var(--rr-mono);
+}

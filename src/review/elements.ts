@@ -11,7 +11,7 @@
 //   <rr-calls ref="rr:sym/Owner.name" up="2" down="2"></rr-calls>  the call stack around a declaration
 import { File as PierreFile } from '@pierre/diffs';
 import { h, icon } from '../kernel/dom';
-import { modalFrame } from '../kernel/dialog';
+import { MermaidElement } from '../kernel/mermaid';
 import { refIcon, refLabel } from '../kernel/refs/browser';
 import { renderMarkdown } from '../kernel/markdown';
 import type { ReviewApp } from '../app';
@@ -230,98 +230,19 @@ class RRCheck extends HTMLElement {
 }
 
 // ------------------------------------------------------------------ rr-mermaid
-/** A linked node's label gets a drawn underline per line (diagrams.css styles it like a link's in the text): SVG text
- *  takes no underline colour or thickness. A label not laid out (in a closed <details>) has no box and goes without. */
-function underlineLinks(diagram: HTMLElement) {
-  for (const text of diagram.querySelectorAll<SVGTextElement>('svg a > text.pele-label')) {
-    const lines = text.querySelectorAll<SVGTSpanElement>('tspan');
-    for (const line of lines.length ? lines : [text]) {
-      const box = line.getBBox();
-      if (!box.width) continue;
-      const rule = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-      rule.classList.add('rr-mermaid__underline');
-      for (const [k, v] of Object.entries({ x1: box.x, x2: box.x + box.width, y1: box.y + box.height, y2: box.y + box.height })) rule.setAttribute(k, String(v));
-      text.after(rule);
-    }
+class RRMermaid extends MermaidElement {
+  protected override allowLink(ref: string) { return diagramLinks?.(ref) ?? true; }
+  protected override openReviewLink(ref: string) {
+    withApp(app => app.open(ref));
+    return true;
   }
-}
-
-class RRMermaid extends HTMLElement {
-  private generation = 0;
-  private mounted?: Awaited<ReturnType<typeof import('../kernel/diagram').mountDiagram>>;
-  constructor() {
-    super();
-    // a `click N "rr:…"` statement opens the code like any rr: link
-    this.addEventListener('click', (e) => {
-      const ref = (e.target instanceof Element ? e.target.closest('a') : null)?.getAttribute('href');
-      if (!ref?.startsWith('rr:')) return;
-      e.preventDefault();
-      e.stopPropagation();
-      withApp((a) => a.open(ref));
-    });
-  }
-  connectedCallback() {
-    if (this.mounted) return;
-    const generation = ++this.generation;
-    const source = (this.dataset.src ?? this.textContent ?? '').trim(); // indented authoring leaves a blank last line some types reject
-    this.dataset.src = source;
-    const diagram = h('div', { class: 'rr-mermaid__diagram', role: 'img', 'aria-label': 'Mermaid diagram', 'aria-busy': 'true' });
-    const status = h('div', { class: 'rr-muted', role: 'status' }, 'Rendering diagram…');
-    diagram.append(status);
-    const sourceView = h('details', { class: 'rr-mermaid__source' }, h('summary', null, 'Diagram source'), h('pre', null, h('code', null, source)));
-    const max = this.hasAttribute('data-max');
-    // the walkthrough's diagrams (not the guided walkthrough's) open full screen, for one too big to read in the column
-    const expand = !max && this.closest('rr-review') && h('button', { class: 'rr-icon-btn rr-mermaid__expand', title: 'Expand diagram', 'aria-label': 'Expand diagram', onclick: () => maximizeDiagram(this, source) }, icon('maximize', 16));
-    this.replaceChildren(diagram, expand ? h('div', { class: 'rr-mermaid__foot' }, sourceView, expand) : sourceView);
-    void import('../kernel/diagram').then(async ({ mountDiagram }) => {
-      if (generation !== this.generation || !this.isConnected) return;
-      // every render, redraws for a new width too (they replace the nodes): the guided walkthrough relights them
-      // where the presentation asks (a phone), the walkthrough's diagrams keep their layout, fit to the width, and zoom:
-      // a phone-wide layout wraps every label
-      const natural = max || !!this.closest('[data-rr-diagram-fit="width"] rr-review');
-      const mounted = await mountDiagram(diagram, source, () => { underlineLinks(diagram); this.dispatchEvent(new Event('rr-mermaid:ready', { bubbles: true })); }, { natural, zoomable: max, allowLink: diagramLinks });
-      if (generation !== this.generation || !this.isConnected) { mounted.destroy(); return; }
-      this.mounted = mounted;
-      diagram.setAttribute('aria-busy', 'false');
-      if (mounted.error) this.failed(mounted.error); // Pele draws its own error message in place of the diagram
-    }).catch((e) => {
-      if (generation !== this.generation) return;
-      this.failed(e);
-      diagram.replaceChildren(h('div', { class: 'rr-muted', role: 'status' }, 'Diagram could not be rendered. Expand Diagram source to inspect it.'));
-      diagram.setAttribute('aria-busy', 'false');
-    });
-  }
-  /** A console error, so `reviewroom shot` and `slide-lint` report the broken diagram (the reviewer sees it broken too). */
-  private failed(e: unknown) {
-    console.error(`rr-mermaid${this.id ? '#' + this.id : ''}: the diagram could not be rendered: ${e instanceof Error ? e.message : String(e)}`);
-  }
-  /** Audit at the current width without waiting for Pele's ResizeObserver -> animation-frame redraw. */
-  refreshForAudit() {
-    this.mounted?.refresh();
-  }
-  disconnectedCallback() {
-    queueMicrotask(() => {
-      if (this.isConnected) return;
-      this.generation++;
-      this.mounted?.destroy();
-      this.mounted = undefined;
-    });
-  }
+  protected override canExpand() { return !!this.closest("rr-review, .rr-tour[data-form='desktop']"); }
+  protected override naturalLayout() { return !!this.closest('[data-rr-diagram-fit="width"] rr-review'); }
 }
 
 /** Ready diagrams may have moved from the player's hidden preload stash to its visible narration. */
 export function refreshDiagrams(root: HTMLElement) {
   for (const el of root.querySelectorAll('rr-mermaid')) if (el instanceof RRMermaid) el.refreshForAudit();
-}
-
-/** The diagram alone in a full-screen dialog, at its own layout, zoomable. Escape, Close or (phone) Back closes it; so does
- *  following one of its rr: links, which then opens the code. */
-function maximizeDiagram(from: HTMLElement, source: string) {
-  const copy = h('rr-mermaid', { class: from.className, 'data-max': '', 'data-src': source });
-  const box = modalFrame({ title: 'Diagram', wide: true, class: 'rr-mermaid-max', bodyClass: 'rr-mermaid-max__body', body: [copy], backdrop: false });
-  box.addEventListener('click', (e) => e.target instanceof Element && e.target.closest('a[href^="rr:"]') && box.close(), true);
-  box.showModal();
-  box.focus(); // the dialog, not its Close button: no ring on open
 }
 
 // ------------------------------------------------------------------ rr-markdown (author convenience)

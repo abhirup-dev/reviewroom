@@ -643,7 +643,7 @@
   position: static;
   max-height: none;
   padding: var(--rr-space-12) var(--rr-space-24) var(--rr-space-32); /* clear of the progress row */
-  border-right: 1px solid var(--rr-line);
+  border-right: 1px solid var(--rr-line-soft);
   border-radius: 0;
   background: var(--rr-surface-sheet);
   box-shadow: none;

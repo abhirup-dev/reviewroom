@@ -1,29 +1,17 @@
-.rr-mermaid__foot > .rr-mermaid__source { flex: 1; min-width: 0; }
-.rr-mermaid__expand { flex: none; margin-top: var(--rr-space-4); color: var(--rr-muted); }
-/* one diagram, full screen: the whole dialog is its zoom frame, the diagram fit inside it both ways */
-.rr-modal.rr-mermaid-max { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-.rr-mermaid-max__body { flex: 1; min-height: 0; overflow: hidden; padding: var(--rr-space-12); }
-.rr-mermaid-max:focus { outline: none; }
-.rr-mermaid-max rr-mermaid { height: 100%; margin: 0; }
-.rr-mermaid-max .rr-mermaid__diagram { height: 100%; display: grid; place-items: center; }
-.rr-mermaid-max .rr-mermaid__diagram svg { width: auto; max-height: 100%; } /* auto: the width attribute is only the size it asks for */
-.rr-mermaid-max .rr-mermaid__source { display: none; }
-
 /* The walkthrough's and threads' variants of kernel/styles/prose.css. */
 .rr-embed__doc.rr-prose {
   font-size: var(--rr-text-md);
   line-height: 1.5;
 }
 /* comments are conversation, not walkthrough: one interface face for reading and writing them */
-.rr-msg__body.rr-prose,
-.rr-composer__preview.rr-prose {
+.rr-msg__body.rr-prose {
   font: var(--rr-text-md)/1.55 var(--rr-font);
   font-variant-numeric: normal;
 }
-:is(.rr-msg__body, .rr-composer__preview).rr-prose :where(table) {
+.rr-msg__body.rr-prose :where(table) {
   font-size: inherit;
 }
-:is(.rr-msg__body, .rr-composer__preview).rr-prose :where(h1, h2, h3, h4) {
+.rr-msg__body.rr-prose :where(h1, h2, h3, h4) {
   font-family: inherit;
   font-size: 1.05em;
   margin: var(--rr-space-12) 0 var(--rr-space-4);
