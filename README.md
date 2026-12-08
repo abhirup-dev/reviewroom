@@ -79,3 +79,19 @@ Switch between Reading and Code focus, drag and resize panels, and save the layo
 ## Get started
 
 See [Getting started](getting-started.md) to install ReviewRoom and open your first review.
+
+## Built with
+
+ReviewRoom stands on these excellent open-source projects:
+
+- [Bun](https://bun.sh): runtime, bundler and test runner
+- [@pierre/diffs](https://diffs.com): diff rendering
+- [dockview](https://dockview.dev): docking panels
+- [Pele](https://pele.run): Mermaid diagrams
+- [sem](https://github.com/Ataraxy-Labs/sem): symbol search across the repository
+- [ast-grep](https://ast-grep.github.io): structural code search for the agent
+- [AI SDK](https://ai-sdk.dev): the built-in agent
+- [XState](https://stately.ai/docs/xstate): the interface's state machines
+- [CodeMirror](https://codemirror.net): the comment editor
+- [Hono](https://hono.dev): the local server
+- [Tauri](https://tauri.app): the macOS app
