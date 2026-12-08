@@ -12,11 +12,32 @@ import { command } from './bits';
 const check = (tone: 'ok' | 'warn' | 'risk', body: unknown) =>
   html`<li class=${`is-${tone}`}><span class="rr-hb-checks__mark" aria-hidden="true">${tone === 'ok' ? '✓' : '!'}</span><div>${body}</div></li>`;
 
+function githubDefaults(t: NonNullable<State['tracker']>, a: Actions) {
+  const config = t.githubAccess;
+  if (!config?.accounts.length) return nothing;
+  const { host } = t.config;
+  const owners = [...new Set([...t.config.repos.map(({ repo }) => repo.split('/')[0].toLowerCase()),
+    ...Object.keys(config.defaults).filter((key) => key.startsWith(`${host}/`)).map((key) => key.slice(host.length + 1))])].sort();
+  return html`<div class="rr-hb-box">
+    <h2 class="rr-hb-h2">GitHub account defaults</h2>
+    ${[null, ...owners].map((owner) => html`<label class="rr-hb-form">
+      <span>${owner ?? host}</span>
+      <select class="rr-input" @change=${(e: Event) => void a.setGitHubDefault(owner, (e.currentTarget as HTMLSelectElement).value || null)}>
+        <option value="" .selected=${!config.defaults[owner ? `${host}/${owner}` : host]}>${owner ? 'Use host default' : 'Use available credentials'}</option>
+        ${config.accounts.map((account) => html`<option value=${account.name} .selected=${config.defaults[owner ? `${host}/${owner}` : host] === account.name}>${account.name}${account.login ? ` · ${account.login}` : ''} · ${account.source === 'none' ? 'SSH only' : account.source}</option>`)}
+      </select>
+    </label>`)}
+    <p class="rr-hb-dim">New reviews use these defaults. Existing reviews keep their selected account.</p>
+  </div>`;
+}
+
 export function settings(s: State, a: Actions) {
   const t = s.tracker;
   const id = t?.identity;
-  if (!t || !id) return html`<aside class="rr-hb-setup" aria-label="Identity & teams"><div class="rr-hb-box rr-hb-dim">${t?.syncing || !t ? 'Asking GitHub who you are…' : 'Not synced with GitHub yet.'}</div></aside>`;
+  if (!t || !id) return html`<aside class="rr-hb-setup" aria-label="Identity & teams">${t ? githubDefaults(t, a) : nothing}<div class="rr-hb-box rr-hb-dim">${t?.syncing || !t ? 'Asking GitHub who you are…' : 'Not synced with GitHub yet.'}</div></aside>`;
   const fix = identityFixes(id);
+  const hostAccount = t.githubAccess?.accounts.find((account) => account.name === t.githubAccess?.defaults[t.config.host]);
+  const usesGh = !hostAccount || hostAccount.source === 'gh';
   const ticked = (slug: string) => t.config.teams.some((x) => sameName(x, slug));
   const byOrg = new Map<string, Team[]>();
   for (const team of id.teams) byOrg.set(team.org, [...(byOrg.get(team.org) ?? []), team]);
@@ -24,14 +45,15 @@ export function settings(s: State, a: Actions) {
   // recomputed from the file as it is when sent, so a change made elsewhere meanwhile isn't lost (app.ts retries on 409)
   const toggle = (slug: string, on: boolean) => void a.setConfig((c) => ({ teams: toggled(c.teams, slug, on) }));
   return html`<aside class="rr-hb-setup" aria-label="Identity & teams">
+    ${githubDefaults(t, a)}
     <div class="rr-hb-box">
       <h2 class="rr-hb-h2">Who you are on GitHub</h2>
       <ul class="rr-hb-checks">
         ${id.login
-          ? check('ok', html`Signed in through <code>gh</code> as <b>${id.login}</b> (${id.host})`)
-          : check('risk', html`${id.error ?? 'Not signed in.'} ${command(`gh auth login -h ${id.host}`)}`)}
+          ? check('ok', html`Signed in${hostAccount ? ` through ${hostAccount.source}` : ''} as <b>${id.login}</b> (${id.host})`)
+          : check('risk', html`${id.error ?? 'Not signed in.'} ${usesGh ? command(`gh auth login -h ${id.host}`) : nothing}`)}
         ${id.readOrg === false
-          ? check('warn', html`The token can’t read your org membership (<code>read:org</code>), so teams don’t show. ${command(fix.readOrg!)}`)
+          ? check('warn', html`The token can’t read your org membership (<code>read:org</code>), so teams don’t show. ${usesGh ? command(fix.readOrg!) : 'Check the permissions on the configured token.'}`)
           : id.readOrg
             ? check('ok', html`The token can read org membership (<code>read:org</code>)`)
             : id.login
@@ -39,8 +61,8 @@ export function settings(s: State, a: Actions) {
               : nothing}
         ${id.ssoOrgs.map((o) =>
           check('warn', html`<b>${o.org}</b> requires SAML single sign-on: its pull requests and teams stay hidden until you authorize the token for it.
-            ${o.url ? html` <a href=${o.url} target="_blank" rel="noopener">Authorize for ${o.org}</a>, or run` : ' Run'} ${command(fix.sso!)}
-            <span class="rr-hb-dim">then approve single sign-on for ${o.org} at the link <code>gh</code> prints.</span>`),
+            ${o.url ? html` <a href=${o.url} target="_blank" rel="noopener">Authorize for ${o.org}</a>, or run` : nothing} ${usesGh ? command(fix.sso!) : nothing}
+            ${usesGh ? html`<span class="rr-hb-dim">Approve single sign-on for ${o.org} at the link <code>gh</code> prints.</span>` : nothing}`),
         )}
       </ul>
       <p><button class="rr-btn rr-btn--small" type="button" ?disabled=${t.syncing} title="Refresh GitHub access" @click=${() => void a.refresh()}>${t.syncing ? 'Checking…' : 'Check again'}</button></p>

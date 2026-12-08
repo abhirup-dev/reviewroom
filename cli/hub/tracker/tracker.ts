@@ -8,7 +8,7 @@
 //              not the review)
 //   clones     each tracked repository's clone (cli/lib/repos.ts): made when it is tracked, and on the first fetch for
 //              one that has none; each fetch also fetches the ready ones
-import { jobRunning, type CloneState, type InboxRow, type Identity, type PrDetail, type PrReview, type RepoList, type ReviewJob, type ReviewMode, type TrackedPr, type TrackerConfig, type TrackerSnapshot, resolveConfig } from '../../../src/hub/tracker.shared.ts';
+import { jobRunning, type CloneState, type Identity, type PrDetail, type PrReview, type RepoList, type ReviewJob, type ReviewMode, type TrackedPr, type TrackerConfig, type TrackerSnapshot, resolveConfig } from '../../../src/hub/tracker.shared.ts';
 import type { SessionInfo } from '../../../src/hub/model.shared.ts';
 import type { GenerateResult } from '../reviews.ts';
 import type { Clones } from '../../lib/repos.ts';
@@ -16,6 +16,7 @@ import { formatReviewRepository, parseReviewId } from '../../lib/review-id.ts';
 import { ReviewroomError } from '../../../src/kernel/state/ops.shared.ts';
 import { readProgress } from '../../lib/progress.ts';
 import { trackerFile } from '../../lib/paths.ts';
+import { setGitHubDefault } from '../../lib/github-access.ts';
 import { reviewStore } from '../../lib/review-store.ts';
 import { classify } from './classify.ts';
 import { fetchAll, fetchRepoList, type Fetched, type GitHubApi } from './fetch.ts';
@@ -34,8 +35,10 @@ type Done = { ok: true } | { ok: false; error: string };
 type Played = { ok: true; started: boolean; generate: GenerateResult | null } | { ok: false; error: string };
 
 export interface TrackerDeps {
-  /** gh's user's API for a host (cli/lib/github.ts githubClient). */
-  api(host: string): Promise<GitHubApi>;
+  accountFor?(host: string, owner?: string): string | undefined;
+  githubDefaults?(host: string): TrackerSnapshot['githubAccess'];
+  /** API for a host (cli/lib/github.ts githubClient). */
+  api(host: string, owner?: string): Promise<GitHubApi>;
   /** Drop that client (cli/lib/github.ts forgetGithubClient): the token was refused, or Refresh asked. */
   forgetApi?(host: string): void;
   /** The hub's sessions, polled when stale (Hub.fresh()): reviews on this machine, running or stopped. */
@@ -55,7 +58,8 @@ export interface TrackerDeps {
 const reviewKey = (pr: Pick<TrackedPr, 'repo' | 'number'>) => `${pr.repo}#${pr.number}`.toLowerCase();
 
 export class Tracker {
-  private fetched: Fetched | null = null;
+  private fetched: { repos: string[]; fetched: Fetched; teams: Identity['teams']; primary: boolean }[] = [];
+  private groupErrors: TrackerSnapshot['errors'] = [];
   private syncedAt: number | null = null;
   /** The fetch running now, and the tracker.json version it fetches for. */
   private syncing: { version: number | null; done: Promise<void> } | null = null;
@@ -86,12 +90,12 @@ export class Tracker {
   }
 
   /** gh's user's API; a 401 (the token was revoked or rotated) renews the client and who you are for the next request. */
-  private async gh(host = this.config().config.host): Promise<GitHubApi> {
+  private async gh(host = this.config().config.host, owner?: string): Promise<GitHubApi> {
     if (this.renew) {
       this.renew = false;
       this.deps.forgetApi?.(host);
     }
-    const api = await this.deps.api(host);
+    const api = await this.deps.api(host, owner);
     const check = (e: unknown): never => {
       if ((e as { status?: number }).status === 401) {
         this.renew = true;
@@ -139,13 +143,36 @@ export class Tracker {
   private async fetch({ config, version }: ConfigRead): Promise<boolean> {
     this.keepClones(config);
     try {
-      const gh = await this.gh(config.host);
-      if (!this.identity || this.identity.value.error || this.now() - this.identity.at > IDENTITY_MS) this.identity = { at: this.now(), value: await readIdentity(gh, config.host) };
-      const repos = config.repos.map((r) => r.repo);
-      const fetched = await fetchAll(gh, searches(repos), repos);
-      fetched.viewer ??= this.identity?.value.login ?? null; // every search failed: the repos' PRs still say which are mine
+      const defaultAccount = this.deps.accountFor?.(config.host);
+      const groups = new Map<string | undefined, { owner?: string; repos: string[] }>([[defaultAccount, { repos: [] }]]);
+      for (const { repo } of config.repos) {
+        const owner = repo.split('/')[0];
+        const account = this.deps.accountFor?.(config.host, owner);
+        const group = groups.get(account) ?? { owner, repos: [] };
+        group.repos.push(repo);
+        groups.set(account, group);
+      }
+      const fetched: typeof this.fetched = [];
+      const errors: typeof this.groupErrors = [];
+      for (const [account, { owner, repos }] of groups) {
+        const primary = account === defaultAccount;
+        try {
+          const gh = await this.gh(config.host, owner);
+          const cached = primary ? this.identity : null;
+          const identity = cached && !cached.value.error && this.now() - cached.at <= IDENTITY_MS
+            ? cached.value : await readIdentity(gh, config.host);
+          if (primary) this.identity = { at: this.now(), value: identity };
+          const repoData = await fetchAll(gh, searches(repos), repos);
+          repoData.viewer ??= identity.login;
+          fetched.push({ repos, fetched: repoData, teams: identity.teams, primary });
+        } catch (e) {
+          errors.push({ source: account ?? 'github', message: (e as Error).message });
+          if (primary) this.identity = { at: this.now(), value: { host: config.host, login: null, readOrg: null, teams: [], ssoOrgs: [], error: (e as Error).message } };
+        }
+      }
       if (this.config().version !== version) return false;
       this.fetched = fetched;
+      this.groupErrors = errors;
       this.fetchError = null;
     } catch (e) {
       this.fetchError = (e as Error).message;
@@ -167,7 +194,7 @@ export class Tracker {
   private keepClones(config: TrackerConfig) {
     for (const { repo } of config.repos) {
       const s = this.clone(repo).state;
-      if (s === 'ready') void this.deps.clones.fetch(repo).catch(() => {}); // a failed fetch shows as an older "updated"
+      if (s === 'ready') void this.deps.clones.fetch(repo, config.host).catch(() => {}); // a failed fetch shows as an older "updated"
       else if (s === 'missing' && !this.cloned) void this.deps.clones.ensure(config.host, repo).catch(() => {}); // its state shows the failure
     }
     this.cloned = true;
@@ -188,16 +215,20 @@ export class Tracker {
         newCommits: !!localHead && !!pr.headOid && localHead !== pr.headOid,
       };
     };
-    const { rows, totals } = this.fetched
-      ? classify({ fetched: this.fetched, config, teams: this.identity?.value.teams ?? [], reviewOf })
-      : { rows: [] as InboxRow[], totals: {} };
+    const rows = this.fetched.flatMap(({ repos, fetched, teams, primary }) => classify({
+      fetched, teams, reviewOf,
+      config: { ...config, repos: config.repos.filter((r) => repos.includes(r.repo)), teams: primary ? config.teams : teams.map((team) => team.slug) },
+    }).rows).sort((a, b) => b.pr.updatedAt.localeCompare(a.pr.updatedAt));
+    const totals: TrackerSnapshot['totals'] = {};
+    for (const row of rows) for (const bucket of row.buckets) totals[bucket] = (totals[bucket] ?? 0) + 1;
     return {
       syncedAt: this.syncedAt === null ? null : new Date(this.syncedAt).toISOString(),
       syncing: !!this.syncing,
       config, configError,
       identity: this.identity?.value ?? null,
       rows, totals,
-      errors: [...(this.fetchError ? [{ source: 'github', message: this.fetchError }] : []), ...(this.fetched?.errors ?? [])],
+      errors: [...(this.fetchError ? [{ source: 'github', message: this.fetchError }] : []), ...this.groupErrors, ...this.fetched.flatMap(({ fetched }) => fetched.errors)],
+      githubAccess: safe(() => this.deps.githubDefaults?.(config.host)) ?? undefined,
       jobs: this.jobList(sessions),
       configPath: this.deps.configFile ?? trackerFile(),
       configVersion,
@@ -222,7 +253,8 @@ export class Tracker {
 
   /** The drawer's detail of one PR: its description. */
   async prDetail(url: string): Promise<PrDetail> {
-    const data = await (await this.gh()).graphql<{ resource: { body?: string } | null }>(PR_DETAIL, { pr: url }); // not `url`: Octokit reserves it
+    const { owner } = parseReviewId(url);
+    const data = await (await this.gh(this.host(), owner)).graphql<{ resource: { body?: string } | null }>(PR_DETAIL, { pr: url }); // not `url`: Octokit reserves it
     return { body: data.resource?.body ?? '' };
   }
 
@@ -237,7 +269,7 @@ export class Tracker {
   /** The repo `owner/name` as GitHub spells it (one REST call); a 404 ReviewroomError when the token sees none. */
   async repo(owner: string, name: string): Promise<string> {
     try {
-      const res = await (await this.gh()).request('GET /repos/{owner}/{repo}', { owner, repo: name });
+      const res = await (await this.gh(this.host(), owner)).request('GET /repos/{owner}/{repo}', { owner, repo: name });
       return (res.data as { full_name: string }).full_name;
     } catch (e) {
       if ((e as { status?: number }).status === 404) throw new ReviewroomError(`GitHub has no repository ${owner}/${name}, or your token cannot see it.`, 404, { cause: e });
@@ -268,6 +300,14 @@ export class Tracker {
     return this.deps.clones.size(repo);
   }
 
+  async setGitHubDefault(owner: string | null, account: string | null) {
+    setGitHubDefault(this.host(), owner, account);
+    this.identity = null;
+    this.repoList = null;
+    if (this.syncing) await this.syncing.done;
+    await this.sync();
+  }
+
   /** Saves where clones live; why not, or null. */
   setReposDir(dir: string) {
     return this.deps.clones.setDir(dir);
@@ -290,8 +330,9 @@ export class Tracker {
     const repo = formatReviewRepository(parseReviewId(job.url));
     if (this.clone(repo).state === 'cloning') {
       job.cloning = true; // Add would wait for it too: say so
-      await this.deps.clones.ensure(this.host(), repo).catch(() => {}); // a failure is Add's to report
+      const error = await this.deps.clones.ensure(this.host(), repo).then(() => null, (e: Error) => e.message);
       job.cloning = false;
+      if (error) return fail(error);
     }
     const added = await this.deps.addPr(job.url, this.host()).catch((e: Error) => ({ ok: false as const, error: e.message }));
     if (!added.ok) return fail(added.error);

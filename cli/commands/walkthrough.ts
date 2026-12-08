@@ -1,7 +1,7 @@
 // publish-slides: ship walkthrough.json with the PR, as a comment `reviewroom pr` picks up.
 import { type Global, fail } from '../lib/args.ts';
 import { readConfig } from '../lib/config.ts';
-import { upsertComment } from '../lib/github.ts';
+import { connectReviewGitHub, upsertComment } from '../lib/github.ts';
 import { parseReviewId } from '../lib/review-id.ts';
 import { remoteHost } from '../lib/git.ts';
 import { report } from '../lib/links.ts';
@@ -31,5 +31,7 @@ export async function cmdPublishSlides(repo: string | null, dir: string, o: Walk
     return;
   }
   if (!t) fail('this review is not about a GitHub PR (start it with `reviewroom pr <number>`)');
-  console.log(await upsertComment(repo ?? dir, t, BLOCK_MARK, body, repo ? remoteHost(repo, cfg.remote ?? 'origin') ?? 'github.com' : 'github.com'));
+  const host = cfg.github?.host ?? (repo && remoteHost(repo, cfg.remote ?? 'origin')) ?? 'github.com';
+  const session = await connectReviewGitHub(dir, host, t.owner);
+  console.log(await upsertComment(session, t, BLOCK_MARK, body));
 }

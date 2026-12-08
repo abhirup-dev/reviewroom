@@ -211,8 +211,8 @@ export function startServer({ repo, dir, cfg, onClient, readOnly }: ServerOpts) 
   const started = new Date().toISOString(); // a page tells this run from the next one by it
   const clients = new Set<SSEStreamingApi>();
   const pr = cfg.id ? parseReviewId(cfg.id) : null;
-  const host = (pr && remoteHost(repo, cfg.remote ?? 'origin')) || 'github.com';
-  const github = makeGitHub({ repo, dir, id: pr, host, prov, onChange: (snap) => send('github', snap) });
+  const host = cfg.github?.host ?? ((pr && remoteHost(repo, cfg.remote ?? 'origin')) || 'github.com');
+  const github = makeGitHub({ dir, id: pr, host, prov, onChange: (snap) => send('github', snap) });
   const store = reviewStore(dir);
   // A reconnecting client reloads when the Git range or either artifact changes.
   // each file's part of the hash; a pending artifact's part is 'pending', so saves while the agent writes don't change it
