@@ -15,8 +15,8 @@ import type { Clones } from '../../lib/repos.ts';
 import { formatReviewRepository, parseReviewId } from '../../lib/review-id.ts';
 import { ReviewroomError } from '../../../src/kernel/state/ops.shared.ts';
 import { readProgress } from '../../lib/progress.ts';
-import { trackerFile } from '../../lib/paths.ts';
-import { setGitHubDefault } from '../../lib/github-access.ts';
+import { settingsFile, trackerFile } from '../../lib/paths.ts';
+import { setGitHubDefault, type GitHubAccess } from '../../lib/github-access.ts';
 import { reviewStore } from '../../lib/review-store.ts';
 import { classify } from './classify.ts';
 import { fetchAll, fetchRepoList, type Fetched, type GitHubApi } from './fetch.ts';
@@ -31,6 +31,7 @@ const JOBS_KEPT = 20;
 
 type AddResult = { ok: true; routeId: string } | { ok: false; error: string };
 type Done = { ok: true } | { ok: false; error: string };
+type TrackerCredential = { login: string; source: GitHubAccess['source'] };
 /** Play's answer: whether it started the server, and what asking it to generate did (null: not asked). */
 type Played = { ok: true; started: boolean; generate: GenerateResult | null } | { ok: false; error: string };
 
@@ -38,7 +39,7 @@ export interface TrackerDeps {
   accountFor?(host: string, owner?: string): string | undefined;
   githubDefaults?(host: string): TrackerSnapshot['githubAccess'];
   /** API for a host (cli/lib/github.ts githubClient). */
-  api(host: string, owner?: string): Promise<GitHubApi>;
+  api(host: string, owner?: string): Promise<{ api: GitHubApi } & TrackerCredential>;
   /** Drop that client (cli/lib/github.ts forgetGithubClient): the token was refused, or Refresh asked. */
   forgetApi?(host: string): void;
   /** The hub's sessions, polled when stale (Hub.fresh()): reviews on this machine, running or stopped. */
@@ -90,12 +91,12 @@ export class Tracker {
   }
 
   /** gh's user's API; a 401 (the token was revoked or rotated) renews the client and who you are for the next request. */
-  private async gh(host = this.config().config.host, owner?: string): Promise<GitHubApi> {
+  private async gh(host = this.config().config.host, owner?: string): Promise<GitHubApi & TrackerCredential> {
     if (this.renew) {
       this.renew = false;
       this.deps.forgetApi?.(host);
     }
-    const api = await this.deps.api(host, owner);
+    const { api, login, source } = await this.deps.api(host, owner);
     const check = (e: unknown): never => {
       if ((e as { status?: number }).status === 401) {
         this.renew = true;
@@ -103,7 +104,7 @@ export class Tracker {
       }
       throw e;
     };
-    return { graphql: <T>(query: string, variables?: Record<string, unknown>) => api.graphql<T>(query, variables).catch(check), request: (route, params) => api.request(route, params).catch(check) };
+    return { login, source, graphql: <T>(query: string, variables?: Record<string, unknown>) => api.graphql<T>(query, variables).catch(check), request: (route, params) => api.request(route, params).catch(check) };
   }
 
   /** What the page shows; starts a background fetch when the last one is stale (or `force`, at most every FORCE_MIN_MS). */
@@ -268,12 +269,21 @@ export class Tracker {
 
   /** The repo `owner/name` as GitHub spells it (one REST call); a 404 ReviewroomError when the token sees none. */
   async repo(owner: string, name: string): Promise<string> {
+    const host = this.host();
+    const credential = await this.gh(host, owner);
     try {
-      const res = await (await this.gh(this.host(), owner)).request('GET /repos/{owner}/{repo}', { owner, repo: name });
+      const res = await credential.request('GET /repos/{owner}/{repo}', { owner, repo: name });
       return (res.data as { full_name: string }).full_name;
     } catch (e) {
-      if ((e as { status?: number }).status === 404) throw new ReviewroomError(`GitHub has no repository ${owner}/${name}, or your token cannot see it.`, 404, { cause: e });
-      throw e;
+      if ((e as { status?: number }).status !== 404) throw e;
+      const { login, source } = credential;
+      const accounts = source === 'gh' ? ` Run gh auth status --hostname ${host} to see signed-in accounts.` : '';
+      const scope = `${host}/${owner.toLowerCase()}`;
+      throw new ReviewroomError(
+        `GitHub could not find ${owner}/${name} for ${login} on ${host} (credential source: ${source}). Check the name, repository access and organization SSO.${accounts} ` +
+        `To use another account for this owner, add it under github.accounts in ${settingsFile()} and set github.defaults["${scope}"] to its account name. Then retry.`,
+        404, { cause: e },
+      );
     }
   }
 

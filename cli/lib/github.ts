@@ -76,7 +76,8 @@ function saveFirstViewer(dir: string, session: GitHubSession) {
 /** The tracker-wide viewer uses the host default. Repo operations may supply an owner. */
 export async function githubClient(host: string, owner?: string) {
   const access = githubAccess(host, owner);
-  return (await connectGitHub(access)).api;
+  const { api, login } = await connectGitHub(access);
+  return { api, login, source: access.source };
 }
 
 async function gql<T extends object>({ api, token, login, access }: GitHubSession, query: string, variables: Record<string, unknown>, { paginate = false } = {}): Promise<T> {
