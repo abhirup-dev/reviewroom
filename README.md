@@ -31,6 +31,52 @@ Reviewroom CLI [on Linux](#install-the-linux-cli) or [from source on macOS](#ins
 
 Contributing to reviewroom itself: [AGENTS.md](AGENTS.md).
 
+## Features
+
+### Interactive review
+
+#### Report, diff, and diagrams
+
+Read the agent's report alongside the live diff. Jump from the file tree or an interactive diagram to the relevant code.
+
+![Opening files and code from the review report and its diagram](docs/media/features/01-report-and-diagram.gif)
+
+#### Call stack
+
+Generate a call stack from a symbol, skip test calls, and hover over a frame to see where the call happens.
+
+![Generating a call stack, skipping tests, and inspecting a call site](docs/media/features/02-call-stack.gif)
+
+#### Jump to a symbol
+
+Open the command palette with **⌘P** or **Ctrl P** and search with **@** to jump straight to a symbol.
+
+![Using the command palette to jump to a symbol](docs/media/features/03-jump-to-symbol.gif)
+
+#### Comments and agent handoff
+
+Leave comments on report annotations and code lines. Open **Threads** to see them together and send the feedback to the agent.
+
+![Commenting on the report and code, then handing the threads off to the agent](docs/media/features/04-comments-and-agent-handoff.gif)
+
+#### GitHub review
+
+Stage multiple inline comments, preview the pending review, and submit it to GitHub.
+
+![Staging multiple comments and publishing the review to GitHub](docs/media/features/05-github-comment-draft.gif)
+
+### Built-in agent
+
+Ask Claude a question from the assistant panel. Follow a link in its reply to jump directly to the finding in the report.
+
+![Asking Claude about the change and following its reply to the report](docs/media/features/07-built-in-agent.gif)
+
+### Customizable layout
+
+Switch between Reading and Code Focus, resize panes, and rearrange tabs. Save a layout you want to reuse, or use Undo to step back through your changes.
+
+![Switching layouts, rearranging and resizing panels, saving a layout, and undoing a change](docs/media/features/06-layout-customization.gif)
+
 ## Install the Linux CLI
 
 On glibc-based Linux (x64 or arm64), with Git, curl, tar, unzip and standard Linux utilities:
