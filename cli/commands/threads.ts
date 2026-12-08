@@ -60,7 +60,16 @@ function replyOps(s: ReviewState, input: unknown) {
   });
 }
 
-export async function cmdReply(_repo: string | null, dir: string, o: BodyOpts & { resolve?: boolean; json?: string | true }, [thread, body]: string[]) {
+export async function cmdReply(_repo: string | null, dir: string, o: BodyOpts & { resolve?: boolean; json?: string | true; attempt?: string; target?: string }, [thread, body]: string[]) {
+  if (o.attempt || o.target) {
+    if (!thread || !o.attempt || !o.target || o.json || o.resolve) fail('Replying to a clarification takes a thread, --attempt and --target.', 2);
+    const t = findThread(readState(dir), thread);
+    const answer = readBody(o.file, body);
+    const linked = answer.includes(o.target) ? answer : `${answer}\n\n[View clarification](${o.target})`;
+    await commitOps(dir, [{ op: 'answerClarification', threadId: t.id, attempt: o.attempt, target: o.target, body: linked }]);
+    console.log(`Answered clarification in ${t.id} at ${o.target}`);
+    return;
+  }
   let items: unknown;
   if (o.json) {
     if (thread || body) fail('reply <review> --json [file] takes no thread or body', 2);

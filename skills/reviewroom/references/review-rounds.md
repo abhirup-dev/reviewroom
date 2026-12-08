@@ -1,6 +1,6 @@
 # Review rounds: server, feedback and replies
 
-This round loop is for external agents. The built-in assistant follows the conversation in its panel.
+This round loop is for external agents. The built-in assistant follows the conversation in its panel. An external wait can also return a single CLARIFICATION without closing the round. Answer it using the command in the request, then resume waiting.
 
 ## How to run `wait`
 
@@ -81,7 +81,7 @@ again using [Validation and audit](validation-and-audit.md) until clean.
 
 ## Resolving slide prerequisites (Clarify)
 
-Two slide prerequisite actions from the **Ask** menu (sent via the built-in assistant with the slide's `rr:tour/<chapter>/<step>` anchor attached) ask for different targets:
+The **Ask** menu sends a request through the built-in assistant or the external agent's `wait`. The request names the source slide and its question thread. Follow the destination below, then complete the request with the printed `reviewroom reply --attempt … --target …` command. For a report answer, link the question thread from the answer section so readers can return to the discussion.
 
 - **Explain in the report** (`Prerequisite (add to report): …`): the reviewer does not know this prerequisite.
   Explain it grounded in the codebase, add a section to `report.html` (marked with `data-round` when

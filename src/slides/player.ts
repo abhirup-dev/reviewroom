@@ -24,9 +24,10 @@ import type { ChangeBlock } from '../review/hunks';
 import { codeWidth, fitDiff, foldedHeight, shapeOf, stackSize, viewOf } from './fit';
 import { current, deepLink, isSnapshotStep, target, decodeWalkthrough, edgeBetween, inFocus, stepRefs, type SlideAuditOptions, type StepAudit, type Walkthrough } from './model.shared';
 import { createSlideContext } from './context';
-import type { PrereqAction, PrereqMatch } from './prerequisites.shared';
+import type { PrereqAction } from './prerequisites.shared';
+import type { ClarificationThread } from './prerequisites';
 import { measure, settle } from './audit';
-import { parseRef, type Ref } from '../kernel/refs/refs.shared';
+import { formatRef, parseRef, type Ref } from '../kernel/refs/refs.shared';
 
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && !!t.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]');
 
@@ -82,6 +83,7 @@ export type PlayerParts = {
   comment: HTMLElement | null;
   close: HTMLElement;
   chapterBtn: HTMLElement;
+  isClarification: (chapter: string, step: string) => boolean;
 };
 
 /** A player form, handed in by composition. */
@@ -106,12 +108,12 @@ type ThreadControls = {
   onSlide: (chapter: string, step: string) => string[];
   open: (id: string) => void;
 };
-/** Pluggable handler for 1-click slide prerequisite actions (built-in assistant now; extensible to external agents later). */
+/** Slide clarification requests, backed by the review’s agent threads. */
 export type PrereqControls = {
   available: () => boolean;
-  state: (chapter: string, step: string, question: string) => PrereqMatch | null;
-  trigger: (chapter: string, step: string, question: string, action: PrereqAction, helpers: { pause: () => void }) => void;
-  subscribe?: (repaint: () => void) => () => void;
+  requests: (chapter: string, step: string) => ClarificationThread[];
+  trigger: (chapter: string, step: string, question: string, action: PrereqAction) => void;
+  retry: (threadId: string) => void;
 };
 type Position = { chapter?: string; step?: string };
 type PlayerOptions = {
@@ -359,6 +361,10 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     return { kind: 'tour' as const, chapter: chapter.id, step: step.id };
   };
   const prereqs = opts.prerequisites;
+  const openQuestion = (id: string) => {
+    dismiss('pause');
+    threads?.open(id);
+  };
   const slideContext = createSlideContext({
     docLabel: (id) => app.docTitle(id) ?? app.describeDoc(id),
     hasReport: opts.hasReport !== false,
@@ -387,29 +393,37 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
       return over;
     },
     afterLayout: (run) => requestAnimationFrame(run),
-    prerequisites: prereqs
-      ? {
-          available: prereqs.available,
-          state: prereqs.state,
-          trigger: (chapter, step, question, action) => prereqs.trigger(chapter, step, question, action, { pause: () => dismiss('pause') }),
-        }
-      : undefined,
+    prerequisites: prereqs,
+    openQuestion,
+    reportHas: (id) => !!app.docElement(id),
   });
-  if (prereqs?.subscribe) app.onDispose(prereqs.subscribe(() => slideContext.repaint()));
+  app.onDispose(app.bus.on('doc-ready', () => slideContext.repaint()));
   // the step's threads go through the usual composer and thread popup (threadMachine), and the feedback round
   const comment = threads && h('button', { class: 'rr-btn rr-btn--small rr-tour__comment', title: 'Comment on slide', onclick: () => threads.compose(anchor()) }, icon('thread', 12), h('span', null, 'Comment'));
   const badge = threads && h('button', { class: 'rr-tour__badge', title: 'Open thread' });
+  const questionLinks = h('div', { class: 'rr-tour__refs', hidden: true });
+  const answersAt = (chapter: string, step: string) => {
+    const ref = formatRef({ type: 'tour', chapter, step });
+    return app.state.threads.filter((t) => t.clarification?.target === ref);
+  };
+  const paintQuestionLinks = (chapter: string, step: string) => {
+    const answers = answersAt(chapter, step);
+    questionLinks.hidden = !answers.length;
+    questionLinks.replaceChildren(...answers.map((t) => h('button', {
+      class: 'rr-link-btn', title: t.messages[0]?.body, onclick: () => openQuestion(t.id),
+    }, 'Back to question')));
+  };
   const paintThreads = () => {
     if (!ctx().doc) return;
-    slideContext.repaint();
-    if (!threads || !badge) return;
     const { chapter, step } = anchor();
+    paintQuestionLinks(chapter, step);
+    if (!threads || !badge) return;
     const ts = threads.onSlide(chapter, step);
     badge.hidden = !ts.length;
     badge.replaceChildren(icon('thread', 12), String(ts.length));
     badge.onclick = () => ts[0] && threads.open(ts[0]);
   };
-  const left = h('div', { class: 'rr-tour__left' }, slideContext.returnBar, lead, h('div', { class: 'rr-tour__divider-row' }, divider, badge ?? null, leadToggle), stepBox, slideContext.contextEl, h('div', { class: 'rr-tour__actions' }, comment ?? null, slideContext.toggles));
+  const left = h('div', { class: 'rr-tour__left' }, slideContext.returnBar, lead, h('div', { class: 'rr-tour__divider-row' }, divider, badge ?? null, leadToggle), stepBox, questionLinks, slideContext.contextEl, h('div', { class: 'rr-tour__actions' }, comment ?? null, slideContext.toggles));
   // reading a long slide to its end opens the sections it folded, and brings them into view above the actions row
   left.addEventListener(
     'scroll',
@@ -468,6 +482,7 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
   const form: PlayerForm = (opts.formFactory ?? desktopPlayer)({
     app, actor, root, player, split, left, right, pane, codeAt: resolveCode, browseCode, reset, chapterHead, chapterPrev, chapterNext, position, badge: badge ?? null,
     bottom, progress, lead, leadToggle, prev, next, comment: comment ?? null, close, chapterBtn,
+    isClarification: (chapter, step) => answersAt(chapter, step).length > 0,
   });
 
   const ctx = () => actor.getSnapshot().context;
@@ -744,7 +759,10 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     [left, right, lead, stepText, slideContext.contextEl, slideContext.returnBar].forEach((el) => sized.observe(el));
     app.onDispose(() => sized.disconnect());
   }
-  app.bus.on('state', paintThreads);
+  app.bus.on('state', () => {
+    slideContext.repaint();
+    paintThreads();
+  });
   app.bus.on('code-landed', ({ panel }) => views.some((v) => v.id === panel) && actor.send({ type: 'landed' }));
 
   // ← → while playing (not while typing or in a menu or dialog; toasts and tooltips are manual popovers, never in the way);
@@ -804,9 +822,9 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
   }));
   app.onDispose(app.bus.on('walkthrough-load', async () => {
     const w = decodeWalkthrough(await app.backend.walkthrough?.().catch(() => null));
-    if (disposed || !w) return;
-    app.walkthrough = 'version' in w ? w : null;
-    app.walkthroughIssues = 'issues' in w ? w.issues : null;
+    if (disposed || !w || !('version' in w)) return;
+    app.walkthrough = w;
+    app.walkthroughIssues = null;
     actor.send({ type: 'load', doc: app.walkthrough });
     app.bus.emit('walkthrough', app.walkthrough);
   }));

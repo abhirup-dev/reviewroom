@@ -35,7 +35,7 @@ export function desktopPlayer(parts: PlayerParts) {
   return desktopNavigation(parts);
 }
 
-export function desktopNavigation({ actor, root, chapterBtn, next }: Pick<PlayerParts, 'actor' | 'root' | 'chapterBtn' | 'next'>) {
+export function desktopNavigation({ actor, root, chapterBtn, next, isClarification }: Pick<PlayerParts, 'actor' | 'root' | 'chapterBtn' | 'next' | 'isClarification'>) {
   root.dataset.form = 'desktop'; // slides.css: the chapter as the narration's heading, the code full height beside it
   const ctx = () => actor.getSnapshot().context;
   chapterBtn.title = 'Jump to chapter';
@@ -43,9 +43,12 @@ export function desktopNavigation({ actor, root, chapterBtn, next }: Pick<Player
   return {
     contents: () =>
       popMenu(chapterBtn, (close) =>
-        ctx().doc!.chapters.map((c, i) =>
+        ctx().doc!.chapters.flatMap((c, i) => [
           menuItem(c.title, () => { close(); actor.send({ type: 'goto', chapter: i, step: 0 }); }, { checked: i === ctx().chapter, hint: plural(c.steps.length, 'slide') }),
-        ),
+          ...c.steps.flatMap((s, step) => isClarification(c.id, s.id) ? [
+            menuItem(`${c.title} · Slide ${step + 1}`, () => { close(); actor.send({ type: 'goto', chapter: i, step }); }, { hint: 'Updated', icon: 'sparkle' }),
+          ] : []),
+        ]),
       ),
     paintNav: ({ isLast, isSnapshot }: ReturnType<typeof current>) => {
       next.title = isLast ? 'End walkthrough' : isSnapshot ? 'Start walkthrough' : 'Next slide';

@@ -220,7 +220,7 @@ function withContext(messages: UIMessage[], revs: { base: string; head: string }
  *  or pauses), `progress` when generation moves. */
 type Send = (event: 'assistant' | 'progress', data: unknown) => void;
 const STREAM_HEADERS = { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', 'x-vercel-ai-ui-message-stream': 'v1', 'x-accel-buffering': 'no' };
-type RouteOpts = { repo: string; dir: string; cfg: ReviewConfig; readSettings?: typeof readAssistantSettings; launch?: typeof start; send?: Send };
+type RouteOpts = { repo: string; dir: string; cfg: ReviewConfig; readSettings?: typeof readAssistantSettings; launch?: typeof start; send?: Send; onIdle?: () => void };
 type TurnEnd = { paused?: boolean; aborted?: boolean };
 
 /**
@@ -229,7 +229,7 @@ type TurnEnd = { paused?: boolean; aborted?: boolean };
  * question, or api/generate); the server keeps the history. Failures (settings, a moved-aside or another checkout's
  * assistant.json) disable only the assistant.
  */
-export function assistantRoutes({ repo, dir, cfg, readSettings = readAssistantSettings, launch = start, send = () => {} }: RouteOpts) {
+export function assistantRoutes({ repo, dir, cfg, readSettings = readAssistantSettings, launch = start, send = () => {}, onIdle }: RouteOpts) {
   const generatePrompt = path.join(PKG, 'templates/generate-prompt.md');
   let store: Store | undefined;
   let live: Promise<Live> | undefined;
@@ -255,6 +255,7 @@ export function assistantRoutes({ repo, dir, cfg, readSettings = readAssistantSe
   const setPhase = (next: Phase) => {
     phase = next;
     send('assistant', { ...active(), generation: generationOf(phase) });
+    if (next.name === 'idle' && onIdle) queueMicrotask(onIdle);
   };
   /** A generation's turn ended: whatever it did not validate stopped with it; a paused one is the panel's to continue. */
   const generationEnded = (left: Phase, reason: 'interrupted' | 'failed') => {
@@ -266,7 +267,7 @@ export function assistantRoutes({ repo, dir, cfg, readSettings = readAssistantSe
    * a page that looks finds both. Its stream goes to whoever follows it and is let go when it ends. A save that fails
    * starts nothing and throws.
    */
-  const startTurn = (valid: UIMessage[], origin: Origin, model: string): Running => {
+  const startTurn = (valid: UIMessage[], origin: Origin, model: string, onEnd?: (error: string) => void): Running => {
     const s = load();
     const was = { messages: s.saved.messages, status: s.saved.status };
     Object.assign(s.saved, { messages: valid, status: 'working' });
@@ -290,14 +291,17 @@ export function assistantRoutes({ repo, dir, cfg, readSettings = readAssistantSe
       if (origin === 'generation') generationEnded(left, aborted || left.name === 'closing' ? 'interrupted' : 'failed');
     };
     void (async () => {
+      let outcome = 'The assistant ended without publishing the clarification.';
       try {
         const res = await runTurn(valid, turn, end);
         for await (const text of res.body!.pipeThrough(new TextDecoderStream())) turn.stream.say(text);
       } catch (e) {
+        outcome = errorText(e);
         // a start that failed: the windows following it show why (the UI message stream's error part)
         turn.stream.say(`data: ${JSON.stringify({ type: 'error', errorText: errorText(e) })}\n\n`);
       } finally {
         turn.stream.close();
+        onEnd?.(turn.abort.signal.aborted ? 'The assistant was stopped.' : outcome);
       }
     })();
     return turn;
@@ -479,5 +483,10 @@ export function assistantRoutes({ repo, dir, cfg, readSettings = readAssistantSe
     })().then(resolve, reject);
     return promise;
   };
-  return { app, generate, close, progress: progressNow, ready: () => void (phase.name === 'starting' && setPhase({ name: 'idle' })) };
+  const ask = (text: string, onEnd: (error: string) => void) => {
+    if (phase.name !== 'idle') return false;
+    startTurn([...load().saved.messages, { id: randomUUID(), role: 'user', parts: [{ type: 'text', text }] }], 'question', modelNow(), onEnd);
+    return true;
+  };
+  return { app, generate, close, ask, idle: () => phase.name === 'idle', progress: progressNow, ready: () => void (phase.name === 'starting' && setPhase({ name: 'idle' })) };
 }

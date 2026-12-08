@@ -574,10 +574,10 @@
   background: var(--rr-hover);
   color: var(--rr-ink);
 }
-.rr-tour__prereq.is-active {
-  border-color: color-mix(in srgb, var(--rr-comment) var(--rr-mix-md), transparent);
-  background: var(--rr-comment-soft);
-  color: var(--rr-ink);
+@media (prefers-reduced-motion: no-preference) {
+  .rr-tour__prereq.is-working .rr-tour__prereq-mark .rr-icon {
+    animation: rr-spin 0.9s linear infinite;
+  }
 }
 .rr-tour__prereq-mark,
 .rr-tour__covered-mark {
@@ -590,9 +590,6 @@
 .rr-tour__prereq:not(.is-readonly):is(:hover, :focus-within) .rr-tour__prereq-mark,
 .rr-tour__covered-btn:not(.is-static):hover .rr-tour__covered-mark {
   color: var(--rr-ink);
-}
-.rr-tour__prereq.is-active .rr-tour__prereq-mark {
-  color: var(--rr-comment);
 }
 .rr-tour__prereq-q {
   quotes: '\201C' '\201D';
@@ -647,6 +644,17 @@
 }
 .rr-tour__covered-row {
   min-width: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rr-tour__covered-row.is-arriving {
+    animation: rr-tour-covered-in 180ms ease-out;
+  }
+}
+@keyframes rr-tour-covered-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--rr-space-4));
+  }
 }
 /* a Covered row reads as plain text at the prerequisites' size, its place on the right; its label underlines on hover */
 .rr-tour__covered-btn {
@@ -710,10 +718,6 @@
 }
 .rr-tour__ctx-toggle[aria-expanded='true'] > .rr-icon {
   transform: none;
-}
-.rr-tour__ctx-toggle.is-queued {
-  border-color: var(--rr-comment);
-  color: var(--rr-comment);
 }
 /* a hover on a closed toggle previews its list above the row */
 .rr-tour__ctx-card {

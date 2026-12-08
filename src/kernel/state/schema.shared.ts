@@ -40,6 +40,16 @@ export const StoredMessage = z.object({
   round: int,
   body: z.string().describe('Markdown. rr: links render as chips; ![](rr:...) as embeds.'),
   at: dateTime,
+  sentIndividually: z.literal(true).optional(),
+});
+
+export const ClarificationDestination = z.enum(['walkthrough', 'report']);
+const Clarification = z.object({
+  destination: ClarificationDestination,
+  status: z.enum(['queued', 'working', 'ready', 'failed']),
+  attempt: nonEmpty.optional(),
+  target: nonEmpty.optional(),
+  error: nonEmpty.optional(),
 });
 
 export const StoredThread = z.object({
@@ -49,6 +59,7 @@ export const StoredThread = z.object({
   createdRound: int,
   messages: z.array(StoredMessage),
   title: z.string().optional(),
+  clarification: Clarification.optional(),
 });
 
 export const Round = z.object({
@@ -95,7 +106,7 @@ export type GitHubAction = z.infer<typeof GitHubAction>;
 /** POST /api/finish is this op without `op`. */
 export const FinishRound = z.object({ op: z.literal('finishRound'), kind: z.enum(['feedback', 'approve']), note: z.string().optional(), round: int.optional(), at });
 export const Op = z.discriminatedUnion('op', [
-  z.object({ op: z.literal('createThread'), id: nonEmpty, anchor: Anchor, msgId: nonEmpty, body: nonEmpty, author: Author, at }),
+  z.object({ op: z.literal('createThread'), id: nonEmpty, anchor: Anchor, msgId: nonEmpty, body: nonEmpty, author: Author, clarification: ClarificationDestination.optional(), at }),
   z.object({ op: z.literal('addMessage'), threadId: nonEmpty, id: nonEmpty, body: nonEmpty, author: Author, at }),
   z.object({ op: z.literal('editMessage'), threadId: nonEmpty, msgId: nonEmpty, body: nonEmpty }),
   z.object({ op: z.literal('deleteMessage'), threadId: z.string(), msgId: z.string() }),
@@ -105,6 +116,10 @@ export const Op = z.discriminatedUnion('op', [
   z.object({ op: z.literal('setLinks'), links: z.record(z.string(), z.string()) }),
   FinishRound,
   z.object({ op: z.literal('markDelivered'), round: int, at }),
+  z.object({ op: z.literal('retryClarification'), threadId: nonEmpty }),
+  z.object({ op: z.literal('claimClarification'), threadId: nonEmpty, attempt: nonEmpty }),
+  z.object({ op: z.literal('failClarification'), threadId: nonEmpty, attempt: nonEmpty, error: nonEmpty }),
+  z.object({ op: z.literal('answerClarification'), threadId: nonEmpty, attempt: nonEmpty, target: nonEmpty, body: nonEmpty, at }),
 ]);
 
 export type TextQuote = z.infer<typeof TextQuote>;
