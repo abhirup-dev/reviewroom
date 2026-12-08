@@ -3,7 +3,6 @@
 // query and exits: no process stays resident. Each cached revision keeps its frozen snapshot (sem answers from its
 // files); sem's cache, config and telemetry seed live in the snapshot's temporary directory, so nothing is written to
 // the reviewed repository or the reviewer's home, and all of it is deleted with the snapshot.
-import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
