@@ -410,19 +410,22 @@ to its context (em, %). Weights are 400, 500 and 600.
 
 ## Layout
 
-A 52px header on the paper over the dock's sheets, one line: All reviews (the mark and a building icon) and a rule,
-then the change's number and title with an ⓘ beside it, over its from-line (repository · head → base · the author
-after their avatar, or GitHub's mark) on the left; search ("Jump to file, @symbol, #thread", ⌘P; its words show down to
-960px) in the middle; Agent / Team / All, GitHub, Claude, then the picker, layout and theme on the right (Send is a pill, bottom right). Header
-buttons are quiet: 28px, `text-sm`, `muted` until hovered. The walkthrough plays from its card in Contents (and the palette),
+A 52px header on the paper over the dock's sheets. The All reviews link pairs the mark with its visible label, then space
+separates it from the change's number and title. The repository, branch and author with their avatar (or the GitHub
+mark) sit under the title. Search review (⌘P) sits in its own grid column, up to 280px wide and centred in the window
+when the right-hand controls fit. Long titles and metadata shorten within the identity column. Review mode
+(Agent / Team / All), GitHub and Claude appear when available, followed by Comment on…, Layout and Theme. The right-hand
+labels give way to icons at 1200px when review mode is present, and at 960px for every review. Search shows its icon
+and shortcut at 960px, then just its icon at 720px. All reviews keeps its label. Header buttons are quiet,
+28px high and `text-sm`. Send is a pill, bottom right. The walkthrough plays from its card in Contents (and the palette),
 not from the header. Under the
 dock, a 26px **status bar** (`status-h`, `statusbar.desktop.ts`) on the paper, `muted` small text: the connection
 (Live · saved, Disconnected or Not saved yet, with a dot in `ok` or `warn`), approval, generation (its indicator, or
 Generate when artifacts are unfinished), the file count
 and diffstat, the branch (mono); at the right the round ("n replies queued" with a `comment` dot, or "Round N sent ·
 Claude answering") and "n / N files viewed". Nothing in it is the only way to do something; the
-phone keeps these facts in its own bar. The repository, author, branches, merge base and worktree live in a popover from the title,
-each row copying its value (and a PR opens on GitHub), not in the header. Every bar of tools (the dock's tab bars, the code panel's toolbar, a
+phone keeps these facts in its own bar. The repository, author, branches, merge base and worktree are available in a
+popover from the title, each row copying its value (and a PR opens on GitHub). Every bar of tools (the dock's tab bars, the code panel's toolbar, a
 floating window's title bar) is 36px with 8px padding at its ends and 6px between controls. A file's band, its status,
 path, size and Viewed above its code, is 38px and is the same component in the code panel and the report. In the code
 panel it is a small toolbar: a bar inset 4px by 8px, `radius-lg`, a hairline ring, on the code's own surface, with no

@@ -319,21 +319,6 @@
   background: color-mix(in srgb, var(--rr-del) var(--rr-mix-sm), transparent);
 }
 
-@media (max-width: 1280px) {
-  .rr-header__home > span:last-child {
-    display: none; /* the mark and the building say it */
-  }
-  .rr-header__title {
-    max-width: 44vw;
-  }
-}
-/* only on a narrow window does search drop its label */
-@media (max-width: 960px) {
-  .rr-search-btn span {
-    display: none;
-  }
-}
-
 /* chrome is for clicking, not copying: a drag-select from the walkthrough never spills into it */
 .rr-header,
 .rr-toolbar,
