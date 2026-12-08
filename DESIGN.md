@@ -528,10 +528,9 @@ stroke weight, dashes and shadows over neutral surfaces and ink or `muted` edges
 The canvas has no frame. Diagrams in the review, desktop walkthrough and Hub show their controls at the top right on hover or keyboard focus, and keep
 them visible on touch. The source button opens the Mermaid text. Expand opens the diagram at its natural size, fits
 it to the viewport when needed, and supports zoom. The walkthrough's focused node is outlined in `focus`.
-The `rr-diagram-*` names are the agents': restyle them, never rename them. Optional semantic node classes (`external`,
-`store`, `contract`, `layer`, `risk`) draw on the existing focus, warn, symbol, and risk tokens for both themes; an
-opening snapshot cover hides the chapter heading and top-bar chapter counter while keeping the standard footer unfilled
-with a `Start` button, and supports `.rr-snapshot-split` (1fr / 1.6fr) and `.rr-snapshot-aside` (side caption).
+The `rr-diagram-*` names are the agents': restyle them, never rename them. Optional semantic node roles (`external`,
+`store`, `contract`, `layer`, `risk`) use the existing semantic tokens; an opening snapshot cover omits chapter chrome
+and opens with an unfilled progress bar and a `Start` button.
 
 **A thread on a report block** is marked by its chip in the thread rail. Quoted text keeps its highlight. Hovering over
 the chip shows its preview without changing the report.
