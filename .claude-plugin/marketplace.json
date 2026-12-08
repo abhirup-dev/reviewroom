@@ -1,0 +1,18 @@
+{
+  "name": "reviewroom",
+  "owner": {
+    "name": "Abhirup Das"
+  },
+  "description": "Agent-guided code review for Claude Code.",
+  "plugins": [
+    {
+      "name": "reviewroom",
+      "source": {
+        "source": "archive",
+        "url": "https://github.com/abhirup-dev/reviewroom/releases/download/v0.1.0/reviewroom-claude.zip",
+        "sha256": "d2b3e22e48b23e84d16bf2827c1a58e4d35d26cb29a0cffb44b57590a0fddc88"
+      },
+      "description": "Agent-guided code review: a linked narrative of a PR next to its live diff, with comment threads and feedback rounds."
+    }
+  ]
+}
