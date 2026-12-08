@@ -1,10 +1,4 @@
-// The hub starts reviews: reviews on disk (running or not), Add a PR by URL, Play. Who writes a review is chosen per
-// review: Play is the built-in assistant (it turns it on for that review and generates); the page's "Use my own agent"
-// hands the reviewer a prompt for an external agent instead, and the hub starts nothing for it.
-//   reviews on disk   every review folder (allReviewFolders) with a config.json, read on each poll (no timer)
-//   Add a PR          clone (or fetch) the repository (cli/lib/repos.ts), then `reviewroom pr <owner/repo#n> --no-agent --no-serve`
-//   Play              `assistant: true` in the review's config.json, `start` in the background on the existing
-//                     folder (startDetached), then POST api/generate directly to its worker
+// The hub lists reviews on disk, sets up PR reviews, and starts or resumes their servers.
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import { promisify } from 'node:util';
@@ -111,9 +105,8 @@ export async function stopGeneration(route: string, timeoutMs = 5000): Promise<{
   }
 }
 
-/** Play, the built-in path: a running review just opens. A stopped one is marked as the built-in assistant's
- *  (`assistant: true` in its config.json), started, and asked for both documents unless they are validated already.
- *  ("Use my own agent" is the client's: a prompt to paste, and nothing started here.) */
+/** A running review opens as-is. First launch enables the built-in assistant and generates missing documents.
+ *  Resume restores the server with its saved settings and documents. */
 export async function play(route: string, entry = process.argv[1]): Promise<PlayResult> {
   const found = diskReviews().find((r) => r.routeId === route);
   if (!found) return { ok: false, error: 'No such review on this machine.' };
@@ -125,10 +118,12 @@ export async function play(route: string, entry = process.argv[1]): Promise<Play
     const rec = await runningServer(review.dir);
     if (rec) return { ok: true, url: reviewUrl(review.dir, rec), pid: rec.pid, started: false, generate: null };
     if (!review.repo || !fs.existsSync(review.repo)) return { ok: false, error: `The review's repository is gone: ${review.repo || 'not recorded'}` };
-    reviewStore(review.dir).config.update((c) => ({ ...c, assistant: true }));
+    const store = reviewStore(review.dir);
+    const resuming = store.closed.exists() || store.server.exists();
+    if (!resuming) store.config.update((c) => ({ ...c, assistant: true }));
     try {
       const { server, started } = await startDetached(review.repo, review.dir, ['--no-open'], entry);
-      const gen = started && review.summary.generation !== 'ready' ? await generate(server) : null;
+      const gen = !resuming && started && review.summary.generation !== 'ready' ? await generate(server) : null;
       return { ok: true, url: server.url, pid: server.pid, started, generate: gen };
     } catch (e) {
       return { ok: false, error: (e as Error).message };

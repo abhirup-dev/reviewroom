@@ -66,8 +66,6 @@ export function parseProgress(text: string): ProgressLine[] {
 type Line<E extends ProgressLine['event']> = Extract<ProgressLine, { event: E }>;
 /** A stop applies to the current request only, while unfinished, or validated with the stale hash it names. */
 const stops = (line: Line<'stopped'>, prev: ArtifactProgress) => line.request === prev.request && (prev.state !== 'validated' || (!!line.stale && line.stale === prev.hash));
-/** A walkthrough imported from the PR (`pr --no-agent`) counts with nothing requested. */
-const imported = (line: ProgressLine) => line.event === 'validated' && line.source === 'pr';
 
 /** A read applies to the current request only, while unfinished. */
 const reads = (line: Line<'read'>, prev: ArtifactProgress) => line.request === prev.request && pendingArtifact(prev);
@@ -90,10 +88,9 @@ export function reduceProgress(lines: ProgressLine[], hashes: Partial<Record<Art
       result[line.artifact] = { state: 'requested', by, ...(id && { request: id }), ...(head && { head }), since: at };
       continue;
     }
-    // nothing was requested: a legacy review, whatever was validated in it; but a walkthrough imported from the PR
-    // (`pr --no-agent`) counts as validated while it has those bytes, asked for or not
-    if (prev.state === 'idle' && !imported(line)) continue;
-    // an unrequested import edited since: nobody is writing it, so it is idle again (never pending)
+    // Manually validated artifacts and imports count even when no agent was requested.
+    if (prev.state === 'idle' && line.event !== 'validated') continue;
+    // Editing an unrequested artifact returns it to idle.
     if (prev.state === 'validated' && !prev.by && line.event === 'written') { result[line.artifact] = { state: 'idle' }; continue; }
     if (line.event === 'stopped') {
       // only the current request, and only while it is unfinished; it keeps what was written (slides, hash) and who was asked

@@ -177,7 +177,8 @@ describe.skipIf(process.platform === 'win32')('review recovery', () => {
 
     const resume = () => hub.post('api/reviews/' + id + '/play', 'play-review');
     const first = await (await resume()).json();
-    expect(first).toMatchObject({ ok: true, url: routed, started: true });
+    expect(first).toMatchObject({ ok: true, url: routed, started: true, generate: null });
+    expect(reviewStore(dir).config.read()?.assistant).toBeFalsy();
     expect(await state()).toContain('keep this thread');
 
     await git('branch', 'second-review', 'feat/upload-rate-limit');
@@ -187,7 +188,7 @@ describe.skipIf(process.platform === 'win32')('review recovery', () => {
     await until(async () => (await hub.sessions()).find((row) => row.routeId === id && row.stopped));
     expect(await status()).toMatchObject({ transport: 'hub', url: null });
     expect((await fetch(other)).status).toBe(200);
-    expect((await resume()).status).toBe(200);
+    expect(await (await resume()).json()).toMatchObject({ ok: true, url: routed, started: true, generate: null });
     expect(await state()).toContain('keep this thread');
 
     await cli(['stop', dir]);

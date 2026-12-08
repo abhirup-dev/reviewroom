@@ -18,7 +18,8 @@ const VALIDATED = [requested('assistant'), read(), line('validated')];
 
 test.each<[string, ProgressLine[], Partial<Record<Doc, string>>, GenerationState]>([
   ['nothing requested', [], {}, 'idle'],
-  ['legacy: a validation with nothing requested', [line('validated')], H, 'idle'],
+  ['a manually validated preview with nothing requested', [line('validated')], H, 'validated'],
+  ['a manually validated preview edited since', [line('validated')], EDITED, 'idle'],
   ['legacy: a stop with nothing requested', [stopped('failed', 'agent-1')], {}, 'idle'],
   ['fallback (older skill, no read): a save ends reading', [requested('assistant'), line('written')], {}, 'writing'],
   ['read under its request: writing before any save', [requested('assistant'), read()], {}, 'writing'],

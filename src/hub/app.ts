@@ -202,11 +202,10 @@ export function startApp(root: HTMLElement) {
     setGitHubDefault: (owner, account) => run(() => api.setGitHubDefault(owner, account)),
     setReposDir: (dir) => run(() => api.setReposDir(dir)),
     addReview: async (url) => {
-      say({ text: `Adding ${url}: cloning or fetching, then setting up the review…` });
       actions.reviews({ adding: true });
       try {
         const r = await api.addReview(url);
-        say({ text: r.running ? 'This review is already running.' : 'Added. Play it to start its review.' });
+        say({ text: r.running ? 'This review is already running.' : 'Added. Choose Resume to start the review.' });
         return true;
       } catch (e) {
         say({ text: failure(e), risk: true });

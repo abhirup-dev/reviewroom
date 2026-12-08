@@ -107,7 +107,7 @@ bun run check       # typecheck, lint, unit tests, no build: run before committi
 bun run smoke       # build + e2e: the built CLI against the demo repo
 bun run test:slides # build + the slide browser suite (slide-lint, shot, audit)
 bun run check:full  # all of the above: run before a PR, or after touching the CLI, server or slides
-bun run demo        # demo repo + live review of a fresh copy of examples/uploads (.demo/review)
+bun run demo        # demo repo + a resumable review seeded from examples/uploads
 ```
 
 During small iterations, run only relevant targeted checks/tests (e.g. `bun test <file>`, `bun run build`, `bunx stylelint <file>`). Save the full test suite (`bun run check` / `bun run check:full`) for the end of the implementation, before committing.

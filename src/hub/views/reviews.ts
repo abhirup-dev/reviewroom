@@ -174,7 +174,9 @@ function addForm(st: State, a: Actions) {
   return html`<form class="rr-hb-form" @submit=${submit}>
     <input class="rr-input" name="url" type="url" required placeholder="Add a PR: https://github.com/owner/repo/pull/123" aria-label="Pull request URL"
       title="A GitHub pull request: the hub clones (or fetches) its repository and sets up its review, stopped until you Resume it. Adding one again picks up new commits" />
-    <button class="rr-btn rr-btn--small" type="submit" ?disabled=${st.reviews.adding} title="Add the pull request">${st.reviews.adding ? 'Adding…' : 'Add'}</button>
+    <button class="rr-btn rr-btn--small" type="submit" ?disabled=${st.reviews.adding} title="Add the pull request">
+      <span aria-live="polite">${st.reviews.adding ? 'Preparing…' : 'Add'}</span>
+    </button>
   </form>`;
 }
 
