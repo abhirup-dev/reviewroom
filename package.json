@@ -25,7 +25,7 @@
   ],
   "scripts": {
     "setup": "bun run setup:cli && bun run app-install",
-    "setup:cli": "bun install --frozen-lockfile && bun run build && bun dist/cli/reviewroom.js setup-assistant && bun link && ln -sf \"$PWD/node_modules/@ast-grep/cli/ast-grep\" \"${BUN_INSTALL:-$HOME/.bun}/bin/ast-grep\"",
+    "setup:cli": "bun install --frozen-lockfile && bun scripts/setup-sem.ts && bun run build && bun dist/cli/reviewroom.js setup-assistant && bun link && ln -sf \"$PWD/node_modules/@ast-grep/cli/ast-grep\" \"${BUN_INSTALL:-$HOME/.bun}/bin/ast-grep\"",
     "build": "bun scripts/build.ts",
     "package:claude": "bun scripts/package-claude.ts",
     "release:build": "bun scripts/release-build.ts",
