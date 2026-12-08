@@ -398,12 +398,12 @@
   background: currentcolor;
 }
 
-/* Send, on the right of Threads (send-pill.desktop.ts): there only while replies are queued, the count in a badge; it
-   alone glows */
+/* Send, on the right of Threads (send-pill.desktop.ts): queued comments in a badge, with a destination-coloured glow. */
 .rr-send-pill {
   padding-right: var(--rr-space-8);
   background: var(--rr-send);
   color: var(--rr-on-send);
+  --_send-glow: var(--rr-send-glow);
   animation: rr-glow 2.4s ease-in-out infinite;
 }
 .rr-send-pill:hover {
@@ -423,7 +423,7 @@
 .rr-send-pill.is-github {
   background: var(--rr-solid);
   color: var(--rr-on-solid);
-  animation: none;
+  --_send-glow: var(--rr-faint);
 }
 .rr-send-pill.is-github:hover {
   background: var(--rr-solid-2);

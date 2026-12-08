@@ -334,8 +334,8 @@ A warm neutral palette with one conversational colour (orange) and a handful of 
   apricot (#efb97a) with dark text in light, rust (#6b4320) with light text in dark; its count swaps the two. The
   card's accents are `focus` blue, for where the reader is: its play button (`on-focus` icon) and its progress. Don't
   change these shades unasked. The card's corner (`radius-lg`) and its type: labels in the card
-  title's (`font-display` 600 `text-md`), notes in its note's (`text-xs`, `on-solid` at half). Only Send glows
-  (`send-glow`, `rr-glow` in `controls.css`; a still ring with reduced motion), while replies wait.
+  title's (`font-display` 600 `text-md`), notes in its note's (`text-xs`, `on-solid` at half). The send pill glows while
+  comments wait (`rr-glow` in `controls.css`; a still ring with reduced motion), using `send-glow` for Claude and `faint` for GitHub.
 - **Focus** (`focus`, `focus-soft`, `on-focus` an icon on it): blue, for focus rings, the current position, selection that is not talk, and
   progress (the walkthrough's timeline, a diagram's focused node). Never talk. There is no general accent: what is not
   talk, focus or state is ink and grey. `--rr-accent` exists only for older reports (orange, like
@@ -604,7 +604,7 @@ One place for threads on the desktop: the Threads window, opened from its pill.
   answered is in: "Round N recap" and how many it answered, until that recap is opened.
 - **Send:** on the right of Threads, in one row with it. "Send to Claude" shows the agent's mark, the queued comment count
   and the warm, glowing Send fill. One click sends the round. Use the rounds menu or the palette to add a note or approve.
-  "Submit to GitHub" shows the GitHub mark, the draft count and the neutral `solid` fill. One click opens the GitHub review dialog.
+  "Submit to GitHub" shows the GitHub mark, the draft count, the neutral `solid` fill and a gray glow. One click opens the GitHub review dialog.
   A queued message carries a `queued` tag (`comment-soft`).
 - **Window:** the list on paper (420px; 320px on a laptop) beside the thread on its sheet. Text tabs (Round N while it
   has threads, Open, Resolved), the active one underlined in ink. The top bar and list share the paper, around the
@@ -625,7 +625,8 @@ Hovering a link for 400ms opens its preview; it closes 200ms after the pointer l
 once on any scroll. A scroll moving content under a still pointer doesn't count as hovering.
 
 ### Report block actions
-Either margin, or a 500ms block dwell, reveals Comment and Copy reference through a plus. The right shares the
+Either margin, or a 500ms block dwell, reveals Comment and Copy reference through a plus with the `comment` fill and a `surface-paper` glyph.
+The right shares the
 thread rail and yields to its markers. Right-click offers Comment and Copy reference, preserving native menus.
 Saved quotes stay highlighted; selecting text offers Comment. Only Pick/Alt outlines whole blocks; menus use a bracket.
 Pick and Alt share one targeting state; headers and tools reflect it. Composing, opening a thread or changing rounds exits picking.
