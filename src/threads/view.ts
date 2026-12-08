@@ -107,7 +107,7 @@ interface ComposerContext {
   selection: { kind: 'code'; path: string; side: 'base' | 'head'; start: number; end: number } | { kind: 'doc'; anchor: Extract<Anchor, { kind: 'doc' }> } | null;
 }
 
-export function composer(app: ComposerContext, opts: { placeholder: string; buttons: SendButton[]; initial?: string; autofocus?: boolean; draftKey?: string; onCancel?(): void; explicitSubmit?: boolean; allowEmpty?: boolean }) {
+export function composer(app: ComposerContext, opts: { placeholder: string; ariaLabel?: string; buttons: SendButton[]; initial?: string; autofocus?: boolean; draftKey?: string; onCancel?(): void; explicitSubmit?: boolean; allowEmpty?: boolean }) {
   const buttons = opts.buttons;
   const main = buttons.find((b) => b.main && !b.off) ?? buttons.find((b) => !b.off) ?? buttons[0];
   const ed = h('div', { class: 'rr-composer__input' });
@@ -135,7 +135,7 @@ export function composer(app: ComposerContext, opts: { placeholder: string; butt
   };
   // CodeMirror is its own chunk (editor.ts): until it arrives a plain textarea takes the typing, then hands over
   // its text and caret, so nothing typed straight after opening is lost
-  const stand = h('textarea', { class: 'rr-composer__stand', placeholder: opts.placeholder, 'aria-label': opts.placeholder, spellcheck: 'true' });
+  const stand = h('textarea', { class: 'rr-composer__stand', placeholder: opts.placeholder, 'aria-label': opts.ariaLabel ?? opts.placeholder, spellcheck: 'true' });
   stand.value = initial;
   ed.append(stand);
   stand.addEventListener('input', () => keepDraft(serialize()));
@@ -156,6 +156,7 @@ export function composer(app: ComposerContext, opts: { placeholder: string; butt
       initial: stand.value,
       caret,
       placeholder: opts.placeholder,
+      ariaLabel: opts.ariaLabel,
       linkPattern: RR_LINK,
       label: (r) => app.label(r),
       onChange: () => keepDraft(serialize()),

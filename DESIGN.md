@@ -615,7 +615,7 @@ One place for threads on the desktop: the Threads window, opened from its pill.
   you; Open and Resolved group by where (Code, Report, Walkthrough, PR). One Filter menu (Where, Started by), search
   behind an icon. Pending queues add destination tabs that show only queued threads. The first row opens the review
   or round summary. The right pane gives the count and destination, uses the shared Markdown composer for the optional
-  summary, and keeps the counted submit action at the foot. GitHub keeps Comment, Approve and Request changes together,
+  summary, and groups the editor and counted submit action at the foot. GitHub keeps Comment, Approve and Request changes together,
   with Comment selected at first. Selecting a thread returns to its usual conversation and composer.
 - **List row:** an unread dot (filled in `comment` when the agent answered this round), where it is as a jump link (mono
   for code, ↗ on hover), the question, then the latest reply under a small elbow: the agent by its mark alone (anyone else by name),

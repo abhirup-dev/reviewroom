@@ -89,6 +89,7 @@ export function queueSummary(app: ReviewApp, to: SendQueue, onSent: () => void) 
   );
   const editor = composer(app, {
     placeholder: github ? 'Add context for reviewers…' : `Add context for ${AGENT.name}…`,
+    ariaLabel: github ? 'Review summary (optional)' : 'Round note (optional)',
     draftKey: `reviewroom:draft:${app.meta.routeId}:summary:${github ? 'github' : round}`,
     explicitSubmit: true,
     allowEmpty: true,

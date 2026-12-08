@@ -70,6 +70,10 @@
 .rr-queue-summary .rr-composer__input :is(.cm-content, .rr-composer__stand) {
   min-height: calc(var(--_queue-input-h) - 2px);
 }
+.rr-queue-summary .rr-composer__input .cm-placeholder,
+.rr-queue-summary .rr-composer__stand::placeholder {
+  color: var(--rr-muted);
+}
 .rr-queue-summary .rr-composer__foot {
   flex-wrap: wrap;
   margin-top: var(--rr-space-8);
