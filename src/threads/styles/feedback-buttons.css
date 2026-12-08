@@ -44,6 +44,10 @@
 .rr-send-destinations .rr-send-choice {
   color: inherit;
 }
+.rr-send-choice .rr-agent-mark {
+  /* The sprite has 18 transparent rows above its 30 visible rows. Align the visible mark. */
+  transform: scale(1.2) translateY(-18.75%);
+}
 .rr-send-destinations .rr-send-choice:hover {
   background: var(--rr-solid-2);
   color: inherit;
