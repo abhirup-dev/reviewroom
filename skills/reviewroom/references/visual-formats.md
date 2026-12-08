@@ -34,12 +34,14 @@ interactions, data flow, states, diffs, blocks, signatures, HTML), reduced to wh
 | What contract are we agreeing on (types, signatures)? | class diagram next to the real signatures | `classDiagram` + `<rr-code ref>` |
 | In what order do steps roll out, migrate, or expire? | timeline | `timeline` |
 | How do the branches or stacked PRs relate? | branch graph | `gitGraph` |
-| Which service owns each step of a path across services? | lanes | `flowchart LR` with a `subgraph` per service |
+| Which service or layer owns each step? | lanes | `swimlane`, or `flowchart TD` with a `subgraph` per service/layer |
 | Where does traffic split, and what share falls back? | sankey | `sankey-beta` |
 | What is the service's context before this diff? | context | `architecture-beta` or `C4Context`, as a `baseline` preset |
+| How do tables, entities, or schemas relate? | ER / block | `erDiagram` or `block-beta` |
 
-Pele renders Mermaid 12.1 syntax and more (also `block`, `packet`, `kanban`, `mindmap`, `xychart`,
-`quadrantChart`, `radar-beta`, `venn`); use them when they fit a question above.
+Pele 1.13 renders Mermaid 12.1 syntax and more (`swimlane`, `erDiagram`, `block-beta`, `packet`,
+`kanban`, `mindmap`, `xychart`, `quadrantChart`, `radar-beta`, `venn`, `eventmodeling`); use them
+when they fit a question above. For opening snapshot diagrams, see `snapshot-craft.md`.
 
 ## The delta, on any of them
 

@@ -17,12 +17,13 @@ there before? what changed?" Answer that before they ask, by linking every claim
 The opening (the first section, Summary in the explainer profile) carries most of the value:
 
 1. **One paragraph** saying what the diff does and why.
-2. **One diagram of the delta in context**: the surrounding flow, with the diff marked as added /
-   changed / removed and every node clickable. `<rr-mermaid class="rr-diagram-delta">`
-   (`visual-formats.md`). Put pure background in `data-baseline` blocks
-   so it stays out of the way.
-3. **A short paragraph** that walks the diagram, linking the two or three hunks that hold most of the
-   diff.
+2. **One compact diagram of the delta in context**: the surrounding flow sized for the narrow report
+   panel (`flowchart TD`), with the diff marked as added / changed / removed
+   (`<rr-mermaid class="rr-diagram-delta">`) and nodes clickable into code. (The opening snapshot
+   view lives on slide 1 of the walkthrough; see `snapshot-craft.md`.) Put pure background in
+   `data-baseline` blocks so it stays out of the way.
+3. **A short paragraph** that walks the diagram, linking the two or three hunks that hold most of
+   the diff.
 
 Someone who reads only this should know where to look and what to worry about.
 
@@ -49,16 +50,16 @@ is for the writing inside them.
   impact of the change, informed by the code's logic and the PR description. A section is one concern,
   not one file.
 
-## Design for a narrow column
+## Keep layouts compact
 
-The report usually sits in a side panel about 400px wide, or on a phone.
-Write for that width first; a wide window then just has margin.
+The report is often read in a side panel or on a laptop screen; avoid layouts that sprawl sideways.
 
-- Diagrams run top to bottom: `flowchart TD`, tall SVGs rather than wide ones. Pele refits a Mermaid diagram to the panel; it can't
-  reflow a wide one.
+- Prefer vertical flow (`flowchart TD`) or compact groupings over wide horizontal chains so
+  diagrams stay readable without horizontal scrolling (Pele scales a Mermaid diagram to fit its
+  container, so very wide diagrams shrink small).
 - Tables of at most three short columns. Wider comparisons become a list per item, or a table with
   the items as rows.
-- No side-by-side layouts. A before/after is two blocks, one under the other.
+- Avoid side-by-side prose blocks. A before/after is two blocks, one under the other.
 - Long identifiers and paths go in links or chips, not in table cells or diagram nodes.
 
 ## Show it, then say it

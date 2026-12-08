@@ -83,9 +83,10 @@ syntax). To show a whole declaration, `rr:sym/<name>` needs no numbers.
 
 ## Step 4: Outline, then write the walkthrough first
 
-Read `references/walkthrough-craft.md` for the story, `references/report-craft.md` for the
-record, `references/profiles/index.md`, and the guide of the review's report profile. Read
-`references/authoring.md` for the format and `references/visual-formats.md` when writing visuals.
+Read `references/walkthrough-craft.md` for the story, `references/snapshot-craft.md` for the
+opening snapshot view, `references/report-craft.md` for the record, `references/profiles/index.md`,
+and the guide of the review's report profile. Read `references/authoring.md` for the format and
+`references/visual-formats.md` when writing visuals.
 The report already has its sections, from the profile.
 
 Always provide a walkthrough. If `reviewroom pr` pulled one shipped with the PR, use it as is;
@@ -112,8 +113,9 @@ Only after the walkthrough passes, fill the report's sections as the profile's g
 Keep their ids; the HTML inside is yours.
 
 The walkthrough tells the story; the report keeps the detailed review and later answers.
-They need not mirror each other. Both are read in a narrow panel (about 400px) or on a phone:
-design every diagram, table and widget for that width. Prefer Mermaid for diagrams.
+They need not mirror each other. Keep diagrams, tables and widgets readable within a single laptop
+width (avoid wide sprawling layouts; see `references/snapshot-craft.md` for the opening snapshot).
+Prefer Mermaid for diagrams.
 
 Run `reviewroom check <review> --fix` and follow its output until it passes; it then prints the
 hand-over message for the reviewer.

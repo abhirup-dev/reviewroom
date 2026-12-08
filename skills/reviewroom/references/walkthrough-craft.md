@@ -17,12 +17,12 @@ link the report for depth, never require it.
 this order; how many slides each gets is your call, scaled to the diff. A config change needs a
 sentence of context; a new subsystem needs a chapter.
 
-1. **Context.** Bring the reader onto your page before any diff code. Cover what the PR description
-   would: the problem or motivation, what exists today, what changes at a high level, the terms the
-   rest uses (defined once, in the reviewer's words, attributed where they come from the
-   description), the threads it will follow and where they meet. Name the critical file here, in one
-   sentence. The pane shows only code: code as it was (`@base`), or nothing; a flow of the
-   surrounding system goes in the lead.
+1. **Context.** Open with a **snapshot view** on slide 1 (`snapshot-craft.md`). Then bring the
+   reader onto your page before any diff code: cover what the PR description would — the problem or
+   motivation, what exists today, what changes at a high level, the terms the rest uses (defined
+   once, in the reviewer's words, attributed where they come from the description), the threads it
+   will follow and where they meet. Name the critical file here, in one sentence. Subsequent context
+   slides show code as it was (`@base`), or nothing.
 2. **Threads.** One chapter per independent change (usually two to four), in the order data or
    control flows. Each chapter ends on what the convergence will need from it.
 3. **Convergence.** The critical file or files: what reads there, what writes there, the contract
