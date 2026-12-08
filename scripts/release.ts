@@ -37,7 +37,7 @@ copy(['dist', 'cli/lib/assistant-agent', 'schema', 'templates', 'skills', '.clau
 const launcher = path.join(dest, 'bin/reviewroom');
 cpSync(path.join(root, 'scripts/release-launcher.sh'), launcher);
 chmodSync(launcher, 0o755);
-writeFileSync(path.join(dest, 'release-info'), `${version}\n${bunVersion}\n`);
+writeFileSync(path.join(dest, 'release-info'), `${version}\n${bunVersion}\nassistant-setup\n`);
 const archive = path.join(out, `${name}.tar.gz`);
 run(['tar', '-czf', archive, '-C', out, name]);
 await writeReleaseChecksum(archive);

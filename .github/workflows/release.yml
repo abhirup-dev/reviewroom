@@ -26,6 +26,9 @@ jobs:
           bun-version-file: package.json
       - name: Build and test the Linux installer
         shell: bash
+        env:
+          REVIEWROOM_HOME: ${{ runner.temp }}/reviewroom-home
+          BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/reviewroom-cache
         run: |
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             bun run release:build "$GITHUB_REF_NAME"
@@ -38,7 +41,13 @@ jobs:
           cli="$install_dir/bin/reviewroom"
           PATH=/usr/bin:/bin bash install.sh --archive "${archive[0]}" --prefix "$install_dir/data" --bin-dir "$install_dir/bin"
           PATH=/usr/bin:/bin "$cli" --version
-          PATH=/usr/bin:/bin REVIEWROOM_HOME="$RUNNER_TEMP/reviewroom-home" "$cli"
+          assistant="$REVIEWROOM_HOME/assistant/.ai-sdk-harness/.harness-bootstrap/reviewroom-claude"
+          test -x "$assistant/node_modules/.bin/claude-agent-acp"
+          test "$(PATH=/usr/bin:/bin "$cli" setup-assistant 2>&1)" = 'Reviewroom Claude assistant dependencies are ready.'
+          mv "$REVIEWROOM_HOME" "$RUNNER_TEMP/reviewroom-home-prepared"
+          PATH=/usr/bin:/bin "$cli" setup-assistant
+          test -x "$assistant/node_modules/.bin/claude-agent-acp"
+          PATH=/usr/bin:/bin "$cli"
           for spec in e2e/links.test.ts e2e/hub-reviews.test.ts e2e/source.test.ts; do
             PATH=/usr/bin:/bin REVIEWROOM_TEST_BINARY="$cli" "$bun_path" test "$spec" --timeout 30000
           done

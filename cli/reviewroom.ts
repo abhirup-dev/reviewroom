@@ -25,6 +25,7 @@ import { cmdShot } from './commands/shot.ts';
 import { cmdSlideLint } from './commands/slides.ts';
 import { ReviewroomError } from '../src/kernel/state/ops.shared.ts';
 import { recordRead } from './lib/progress.ts';
+import { prepareAssistantRuntime } from './lib/assistant-runtime.ts';
 
 if (process.argv.length === 3 && ['-v', '-V', '--version'].includes(process.argv[2] ?? '')) {
   console.log(version);
@@ -75,6 +76,17 @@ cli
   .example('  reviewroom pr \'acme/api#31\'')
   .example('  reviewroom pr feature --head worktree')
   .action(run<PrOpts>((repo, o, pos) => cmdPr(repo, o, pos[0])));
+
+cli
+  .command('setup-assistant', 'Install the pinned Claude assistant dependencies for this user')
+  .action(async () => {
+    try {
+      await prepareAssistantRuntime();
+      console.log('Reviewroom Claude assistant dependencies are ready.');
+    } catch (error) {
+      die(`Could not prepare the Reviewroom Claude assistant: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  });
 
 cli
   .command('access <review>', 'Show the GitHub account and transport selected for a review')
@@ -368,7 +380,7 @@ try {
     await (cli.options.json ? cmdList({ json: true }) : cmdHome());
   } else if (c) {
     if (!cli.options.help) c.checkUnknownOptions(); // a typo'd flag is reported before anything else
-    if (!['hub', 'list'].includes(c.name) && !cli.args.length && !cli.options.help) {
+    if (!['hub', 'list', 'setup-assistant'].includes(c.name) && !cli.args.length && !cli.options.help) {
       resolveReview(repoRoot(path.resolve(cli.options.repo ?? process.cwd())), cli.options, undefined, c.name);
     }
     await cli.runMatchedCommand();
