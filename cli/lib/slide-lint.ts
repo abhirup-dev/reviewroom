@@ -99,6 +99,18 @@ export function lintTour(w: Walkthrough, changed: ChangedFile[], symPath: (name:
             out.push({ check: 'covered-self', level: 'warn', where, message: `covered ref "${item.ref}" points to this slide itself`, fix: 'Point covered links at another slide or a report section.' });
         }
       }
+      for (const ref of stepRefs(s)) {
+        const r = parseRef(ref);
+        if ((r?.type === 'code' || r?.type === 'file') && r.start === undefined) {
+          out.push({
+            check: 'missing-lines',
+            level: 'warn',
+            where,
+            message: `${ref} has no line range (opens at line 1 with no highlight)`,
+            fix: 'Add #L<start>-<end> to highlight and scroll to the exact lines, or use rr:sym/<name> for a whole declaration.',
+          });
+        }
+      }
       if (!estimates) return;
       const words = plain(s.text.replace(/<rr-mermaid\b[^>]*>[\s\S]*?<\/rr-mermaid>/g, '')).split(' ').filter(Boolean).length;
       if (words > MAX_WORDS) out.push({ check: 'long-text', level: 'warn', where, message: `${words} words; likely needs scrolling`, fix: `Split the slide, or move the detail to the report (${REPORT_FILE}) and link it. \`reviewroom slide-lint\` measures it.` });
