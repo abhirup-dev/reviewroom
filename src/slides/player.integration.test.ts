@@ -4,6 +4,7 @@ import { mountReview } from '../testing/mount-review';
 import { fixture as scope } from '../testing/fixture';
 import type { ReviewApp } from '../app';
 import { clarificationControls } from './prerequisites';
+import type { Walkthrough } from './model.shared';
 
 let fixture: Awaited<ReturnType<typeof mountReview>> | undefined;
 afterEach(() => { fixture?.dispose(); fixture = undefined; });
@@ -47,7 +48,7 @@ test('a close cancels an open the reader did not ask for: a late walkthrough ans
   expect([mode(), location.search.includes('walkthrough')]).toEqual(['closed', false]);
 });
 
-const contextWalkthrough = {
+const contextWalkthrough: Walkthrough = {
   version: 1,
   title: 'Context demo',
   chapters: [
@@ -140,7 +141,13 @@ test('Clarify stays on the slide and follows the saved answer with Return', asyn
   f.app.apply({ op: 'claimClarification', threadId: thread.id, attempt: 'a1' });
   expect(ctx.textContent).toContain('Working on the walkthrough');
   f.app.apply({ op: 'answerClarification', threadId: thread.id, attempt: 'a1', target: 'rr:tour/ch1/s1', body: 'See the explanation.' });
-  const view = [...ctx.querySelectorAll('button')].find((b) => b.textContent === 'View clarification')!;
+  expect(ctx.querySelector('.rr-tour__prereqs')?.textContent).toContain('View clarification');
+
+  const revised = structuredClone(contextWalkthrough);
+  delete revised.chapters[1].steps[0].prerequisites;
+  tour.actor.send({ type: 'load', doc: revised });
+  expect(ctx.querySelector('.rr-tour__prereqs')).toBeNull();
+  const view = [...ctx.querySelectorAll<HTMLButtonElement>('.rr-tour__covered-btn')].find((b) => b.textContent?.includes('View clarification'))!;
   view.click();
   expect(tour.actor.getSnapshot().context.chapter).toBe(0);
   document.querySelector<HTMLButtonElement>('.rr-tour__return-btn')!.click();

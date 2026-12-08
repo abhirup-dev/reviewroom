@@ -9,7 +9,7 @@ import { parseRef } from '../kernel/refs/refs.shared';
 import type { Walkthrough } from './model.shared';
 import { PREREQ_ACTIONS, type PrereqAction } from './prerequisites.shared';
 import type { PrereqControls } from './player';
-import { clarificationRow } from './prerequisites';
+import { clarificationRow, slideClarifications } from './prerequisites';
 import { LONG_WORDS, wordsOf } from './fit';
 
 type ReturnTarget = {
@@ -360,10 +360,10 @@ export function createSlideContext(deps: SlideContextDeps) {
     else repaint();
   };
 
-  const renderCovered = (doc: Walkthrough, label: string, ref: string) => {
+  const renderCovered = (doc: Walkthrough, label: string, ref: string, clarified: boolean) => {
     const r = parseRef(ref);
     const row = (tag: 'button' | 'span', attrs: Record<string, unknown>, dest: string, mono = false) =>
-      h('li', { class: 'rr-tour__covered-row' }, h(tag, attrs, h('span', { class: 'rr-tour__covered-mark' }, icon('arrowRight', 12)), h('span', { class: 'rr-tour__covered-label' }, label), h('span', { class: 'rr-tour__covered-dest' + (mono ? ' is-mono' : '') }, dest)));
+      h('li', { class: 'rr-tour__covered-row' }, h(tag, attrs, h('span', { class: 'rr-tour__covered-mark' }, icon('arrowRight', 12)), h('span', { class: 'rr-tour__covered-label' }, label), h('span', { class: 'rr-tour__covered-dest' + (mono && !clarified ? ' is-mono' : '') }, clarified ? 'View clarification' : dest)));
     if (r?.type === 'tour') {
       const ci = doc.chapters.findIndex((c) => c.id === r.chapter);
       const si = ci >= 0 ? doc.chapters[ci].steps.findIndex((s) => s.id === r.step) : -1;
@@ -384,9 +384,7 @@ export function createSlideContext(deps: SlideContextDeps) {
     const { doc, chapter, step } = currentSlide;
     const ch = doc.chapters[chapter];
     const st = ch?.steps[step];
-    const requests = deps.prerequisites?.requests(ch.id, st.id) ?? [];
-    const prereqs = [...new Set([...(st?.prerequisites ?? []), ...requests.map((t) => t.messages[0].body)])];
-    const covered = st?.covered ?? [];
+    const { covered, moved, open: requests, questions: prereqs } = slideClarifications(st, deps.prerequisites?.requests(ch.id, st.id) ?? []);
     const interactive = !!deps.prerequisites?.available();
     const row = (question: string) => {
       const thread = requests.find((t) => t.messages[0].body === question);
@@ -402,7 +400,7 @@ export function createSlideContext(deps: SlideContextDeps) {
             h('ul', { class: 'rr-tour__prereqs' }, ...prereqs.map(row)),
             interactive ? PREREQ_TIP_LIVE : PREREQ_TIP_READONLY,
           )
-        : renderSection(s, h('ul', { class: 'rr-tour__covered' }, ...covered.map((c) => renderCovered(doc, c.label, c.ref))), COVERED_TIP);
+        : renderSection(s, h('ul', { class: 'rr-tour__covered' }, ...covered.map((c) => renderCovered(doc, c.label, c.ref, moved.has(c.ref)))), COVERED_TIP);
 
     const shown = present.filter((s) => !folds || sectionOpen[s]);
     contextEl.hidden = !shown.length;

@@ -2,11 +2,24 @@ import type { ReviewApp } from '../app';
 import { h, icon, uid } from '../kernel/dom';
 import type { Thread } from '../kernel/state/model.shared';
 import type { PrereqControls } from './player';
-import type { Walkthrough } from './model.shared';
+import type { Step, Walkthrough } from './model.shared';
 import { parseRef } from '../kernel/refs/refs.shared';
 import { PREREQ_ACTIONS } from './prerequisites.shared';
 
 export type ClarificationThread = Thread & { clarification: NonNullable<Thread['clarification']> };
+
+export function slideClarifications(step: Step, requests: ClarificationThread[]) {
+  const asked = step.prerequisites ?? [];
+  const covered = step.covered ?? [];
+  const moved = new Set<string>();
+  const open = requests.filter(({ clarification, messages }) => {
+    const { status, target } = clarification;
+    if (status !== 'ready' || !target || asked.includes(messages[0].body) || !covered.some((entry) => entry.ref === target)) return true;
+    moved.add(target);
+    return false;
+  });
+  return { covered, moved, open, questions: [...new Set([...asked, ...open.map((t) => t.messages[0].body)])] };
+}
 
 export function clarificationControls(app: ReviewApp): PrereqControls {
   return {
