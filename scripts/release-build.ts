@@ -1,4 +1,5 @@
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { productName } from '../app/tauri.conf.json';
@@ -38,11 +39,22 @@ function run(args: string[], env: Env = process.env) {
   if (result.exitCode !== 0) throw new Error(`${args.join(' ')} exited with status ${result.exitCode}.`);
 }
 
-function hasMacRust(env: Env) {
-  return Boolean(capture(['cargo', '--version'], env)) && macTargets.every((target) => {
-    const lib = capture(['rustc', '--print', 'target-libdir', '--target', target], env);
-    return lib && existsSync(lib) && readdirSync(lib).some((file) => file.startsWith('libstd-'));
-  });
+function readyMacRust(cargoHome: string, env: Env): Env | undefined {
+  // Trust an installed Rustup, not commands found through PATH (for example, mise auto-install shims).
+  const bin = path.join(cargoHome, 'bin');
+  const rustup = path.join(bin, 'rustup');
+  if (!existsSync(rustup) || path.basename(realpathSync(rustup)) !== 'rustup') return;
+  const probeEnv = { ...env, CARGO_HOME: cargoHome, RUSTUP_AUTO_INSTALL: '0' };
+  const toolchain = capture([rustup, 'show', 'active-toolchain'], probeEnv).split(/\s+/)[0];
+  if (!toolchain) return;
+  const selected = { ...probeEnv, RUSTUP_TOOLCHAIN: toolchain };
+  const cargo = capture([rustup, 'which', 'cargo'], selected);
+  const rustc = capture([rustup, 'which', 'rustc'], selected);
+  if (!cargo || !rustc || path.dirname(cargo) !== path.dirname(rustc)) return;
+  const installed = capture([rustup, 'target', 'list', '--installed'], selected).split(/\s+/);
+  if (!macTargets.every((target) => installed.includes(target))) return;
+  console.log(`Using Rustup toolchain ${toolchain} in ${path.dirname(cargo)}`);
+  return { ...selected, RUSTC: rustc, PATH: [path.dirname(cargo), bin, env.PATH].filter(Boolean).join(path.delimiter) };
 }
 
 async function macBuildEnv(): Promise<Env> {
@@ -51,7 +63,8 @@ async function macBuildEnv(): Promise<Env> {
   }
   const targetDir = path.resolve(app, process.env.CARGO_TARGET_DIR ?? 'target');
   const env: Env = { ...process.env, CARGO_TARGET_DIR: targetDir };
-  if (hasMacRust(env)) return env;
+  const installed = readyMacRust(path.resolve(env.CARGO_HOME ?? path.join(os.homedir(), '.cargo')), env);
+  if (installed) return installed;
 
   const toolchain = path.join(app, 'target', 'release-toolchain');
   const cargoHome = path.join(toolchain, 'cargo');
@@ -60,7 +73,8 @@ async function macBuildEnv(): Promise<Env> {
     ...env, CARGO_HOME: cargoHome, RUSTUP_HOME: path.join(toolchain, 'rustup'),
     RUSTUP_TOOLCHAIN: rust, PATH: `${path.join(cargoHome, 'bin')}${path.delimiter}${env.PATH ?? ''}`,
   };
-  if (hasMacRust(local)) return local;
+  const cached = readyMacRust(cargoHome, local);
+  if (cached) return cached;
 
   console.log(`Installing Rust ${rust} and both macOS targets in ${toolchain}`);
   mkdirSync(toolchain, { recursive: true });
@@ -75,7 +89,9 @@ async function macBuildEnv(): Promise<Env> {
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
-  return local;
+  const ready = readyMacRust(cargoHome, local);
+  if (!ready) throw new Error(`Rust ${rust} was installed but could not resolve both macOS targets in ${toolchain}.`);
+  return ready;
 }
 
 const platform = process.platform;
