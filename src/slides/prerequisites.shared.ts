@@ -1,10 +1,7 @@
 // Slide prerequisite actions: single source of truth for action metadata, prompt formatting,
-// summary lines, and matching staged/sent assistant state. No DOM or Node imports.
-import { formatRef } from '../kernel/refs/refs.shared';
+// and summary lines. No DOM or Node imports.
 
 export type PrereqAction = 'report' | 'walkthrough';
-export type PrereqStatus = 'staged' | 'sent';
-export type PrereqMatch = { action: PrereqAction; status: PrereqStatus };
 
 export const PREREQ_ACTIONS: Record<
   PrereqAction,
@@ -57,32 +54,4 @@ export function parsePrereqPrompt(body: string): { action: PrereqAction; questio
 export function summarizePrereqPrompt(body: string): string | null {
   const parsed = parsePrereqPrompt(body);
   return parsed ? prereqSummary(parsed.action, parsed.question) : null;
-}
-
-export type AssistantPromptState = {
-  messages: readonly { role: string; text: string; ref?: string }[];
-  staged?: { ref: string; text: string };
-};
-
-/** Find whether `(chapter, step, question)` is currently staged in the assistant composer or already sent. */
-export function findAssistantPrereq(
-  state: AssistantPromptState | null | undefined,
-  chapter: string,
-  step: string,
-  question: string,
-): PrereqMatch | null {
-  if (!state) return null;
-  const targetRef = formatRef({ type: 'tour', chapter, step });
-  const targetQ = question.trim();
-  if (state.staged?.ref === targetRef) {
-    const staged = parsePrereqPrompt(state.staged.text);
-    if (staged?.question === targetQ) return { action: staged.action, status: 'staged' };
-  }
-  for (let i = state.messages.length - 1; i >= 0; i--) {
-    const m = state.messages[i];
-    if (m.role !== 'user' || m.ref !== targetRef) continue;
-    const parsed = parsePrereqPrompt(m.text);
-    if (parsed?.question === targetQ) return { action: parsed.action, status: 'sent' };
-  }
-  return null;
 }

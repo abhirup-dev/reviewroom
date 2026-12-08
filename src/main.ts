@@ -13,7 +13,7 @@ import cssText from './bundle.css' with { type: 'text' };
 import { canInstall, install } from './kernel/install'; // first: it listens for Chrome's install prompt
 import { h } from './kernel/dom';
 import { loadRaw, rekeyStorage } from './kernel/store';
-import { anchorOf, parseRef, formatRef, PR_DESCRIPTION } from './kernel/refs/refs.shared';
+import { anchorOf, parseRef, formatRef } from './kernel/refs/refs.shared';
 import { renderMarkdown } from './kernel/markdown';
 import { emptyState, type ReviewMeta, type ReviewState, type Rev } from './kernel/state/model.shared';
 import { ReviewApp } from './app';
@@ -41,7 +41,7 @@ import { mountHoverCards, mountPalette, mountSelectionRelease } from './review/o
 import { mountToasts } from './kernel/toasts';
 import { mountTooltips, tip } from './kernel/tooltip';
 import { codeAt, mountWalkthrough, renderWalkthroughPreview } from './slides/player';
-import { assistantPrereqControls } from './slides/prerequisites';
+import { clarificationControls } from './slides/prerequisites';
 import { renderPreview, registerPreviewExtensions } from './review/previews';
 import { provideFocusCode } from './review/focus';
 import { openInNewPanel } from './review/code';
@@ -134,7 +134,7 @@ function takeMeta(app: ReviewApp, page: Document) {
   const root = page.querySelector('rr-app');
   if (!root) return;
   // shortcut: a field the new #rr-meta drops keeps its old value until a reload; refetch provider.meta() if that matters
-  const { theme, assistant: _a, generate: _g, routeId: _r, base: _b, head: _h, ...fromReport } = authoredMeta(root);
+  const { theme, assistant: _a, generate: _g, clarification: _c, routeId: _r, base: _b, head: _h, ...fromReport } = authoredMeta(root);
   applyThemeOverrides(theme ?? {});
   Object.assign(app.meta, fromReport);
   document.title = page.title || app.meta.title;
@@ -184,8 +184,8 @@ export async function boot(root: HTMLElement | null = document.querySelector('rr
     app.provider = provider;
     const pm = await provider.meta();
     // what the server may do here (run the assistant, generate) is the server's to say, never the report's own #rr-meta
-    const { assistant: _assistant, generate: _generate, ...fromReport } = authored;
-    const meta = { ...pm, ...fromReport, ...(provider.name === 'local' ? { base: pm.base, head: pm.head, assistant: pm.assistant, generate: pm.generate } : { assistant: undefined, generate: undefined }) } as ReviewMeta;
+    const { assistant: _assistant, generate: _generate, clarification: _clarification, ...fromReport } = authored;
+    const meta = { ...pm, ...fromReport, ...(provider.name === 'local' ? { base: pm.base, head: pm.head, assistant: pm.assistant, generate: pm.generate, clarification: pm.clarification } : { assistant: undefined, generate: undefined, clarification: undefined }) } as ReviewMeta;
     meta.title ||= document.title || 'Code review';
     meta.base ||= 'base';
     meta.head ||= 'head';
@@ -250,7 +250,7 @@ export async function boot(root: HTMLElement | null = document.querySelector('rr
       onSlide: (chapter, step) => app.state.threads.flatMap((t) => t.status === 'open' && t.anchor.kind === 'tour' && t.anchor.chapter === chapter && t.anchor.step === step ? [t.id] : []),
       open: (id) => app.bus.emit('open-thread', { id }),
     },
-    prerequisites: assistantPrereqControls(app),
+    prerequisites: clarificationControls(app),
   });
   ui.mountSurface(app, dockHost, { lastLayout });
   watchShell(app);
@@ -286,7 +286,6 @@ export async function boot(root: HTMLElement | null = document.querySelector('rr
     changed: (docs) => {
       if (docs.includes('walkthrough')) app.bus.emit('walkthrough-load', undefined);
       if (!docs.includes('report')) return;
-      if (app.state.threads.some((t) => t.anchor.kind === 'doc' && t.anchor.target !== PR_DESCRIPTION)) return reloadReview();
       void takeReport(app).then((page) => (page ? takeMeta(app, page) : reloadReview()));
     },
   });

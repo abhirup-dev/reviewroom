@@ -3,10 +3,12 @@ import path from 'node:path';
 import { type Global, fail } from '../lib/args.ts';
 import { loadConfig, needCheckout, readConfig, shellArg } from '../lib/config.ts';
 import { readState, commitOps } from '../lib/state.ts';
+import { randomUUID } from 'node:crypto';
+import { clarificationPrompt } from '../lib/clarifications.ts';
 import { reapAssistantGroup } from '../lib/assistant-process.ts';
 import { stopAssistantWork } from '../lib/progress.ts';
 import { takeLock, releaseLock } from '../lib/lock.ts';
-import { undelivered } from '../../src/kernel/state/ops.shared.ts';
+import { OpError, undelivered } from '../../src/kernel/state/ops.shared.ts';
 import { startServer, listen, openBrowser } from '../lib/server.ts';
 import { DIST, PKG, hubLog } from '../lib/paths.ts';
 import { ensureHub, type ServerRecord, liveServer, register, reviewPath, reviewUrl, routeId, runningServer, startDetached, unregister } from '../lib/registry.ts';
@@ -55,7 +57,28 @@ export async function cmdWait(repo: string | null, dir: string, o: StartOpts) {
   const { url } = await ensureServer(repo, dir, o);
   console.error(`reviewroom: waiting for feedback | ${dir} | ${url}`);
   for (;; await Bun.sleep(500)) {
-    const [round] = undelivered(readState(dir, { repair: false }));
+    const state = readState(dir, { repair: false });
+    const cfg = readConfig(dir);
+    if (cfg.id !== id) fail(`review ID changed in ${dir} while waiting`);
+    const clarification = cfg.assistant || state.threads.some((t) => t.clarification?.status === 'working') ? undefined : state.threads.find((t) => t.clarification?.status === 'queued');
+    if (clarification) {
+      const attempt = randomUUID();
+      try {
+        await commitOps(dir, [{ op: 'claimClarification', threadId: clarification.id, attempt }]);
+      } catch (error) {
+        if (error instanceof OpError && error.code === 'conflict') continue;
+        throw error;
+      }
+      const prompt = clarificationPrompt(dir, clarification, attempt);
+      try {
+        await new Promise<void>((resolve, reject) => process.stdout.write(prompt + '\n', (error) => error ? reject(error) : resolve()));
+      } catch (error) {
+        await commitOps(dir, [{ op: 'failClarification', threadId: clarification.id, attempt, error: 'The waiting agent did not receive the question.' }]);
+        throw error;
+      }
+      return;
+    }
+    const [round] = undelivered(state);
     if (!round) {
       // closed on purpose (`stop`, the hub's Close): no round can come; a crashed server leaves no marker, so keep waiting
       if (reviewStore(dir).closed.exists() && !liveServer(dir)) {

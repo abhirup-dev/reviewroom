@@ -145,7 +145,15 @@ export const walkthroughMachine = setup({
     ),
     goto: assign(({ context, event }) => (event.type === 'goto' ? at(context.doc!, event.chapter, event.step) : {})),
     // a reloaded document keeps the position where it still exists
-    load: assign(({ context, event }) => (event.type !== 'load' ? {} : event.doc ? { doc: event.doc, ...at(event.doc, context.chapter, context.step) } : { doc: null })),
+    load: assign(({ context, event }) => {
+      if (event.type !== 'load') return {};
+      const doc = event.doc;
+      if (!doc) return { doc };
+      const previous = context.doc?.chapters[context.chapter];
+      const chapter = doc.chapters.findIndex((c) => c.id === previous?.id);
+      const step = chapter < 0 ? -1 : doc.chapters[chapter].steps.findIndex((s) => s.id === previous?.steps[context.step]?.id);
+      return { doc, ...at(doc, chapter < 0 ? context.chapter : chapter, step < 0 ? context.step : step) };
+    }),
     /** point the pane at the current step, or at the links of a `focus` */
     aim: sendTo('pane', ({ context, event }) => ({
       type: 'show' as const,

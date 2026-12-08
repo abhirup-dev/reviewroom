@@ -79,6 +79,8 @@ test('reloading keeps the position where it exists; a removed document closes', 
   using scope = fixture();
   const a = start(scope);
   a.send({ type: 'open', chapter: 'b', step: 'b3' });
+  a.send({ type: 'load', doc: { ...doc, chapters: [{ ...doc.chapters[1], steps: steps('b0', 'b1', 'b2', 'b3') }, doc.chapters[0]] } });
+  expect(where(a)).toEqual(['playing', 0, 3]);
   a.send({ type: 'load', doc: { ...doc, chapters: [doc.chapters[0], { ...doc.chapters[1], steps: steps('b1') }] } });
   expect(where(a)).toEqual(['playing', 1, 0]);
   a.send({ type: 'load', doc: null });

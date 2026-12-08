@@ -21,7 +21,7 @@ const SWIPE_PX = 60;
  *  drags between two lines, its text and tall (cardMachine); it swipes sideways to the next or previous slide
  *  (gestureMachine). Back (the phone's) closes the player. On its side (data-orient) the slide is a column
  *  beside the code, not a sheet over it. */
-export function phonePlayer({ app, actor, root, player, split, left, right, pane, codeAt, browseCode, reset, chapterHead, bottom, progress, lead, leadToggle, prev, next, comment, close, chapterBtn }: PlayerParts): PlayerForm {
+export function phonePlayer({ app, actor, root, player, split, left, right, pane, codeAt, browseCode, reset, chapterHead, bottom, progress, lead, leadToggle, prev, next, comment, close, chapterBtn, isClarification }: PlayerParts): PlayerForm {
   const ctx = () => actor.getSnapshot().context;
   root.dataset.form = 'phone';
   chapterHead.className = 'rr-tour__top';
@@ -69,7 +69,7 @@ export function phonePlayer({ app, actor, root, player, split, left, right, pane
         { class: 'rr-tour-toc__chapter' + (ci === at ? ' is-on' : '') },
         h('button', { class: 'rr-tour-toc__head', title: c.title, 'aria-current': ci === at ? 'true' : undefined, onclick: () => jump(ci, 0) }, h('span', { class: 'rr-tour-toc__num' }, String(ci + 1)), h('span', null, c.title), h('small', null, plural(c.steps.length, 'slide'))),
         ci === at || all
-          ? h('ol', { class: 'rr-tour-toc__slides' }, ...c.steps.map((s, si) => h('li', null, h('button', { class: 'rr-tour-toc__slide', title: `Slide ${si + 1}`, 'aria-current': ci === at && si === on ? 'step' : undefined, onclick: () => jump(ci, si) }, h('span', { class: 'rr-tour-toc__num' }, String(si + 1)), h('span', null, gist(s.text))))))
+          ? h('ol', { class: 'rr-tour-toc__slides' }, ...c.steps.map((s, si) => h('li', null, h('button', { class: 'rr-tour-toc__slide', title: `Slide ${si + 1}`, 'aria-current': ci === at && si === on ? 'step' : undefined, onclick: () => jump(ci, si) }, h('span', { class: 'rr-tour-toc__num' }, String(si + 1)), h('span', null, gist(s.text)), isClarification(c.id, s.id) ? h('small', null, 'Updated') : null))))
           : null,
       ),
     );

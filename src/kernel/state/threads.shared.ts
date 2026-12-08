@@ -16,7 +16,7 @@ export const modeSources = (mode: ReviewMode): Set<ThreadSource> => new Set(mode
 export const shows = (sources: Set<ThreadSource>, t: Pick<Thread, 'gh'>) => sources.has(sourceOf(t));
 
 /** The reviewer wrote `m` in `round`: what that round sends the agent. */
-export const yoursIn = (m: Message, round: number) => m.author === 'you' && !m.gh && m.round === round;
+export const yoursIn = (m: Message, round: number) => m.author === 'you' && !m.gh && !m.sentIndividually && m.round === round;
 
 /** Who wrote a message: the agent, you, or someone on GitHub (you too, when `mine`). */
 export interface MessageAuthor {

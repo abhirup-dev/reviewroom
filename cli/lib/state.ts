@@ -34,6 +34,9 @@ export async function commitOps(dir: string, ops: Op[]): Promise<number | undefi
     return b.rev;
   }
   try {
+    if (ops.some((op) => op.op === 'answerClarification' || op.op === 'claimClarification')) {
+      throw new OpError('conflict', 'The review server must be running to handle a clarification.');
+    }
     const s = ops.reduce<ReviewState>(applyOp, readState(dir));
     writeState(dir, s);
     return s.rev;

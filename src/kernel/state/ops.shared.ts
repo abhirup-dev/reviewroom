@@ -47,7 +47,12 @@ export function applyOp(state: ReviewState, input: Op): ReviewState {
   switch (op.op) {
     case 'createThread': {
       if (s.threads.some((t) => t.id === op.id)) break; // already created
-      s.threads.push({ id: op.id, anchor: op.anchor, status: 'open', createdRound: s.round, messages: [{ id: op.msgId, author: op.author, round: s.round, body: op.body, at: now }] });
+      if (op.clarification) {
+        if (op.author !== 'you' || op.anchor.kind !== 'tour') throw new OpError('bad_op', 'Clarification needs a reviewer question and a slide.');
+        const { chapter, step } = op.anchor;
+        if (s.threads.some((t) => t.clarification && t.anchor.kind === 'tour' && t.anchor.chapter === chapter && t.anchor.step === step && t.messages[0]?.body === op.body)) break;
+      }
+      s.threads.push({ id: op.id, anchor: op.anchor, status: 'open', createdRound: s.round, messages: [{ id: op.msgId, author: op.author, round: s.round, body: op.body, at: now, ...(op.clarification && { sentIndividually: true }) }], ...(op.clarification && { clarification: { destination: op.clarification, status: 'queued' } }) });
       break;
     }
     case 'addMessage': {
@@ -98,6 +103,33 @@ export function applyOp(state: ReviewState, input: Op): ReviewState {
       const r = s.rounds.find((x) => x.n === op.round);
       if (!r) throw new OpError('not_found', `no round ${op.round}`);
       r.deliveredAt ??= now;
+      break;
+    }
+    case 'retryClarification':
+    case 'claimClarification':
+    case 'failClarification':
+    case 'answerClarification': {
+      const t = thread(s, op.threadId);
+      const request = t.clarification;
+      if (!request) throw new OpError('not_found', 'This thread has no clarification request.');
+      const { destination, status, attempt } = request;
+      if (op.op === 'retryClarification') {
+        if (status !== 'failed') throw new OpError('conflict', 'Only a failed clarification can be retried.');
+        t.clarification = { destination, status: 'queued' };
+      } else if (op.op === 'claimClarification') {
+        if (status !== 'queued' || s.threads.some((x) => x.clarification?.status === 'working')) throw new OpError('conflict', 'A clarification is already being handled.');
+        t.clarification = { destination, status: 'working', attempt: op.attempt };
+      } else {
+        if (attempt !== op.attempt) throw new OpError('conflict', 'This clarification attempt is no longer current.');
+        if (op.op === 'answerClarification' && status === 'ready' && request.target === op.target) break;
+        if (status !== 'working') throw new OpError('conflict', 'This clarification is no longer working.');
+        if (op.op === 'failClarification') {
+          t.clarification = { destination, status: 'failed', error: op.error };
+        } else {
+          t.clarification = { destination, status: 'ready', attempt, target: op.target };
+          t.messages.push({ id: op.attempt, author: 'agent', body: op.body, at: now, round: s.round });
+        }
+      }
       break;
     }
     default:

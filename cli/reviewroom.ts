@@ -105,7 +105,7 @@ cli
   .action(run(forReview('start', cmdStart)));
 
 cli
-  .command('wait <review>', 'Wait for and print the next undelivered round')
+  .command('wait <review>', 'Wait for a clarification request or the next undelivered round')
   .usage('wait <review> [options]')
   .option('--port <n>', 'Serve a new review on its own TCP port')
   .option('--no-open', 'Do not open the browser')
@@ -130,6 +130,8 @@ cli
   .command('reply <review> [thread] [body]', 'Reply to a thread')
   .usage('reply <review> [thread] [body] [options]')
   .option('--resolve', 'Resolve only when the user requests it')
+  .option('--attempt <id>', 'Complete the clarification attempt printed in the request')
+  .option('--target <ref>', 'Validated report section or walkthrough slide that answers the clarification')
   .option('--file <path>', 'Read input from a file')
   .option('--json [file]', 'Reply atomically from JSON file or stdin')
   .example('  reviewroom reply \'acme/api#31\' t_ab12 "Fixed in 3f2c1e"')

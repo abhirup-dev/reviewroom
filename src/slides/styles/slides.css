@@ -575,6 +575,11 @@
   background: var(--rr-comment-soft);
   color: var(--rr-ink);
 }
+@media (prefers-reduced-motion: no-preference) {
+  .rr-tour__prereq.is-working .rr-tour__prereq-mark .rr-icon {
+    animation: rr-spin 0.9s linear infinite;
+  }
+}
 .rr-tour__prereq-mark,
 .rr-tour__covered-mark {
   display: grid;
