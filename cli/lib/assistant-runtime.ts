@@ -31,7 +31,7 @@ export function assistantSetupRun(run: Run, home: string): Run {
     if (!options.command.startsWith('pnpm ')) return run({ ...options, env });
     if (options.command !== PNPM_INSTALL) throw new Error('The ACP bootstrap command changed. Update the Reviewroom Bun adapter before upgrading the harness.');
 
-    console.error('Installing the pinned Claude assistant dependencies (Claude does not start during setup)…');
+    console.error('Installing the pinned Claude assistant dependencies (Claude does not start during setup)...');
     // Bun migrates the shipped pnpm lock; discard the previous migration on upgrades.
     // Keep downloaded packages in Bun's user cache when REVIEWROOM_HOME is cleared.
     const cache = process.env.BUN_INSTALL_CACHE_DIR || path.join(os.homedir(), '.bun', 'install', 'cache');
