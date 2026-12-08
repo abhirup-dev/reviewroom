@@ -28,6 +28,32 @@
 :root:has(.is-phone) .rr-send-dialog .rr-modal__foot > :last-child {
   margin-inline-start: auto;
 }
+.rr-phonebar .rr-send-destinations {
+  height: var(--rr-touch);
+  margin-inline-start: var(--rr-space-4);
+  border-radius: var(--rr-shape-full);
+}
+.rr-phonebar .rr-send-destinations .rr-send-choice {
+  width: var(--rr-touch);
+  height: var(--rr-touch);
+  border-radius: var(--rr-shape-full);
+}
+@media (max-width: 430px) {
+  .rr-phonebar:has(.rr-send-destinations) {
+    flex-wrap: wrap;
+    height: auto;
+    padding-block: var(--rr-space-4);
+  }
+  .rr-phonebar:has(.rr-send-destinations)::before {
+    content: '';
+    flex-basis: 100%;
+    order: 1;
+  }
+  .rr-phonebar .rr-send-destinations {
+    margin-inline-start: auto;
+    order: 2;
+  }
+}
 /* Send (Agent orange, PR neutral tonal, in the composer): M3E filled pills, as on the desktop but rounded.
    Flat; hover and press are a state layer, not a lift; unavailable is flat and muted, not dashed */
 :root:has(.is-phone) .rr-btn--send {

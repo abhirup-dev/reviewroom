@@ -605,6 +605,8 @@ One place for threads on the desktop: the Threads window, opened from its pill.
 - **Send:** on the right of Threads, in one row with it. "Send to Claude" shows the agent's mark, the queued comment count
   and the warm, glowing Send fill. One click sends the round. Use the rounds menu or the palette to add a note or approve.
   "Submit to GitHub" shows the GitHub mark, the draft count, the neutral `solid` fill and a gray glow. One click opens the GitHub review dialog.
+  With both queues pending, one neutral pill shows “Send” and the two destination marks, separated by a slash. Each mark acts on its own
+  queue. When one queue clears, the pill names the remaining destination.
   A queued message carries a `queued` tag (`comment-soft`).
 - **Window:** the list on paper (420px; 320px on a laptop) beside the thread on its sheet. Text tabs (Round N while it
   has threads, Open, Resolved), the active one underlined in ink. The top bar and list share the paper, around the
@@ -642,8 +644,10 @@ What differs is decided once, in `kernel/state/threads.shared.ts`: who may reply
 permissions for its own), the composer's words, and "a reply since this round began" (the agent's this round, or a
 colleague's on GitHub), which every new-reply mark reads.
 
-**Sending** is one action (`sendAction()`, `threads/controls.ts`) wherever it is offered (the Send pill, the phone's
-Send, the palette): Send to Claude, Copy for Claude when the round is copied, Submit to GitHub in Team review. Comment targets
+**Sending** follows the pending queues (`threads/controls.ts`). The desktop and phone offer both marks while both queues are pending.
+On narrow phones the combined control gets its own row to keep both targets touch-sized.
+The palette prefers the current review mode when both are available. Send to Claude closes the round, Copy for Claude copies a static
+round, and Submit to GitHub opens the GitHub review dialog. Comment targets
 say where a comment goes: For Claude, On the PR.
 Action popups use the shared menu surface: hover fills sit over an opaque background, and clear labels need no repeated tooltip.
 

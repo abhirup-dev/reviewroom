@@ -399,6 +399,9 @@
 }
 
 /* Send, on the right of Threads (send-pill.desktop.ts): queued comments in a badge, with a destination-coloured glow. */
+.rr-pill-dock .rr-send-destinations {
+  box-shadow: var(--rr-shadow-lg);
+}
 .rr-send-pill {
   padding-right: var(--rr-space-8);
   background: var(--rr-send);
@@ -412,9 +415,6 @@
 .rr-send-pill .rr-badge {
   background: var(--rr-on-send);
   color: var(--rr-send);
-}
-.rr-send-pill[hidden] {
-  display: none;
 }
 .rr-send-pill.is-sending {
   cursor: progress;
