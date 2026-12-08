@@ -30,6 +30,7 @@ jobs:
           REVIEWROOM_HOME: ${{ runner.temp }}/reviewroom-home
           BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/reviewroom-cache
         run: |
+          bun install --frozen-lockfile
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             bun run release:cli "$GITHUB_REF_NAME"
           else
