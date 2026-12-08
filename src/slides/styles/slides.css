@@ -570,7 +570,8 @@
   background: var(--rr-hover);
   color: var(--rr-ink);
 }
-.rr-tour__prereq.is-active {
+.rr-tour__prereq.is-active,
+.rr-tour__covered-btn.is-active {
   border-color: color-mix(in srgb, var(--rr-comment) var(--rr-mix-md), transparent);
   background: var(--rr-comment-soft);
   color: var(--rr-ink);
@@ -592,7 +593,8 @@
 .rr-tour__covered-btn:not(.is-static):hover .rr-tour__covered-mark {
   color: var(--rr-ink);
 }
-.rr-tour__prereq.is-active .rr-tour__prereq-mark {
+.rr-tour__prereq.is-active .rr-tour__prereq-mark,
+.rr-tour__covered-btn.is-active .rr-tour__covered-mark {
   color: var(--rr-comment);
 }
 .rr-tour__prereq-q {

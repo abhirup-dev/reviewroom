@@ -138,6 +138,7 @@ test('Clarify stays on the slide and follows the saved answer with Return', asyn
   items.find((b) => b.textContent === 'Add to the walkthrough')!.click();
   const thread = f.app.state.threads[0];
   expect([mode(), thread.clarification?.status]).toEqual(['playing', 'queued']);
+  expect(ctx.querySelector('.rr-tour__prereq.is-active')?.textContent).toContain('Queued for the walkthrough');
   f.app.apply({ op: 'claimClarification', threadId: thread.id, attempt: 'a1' });
   expect(ctx.textContent).toContain('Working on the walkthrough');
   f.app.apply({ op: 'answerClarification', threadId: thread.id, attempt: 'a1', target: 'rr:tour/ch1/s1', body: 'See the explanation.' });
@@ -147,7 +148,8 @@ test('Clarify stays on the slide and follows the saved answer with Return', asyn
   delete revised.chapters[1].steps[0].prerequisites;
   tour.actor.send({ type: 'load', doc: revised });
   expect(ctx.querySelector('.rr-tour__prereqs')).toBeNull();
-  const view = [...ctx.querySelectorAll<HTMLButtonElement>('.rr-tour__covered-btn')].find((b) => b.textContent?.includes('View clarification'))!;
+  const view = ctx.querySelector<HTMLButtonElement>('.rr-tour__covered-btn.is-active')!;
+  expect(view.textContent).toBe('Token bucket refill');
   view.click();
   expect(tour.actor.getSnapshot().context.chapter).toBe(0);
   document.querySelector<HTMLButtonElement>('.rr-tour__return-btn')!.click();

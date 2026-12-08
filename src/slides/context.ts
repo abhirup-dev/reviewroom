@@ -362,19 +362,20 @@ export function createSlideContext(deps: SlideContextDeps) {
 
   const renderCovered = (doc: Walkthrough, label: string, ref: string, clarified: boolean) => {
     const r = parseRef(ref);
+    const className = 'rr-tour__covered-btn' + (clarified ? ' is-active' : '');
     const row = (tag: 'button' | 'span', attrs: Record<string, unknown>, dest: string, mono = false) =>
-      h('li', { class: 'rr-tour__covered-row' }, h(tag, attrs, h('span', { class: 'rr-tour__covered-mark' }, icon('arrowRight', 12)), h('span', { class: 'rr-tour__covered-label' }, label), h('span', { class: 'rr-tour__covered-dest' + (mono && !clarified ? ' is-mono' : '') }, clarified ? 'View clarification' : dest)));
+      h('li', { class: 'rr-tour__covered-row' }, h(tag, attrs, h('span', { class: 'rr-tour__covered-mark' }, icon('arrowRight', 12)), h('span', { class: 'rr-tour__covered-label' }, label), clarified ? null : h('span', { class: 'rr-tour__covered-dest' + (mono ? ' is-mono' : '') }, dest)));
     if (r?.type === 'tour') {
       const ci = doc.chapters.findIndex((c) => c.id === r.chapter);
       const si = ci >= 0 ? doc.chapters[ci].steps.findIndex((s) => s.id === r.step) : -1;
       const dest = ci >= 0 && si >= 0 ? slideDest(ci, r.step, si) : `${r.chapter}/${r.step}`;
       const tip = ci >= 0 && si >= 0 ? `Jump to ${doc.chapters[ci].title} · slide ${si + 1}` : 'Jump to slide';
-      return row('button', { type: 'button', class: 'rr-tour__covered-btn', title: tip, onclick: () => deps.jumpSlide(r.chapter, r.step) }, dest, true);
+      return row('button', { type: 'button', class: className, title: tip, onclick: () => deps.jumpSlide(r.chapter, r.step) }, dest, true);
     }
     const docId = r?.type === 'doc' ? r.id : '';
     const dest = deps.hasReport && docId ? deps.docLabel(docId) : 'Report';
-    if (!deps.hasReport) return row('span', { class: 'rr-tour__covered-btn is-static', title: 'In full report' }, dest);
-    return row('button', { type: 'button', class: 'rr-tour__covered-btn', title: `Open "${dest}" in the report`, onclick: () => deps.openDoc(ref) }, dest);
+    if (!deps.hasReport) return row('span', { class: className + ' is-static', title: 'In full report' }, dest);
+    return row('button', { type: 'button', class: className, title: `Open "${dest}" in the report`, onclick: () => deps.openDoc(ref) }, dest);
   };
 
   const repaint = () => {
