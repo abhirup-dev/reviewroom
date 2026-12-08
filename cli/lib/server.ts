@@ -1,16 +1,17 @@
 import { REPORT_FILE, WALKTHROUGH_FILE } from '../../src/kernel/state/files.shared.ts';
 // HTTP server: review page, client bundle, JSON API, SSE live updates.
 import { readProgress, recordArtifact } from './progress.ts';
-import { pendingArtifact } from '../../src/kernel/state/progress.shared.ts';
+import { reviewDocuments } from './review-documents.ts';
 import { execFile } from 'node:child_process';
 import open from 'open';
 import fs from 'node:fs';
 import path from 'node:path';
-import crypto from 'node:crypto';
 import { feedbackMarkdown } from '../../src/threads/feedback.shared.ts';
+import { checkClarificationAnswer, deliverClarification, interruptClarifications } from './clarifications.ts';
 import { checkRev, git, isFullSha, makeProvider, remoteHost, WORKTREE, type Provider } from './git.ts';
 import { readConfig, reviewArgs, type ReviewConfig } from './config.ts';
 import { readState, readWalkthrough, validWalkthrough, writeState } from './state.ts';
+import { parseWalkthrough } from '../../src/slides/model.shared.ts';
 import { defaultLayoutFile, hubLog, layoutsDir } from './paths.ts';
 import { ensureHub, routeId } from './registry.ts';
 import { workerAccess } from './http-access.ts';
@@ -182,16 +183,6 @@ export function startServer({ repo, dir, cfg, onClient, readOnly, socket }: Serv
   const host = cfg.github?.host ?? ((pr && remoteHost(repo, cfg.remote ?? 'origin')) || 'github.com');
   const github = makeGitHub({ dir, id: pr, host, prov, onChange: (snap) => send('github', snap) });
   const store = reviewStore(dir);
-  // A reconnecting client reloads when the Git range or either artifact changes.
-  // each file's part of the hash; a pending artifact's part is 'pending', so saves while the agent writes don't change it
-  const parts = () => {
-    const progress = readProgress(dir);
-    return (['report', 'walkthrough'] as const).map((artifact) => {
-      const bytes = store[artifact].bytes();
-      return pendingArtifact(progress[artifact]) ? 'pending' : bytes ? crypto.createHash('sha1').update(bytes).digest('hex') : '';
-    });
-  };
-  const hash = (p = parts()) => crypto.createHash('sha1').update([prov.base, prov.head, ...p].join('|')).digest('hex').slice(0, 12);
   const read = () => readState(dir, { repair: !readOnly }); // a read-only server never moves a corrupt state.json aside
   const send = (event: string, data: unknown) => {
     for (const c of clients) c.writeSSE({ event, data: JSON.stringify(data) }).catch(() => {});
@@ -206,19 +197,24 @@ export function startServer({ repo, dir, cfg, onClient, readOnly, socket }: Serv
     let s = readState(dir);
     ops.forEach((op, i) => {
       try {
-        s = applyOp(s, op);
+        const next = applyOp(s, op);
+        if (op?.op === 'answerClarification') checkClarificationAnswer(dir, prov, s, op);
+        s = next;
       } catch (e) {
         if (e instanceof OpError) e.index = i;
         throw e;
       }
     });
     writeState(dir, s);
+    documents.hold(s);
     send('state', s);
+    if (ops.some((op) => op.op === 'answerClarification')) documents.publish();
+    if (ops.some((op) => ['createThread', 'retryClarification', 'answerClarification', 'failClarification'].includes(op.op))) queueMicrotask(runClarification);
     return s;
   };
   const checkNarrative = narrativeCheck(repo, dir, cfg, commit);
   // Watch only after the server owns state.lock. Read-only renderers never start it.
-  let last = parts();
+  const documents = reviewDocuments(dir, prov, send);
   let watcher: fs.FSWatcher | undefined;
   const watch = () => {
     checkIdentity();
@@ -236,11 +232,8 @@ export function startServer({ repo, dir, cfg, onClient, readOnly, socket }: Serv
       send('progress', progress());
       // a file's content shows something new, never when it goes back to pending (the page shows that live): the page
       // takes a document in place, and reloads for anything else (`changed` says which)
-      const next = parts();
-      const changed = (['report', 'walkthrough'] as const).filter((_, i) => next[i] !== last[i] && next[i] !== 'pending');
       const assets = [...files].some((f) => /\.(css|js|svg|png)$/.test(f));
-      if (changed.length || assets) send('review', { hash: hash(next), changed: assets ? [...changed, 'assets'] : changed });
-      last = next;
+      documents.publish(assets);
       if (files.has(REPORT_FILE) || files.has(WALKTHROUGH_FILE)) checkNarrative();
     });
   };
@@ -249,7 +242,8 @@ export function startServer({ repo, dir, cfg, onClient, readOnly, socket }: Serv
   const fake = process.env.REVIEWROOM_TEST_ASSISTANT;
   type Launch = NonNullable<Parameters<typeof assistantRoutes>[0]['launch']>;
   const launch: Launch | undefined = fake ? (o) => import(fake).then((m: { launch: Launch }) => m.launch(o)) : undefined;
-  const assistant = assistantEnabled(dir) && !readOnly ? assistantRoutes({ repo, dir, cfg: { ...cfg, base: prov.base, head: prov.head }, send, ...(launch && { launch }) }) : undefined;
+  const assistant = assistantEnabled(dir) && !readOnly ? assistantRoutes({ repo, dir, cfg: { ...cfg, base: prov.base, head: prov.head }, send, onIdle: runClarification, ...(launch && { launch }) }) : undefined;
+  function runClarification() { deliverClarification(dir, read, commit, assistant); }
   // with the assistant's generation, when one runs here
   const progress = () => (assistant ? assistant.progress() : readProgress(dir));
   const app = new Hono();
@@ -269,7 +263,7 @@ export function startServer({ repo, dir, cfg, onClient, readOnly, socket }: Serv
   });
 
   const page = (c: Context) => {
-    return c.html(reportPage(store.report.read() ?? ''), 200, { 'cache-control': 'no-cache' });
+    return c.html(reportPage(documents.read('report') ?? ''), 200, { 'cache-control': 'no-cache' });
   };
   app.get('/', page);
   app.get('/index.html', page);
@@ -283,6 +277,7 @@ export function startServer({ repo, dir, cfg, onClient, readOnly, socket }: Serv
       repo: pr ? formatReviewRepository(pr) : meta.repo, number: pr?.number,
       url: pr ? pullUrl(pr, host) : undefined,
       ...(assistant && !c.req.header(VIA_HUB) && { assistant: true, generate: true }),
+      clarification: !readOnly && (!assistant || !c.req.header(VIA_HUB)),
     });
   });
   if (assistant) {
@@ -322,11 +317,15 @@ export function startServer({ repo, dir, cfg, onClient, readOnly, socket }: Serv
   app.post('/api/ops', jsonBody(z.object({ ops: z.array(z.unknown()) })), (c) => {
     const ops = c.req.valid('json').ops as Op[];
     if (ops.some((o) => o?.op === 'finishRound')) throw new OpError('bad_op', 'finish a round with POST /api/finish');
+    if (assistant && c.req.header(VIA_HUB) && ops.some((o) => o?.op === 'retryClarification' || (o?.op === 'createThread' && o.clarification))) {
+      throw new ReviewroomError('Open the review on this machine to ask the assistant.', 403);
+    }
     return json(c, { rev: commit(ops).rev });
   });
   app.get('/api/export', (c) => downloadWalkthrough(c, repo, dir));
   app.get('/api/walkthrough', (c) => {
-    const r = readWalkthrough(dir);
+    const raw = documents.read('walkthrough');
+    const r = raw === null ? null : parseWalkthrough(raw);
     return !r ? json(c, { error: `no ${WALKTHROUGH_FILE}` }, 404) : r.ok ? json(c, r.value) : json(c, { issues: r.issues }, 422);
   });
   // the hub: every review running on this machine; started on first use
@@ -396,7 +395,7 @@ export function startServer({ repo, dir, cfg, onClient, readOnly, socket }: Serv
     c.req.method === 'HEAD' ? c.body(null, 200, { 'content-type': 'text/event-stream' }) : streamSSE(c, async (stream) => {
       // registered and its snapshot queued with no await between: an update sent meanwhile follows the snapshot, never
       // lost. The snapshot is computed first: one that throws leaves no stream registered
-      const hello = JSON.stringify({ hash: hash(), started }), now = readOnly ? null : JSON.stringify(progress());
+      const hello = JSON.stringify({ hash: documents.hash(), started }), now = readOnly ? null : JSON.stringify(progress());
       clients.add(stream);
       stream.writeSSE({ event: 'hello', data: hello }).catch(() => {});
       if (now) stream.writeSSE({ event: 'progress', data: now }).catch(() => {});
@@ -416,7 +415,7 @@ export function startServer({ repo, dir, cfg, onClient, readOnly, socket }: Serv
     const n = prev.round;
     const s = applyOp(prev, { op: 'finishRound', kind, note, round }); // 409 unless this round is still open
     const md = feedbackMarkdown(prev, { kind, note, target: reviewArgs(repo, dir, cfg), codeExcerpt: (a) => excerpt(prov, a), github: github.cached()?.threads, walkthrough: validWalkthrough(dir) });
-    const sent = store.round(n), html = store.report.read();
+    const sent = store.round(n), html = documents.read('report');
     if (html !== null) sent.report.write(html);
     sent.feedback.write(md);
     writeState(dir, s);
@@ -447,7 +446,10 @@ export function startServer({ repo, dir, cfg, onClient, readOnly, socket }: Serv
   // for a server that ends before its process does (`slide-lint`): the watch would keep the process alive
   const close = () => { watcher?.close(); return assistant?.close(); };
   /** The lock is held and startup recovery done (serve.ts): generation may start. */
-  const ready = () => assistant?.ready();
+  const ready = () => {
+    interruptClarifications(read, commit);
+    assistant?.ready();
+  };
   return { app, prov, commit, github, watch, close, ready };
 }
 

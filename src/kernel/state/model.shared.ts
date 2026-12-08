@@ -24,6 +24,8 @@ export interface ReviewMeta {
   assistant?: boolean;
   /** POST api/generate can run here (the assistant runs and this page reached the server directly). */
   generate?: boolean;
+  /** This review accepts direct clarification requests from the current page. */
+  clarification?: boolean;
 }
 
 export type FileStatus = 'added' | 'modified' | 'deleted' | 'renamed';

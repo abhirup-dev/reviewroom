@@ -1,4 +1,4 @@
-// Build a portable Linux CLI archive for the current architecture.
+// Build a portable CLI archive for the current architecture.
 import { chmodSync, cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { packageManager, version } from '../package.json';
@@ -6,7 +6,8 @@ import { writeReleaseChecksum } from './release-checksum';
 
 const root = path.resolve(import.meta.dir, '..');
 const out = path.join(root, 'release');
-const name = `reviewroom-linux-${process.arch}`;
+const platform = { linux: 'linux', darwin: 'macos' }[process.platform as 'linux' | 'darwin'];
+const name = `reviewroom-${platform}-${process.arch}`;
 const dest = path.join(out, name);
 
 function run(args: string[], cwd = root) {
@@ -22,8 +23,11 @@ function copy(files: string[]) {
   }
 }
 
-if (process.platform !== 'linux' || !['arm64', 'x64'].includes(process.arch)) {
-  throw new Error('Build the release on Linux x64 or arm64.');
+if (!platform || !['arm64', 'x64'].includes(process.arch)) {
+  throw new Error('Build the CLI release on Linux or macOS, on x64 or arm64.');
+}
+if (platform === 'linux' && Bun.spawnSync(['getconf', 'GNU_LIBC_VERSION']).exitCode !== 0) {
+  throw new Error('The Linux CLI release requires a glibc build host.');
 }
 const bunVersion = packageManager.replace(/^bun@/, '');
 if (Bun.version !== bunVersion) throw new Error(`Build with Bun ${bunVersion} as pinned in package.json.`);

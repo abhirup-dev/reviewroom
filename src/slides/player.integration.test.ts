@@ -3,7 +3,8 @@ import type { SearchHit } from '../kernel/state/model.shared';
 import { mountReview } from '../testing/mount-review';
 import { fixture as scope } from '../testing/fixture';
 import type { ReviewApp } from '../app';
-import { assistantPrereqControls } from './prerequisites';
+import { clarificationControls } from './prerequisites';
+import type { Walkthrough } from './model.shared';
 
 let fixture: Awaited<ReturnType<typeof mountReview>> | undefined;
 afterEach(() => { fixture?.dispose(); fixture = undefined; });
@@ -47,7 +48,7 @@ test('a close cancels an open the reader did not ask for: a late walkthrough ans
   expect([mode(), location.search.includes('walkthrough')]).toEqual(['closed', false]);
 });
 
-const contextWalkthrough = {
+const contextWalkthrough: Walkthrough = {
   version: 1,
   title: 'Context demo',
   chapters: [
@@ -127,58 +128,32 @@ async function mountPlayer(opts: (app: ReviewApp) => PlayerOpts = () => ({})) {
   return { f, tour, ctx, mode: () => document.querySelector<HTMLElement>('.rr-tour')?.dataset.mode };
 }
 
-/** The built-in assistant's side of the bus, as its panel wires it: busy stages the draft, idle sends it. */
-function fakeAssistant(app: ReviewApp) {
-  const a = {
-    busy: true,
-    opened: 0,
-    last: undefined as { ref: string; prompt?: string } | undefined,
-    state: { messages: [] as { role: string; text: string; ref?: string }[], activeStreamId: null, staged: undefined as { ref: string; text: string } | undefined },
-  };
-  const set = (s: Partial<typeof a.state>) => app.bus.emit('assistant-state', (a.state = { ...a.state, ...s }));
-  app.onDispose(app.commands.register(
-    { id: 'assistant.open', title: 'Open', group: 'Panels', run: () => { a.opened++; } },
-    { id: 'assistant.ask', title: 'Ask', group: 'Panels', run: () => {} },
-  ));
-  app.onDispose(app.bus.on('assistant-clear-draft', () => set({ staged: undefined })));
-  app.onDispose(app.bus.on('ask-assistant', ({ anchor, draft = '', prompt, onResult }) => {
-    const ref = anchor.kind === 'tour' ? `rr:tour/${anchor.chapter}/${anchor.step}` : '';
-    a.last = { ref, prompt };
-    set(a.busy ? { staged: { ref, text: draft } } : { staged: undefined, messages: [...a.state.messages, { role: 'user', text: draft, ref }] });
-    onResult?.(a.busy ? 'staged' : 'sent');
-  }));
-  return a;
-}
+test('Clarify stays on the slide and follows the saved answer with Return', async () => {
+  const { f, tour, ctx, mode } = await mountPlayer((app) => {
+    app.meta.clarification = true;
+    return { prerequisites: clarificationControls(app) };
+  });
+  ctx.querySelector<HTMLButtonElement>('.rr-tour__prereq-ask')!.click();
+  const items = [...document.querySelectorAll<HTMLButtonElement>('.rr-menu[popover=auto] [role=menuitem]')];
+  items.find((b) => b.textContent === 'Add to the walkthrough')!.click();
+  const thread = f.app.state.threads[0];
+  expect([mode(), thread.clarification?.status]).toEqual(['playing', 'queued']);
+  expect(ctx.querySelector('.rr-tour__prereq.is-active')?.textContent).toContain('Queued for the walkthrough');
+  f.app.apply({ op: 'claimClarification', threadId: thread.id, attempt: 'a1' });
+  expect(ctx.textContent).toContain('Working on the walkthrough');
+  f.app.apply({ op: 'answerClarification', threadId: thread.id, attempt: 'a1', target: 'rr:tour/ch1/s1', body: 'See the explanation.' });
+  expect(ctx.querySelector('.rr-tour__prereqs')?.textContent).toContain('View clarification');
 
-test('Ask on a question: busy stages, the other action replaces, the same one undoes; idle sends and pauses, then reopens the panel', async () => {
-  let a!: ReturnType<typeof fakeAssistant>;
-  const { f, tour, ctx, mode } = await mountPlayer((app) => { a = fakeAssistant(app); return { prerequisites: assistantPrereqControls(app) }; });
-  const ask = () => ctx.querySelector<HTMLButtonElement>('.rr-tour__prereq-ask')!;
-  const active = () => ctx.querySelector('.rr-tour__prereq')!.classList.contains('is-active') && ask().dataset.active;
-  const items = () => [...document.querySelectorAll<HTMLButtonElement>('.rr-menu[popover=auto] [role=menuitem]')];
-  const pick = (label: string) => { ask().click(); items().find((b) => b.textContent === label)!.click(); };
-
-  ask().click();
-  // a busy turn streaming leaves the open menu alone
-  f.app.bus.emit('assistant-state', { ...a.state, activeStreamId: 'turn' });
-  expect(items()).toHaveLength(2);
-  // leaving the slide closes the menu, so it can't send the old slide's question
-  tour.actor.send({ type: 'open', chapter: 'ch1', step: 's1' });
-  expect(items()).toHaveLength(0);
-  tour.actor.send({ type: 'open', chapter: 'ch2', step: 's1' });
-
-  pick('Explain in the report');
-  expect(a.last).toEqual({ ref: 'rr:tour/ch2/s1', prompt: 'Explain in report: How does auth attach the account plan?' });
-  expect([mode(), active(), f.app.state.threads.length]).toEqual(['playing', 'report', 0]);
-  pick('Add to the walkthrough');
-  expect([active(), a.state.staged?.text]).toEqual(['walkthrough', expect.stringContaining('add to walkthrough')]);
-  pick('Add to the walkthrough');
-  expect([active(), a.state.staged]).toEqual([false, undefined]);
-
-  a.busy = false;
-  pick('Explain in the report');
-  expect([mode(), a.state.messages.length]).toEqual(['paused', 1]);
-  tour.actor.send({ type: 'resume' });
-  pick('Explain in the report'); // already sent: opens the panel rather than sending it again
-  expect([a.opened, a.state.messages.length]).toEqual([1, 1]);
+  const revised = structuredClone(contextWalkthrough);
+  delete revised.chapters[1].steps[0].prerequisites;
+  tour.actor.send({ type: 'load', doc: revised });
+  expect(ctx.querySelector('.rr-tour__prereqs')).toBeNull();
+  const view = ctx.querySelector<HTMLButtonElement>('.rr-tour__covered-row.is-arriving .rr-tour__covered-btn')!;
+  expect(view.textContent).toBe('Token bucket refill');
+  expect(view.classList.contains('is-active')).toBe(false);
+  view.click();
+  expect(tour.actor.getSnapshot().context.chapter).toBe(0);
+  document.querySelector<HTMLButtonElement>('.rr-tour__return-btn')!.click();
+  expect(tour.actor.getSnapshot().context.chapter).toBe(1);
+  expect(ctx.querySelector('.rr-tour__covered-row.is-arriving')).toBeNull();
 });

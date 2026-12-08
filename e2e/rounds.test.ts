@@ -46,6 +46,34 @@ describe('a review closed while the agent waits', () => {
   });
 });
 
+describe('an individual clarification on an external review', () => {
+  const { dir, cli, serve, state } = setup();
+  test('wait hands off the question and reply publishes only the checked answer', async () => {
+    const url = await serve();
+    expect((await op(url, {
+      op: 'createThread', id: 't_question', msgId: 'm_question', anchor: { kind: 'tour', chapter: 'one', step: 'first' },
+      body: 'How is the limit chosen?', author: 'you', clarification: 'report',
+    })).ok).toBe(true);
+    const picked = await cli(['wait', dir, '--no-open', '--timeout', '0.05']);
+    expect(picked.stdout).toContain('CLARIFICATION');
+    expect(picked.stdout).toContain('How is the limit chosen?');
+    const attempt = state().threads[0].clarification?.attempt;
+    expect(attempt).toBeString();
+    const reply = ['reply', dir, 't_question', '--attempt', attempt!, '--target', 'rr:doc/answer', 'Explained the limits.'];
+    const report = reviewStore(dir).report;
+    report.write((report.read() ?? '') + '<section id="answer"><h2>Choosing the limit</h2></section>');
+    expect(await (await fetch(url)).text()).not.toContain('Choosing the limit');
+    expect((await cli(reply)).code).toBe(1);
+    expect((await cli(['check', dir])).code).toBe(0);
+    expect(await (await fetch(url)).text()).not.toContain('Choosing the limit');
+    expect((await cli(reply)).code).toBe(0);
+    expect((await cli(reply)).code).toBe(0);
+    expect(await (await fetch(url)).text()).toContain('Choosing the limit');
+    expect(state().round).toBe(1);
+    expect(state().threads[0]).toMatchObject({ clarification: { status: 'ready', target: 'rr:doc/answer' }, messages: [expect.anything(), expect.objectContaining({ author: 'agent' })] });
+  });
+});
+
 describe('the external agent round loop', () => {
   const { tmp, repo, cli, spawn, state, addPullRemote } = setup();
 

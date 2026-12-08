@@ -241,6 +241,10 @@
                 "at": {
                   "type": "string",
                   "format": "date-time"
+                },
+                "sentIndividually": {
+                  "type": "boolean",
+                  "const": true
                 }
               },
               "required": [
@@ -254,6 +258,43 @@
           },
           "title": {
             "type": "string"
+          },
+          "clarification": {
+            "type": "object",
+            "properties": {
+              "destination": {
+                "type": "string",
+                "enum": [
+                  "walkthrough",
+                  "report"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "queued",
+                  "working",
+                  "ready",
+                  "failed"
+                ]
+              },
+              "attempt": {
+                "type": "string",
+                "minLength": 1
+              },
+              "target": {
+                "type": "string",
+                "minLength": 1
+              },
+              "error": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "destination",
+              "status"
+            ]
           }
         },
         "required": [

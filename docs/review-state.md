@@ -38,6 +38,11 @@ To change a saved review's listener, stop the worker and use `reviewroom start <
 `reviewroom start <review> --port <n>` for standalone TCP. Both read the same directory. A running standalone
 review is also reachable at its hub route.
 
+**Clarifications.** An Ask from a slide creates an agent thread with its destination and delivery state. The built-in
+assistant takes it in its next idle turn. On external reviews, `wait` can claim and return a single question while the
+round stays open. The running server checks the attempt, exact artifact hash and answer link when the agent completes
+it with `reply --attempt … --target …`. It saves the answer in the thread and broadcasts the refreshed artifact.
+
 **Rounds.** The server saves `feedback.md`, then marks the round sent. `wait` prints the oldest undelivered round and
 then records `deliveredAt`; an interrupted `wait` can reprint it.
 

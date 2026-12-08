@@ -27,6 +27,5 @@
 :root[data-rr-theme='dark']:has(.is-phone, .rr-tour[data-form='phone']) {
   --rr-surface-paper: #07080a;
   --rr-surface-sheet: #1b1e24;
-  --rr-surface-code: #0e1013;
   --rr-phone-toolbar: #1a1d23;
 }

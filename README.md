@@ -1,170 +1,85 @@
-# reviewroom
+# ReviewRoom
 
-An agent-driven code review workbench. The agent writes a **freeform HTML report** of a diff;
-reviewroom puts it next to a **live diff of your local clone** and gives you everything around it:
-docking panels, contents, a file tree, symbol search, anchored comment threads, and Crit-style
-**review rounds** with the agent.
+**An agent-driven code review workspace and harness, for you, your agents <img src="docs/media/clawd.png" alt="" height="20" align="top"> and your human collaborators 🧑‍💻👩‍💻**
 
-```
-┌ header: PR · ⌘P · Agent / Team · Claude · pick · layout · theme ──────────────────────────┐
-│ Contents  │ Review (agent's HTML)                       ┊ │ Code (@pierre/diffs)           │
-│           │   prose, Mermaid diagrams, widgets,       ┊ │   all files, split/unified,    │
-│───────────│   live <rr-code> snippets, rr: links        ┊ │   ws, +/− focus, wrap,         │
-│ Files     │   highlights + thread chips in the margin → ┊ │   inline threads, base/head    │
-│ Threads   │                                             ┊ │   full file, commit ranges     │
-└───────────┴─────────────────────────────────────────────┴─┴────────────────────────────────┘
-       every pane is a dockview panel: drag tabs to split/stack, float, maximise; layouts persist
-```
+Your agent reads the diff and writes you a guided walkthrough and a detailed report. You read them beside the live
+code and comment on anything. The agent answers round by round, and your team sees the comments you post to GitHub.
 
-## Quick start
+ReviewRoom helped review and build itself!
 
-Register the skill with Claude Code 2.1.336 or later:
+## Here’s your workflow in ReviewRoom
 
-```bash
-claude plugin install reviewroom --marketplace https://raw.githubusercontent.com/abhirup-dev/reviewroom/refs/heads/abhirup/claude-marketplace/.claude-plugin/marketplace.json
-```
+### Start from the hub
 
-The marketplace installs the skill and its references. To run reviews, install the
-Reviewroom CLI [on Linux](#install-the-linux-cli) or [from source on macOS](#install-the-macos-app). Then ask Claude to
-*“review PR 4821 in reviewroom”*. For another agent, point it at
-[`skills/reviewroom/`](skills/reviewroom/SKILL.md). Run `reviewroom --help` for CLI usage.
-
-Contributing to reviewroom itself: [AGENTS.md](AGENTS.md).
-
-## Features
-
-### Interactive review
-
-#### Report, diff, and diagrams
-
-Read the agent's report alongside the live diff. Jump from the file tree or an interactive diagram to the relevant code.
-
-![Opening files and code from the review report and its diagram](docs/media/features/01-report-and-diagram.gif)
-
-#### Call stack
-
-Generate a call stack from a symbol, skip test calls, and hover over a frame to see where the call happens.
-
-![Generating a call stack, skipping tests, and inspecting a call site](docs/media/features/02-call-stack.gif)
-
-#### Jump to a symbol
-
-Open the command palette with **⌘P** or **Ctrl P** and search with **@** to jump straight to a symbol.
-
-![Using the command palette to jump to a symbol](docs/media/features/03-jump-to-symbol.gif)
-
-#### Comments and agent handoff
-
-Leave comments on report annotations and code lines. Open **Threads** to see them together and send the feedback to the agent.
-
-![Commenting on the report and code, then handing the threads off to the agent](docs/media/features/04-comments-and-agent-handoff.gif)
-
-#### GitHub review
-
-Stage multiple inline comments, preview the pending review, and submit it to GitHub.
-
-![Staging multiple comments and publishing the review to GitHub](docs/media/features/05-github-comment-draft.gif)
-
-#### Review hub
-
-See open pull requests in tracked repositories. Start a review from the hub and follow Claude's progress as it generates the report and walkthrough.
+See the open pull requests across the repositories you track. Pick one and watch the agent write its walkthrough
+and report.
 
 ![Starting a review from the hub and following generation into the walkthrough](docs/media/features/08-hub-review-flow.gif)
 
-#### Guided walkthrough
+### Walk through what changed
 
-Step through the change chapter by chapter. Click a diagram node to open its code, and leave comments on the slide or directly in the code gutter.
+#### Follow the story, chapter by chapter
+
+The walkthrough tells the change in chapters: narration and diagrams on one side, the code they describe on the
+other. Click a diagram node to open its code. Comment on a slide or a line.
 
 ![Following a diagram link and commenting on a walkthrough slide and its code](docs/media/features/09-walkthrough-and-comments.gif)
 
-#### Walkthrough clarifications
+#### Ask for clarifications
 
-Ask Claude to add a clarification slide or explain a prerequisite in the report. Open the answer from the walkthrough and return to the slide where you asked.
+Stuck on a slide? Ask. The agent adds a clarification slide or explains the prerequisite in the report, then
+brings you back to where you asked.
 
 ![Requesting walkthrough and report clarifications, opening both answers, and returning to the original slides](docs/media/features/10-11-clarification-loop.gif)
 
-#### Walkthrough export
+#### Share it as a single HTML file
 
-Download the walkthrough as a standalone HTML file and open it in a browser.
+Export the walkthrough as one standalone HTML page that anyone can open in a browser.
 
 ![Downloading the walkthrough and opening the standalone HTML export](docs/media/features/12-walkthrough-export.gif)
 
-### Built-in agent
+### Explore the diff with your agents
 
-Ask Claude a question from the assistant panel. Follow a link in its reply to jump directly to the finding in the report.
+The agent's report, its diagrams and the live diff sit side by side, and everything links to code.
+
+![Opening files and code from the review report and its diagram](docs/media/features/01-report-and-diagram.gif)
+
+#### Jump to a symbol, then up its call stack
+
+Press **⌘P**, type **@** and jump to any symbol. Build its call stack, skip the tests, and hover a frame to see
+the call.
+
+![Using the command palette to jump to a symbol](docs/media/features/03-jump-to-symbol.gif)
+
+![Generating a call stack, skipping tests, and inspecting a call site](docs/media/features/02-call-stack.gif)
+
+#### Annotate for your agents and your peers
+
+Comment on the report or any line of code. Send the threads to your agent as one round, or stage them as a GitHub
+review for your teammates.
+
+![Commenting on the report and code, then handing the threads off to the agent](docs/media/features/04-comments-and-agent-handoff.gif)
+
+![Staging multiple comments and publishing the review to GitHub](docs/media/features/05-github-comment-draft.gif)
+
+#### Clarify with the built-in agent
+
+Ask Claude about the change without leaving the review. Its answers link straight to the report and the code.
 
 ![Asking Claude about the change and following its reply to the report](docs/media/features/07-built-in-agent.gif)
 
-### Customizable layout
+#### Arrange the layout your way
 
-Switch between Reading and Code Focus, resize panes, and rearrange tabs. Save a layout you want to reuse, or use Undo to step back through your changes.
+Switch between Reading and Code focus, drag and resize panels, and save the layouts you like.
 
 ![Switching layouts, rearranging and resizing panels, saving a layout, and undoing a change](docs/media/features/06-layout-customization.gif)
 
-## Install the Linux CLI
+**Coming soon: the full review experience on your phone!**
 
-On glibc-based Linux (x64 or arm64), with Git, curl, tar, unzip and standard Linux utilities:
+## Get started
 
-```bash
-curl -fsSL https://github.com/abhirup-dev/reviewroom/releases/latest/download/install.sh | bash
-```
-
-The installer selects a GitHub release for your CPU and verifies its checksum. It downloads
-the release's pinned Bun, installs ast-grep and the CLI runtime, and prepares the locked Claude assistant packages.
-It puts `reviewroom` in `~/.local/bin` and stores releases under
-`${XDG_DATA_HOME:-$HOME/.local/share}/reviewroom`. Add `~/.local/bin` to your PATH if needed.
-GitHub PR reviews also use `gh`.
-
-For walkthrough validation (`reviewroom slide-lint`) and screenshots (`reviewroom shot`), install
-Chrome or Chromium on the machine running the CLI. The browser runs headlessly, including on servers
-without a desktop. If Reviewroom cannot find the browser, set `BUN_CHROME_PATH` to its executable path
-in the environment that runs Reviewroom. The installer reports whether it can start the renderer. The
-hub and basic CLI commands work without a local renderer.
-
-Rerun the command to update. Pass `--version vX.Y.Z` using `bash -s -- --version vX.Y.Z`
-to install a specific release. The command switches to the new release after it passes its
-startup check. Running review servers keep using their original release files.
-
-### Build and install from a checkout
-
-Run these commands on the target Linux architecture with the Bun version in `package.json`:
-
-```bash
-bun install --frozen-lockfile
-bun run release:cli
-./install.sh --archive release/reviewroom-linux-x64.tar.gz
-```
-
-Use `reviewroom-linux-arm64.tar.gz` on arm64. Ship the archive with its adjacent
-`.sha256` file. The installer still fetches runtime dependencies. For development in the
-checkout, use `bun run setup:cli` to build and link it.
-
-## Install the macOS app
-
-Download the universal DMG and its matching `.sha256` file from the
-[latest GitHub release](https://github.com/abhirup-dev/reviewroom/releases/latest). The DMG supports Intel and
-Apple Silicon on macOS 13 or later. From the download folder, verify the checksum before opening the DMG.
-For v0.1.2, run:
-
-```bash
-shasum -a 256 -c Reviewroom_0.1.2_universal.dmg.sha256
-```
-
-If verification succeeds, open the DMG and drag Reviewroom to Applications. The v0.1.2 app is ad-hoc signed
-and has no Apple notarization. If Gatekeeper blocks this verified copy because the developer is unidentified,
-try opening it once, then use **System Settings → Privacy & Security → Open Anyway** for Reviewroom.
-See [Apple's first-launch instructions](https://support.apple.com/en-us/102445).
-
-To clear quarantine for that verified copy from Terminal, run the following and reopen Reviewroom:
-
-```bash
-xattr -dr com.apple.quarantine /Applications/Reviewroom.app
-```
-
-Install the CLI separately. In a source checkout at the matching release tag, run `bun run setup:cli`.
-The app expects `reviewroom` and Bun on your login shell's PATH. CLI setup prepares the pinned Claude
-assistant runtime without starting Claude. Run `reviewroom setup-assistant` to prepare it again after
-clearing review data. Bun can reuse its package downloads outside the review home.
+See [Getting started](getting-started.md) to install ReviewRoom and open your first review.
+Contributing to ReviewRoom itself: [AGENTS.md](AGENTS.md).
 
 ## Package and release the Claude skill
 
@@ -175,7 +90,7 @@ It also creates a local marketplace in `.claude-package/` for development:
 claude plugin install reviewroom --marketplace ./.claude-package
 ```
 
-The tagged release workflow attaches the catalog and ZIP to the same draft as the Linux CLI and
+The tagged release workflow attaches the catalog and ZIP to the same draft as the Linux and macOS CLI archives and
 universal macOS DMG. Publishing the draft triggers the workflow that copies the latest stable release catalog
 to the `abhirup/claude-marketplace` branch. The ZIP carries the package version, and Claude Code
 verifies its SHA-256 against the catalog. Users can refresh it with
@@ -197,24 +112,7 @@ threads, rounds, viewed files and the panels as you left them. Browse old rounds
 
 ## Use reviewroom from a phone
 
-A phone reaches your reviews through the hub, which serves each one at `/r/<id>/`. reviewroom only binds
-`127.0.0.1`; something that ends in HTTPS sits in front of the hub, and the hub is told that public origin once.
-With Tailscale (HTTPS certificates on), one optional step, not part of `bun run setup`, does it all:
-
-```bash
-bun run setup-phone   # tailscale serve --bg --https=4847 → the hub; portless alias reviewroom 4847 (if installed);
-                      # saves https://<this mac>.<tailnet>.ts.net:4847 as the public origin; restarts the hub
-```
-
-The phone address is then fixed (the Mac's tailnet name and port 4847), and on this Mac the hub is also
-`https://reviewroom.localhost:1355`. Any other front works too: `reviewroom hub serve --public-origin <https origin>`, saved
-in your settings ([review state](docs/review-state.md); restart the hub to apply).
-
-Open the public URL on the phone: the hub lists your reviews, and each opens in a phone layout (bottom tabs,
-sheets, touch commenting). Install it from **More › Install app** or the palette (`Install app`); on iOS, Safari's
-**Share › Add to Home Screen**. It updates itself when you rebuild or upgrade reviewroom, waiting while a comment is
-unsent. Pick the origin for good: an installed app is tied to it. Anyone the front lets through can read and write
-every running review.
+See [Experimental phone setup](src/kernel/phone.md).
 
 ## Walkthroughs
 

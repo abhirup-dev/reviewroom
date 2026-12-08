@@ -229,6 +229,9 @@
   z-index: 1;
   animation: rr-card-in var(--rr-m-expressive-ms) var(--rr-m-expressive);
 }
+[data-form='phone'] .rr-tour__left rr-mermaid {
+  --pele-bg: var(--rr-surface-overlay-2); /* the card's surface, for pele's label knockouts */
+}
 @keyframes rr-card-in {
   from {
     transform: translateY(24px);

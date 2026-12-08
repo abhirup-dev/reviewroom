@@ -17,33 +17,39 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v6
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
-      - name: Build and test the Linux installer
+      - name: Build and test the CLI installer
         shell: bash
         env:
           REVIEWROOM_HOME: ${{ runner.temp }}/reviewroom-home
           BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/reviewroom-cache
         run: |
+          bun install --frozen-lockfile
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            bun run release:build "$GITHUB_REF_NAME"
+            bun run release:cli "$GITHUB_REF_NAME"
           else
-            bun run release:build
+            bun run release:cli
           fi
-          archive=(release/reviewroom-linux-*.tar.gz)
+          archive=(release/reviewroom-*.tar.gz)
           bun_path=$(command -v bun)
           install_dir="$RUNNER_TEMP/reviewroom"
           cli="$install_dir/bin/reviewroom"
           PATH=/usr/bin:/bin BUN_CHROME_PATH="$RUNNER_TEMP/missing-reviewroom-chrome" \
-            bash install.sh --archive "${archive[0]}" --prefix "$install_dir/data" --bin-dir "$install_dir/bin" \
+            bash install.sh --no-claude --no-system-deps --archive "${archive[0]}" --prefix "$install_dir/data" --bin-dir "$install_dir/bin" \
             2>&1 | tee "$RUNNER_TEMP/reviewroom-install.log"
-          grep -F 'Reviewroom could not start a headless browser' "$RUNNER_TEMP/reviewroom-install.log"
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            grep -F 'Reviewroom could not start a headless browser' "$RUNNER_TEMP/reviewroom-install.log"
+          fi
           PATH=/usr/bin:/bin "$cli" --version
+          PATH=/usr/bin:/bin "$install_dir/bin/ast-grep" --version
+          PATH=/usr/bin:/bin bash install.sh --no-claude --no-system-deps --archive "${archive[0]}" \
+            --prefix "$install_dir/data" --bin-dir "$install_dir/bin" | grep -F 'is already installed'
           assistant="$REVIEWROOM_HOME/assistant/.ai-sdk-harness/.harness-bootstrap/reviewroom-claude"
           test -x "$assistant/node_modules/.bin/claude-agent-acp"
           test "$(PATH=/usr/bin:/bin "$cli" setup-assistant 2>&1)" = 'Reviewroom Claude assistant dependencies are ready.'
@@ -66,7 +72,7 @@ jobs:
           test -x "$BUN_CHROME_PATH"
           archive=(release/reviewroom-linux-*.tar.gz)
           install_dir="$RUNNER_TEMP/reviewroom"
-          PATH=/usr/bin:/bin bash install.sh --archive "${archive[0]}" --prefix "$install_dir/data" --bin-dir "$install_dir/bin" \
+          PATH=/usr/bin:/bin bash install.sh --no-claude --no-system-deps --archive "${archive[0]}" --prefix "$install_dir/data" --bin-dir "$install_dir/bin" \
             | grep -F 'Walkthrough renderer is ready'
           REVIEWROOM_TEST_BINARY="$install_dir/bin/reviewroom" \
             bun test testing/slides/demo.test.ts --timeout 60000
@@ -74,8 +80,8 @@ jobs:
         with:
           name: cli-${{ matrix.runner }}
           path: |
-            release/reviewroom-linux-*.tar.gz
-            release/reviewroom-linux-*.tar.gz.sha256
+            release/reviewroom-*.tar.gz
+            release/reviewroom-*.tar.gz.sha256
           if-no-files-found: error
 
   claude:
