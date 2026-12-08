@@ -551,7 +551,7 @@ only on layers that float above the page.
 - **Floating** (`--rr-shadow`): menus, hover cards, tooltips.
 - **Modal** (`--rr-shadow-lg`) over a `--rr-scrim` backdrop: dialogs, the palette, the walkthrough player.
 
-The Threads window keeps the dock's tab indicator, paper surface and single pane dividers inside its rounded outer frame. Existing threads and the new-comment dialog show their anchor preview on the conversation surface. Code anchors
+The Threads window keeps the dock's tab indicator, paper surface and single pane dividers inside its rounded outer frame; its composer is a sheet (`surface-sheet`) on that paper, as in the single-thread dialog. Existing threads and the new-comment dialog show their anchor preview on the conversation surface. Code anchors
 in changed files show a single unified excerpt from the same diff as the Code pane, with the referenced lines marked in the gutter.
 The gutter's add-thread plus uses a `comment` glyph on a transparent background, with a `focus` outline on keyboard focus.
 

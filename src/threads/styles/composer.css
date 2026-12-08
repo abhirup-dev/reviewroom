@@ -22,6 +22,10 @@
   font: var(--rr-text-md)/1.55 var(--rr-font);
   resize: vertical;
 }
+/* the paper Threads window: the composer is a sheet, as in the single-thread dialog, so it reads as an input */
+.rr-tw:not(.is-one) .rr-composer__input {
+  background: var(--rr-surface-sheet);
+}
 .rr-composer__foot {
   display: flex;
   align-items: center;
