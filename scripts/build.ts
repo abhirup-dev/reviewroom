@@ -220,7 +220,7 @@ async function build() {
   // the experimental assistant's packages (cli/lib/assistant.ts) load from node_modules: the harness reads its bridge
   // files beside its own module, which bundling breaks
   const external = ['ai', '@ai-sdk/*', 'ai-sdk-sandbox-local'];
-  const cli = await Bun.build({ entrypoints: [at('cli/reviewroom.ts')], target: 'bun', format: 'esm', outdir: at('dist/cli'), naming: '[name].js', external });
+  const cli = await Bun.build({ entrypoints: [at('cli/reviewroom.ts'), at('scripts/setup-sem.ts')], target: 'bun', format: 'esm', outdir: at('dist/cli'), naming: '[name].js', external });
   for (const r of [client, cli]) {
     if (r.success) continue;
     for (const log of r.logs) console.error(log);
