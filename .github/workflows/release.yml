@@ -39,7 +39,10 @@ jobs:
           bun_path=$(command -v bun)
           install_dir="$RUNNER_TEMP/reviewroom"
           cli="$install_dir/bin/reviewroom"
-          PATH=/usr/bin:/bin bash install.sh --archive "${archive[0]}" --prefix "$install_dir/data" --bin-dir "$install_dir/bin"
+          PATH=/usr/bin:/bin BUN_CHROME_PATH="$RUNNER_TEMP/missing-reviewroom-chrome" \
+            bash install.sh --archive "${archive[0]}" --prefix "$install_dir/data" --bin-dir "$install_dir/bin" \
+            2>&1 | tee "$RUNNER_TEMP/reviewroom-install.log"
+          grep -F 'Reviewroom could not start a headless browser' "$RUNNER_TEMP/reviewroom-install.log"
           PATH=/usr/bin:/bin "$cli" --version
           assistant="$REVIEWROOM_HOME/assistant/.ai-sdk-harness/.harness-bootstrap/reviewroom-claude"
           test -x "$assistant/node_modules/.bin/claude-agent-acp"
@@ -51,6 +54,22 @@ jobs:
           for spec in e2e/links.test.ts e2e/hub-reviews.test.ts e2e/source.test.ts; do
             PATH=/usr/bin:/bin REVIEWROOM_TEST_BINARY="$cli" "$bun_path" test "$spec" --timeout 30000
           done
+      # The x64 image ships Google Chrome. ARM64 still runs the installer, hub and CLI tests above.
+      - name: Validate a demo walkthrough with the installed Linux CLI
+        if: matrix.runner == 'ubuntu-24.04'
+        shell: bash
+        env:
+          REVIEWROOM_HOME: ${{ runner.temp }}/reviewroom-home
+          BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/reviewroom-cache
+        run: |
+          export BUN_CHROME_PATH="$(command -v google-chrome)"
+          test -x "$BUN_CHROME_PATH"
+          archive=(release/reviewroom-linux-*.tar.gz)
+          install_dir="$RUNNER_TEMP/reviewroom"
+          PATH=/usr/bin:/bin bash install.sh --archive "${archive[0]}" --prefix "$install_dir/data" --bin-dir "$install_dir/bin" \
+            | grep -F 'Walkthrough renderer is ready'
+          REVIEWROOM_TEST_BINARY="$install_dir/bin/reviewroom" \
+            bun test testing/slides/demo.test.ts --timeout 60000
       - uses: actions/upload-artifact@v4
         with:
           name: cli-${{ matrix.runner }}

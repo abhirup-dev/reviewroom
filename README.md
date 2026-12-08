@@ -45,6 +45,12 @@ It puts `reviewroom` in `~/.local/bin` and stores releases under
 `${XDG_DATA_HOME:-$HOME/.local/share}/reviewroom`. Add `~/.local/bin` to your PATH if needed.
 GitHub PR reviews also use `gh`.
 
+For walkthrough validation (`reviewroom slide-lint`) and screenshots (`reviewroom shot`), install
+Chrome or Chromium on the machine running the CLI. The browser runs headlessly, including on servers
+without a desktop. If Reviewroom cannot find the browser, set `BUN_CHROME_PATH` to its executable path
+in the environment that runs Reviewroom. The installer reports whether it can start the renderer. The
+hub and basic CLI commands work without a local renderer.
+
 Rerun the command to update. Pass `--version vX.Y.Z` using `bash -s -- --version vX.Y.Z`
 to install a specific release. The command switches to the new release after it passes its
 startup check. Running review servers keep using their original release files.
@@ -68,13 +74,13 @@ checkout, use `bun run setup:cli` to build and link it.
 Download the universal DMG and its matching `.sha256` file from the
 [latest GitHub release](https://github.com/abhirup-dev/reviewroom/releases/latest). The DMG supports Intel and
 Apple Silicon on macOS 13 or later. From the download folder, verify the checksum before opening the DMG.
-For v0.1.1, run:
+For v0.1.2, run:
 
 ```bash
-shasum -a 256 -c Reviewroom_0.1.1_universal.dmg.sha256
+shasum -a 256 -c Reviewroom_0.1.2_universal.dmg.sha256
 ```
 
-If verification succeeds, open the DMG and drag Reviewroom to Applications. The v0.1.1 app is ad-hoc signed
+If verification succeeds, open the DMG and drag Reviewroom to Applications. The v0.1.2 app is ad-hoc signed
 and has no Apple notarization. If Gatekeeper blocks this verified copy because the developer is unidentified,
 try opening it once, then use **System Settings → Privacy & Security → Open Anyway** for Reviewroom.
 See [Apple's first-launch instructions](https://support.apple.com/en-us/102445).
