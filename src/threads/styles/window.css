@@ -398,6 +398,12 @@
   display: flex;
   align-items: center;
   gap: var(--rr-space-8);
+  translate: var(--_pill-x, 0px) var(--_pill-y, 0px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rr-pill-dock {
+    transition: translate 0.16s ease-out;
+  }
 }
 .rr-tw-pill {
   display: flex;

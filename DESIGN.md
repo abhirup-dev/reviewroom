@@ -608,6 +608,8 @@ One place for threads on the desktop: the Threads window, opened from its pill.
 - **Pill:** bottom right, floating over the panels, `solid`, 32px. Idle: "Threads" and
   its open count. While the agent works on your feedback: its mark, animated, and "answering". When a round the agent
   answered is in: "Round N recap" and how many it answered, until that recap is opened.
+  Both pills slide together to clear the assistant panel when it occupies their corner. If they cannot fit beside it,
+  they dock at the top of the panel, away from its composer.
 - **Send:** on the right of Threads, in one row with it. "Send to Claude" shows the agent's mark, the queued comment count
   and the warm, glowing Send fill. "Submit to GitHub" shows the GitHub mark, the draft count, the neutral `solid` fill and a gray glow.
   Each opens its queue in Threads. With both pending, one neutral pill shows “Send” and the two destination marks, separated by a slash.
