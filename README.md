@@ -68,13 +68,13 @@ checkout, use `bun run setup:cli` to build and link it.
 Download the universal DMG and its matching `.sha256` file from the
 [latest GitHub release](https://github.com/abhirup-dev/reviewroom/releases/latest). The DMG supports Intel and
 Apple Silicon on macOS 13 or later. From the download folder, verify the checksum before opening the DMG.
-For v0.1.0, run:
+For v0.1.1, run:
 
 ```bash
-shasum -a 256 -c Reviewroom_0.1.0_universal.dmg.sha256
+shasum -a 256 -c Reviewroom_0.1.1_universal.dmg.sha256
 ```
 
-If verification succeeds, open the DMG and drag Reviewroom to Applications. The v0.1.0 app is ad-hoc signed
+If verification succeeds, open the DMG and drag Reviewroom to Applications. The v0.1.1 app is ad-hoc signed
 and has no Apple notarization. If Gatekeeper blocks this verified copy because the developer is unidentified,
 try opening it once, then use **System Settings → Privacy & Security → Open Anyway** for Reviewroom.
 See [Apple's first-launch instructions](https://support.apple.com/en-us/102445).
