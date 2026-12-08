@@ -119,11 +119,22 @@ export type WalkthroughPosition = { doc: Walkthrough | null; chapter: number; st
 /** What the pane is asked to show, before any browser-side code lookup. */
 export type PaneWant = { kind: 'refs'; refs: string[] } | { kind: 'empty' };
 
+/** Whether the current slide is the standalone opening snapshot cover (first slide, no code ref, carries an `<rr-mermaid>`). */
+export const isSnapshotStep = (pos: WalkthroughPosition): boolean =>
+  !!pos.doc && pos.chapter === 0 && pos.step === 0 && target(pos).kind === 'empty' && /<rr-mermaid\b/i.test(pos.doc.chapters[0].steps[0].text);
+
 /** Where the player is, for views. */
-export function current({ doc, chapter, step }: WalkthroughPosition) {
+export function current(pos: WalkthroughPosition) {
+  const { doc, chapter, step } = pos;
   const ch = doc!.chapters[chapter];
   const last = doc!.chapters.length - 1;
-  return { chapter: ch, step: ch.steps[step], isFirst: chapter === 0 && step === 0, isLast: chapter === last && step === ch.steps.length - 1 };
+  return {
+    chapter: ch,
+    step: ch.steps[step],
+    isFirst: chapter === 0 && step === 0,
+    isLast: chapter === last && step === ch.steps.length - 1,
+    isSnapshot: isSnapshotStep(pos),
+  };
 }
 
 /** What the code pane shows for the current step: its links; else the chapter's last links so far; else the chapter

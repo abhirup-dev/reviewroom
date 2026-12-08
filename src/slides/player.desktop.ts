@@ -47,9 +47,9 @@ export function desktopNavigation({ actor, root, chapterBtn, next }: Pick<Player
           menuItem(c.title, () => { close(); actor.send({ type: 'goto', chapter: i, step: 0 }); }, { checked: i === ctx().chapter, hint: plural(c.steps.length, 'slide') }),
         ),
       ),
-    paintNav: ({ isLast }: ReturnType<typeof current>) => {
-      next.title = isLast ? 'End walkthrough' : 'Next slide';
-      next.replaceChildren(isLast ? 'Finish' : 'Next', isLast ? icon('check', 14) : icon('chevron', 14));
+    paintNav: ({ isLast, isSnapshot }: ReturnType<typeof current>) => {
+      next.title = isLast ? 'End walkthrough' : isSnapshot ? 'Start walkthrough' : 'Next slide';
+      next.replaceChildren(isLast ? 'Finish' : isSnapshot ? 'Start' : 'Next', isLast ? icon('check', 14) : icon('chevron', 14));
     },
   };
 }
