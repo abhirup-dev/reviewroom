@@ -15,7 +15,6 @@ colors:
   surface-paper-2: "#e9e7e1"
   surface-sheet: "#ffffff"
   surface-sheet-2: "#f6f5f1"
-  surface-code: "#fdfdfc"
   surface-well: "#eeede8"
   surface-overlay: "#ffffff"
   surface-overlay-2: "#f5f4f0"
@@ -56,7 +55,6 @@ colors:
   dark-surface-paper-2: "#181b20"
   dark-surface-sheet: "#15181c"
   dark-surface-sheet-2: "#22262d"
-  dark-surface-code: "#0f1114"
   dark-surface-well: "#0a0b0d"
   dark-surface-overlay: "#22262d"
   dark-ink: "#e8e6e1"
@@ -322,7 +320,7 @@ A warm neutral palette with one conversational colour (orange) and a handful of 
   current surface a panel sets). `surface-paper` is the ground: the header, the status bar, the gaps between sheets,
   and the workspace panels; `surface-paper-2` for inputs and hovers on paper. `surface-sheet` is used by the
   walkthrough and thread dialogs; `surface-sheet-2` for
-  figures, file bands and snippets on a sheet; `surface-code` the code sheet; `surface-well` recessed areas;
+  figures, file bands and snippets on a sheet; `surface-well` recessed areas;
   `surface-overlay` menus, dialogs and the palette. The phone keeps its own planes (`tokens.phone.css`).
 - **Hairlines** (`line`, `line-strong`, `line-soft`): borders, dividers, guide lines; strong for control outlines and
   active guides; `line-soft` for the 1px edges of panes and bars. It uses `mix-lg` in light mode and 20% more of the
@@ -521,7 +519,8 @@ viewed. The selected row is the `active` fill (the Quiet Chrome Rule).
 `comment`, filled when a reply is unread. No counts, no agent icons.
 
 **Diagrams** (Pele, `kernel/styles/prose.css` and `diagrams.css`) are drawn as Sheets: each node a small sheet (`surface-sheet`,
-`--rr-radius-lg`, a soft two-layer shadow) on a paper well, edges `muted`. In the delta preset, added is `add` on
+`--rr-radius-lg`, a soft two-layer shadow), edges `muted`. A diagram is edgeless everywhere (report, walkthrough,
+snapshot cover): no well or fill of its own, it sits on the surface that holds it. In the delta preset, added is `add` on
 `ok-soft`, changed is neutral (`ink-2` on `surface-sheet-2`), removed is dashed `del` on `risk-soft`; the baseline preset
 is dashed and faint. The other presets (soft, square, warm, blueprint, raised, signal) differ in form only: corners,
 stroke weight, dashes and shadows over neutral surfaces and ink or `muted` edges, never a state, talk or focus colour.

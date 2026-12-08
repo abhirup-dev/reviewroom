@@ -1,5 +1,5 @@
-/* Opt-in diagram presets over the default (prose.css: nodes as sheets on a paper well). Palette values come from the
-   current review theme; the class names are the agents' (authoring.md, visual-formats.md): keep them. A preset changes
+/* Opt-in diagram presets over the default (prose.css: nodes as sheets, edgeless on the surface around them). Palette
+   values come from the current review theme; the class names are the agents' (authoring.md, visual-formats.md): keep them. A preset changes
    form (corners, strokes, dashes, shadows) and neutral surfaces only: colour keeps its one meaning (green added, red
    removed and risk, blue focus, orange talk), which only the delta preset and the walkthrough's focus use. */
 rr-mermaid[class*='rr-diagram-'] {
@@ -31,7 +31,6 @@ rr-mermaid.rr-diagram-square {
 
 rr-mermaid.rr-diagram-warm {
   --pele-radius: var(--rr-radius-md);
-  --pele-bg: var(--rr-surface-paper);
   --pele-surface: var(--rr-surface-sheet);
   --pele-surface-alt: var(--rr-surface-paper-2);
   --pele-border: var(--rr-line-strong);
@@ -40,7 +39,6 @@ rr-mermaid.rr-diagram-warm {
 
 rr-mermaid.rr-diagram-blueprint {
   --pele-radius: var(--rr-radius-sm);
-  --pele-bg: var(--rr-surface-sheet-2);
   --pele-surface: var(--rr-surface-sheet);
   --pele-surface-alt: var(--rr-surface-sheet-2);
   --pele-border: var(--rr-ink-2);
@@ -56,7 +54,6 @@ rr-mermaid.rr-diagram-blueprint {
 
 rr-mermaid.rr-diagram-raised {
   --pele-radius: var(--rr-radius-lg);
-  --pele-bg: var(--rr-surface-sheet-2);
   --pele-surface: var(--rr-surface-sheet);
   --pele-border: var(--rr-line-strong);
 }
@@ -66,7 +63,6 @@ rr-mermaid.rr-diagram-raised {
 
 rr-mermaid.rr-diagram-signal {
   --pele-radius: var(--rr-radius-md);
-  --pele-bg: var(--rr-surface-code);
   --pele-surface: var(--rr-surface-sheet);
   --pele-surface-alt: var(--rr-surface-sheet-2);
   --pele-border: var(--rr-ink);
@@ -163,8 +159,3 @@ rr-mermaid.rr-diagram-baseline {
 .rr-diagram-baseline .pele-node :is(rect, polygon, circle, ellipse) {
   stroke-dasharray: 4 3;
 }
-
-.rr-panel-host rr-mermaid {
-  --pele-bg: var(--rr-panel);
-}
-

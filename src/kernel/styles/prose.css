@@ -143,9 +143,9 @@ rr-mermaid {
   margin: var(--rr-space-12) 0 var(--rr-space-24);
   padding: var(--rr-space-16);
   border-radius: var(--rr-radius-lg);
-  background: var(--pele-bg);
-  /* Sheets: each node a small sheet on a paper well, as the review's panels sit on the paper */
-  --pele-bg: var(--rr-surface-paper);
+  /* Edgeless: no well of its own; each node a small sheet on whatever surface holds the diagram. Pele paints label
+     knockouts and markers in --pele-bg, so it follows that surface (a host that paints something else sets it). */
+  --pele-bg: var(--rr-panel);
   --pele-fg: var(--rr-ink);
   --pele-muted: var(--rr-muted);
   --pele-line: var(--rr-muted);

@@ -122,7 +122,7 @@ tokens and follow light and dark mode.
 
 | Class | Use for |
 |---|---|
-| (none) | the default: nodes as small sheets on a paper well |
+| (none) | the default: nodes as small sheets, edgeless on the page |
 | `rr-diagram-delta` | the diff: `:::added` green, `:::changed` neutral ink, `:::removed` dashed red |
 | `rr-diagram-baseline` | context that already exists, quiet, like `data-baseline` blocks |
 | `rr-diagram-soft` | rounded, green-tinted nodes: a happy path |
