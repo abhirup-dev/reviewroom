@@ -159,7 +159,7 @@ describe('server', () => {
     const dir = tmp();
     const hub = new Hub({ critHome: tmp(), plannotatorDataDir: tmp(), healthTimeoutMs: 20 });
     const refuse = async () => ({ ok: false as const, error: 'not in this test' });
-    const tracker = new Tracker({ ...hubTrackerDeps(hub), api: async () => fakeGitHub(), addPr: refuse, play: refuse, stopGeneration: refuse, configFile: path.join(dir, 'tracker.json') });
+    const tracker = new Tracker({ ...hubTrackerDeps(hub), api: async () => ({ api: fakeGitHub(), login: 'me', source: 'gh' }), addPr: refuse, play: refuse, stopGeneration: refuse, configFile: path.join(dir, 'tracker.json') });
     using server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: hubApp(hub, null, tracker).fetch });
     const base = `http://127.0.0.1:${server.port}`;
 

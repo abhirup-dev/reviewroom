@@ -66,7 +66,7 @@ function setup({ track = true, generate = { ok: true, started: true }, gate, clo
   });
   const sessions: Partial<SessionInfo>[] = [];
   const tracker = new Tracker({
-    api: async () => gh,
+    api: async () => ({ api: gh, login: 'me', source: 'gh' }),
     forgetApi: () => void calls.forget++,
     sessions: async () => sessions as SessionInfo[],
     addPr: async (url) => {
@@ -227,7 +227,13 @@ test('Track repos checks a typed repo (or its URL) exists, and answers its name 
   const t = setup();
   const check = (name: string) => t.req(`/api/tracker/repo?${new URLSearchParams({ name })}`);
   expect(await (await check('https://github.com/Acme/API/pulls')).json()).toEqual({ repo: 'acme/api' });
-  expect((await check('acme/nope')).status).toBe(404);
+  const missing = await check('Acme/Private');
+  expect(missing.status).toBe(404);
+  const { error } = await missing.json();
+  expect(error).toContain('me on github.com');
+  expect(error).toContain('gh auth status --hostname github.com');
+  expect(error).toContain('github.defaults["github.com/acme"]');
+  expect(error).toContain('github.accounts');
   expect((await check('not a repo')).status).toBe(400);
 });
 
