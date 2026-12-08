@@ -549,7 +549,7 @@ only on layers that float above the page.
 
 The Threads window keeps the dock's tab indicator, paper surface and single pane dividers inside its rounded outer frame. Existing threads and the new-comment dialog show their anchor preview on the conversation surface. Code anchors
 in changed files show a single unified excerpt from the same diff as the Code pane, with the referenced lines marked in the gutter.
-The gutter's add-thread plus uses the `comment` fill with a `surface-paper` glyph and a `focus` outline on keyboard focus.
+The gutter's add-thread plus uses a `comment` glyph on a transparent background, with a `focus` outline on keyboard focus.
 
 ### Named rules
 **The Float-Only Shadow Rule.** If it doesn't float, it has no shadow beyond the sheet's ring.
@@ -625,7 +625,7 @@ Hovering a link for 400ms opens its preview; it closes 200ms after the pointer l
 once on any scroll. A scroll moving content under a still pointer doesn't count as hovering.
 
 ### Report block actions
-Either margin, or a 500ms block dwell, reveals Comment and Copy reference through a plus with the `comment` fill and a `surface-paper` glyph.
+Either margin, or a 500ms block dwell, reveals Comment and Copy reference through a `comment`-coloured plus.
 The right shares the
 thread rail and yields to its markers. Right-click offers Comment and Copy reference, preserving native menus.
 Saved quotes stay highlighted; selecting text offers Comment. Only Pick/Alt outlines whole blocks; menus use a bracket.

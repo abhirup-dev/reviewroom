@@ -30,12 +30,11 @@
   z-index: 4;
   width: var(--rr-control);
   height: var(--rr-control);
-  background: var(--rr-comment);
-  color: var(--rr-surface-paper);
+  color: var(--rr-comment);
 }
 .rr-block-handle:hover {
-  background: color-mix(in srgb, var(--rr-comment), var(--rr-ink) var(--rr-mix-sm));
-  color: var(--rr-surface-paper);
+  background: transparent;
+  color: color-mix(in srgb, var(--rr-comment), var(--rr-ink) var(--rr-mix-sm));
 }
 
 /* CSS Custom Highlight API: passive marks, zero DOM changes to the author's content */
