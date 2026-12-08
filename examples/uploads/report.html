@@ -19,17 +19,48 @@ flowchart TD
  click R "rr:code/internal/upload/handler.go#L21-25"
 </rr-mermaid></section>
 <p><a href="rr:sym/ServeHTTP">The handler</a> joins identity and enforcement. <a href="rr:sym/Take">Take</a> holds an in-memory bucket per account, and <a href="rr:code/config/limits.json">the plan configuration</a> sets the refill rate and burst.</p>
+<section id="handler-calls"><h3>What the handler calls</h3>
+<rr-calls ref="rr:sym/Handler.ServeHTTP" up="0" down="2"></rr-calls>
+<p>The handler now asks for the account and spends a token before it saves. Behind the Store interface, <a href="rr:sym/Disk.Save">Disk.Save</a> changed in the same diff: it builds its path with <code>filepath.Join</code> and stops reading a body at 1 GiB.</p>
+</section>
 <p><strong>Suggested verdict: request changes.</strong> Team has no configured rate, and the retry client ignores the server’s wait. Both are observable paths through this diff.</p>
 <p data-baseline>Previously, <a href="rr:code/internal/upload/handler.go@base#L10-19">the handler stored uploads immediately</a>. Authentication already supplied <a href="rr:sym/Account">account identity</a>.</p>
 </section>
 <section id="findings"><h2>Findings</h2>
 <section id="finding-team"><h3>High: Team uploads bypass the limit</h3>
 <p><a href="rr:code/config/limits.json#L1-5">Team’s configuration</a> supplies only a byte limit. <a href="rr:sym/Load">Load</a> accepts it without validation, leaving the rate at zero. <a href="rr:code/internal/limit/bucket.go#L33-36">Take allows every request with a non-positive rate</a>, so Team uploads never consume tokens.</p>
+<rr-mermaid id="team-accepted">
+xychart-beta
+  title "Uploads accepted of 200 sent in 10 s"
+  x-axis [Free, Pro, Team]
+  y-axis "Accepted" 0 --> 200
+  bar [11, 59, 200]
+</rr-mermaid>
+<p>Run at the head commit against <a href="rr:code/config/limits.json">limits.json</a>: one account sending 20 uploads a second. Free and Pro spend their burst, then settle at one and five a second. Team accepts all 200.</p>
 <p>An account on that plan can send uploads continuously despite the new per-account protection. Configure Team’s rate and burst, validate every supported plan at load time, and make any unlimited policy explicit. Add a configuration-to-handler test for each plan and for an unknown plan.</p>
 </section>
 <section id="finding-retry"><h3>Medium: retries ignore the wait</h3>
 <p><a href="rr:code/client/upload.go#L10-25">Send</a> now retries 429 responses, but it closes the response and immediately starts the next attempt. It never reads Retry-After, which <a href="rr:code/internal/upload/handler.go#L21-25">the handler sets</a> to the next token’s wait rounded up to seconds.</p>
-<p>When a bucket is empty, three quick attempts can all fail before it refills. That spends the client’s retry budget without giving the upload a useful chance to recover. Honour Retry-After with a bounded, cancellable wait; test a 429 followed by a successful response after the indicated delay.</p>
+<p>When a bucket is empty, three quick attempts can all fail before it refills. That spends the client’s retry budget without giving the upload a useful chance to recover.</p>
+<rr-mermaid id="retry-sequence">
+sequenceDiagram
+  autonumber
+  participant C as Send
+  participant H as ServeHTTP
+  participant T as Take
+  Note over C,T: Free account, burst already spent
+  rect rgba(214, 120, 60, 0.12)
+  loop 3 attempts, no pause
+    C->>H: POST
+    H->>T: Take
+    T-->>H: no, wait 1 s
+    H-->>C: 429
+  end
+  end
+  Note over C,T: Send gives up at 60 ms, before the next token
+</rr-mermaid>
+<p>Run at the head commit with attempts 30 ms apart: the waits came back as 1 s, 970 ms and 940 ms, and Send returned <code>attempts exhausted</code> before any of them passed.</p>
+<p>Honour Retry-After with a bounded, cancellable wait; test a 429 followed by a successful response after the indicated delay.</p>
 </section>
 </section>
 <section id="author-questions"><h2>Questions for the author</h2>
@@ -39,6 +70,19 @@ flowchart TD
 <rr-check id="unlimited">Should any plan deliberately allow unlimited uploads?</rr-check>
 </rr-checklist>
 <p><a href="rr:sym/Uploads">Uploads</a> stores buckets in process memory without eviction. Confirm the deployment and account cardinality before treating that as a production quota.</p>
+<rr-mermaid id="replica-buckets" class="rr-diagram-blueprint">
+architecture-beta
+  service acct(internet)[Free account]
+  service lb(cloud)[Load balancer]
+  group a(server)[Replica A]
+  service ba(database)[Bucket burst 2] in a
+  group b(server)[Replica B]
+  service bb(database)[Bucket burst 2] in b
+  acct:B --> T:lb
+  lb:L --> R:ba
+  lb:R --> L:bb
+</rr-mermaid>
+<p>Behind a load balancer, each replica keeps its own bucket for the same account: two replicas give a Free account a burst of four and two uploads a second.</p>
 </section>
 <section id="evidence"><h2>Evidence</h2>
 <p>Inspected both feature commits against main, including the <a href="rr:code/client/send.go@base">original client</a> and its <a href="rr:code/client/upload.go">renamed implementation</a>.</p>
@@ -47,61 +91,6 @@ flowchart TD
 <tr><td>Timed refill</td><td><rr-ref ref="rr:sym/TestTakeRefill"></rr-ref></td><td>No retry timing assertion</td></tr>
 </tbody></table>
 <p>Ran <code>go test ./...</code>: passed. The tests use a controlled clock. They establish burst and refill behavior, not end-to-end recovery from 429, configuration completeness, or a quota shared across processes.</p>
-</section>
-<section id="diagram-examples"><h2>Diagram examples</h2>
-<section id="retry-flow"><h3>Retry flow</h3>
-<rr-mermaid id="retry-flow-diagram" class="rr-diagram-soft">
-flowchart LR
-  A[Send upload] --> B[Read Retry-After]
-  B --> C[Wait and retry]
-  click A "rr:sym/Send"
-  click B "rr:code/internal/upload/handler.go#L21-25"
-</rr-mermaid>
-</section>
-<section id="bucket-states"><h3>Bucket states</h3>
-<rr-mermaid id="bucket-states-diagram" class="rr-diagram-warm">
-stateDiagram-v2
-  [*] --> Available
-  Available --> Empty: Last token spent
-  Empty --> Available: Token refilled
-  click Available href "rr:sym/Take"
-  click Empty href "rr:code/internal/upload/handler.go#L21-25"
-</rr-mermaid>
-</section>
-<section id="upload-contract"><h3>Upload contracts</h3>
-<rr-mermaid id="upload-contract-diagram" class="rr-diagram-square">
-classDiagram
-  class Uploads {
-    +Take(account, plan)
-  }
-  class Account {
-    +ID
-    +Plan
-  }
-  Uploads --> Account : checks allowance
-  click Uploads href "rr:sym/Uploads"
-  click Account href "rr:sym/Account"
-</rr-mermaid>
-</section>
-<section id="upload-diagram-sizes"><h3>Upload overview</h3>
-<rr-mermaid id="upload-tiny-diagram" class="rr-diagram-raised">
-flowchart LR
-  Upload
-</rr-mermaid>
-<rr-mermaid id="upload-wide-diagram" class="rr-diagram-blueprint">
-flowchart LR
-  Request[Upload request] --> Auth[Authenticate account] --> Plan[Load account plan] --> Bucket[Look up token bucket] --> Take[Spend allowance token]
-  Take -->|Allowed| Size[Check body size] --> Store[Store under id prefix] --> Reply[Return upload receipt]
-  Take -->|Exhausted| Retry[Calculate retry delay] --> Reject[Return 429 with Retry-After]
-</rr-mermaid>
-<rr-mermaid id="upload-tall-diagram" class="rr-diagram-signal">
-flowchart TD
-  Request[Upload request] --> Auth[Authenticate account] --> Plan[Load account plan] --> Bucket[Look up token bucket] --> Refill[Refill from elapsed time]
-  Refill --> Take[Spend allowance token] -->|Allowed| Size[Check body size] --> ID[Generate upload ID]
-  ID --> Path[Choose destination prefix] --> Write[Write temporary file] --> Rename[Move file into place] --> Reply[Return upload receipt]
-  Take -->|Exhausted| Reject[Return 429 with Retry-After]
-</rr-mermaid>
-</section>
 </section>
 <section id="your-questions"><h2>Your questions</h2>
 <section id="shared-account" data-round="2"><h3>Sharing an allowance</h3>
