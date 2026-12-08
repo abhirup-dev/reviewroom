@@ -1,6 +1,6 @@
 # Contributing
 
-How ReviewRoom works and how to change it. Agents working on the code also follow [AGENTS.md](AGENTS.md).
+How ReviewRoom works and how to change it.
 
 ## Package and release the Claude skill
 

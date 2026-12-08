@@ -79,6 +79,3 @@ Switch between Reading and Code focus, drag and resize panels, and save the layo
 ## Get started
 
 See [Getting started](getting-started.md) to install ReviewRoom and open your first review.
-
-Built on [@pierre/diffs](https://diffs.com) (diff rendering) and [dockview](https://dockview.dev) (docking).
-Thread markers: Clawd icons by [Icons8](https://icons8.com), GitHub's mark from [Octicons](https://primer.style/octicons).
