@@ -1,43 +1,23 @@
 # Getting started
 
-You need Git and [Claude Code](https://claude.com/claude-code), signed in. For GitHub pull requests, also the
-[GitHub CLI](https://cli.github.com), signed in with `gh auth login`.
+## 1. Install
 
-## 1. Install the CLI
-
-**Linux** (glibc, x64 or arm64, with curl, tar and unzip):
+On macOS or glibc-based Linux (x64 or arm64):
 
 ```bash
-curl -fsSL https://github.com/abhirup-dev/reviewroom/releases/latest/download/install.sh -o install.sh
-bash install.sh
+curl -fsSL https://github.com/abhirup-dev/reviewroom/releases/latest/download/install.sh | bash -s -- --claude
 reviewroom --version
 ```
 
-The installer brings its own Bun and puts `reviewroom` in `~/.local/bin`; add that to your PATH if the last command
-isn't found. Walkthroughs need Chrome or Chromium on the same machine (on Ubuntu: `sudo snap install chromium`). Set
-`BUN_CHROME_PATH` if the browser is somewhere unusual.
+This installs the `reviewroom` CLI in `~/.local/bin` (add that to your PATH if the last command isn't found),
+[Claude Code](https://claude.com/claude-code) if it is missing, and the ReviewRoom plugin for Claude Code. The
+installer can also offer to install missing tools, such as Git, the GitHub CLI and, on Linux, Chromium for
+walkthroughs. Rerun the same command to update.
 
-**macOS** (no installer yet: build from source with [Bun](https://bun.sh)):
+Start a new Claude Code session afterwards, and sign in if asked. For GitHub pull requests, also sign in to the
+[GitHub CLI](https://cli.github.com) with `gh auth login`.
 
-```bash
-git clone --depth 1 https://github.com/abhirup-dev/reviewroom.git
-cd reviewroom
-bun run setup:cli
-reviewroom --version
-```
-
-This links `reviewroom` into Bun's `bin` folder (usually `~/.bun/bin`); add that to your PATH if the last command
-isn't found. Keep the `reviewroom` folder: the link points into it.
-
-## 2. Add the Claude Code plugin
-
-```bash
-claude plugin install reviewroom --marketplace https://raw.githubusercontent.com/abhirup-dev/reviewroom/refs/heads/abhirup/claude-marketplace/.claude-plugin/marketplace.json
-```
-
-This installs and enables the ReviewRoom skill. Start a new Claude Code session to use it.
-
-## 3. Start a review
+## 2. Start a review
 
 ```bash
 reviewroom hub serve
