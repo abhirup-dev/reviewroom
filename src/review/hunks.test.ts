@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { changeBlocks, oldToNewLine, touchedBlocks } from './hunks';
+import { changeBlocks, counterpartLine, oldToNewLine, touchedBlocks } from './hunks';
 
 test('change blocks carry file lines and text; a range touches a block whole', () => {
   // @@ -3,5 +3,6 @@: line 3 replaced by two, then (after one unchanged line) line 5 removed, then line 6 added after it
@@ -15,6 +15,12 @@ test('change blocks carry file lines and text; a range touches a block whole', (
   };
   const blocks = changeBlocks(d);
   expect(blocks.map((b) => [b.del, b.add, b.at, b.oldAt])).toEqual([[[3, 3], [3, 4], 3, 3], [[5, 5], null, 6, 5], [null, [6, 6], 6, 6]]);
+  // Unequal replacements, context between changes, and one-sided lines all carry the reading position across.
+  expect(counterpartLine(blocks, 'additions', 4)).toBe(3);
+  expect(counterpartLine(blocks, 'deletions', 4)).toBe(5);
+  expect(counterpartLine(blocks, 'deletions', 5)).toBe(6);
+  expect(counterpartLine(blocks, 'additions', 6)).toBe(6);
+  expect(counterpartLine(blocks, 'deletions', 20)).toBe(21);
   // an addition inside an old-side range (the "before" code a slide is about) is part of it
   expect(touchedBlocks(blocks, 'deletions', 4, 6)).toEqual([blocks[1], blocks[2]]);
   expect(blocks[0].lines).toEqual(['old 3', 'new 3', 'new 4']);
