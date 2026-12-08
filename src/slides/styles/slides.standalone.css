@@ -261,6 +261,9 @@
 .rr-export-stage[data-page='cover'] .rr-export-intro {
   max-width: 50ch;
 }
+.rr-export-intro rr-mermaid {
+  --pele-bg: var(--rr-surface-sheet); /* the card's surface, for pele's label knockouts */
+}
 .rr-export-intro rr-mermaid:only-child {
   margin: 0;
 }

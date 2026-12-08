@@ -113,7 +113,6 @@
   /* names older reports use (authoring.md); nothing in reviewroom reads them */
   --rr-surface-doc-2: var(--rr-surface-sheet-2);
   --rr-accent: var(--rr-comment);
-  --rr-surface-code: #fdfdfc; /* the code sheet */
   --rr-surface-well: #eeede8; /* recessed: behind the file cards, the assistant's transcript */
   --rr-surface-overlay: #ffffff; /* menus, dialogs, palette, popovers */
   --rr-surface-overlay-2: #f5f4f0;
@@ -208,7 +207,6 @@
   --rr-surface-paper-2: #181b20;
   --rr-surface-sheet: #15181c; /* close to the paper, so the reading sheet does not glow */
   --rr-surface-sheet-2: #22262d;
-  --rr-surface-code: #0f1114;
   --rr-surface-well: #0a0b0d;
   --rr-surface-overlay: #22262d;
   --rr-surface-overlay-2: #2a2f37;

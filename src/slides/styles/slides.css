@@ -360,6 +360,10 @@
 .rr-tour__left .rr-mermaid__diagram {
   display: block;
 }
+/* the narration's sheet, for pele's label knockouts and markers (the diagram itself is edgeless, as in the report) */
+.rr-tour__left rr-mermaid {
+  --pele-bg: var(--rr-surface-sheet);
+}
 .rr-tour__prose.is-in {
   animation: rr-tour-in 0.2s ease;
 }
