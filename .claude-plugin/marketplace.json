@@ -9,8 +9,8 @@
       "name": "reviewroom",
       "source": {
         "source": "archive",
-        "url": "https://github.com/abhirup-dev/reviewroom/releases/download/v0.1.2/reviewroom-claude.zip",
-        "sha256": "29cf066bcdae1efd2d540263e695c4df649e5a14ba4a6cd986d073930aa3c77d"
+        "url": "https://github.com/abhirup-dev/reviewroom/releases/download/v0.1.3/reviewroom-claude.zip",
+        "sha256": "486cfa2a3076fb5401a7918eed9777f348f03056d82f8aaec92f91751ef786b5"
       },
       "description": "Agent-guided code review: a linked narrative of a PR next to its live diff, with comment threads and feedback rounds."
     }
