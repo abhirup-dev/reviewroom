@@ -100,6 +100,6 @@ export async function cmdCheck(repo: string | null, dir: string, o: Global & { f
     has('changed') && `changed: re-read the code and the prose that links it, then \`reviewroom check ${args} --accept\``,
     has('broken') && 'broken: fix or remove the link',
     !bad.length && tour && w !== 'validated' && `Run \`reviewroom slide-lint ${args}\`: the walkthrough is not validated yet`,
-    !bad.length && url && (!tour || w === 'validated') && readState(dir).round === 1 && `Hand over: tell the reviewer the review is ready at ${url}${tour ? '?walkthrough=' : ''}, then leave comments and click Send feedback or Approve`,
+    !bad.length && url && (!tour || w === 'validated') && readState(dir).round === 1 && `Hand over: tell the reviewer the review is ready at ${url}${tour ? '?walkthrough=' : ''}, where they can comment and send the round to the agent or approve in reviewroom`,
   );
 }

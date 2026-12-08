@@ -334,8 +334,8 @@ A warm neutral palette with one conversational colour (orange) and a handful of 
   apricot (#efb97a) with dark text in light, rust (#6b4320) with light text in dark; its count swaps the two. The
   card's accents are `focus` blue, for where the reader is: its play button (`on-focus` icon) and its progress. Don't
   change these shades unasked. The card's corner (`radius-lg`) and its type: labels in the card
-  title's (`font-display` 600 `text-md`), notes in its note's (`text-xs`, `on-solid` at half). Only Send glows
-  (`send-glow`, `rr-glow` in `controls.css`; a still ring with reduced motion), while replies wait.
+  title's (`font-display` 600 `text-md`), notes in its note's (`text-xs`, `on-solid` at half). The send pill glows while
+  comments wait (`rr-glow` in `controls.css`; a still ring with reduced motion), using `send-glow` for Claude and `faint` for GitHub.
 - **Focus** (`focus`, `focus-soft`, `on-focus` an icon on it): blue, for focus rings, the current position, selection that is not talk, and
   progress (the walkthrough's timeline, a diagram's focused node). Never talk. There is no general accent: what is not
   talk, focus or state is ink and grey. `--rr-accent` exists only for older reports (orange, like
@@ -549,6 +549,7 @@ only on layers that float above the page.
 
 The Threads window keeps the dock's tab indicator, paper surface and single pane dividers inside its rounded outer frame. Existing threads and the new-comment dialog show their anchor preview on the conversation surface. Code anchors
 in changed files show a single unified excerpt from the same diff as the Code pane, with the referenced lines marked in the gutter.
+The gutter's add-thread plus uses a `comment` glyph on a transparent background, with a `focus` outline on keyboard focus.
 
 ### Named rules
 **The Float-Only Shadow Rule.** If it doesn't float, it has no shadow beyond the sheet's ring.
@@ -563,6 +564,8 @@ define controls and separate rows. The phone takes Material 3 Expressive shapes 
 ## Components
 
 ### Buttons
+- **Glyphs:** Use the locally bundled Tabler Icons through the shared icon adapter. Outline glyphs use Tabler's
+  24-unit grid and 2-unit stroke, inherit the control's colour, and scale to its requested icon size.
 - **Default:** 32px, 12px side padding, strong hairline border, current-surface fill, 500 weight. Hover: the
   translucent hover fill. Disabled: 50% opacity.
 - **Primary:** ink fill with paper-coloured text; hover lightens to `ink-2`.
@@ -601,14 +604,19 @@ One place for threads on the desktop: the Threads window, opened from its pill.
 - **Pill:** bottom right, floating over the panels, `solid`, 32px. Idle: "Threads" and
   its open count. While the agent works on your feedback: its mark, animated, and "answering". When a round the agent
   answered is in: "Round N recap" and how many it answered, until that recap is opened.
-- **Send:** on the right of Threads, in one row with it. It exists only while replies are queued (yours this round;
-  in team review, your GitHub drafts): the send icon, "Send", the count in a badge (the fill's colours swapped), and the glow. One click sends the round; a note or an approval
-  goes through Finish round (its menu, or the palette). A queued message carries a `queued` tag (`comment-soft`).
+- **Send:** on the right of Threads, in one row with it. "Send to Claude" shows the agent's mark, the queued comment count
+  and the warm, glowing Send fill. "Submit to GitHub" shows the GitHub mark, the draft count, the neutral `solid` fill and a gray glow.
+  Each opens its queue in Threads. With both pending, one neutral pill shows “Send” and the two destination marks, separated by a slash.
+  When one queue clears, the pill names the remaining destination. Approve the round separately from the rounds menu.
+  A queued message carries a `queued` tag (`comment-soft`).
 - **Window:** the list on paper (420px; 320px on a laptop) beside the thread on its sheet. Text tabs (Round N while it
   has threads, Open, Resolved), the active one underlined in ink. The top bar and list share the paper, around the
   rounded conversation sheet with the workspace's sheet gap. Round N groups Answered (with Resolve all) and Needs
   you; Open and Resolved group by where (Code, Report, Walkthrough, PR). One Filter menu (Where, Started by), search
-  behind an icon. No round tags, round dividers or summaries.
+  behind an icon. Pending queues add destination tabs that show only queued threads. The first row opens the review
+  or round summary. The right pane gives the count and destination, uses the shared Markdown composer for the optional
+  summary, and groups the editor and counted submit action at the foot. GitHub keeps Comment, Approve and Request changes together,
+  with Comment selected at first. Selecting a thread returns to its usual conversation and composer.
 - **List row:** an unread dot (filled in `comment` when the agent answered this round), where it is as a jump link (mono
   for code, ↗ on hover), the question, then the latest reply under a small elbow: the agent by its mark alone (anyone else by name),
   its first 50 characters on up to two lines. The selected row is the `active` fill (the Quiet Chrome Rule).
@@ -623,7 +631,8 @@ Hovering a link for 400ms opens its preview; it closes 200ms after the pointer l
 once on any scroll. A scroll moving content under a still pointer doesn't count as hovering.
 
 ### Report block actions
-Either margin, or a 500ms block dwell, reveals Comment and Copy reference through a plus. The right shares the
+Either margin, or a 500ms block dwell, reveals Comment and Copy reference through a `comment`-coloured plus.
+The right shares the
 thread rail and yields to its markers. Right-click offers Comment and Copy reference, preserving native menus.
 Saved quotes stay highlighted; selecting text offers Comment. Only Pick/Alt outlines whole blocks; menus use a bracket.
 Pick and Alt share one targeting state; headers and tools reflect it. Composing, opening a thread or changing rounds exits picking.
@@ -639,8 +648,11 @@ What differs is decided once, in `kernel/state/threads.shared.ts`: who may reply
 permissions for its own), the composer's words, and "a reply since this round began" (the agent's this round, or a
 colleague's on GitHub), which every new-reply mark reads.
 
-**Sending** is one action (`sendAction()`, `threads/controls.ts`) wherever it is offered (the Send pill, the phone's
-Send, the palette): Send to the agent, Export when the round is copied instead, Submit review in Team review. Comment targets
+**Sending** follows the pending queues (`threads/controls.ts`). The desktop and phone offer both marks while both queues are pending.
+On narrow phones the combined control gets its own row to keep both targets touch-sized.
+The palette prefers the current review mode when both are available. Each destination opens a preview, in the Threads window
+or a modal on the phone. The final action sends the round, copies a static round, or publishes the GitHub review.
+Comment targets
 say where a comment goes: For Claude, On the PR.
 Action popups use the shared menu surface: hover fills sit over an opaque background, and clear labels need no repeated tooltip.
 

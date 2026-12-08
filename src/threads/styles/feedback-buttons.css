@@ -21,3 +21,34 @@
 .rr-btn--send[aria-disabled='true']:hover {
   background: var(--rr-panel);
 }
+
+/* Both queues share a neutral pill with two independently focusable marks. */
+.rr-send-destinations {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: var(--rr-space-2);
+  height: var(--rr-control-lg);
+  padding-inline: var(--rr-space-12) var(--rr-space-4);
+  border-radius: var(--rr-radius-lg);
+  background: var(--rr-solid);
+  color: var(--rr-on-solid);
+}
+.rr-send-destinations__label {
+  font: 600 var(--rr-text-md)/1 var(--rr-font-display);
+}
+.rr-send-destinations__slash {
+  color: var(--rr-muted);
+  font-size: var(--rr-text-sm);
+}
+.rr-send-destinations .rr-send-choice {
+  color: inherit;
+}
+.rr-send-choice .rr-agent-mark {
+  /* The sprite has 18 transparent rows above its 30 visible rows. Align the visible mark. */
+  transform: scale(1.2) translateY(-18.75%);
+}
+.rr-send-destinations .rr-send-choice:hover {
+  background: var(--rr-solid-2);
+  color: inherit;
+}

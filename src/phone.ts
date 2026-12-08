@@ -5,7 +5,7 @@ import { buildPhoneBar, type PhoneBarContributions } from './kernel/header.phone
 import { mountPhone } from './kernel/phone';
 import { githubPanelAvailability } from './threads/docking';
 import { generateButton, generationIndicator, onGenerationHeader } from './review/generation';
-import { feedbackButton, sendAction, onGitHub, reviewModeSwitch, roundMenu, roundStatusControls, subscribeThreadHeader } from './threads/controls';
+import { feedbackButton, onGitHub, reviewModeSwitch, roundMenu, roundStatusControls, subscribeThreadHeader } from './threads/controls';
 import { contentsButton } from './review/walkthrough.phone';
 import { phonePalette } from './review/overlays.phone';
 import type { PresentationModule } from './presentation';
@@ -40,11 +40,7 @@ function phoneBar(app: ReviewApp): PhoneBarContributions {
     status: roundStatusControls,
     actions: () => [generationIndicator(app, true), generateButton(app, true), app.walkthrough ? h('button', { class: 'rr-hbtn rr-hbtn--icon rr-tour-btn', 'aria-label': 'Play the walkthrough', title: 'Play walkthrough', onclick: () => app.commands.run('walkthrough.play') }, icon('play', 24)) : null],
     // a round ink icon button, its count a badge on the corner (kernel/styles/phone.css)
-    send: () => {
-      const b = feedbackButton(app);
-      b.querySelector('.rr-icon')?.replaceWith(icon(sendAction(app).icon, 24));
-      return b;
-    },
+    send: () => feedbackButton(app, 24),
     facts: () => {
       const open = openThreadCount(app);
       return [`Round ${app.state.round}`, `${open} open thread${open === 1 ? '' : 's'}`];

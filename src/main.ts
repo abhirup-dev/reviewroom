@@ -402,7 +402,7 @@ function registerCommands(app: ReviewApp) {
       app.compose(s.kind === 'code' ? { kind: 'code', path: s.path, rev: s.side, start: s.start, end: s.end } : s.anchor, s.kind === 'doc' ? s.label : undefined);
     } },
     { id: 'comment.general', title: 'New general comment', group: 'Comments', run: () => app.compose({ kind: 'general' }) },
-    { id: 'round.send', title: 'Finish round & send feedback (Team review: submit your GitHub review)', group: 'Rounds', run: () => sendAction(app).run() },
+    { id: 'round.send', get title() { return sendAction(app).label; }, group: 'Rounds', run: () => sendAction(app).run() },
     { id: 'github.refresh', title: 'Refresh GitHub comments', group: 'GitHub', when: () => onGitHub(app), run: () => app.services.github.refresh() },
     { id: 'round.current', title: 'Back to current round', group: 'Rounds', run: () => app.bus.emit('round-view', 0) },
     { id: 'escape', title: 'Close / clear selection', group: 'View', run: () => {

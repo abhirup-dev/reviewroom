@@ -1,37 +1,18 @@
 // Agent round and GitHub review controls.
-import { h, icon, copyText, plural, relTime, seg } from '../kernel/dom';
-import { feedbackMarkdown, yoursIn } from './feedback.shared';
-import type { GitHubAction } from '../kernel/state/schema.shared';
+import { agentMark, h, icon, plural, relTime, seg } from '../kernel/dom';
 import { currentRound } from '../kernel/state/ops.shared';
 import type { ReviewApp } from '../app';
 import { noteDialog } from '../kernel/dialog';
 import { popMenu, menuItem, menuLabel } from '../kernel/menus';
 import { AGENT } from '../kernel/agent';
+import { threadsHost, type SendQueue } from './host';
+import { finishRound, openQueueSheet, queueCount } from './staging';
 
 
-/** Finish the current round: the agent gets what was queued (or the approval). False when the backend refused. */
-export async function finishRound(app: ReviewApp, kind: 'feedback' | 'approve', note?: string): Promise<boolean> {
-  const n = app.state.round;
-  if (app.backend.finish) {
-    const res = await app.backend.finish(kind, note, n).catch((e) => ({ ok: false, message: String(e) }));
-    if (!res.ok) {
-      app.toast('Failed: ' + (res.message ?? 'unknown'), 'error');
-      return false;
-    }
-    app.toast(kind === 'approve' ? 'Approved' : `Round ${n} sent`);
-  } else {
-    await copyText(feedbackMarkdown(app.state, { kind, note, walkthrough: app.walkthrough }));
-    app.apply({ op: 'finishRound', kind, note, round: n });
-    app.toast('Feedback copied — paste it to your agent');
-  }
-  return true;
-}
-
-/** Your messages this round, waiting to go to the agent with the round (none once it is sent). */
-export function queuedReplies(app: ReviewApp) {
-  if (app.services.threads.teamMode || currentRound(app.state)?.status !== 'open') return 0;
-  const round = app.state.round;
-  return app.services.threads.pendingFeedback().reduce((n, t) => n + t.messages.filter((m) => yoursIn(m, round)).length, 0);
+function openQueue(app: ReviewApp, to: SendQueue) {
+  const host = threadsHost(app);
+  if (host) host.list(to);
+  else openQueueSheet(app, to);
 }
 
 export const replies = (n: number) => `${n} ${n === 1 ? 'reply' : 'replies'}`;
@@ -40,61 +21,40 @@ export const replies = (n: number) => `${n} ${n === 1 ? 'reply' : 'replies'}`;
 export function queueStatus(app: ReviewApp): HTMLElement | null {
   if (app.services.threads.teamMode) return null;
   const status = currentRound(app.state)?.status;
-  const n = queuedReplies(app);
+  const n = queueCount(app, 'agent');
   if (status === 'sent') return h('span', { class: 'rr-statusbar__item', title: `${AGENT.name} has round ${app.state.round}` }, `Round ${app.state.round} sent · ${AGENT.name} answering`);
   if (!n) return null;
   return h(
     'span',
-    { class: 'rr-statusbar__item rr-statusbar__queue', title: `Goes to ${AGENT.name} when you send the round (Send, bottom right)` },
+    { class: 'rr-statusbar__item rr-statusbar__queue', title: `Goes to ${AGENT.name} when you send the round` },
     h('span', { class: 'rr-statusbar__dot', 'aria-hidden': 'true' }),
     `${replies(n)} queued`,
   );
 }
 
-export function sendDialog(app: ReviewApp) {
-  const pending = app.services.threads.pendingFeedback();
-  const note = h('textarea', { class: 'rr-composer__input', rows: '4', placeholder: 'Overall note for the agent (optional, markdown)' });
-  const go = (kind: 'feedback' | 'approve') => () => finishRound(app, kind, note.value.trim() || undefined);
-  noteDialog(
-    'Finish round',
-    `Finish round ${app.state.round}`,
-    note,
-    (act, close) => [
-      [
-        h('p', { class: 'rr-muted' }, pending.length ? `${plural(pending.length, 'thread')} with new comments:` : 'No new comments this round.'),
-        h('ul', { class: 'rr-send__list' }, ...pending.map((t) => h('li', null, h('span', { class: 'rr-chip rr-chip--static' }, app.anchorLabel(t.anchor)), ' ', plural(t.messages.filter((m) => yoursIn(m, app.state.round)).length, 'comment')))),
-        note,
-        app.backend.finish ? null : h('p', { class: 'rr-muted rr-small' }, 'Feedback will be copied for you to paste to your agent.'),
-      ],
-      [h('button', { class: 'rr-btn rr-btn--ghost', onclick: act(go('approve')) }, icon('check', 12), 'Approve'), h('span', { class: 'rr-toolbar__spacer' }), h('button', { class: 'rr-btn rr-btn--ghost', onclick: close }, 'Cancel'), h('button', { class: 'rr-btn rr-btn--primary', onclick: act(go('feedback')) }, icon('send', 12), 'Send feedback')],
+function approveRound(app: ReviewApp) {
+  const label = 'Approve round';
+  const note = h('textarea', { class: 'rr-composer__input', rows: '4', placeholder: 'Approval note (optional)' });
+  noteDialog(label, label, note, (act, close) => [
+    [h('p', { class: 'rr-muted' }, `Only the approval and its note go to ${AGENT.name}.`), note],
+    [
+      h('span', { class: 'rr-toolbar__spacer' }),
+      h('button', { class: 'rr-btn rr-btn--ghost', onclick: close }, 'Cancel'),
+      h('button', { class: 'rr-btn rr-btn--primary', onclick: act(() => finishRound(app, 'approve', note.value.trim() || undefined)) }, 'Approve round'),
     ],
-  );
+  ]);
 }
 
-// ---------------------------------------------------------------- submit GitHub review
-export function submitReviewDialog(app: ReviewApp) {
-  const drafts = app.github?.pending?.drafts ?? 0;
-  const note = h('textarea', { class: 'rr-composer__input', rows: '4', placeholder: 'Review summary (optional, markdown)' });
-  const go = (done: string, action: () => GitHubAction) => async () => (await app.services.github.act(action())) && (app.toast(done), true);
-  const submit = (event: Extract<GitHubAction, { action: 'submit' }>['event'], done: string) => go(done, () => ({ action: 'submit', event, body: note.value }));
-  noteDialog(
-    'Submit review on GitHub',
-    'Submit your review on GitHub',
-    note,
-    (act) => [
-      [
-        h('p', { class: 'rr-muted' }, drafts ? `${plural(drafts, 'draft comment')} will be posted with it, visible to everyone on the PR.` : 'No draft comments: this posts just the summary and your verdict.'),
-        note,
-        drafts ? h('button', { class: 'rr-link-btn', title: 'Discard all drafts', onclick: act(go('Drafts discarded', () => ({ action: 'discard' }))) }, 'Discard all drafts') : null,
-      ],
-      [
-        h('button', { class: 'rr-btn rr-btn--ghost', title: 'Request changes', onclick: act(submit('request_changes', 'Review submitted: changes requested')) }, 'Request changes'),
-        h('button', { class: 'rr-btn rr-btn--ghost', onclick: act(submit('approve', 'Review submitted: approved')) }, icon('check', 12), 'Approve'),
-        h('span', { class: 'rr-toolbar__spacer' }),
-        h('button', { class: 'rr-btn rr-btn--primary', title: 'Comment only', onclick: act(submit('comment', 'Review submitted')) }, icon('send', 12), 'Comment'),
-      ],
+function discardReview(app: ReviewApp) {
+  const cancel = h('button', { class: 'rr-btn rr-btn--ghost', onclick: () => box.close() }, 'Cancel');
+  const box = noteDialog('Discard GitHub drafts', 'Discard GitHub drafts', cancel, act => [
+    [h('p', null, `Discard ${plural(queueCount(app, 'github'), 'draft comment')} from this GitHub review?`)],
+    [
+      h('span', { class: 'rr-toolbar__spacer' }),
+      cancel,
+      h('button', { class: 'rr-btn rr-btn--primary', onclick: act(() => app.services.github.act({ action: 'discard' })) }, 'Discard drafts'),
     ],
-  );
+  ]);
 }
 
 /** GitHub status + the Agent/Team switch: shown only for reviews of a GitHub PR. */
@@ -115,6 +75,7 @@ export function githubControls(app: ReviewApp) {
       g.error ? h('div', { class: 'rr-menu__note' }, g.error) : null,
       g.stale ? h('div', { class: 'rr-menu__note' }, `The PR has commits you aren't reviewing yet. Run \`reviewroom pr ${app.meta.number ?? '<n>'}\` again to update; comments still land on the right lines meanwhile.`) : null,
       menuItem('Refresh comments', () => { close(); return app.services.github.refresh().then(() => app.toast('GitHub comments refreshed')); }),
+      g.pending ? menuItem('Discard drafts…', () => { close(); discardReview(app); }) : null,
       g.url ? menuItem('Open the PR on GitHub', () => { close(); window.open(g.url, '_blank', 'noopener'); }, { icon: 'popout' }) : null,
     ]);
   return g.ok ? [btn, reviewModeSwitch(app)] : [btn];
@@ -137,35 +98,84 @@ export function reviewModeSwitch(app: ReviewApp) {
   );
 }
 
-/** The round's one send action, the same wherever it is offered (the desktop's Send pill, the phone's Send button, the
- *  palette command): what it does in words, how many it carries, whether it can run now. Agent review sends the round, or with
- *  no server to finish it (a static report) copies it; Team review submits the GitHub review. `run(true)` asks first
- *  (a note, Approve instead), `run(false)` sends at once. */
-export function sendAction(app: ReviewApp) {
-  if (app.services.threads.teamMode) {
-    const n = app.github?.pending?.drafts ?? 0;
-    return { label: 'Submit review', title: `Submit your review on GitHub with ${plural(n, 'draft comment')}`, icon: 'send' as const, count: n, disabled: false, run: (_ask = true) => submitReviewDialog(app) };
-  }
-  const n = queuedReplies(app);
+export type SendAction = {
+  label: string;
+  title: string;
+  mark: (size: number) => HTMLElement | SVGElement;
+  count: number;
+  github: boolean;
+  disabled: boolean;
+  run: () => void;
+};
+
+function agentSendAction(app: ReviewApp): SendAction {
+  const n = queueCount(app, 'agent');
   const live = !!app.backend.finish;
+  const label = live ? `Send to ${AGENT.name}` : `Copy for ${AGENT.name}`;
   const round = currentRound(app.state);
   return {
-    label: live ? 'Send' : 'Export',
-    title: live ? `Send ${replies(n)} to ${AGENT.name}: finishes round ${app.state.round}` : `Copy ${replies(n)} as feedback to paste to ${AGENT.name}`,
-    icon: live ? ('send' as const) : ('copy' as const),
+    label,
+    title: live ? `${label} · ${plural(n, 'comment')} · closes round ${app.state.round}` : `${label} · ${plural(n, 'comment')} · copies feedback to your clipboard`,
+    mark: live ? agentMark : (size: number) => icon('copy', size),
     count: n,
+    github: false,
     disabled: !!round && round.status !== 'open',
-    run: (ask = true) => (ask ? sendDialog(app) : finishRound(app, 'feedback')),
+    run: () => openQueue(app, 'agent'),
   };
 }
 
+function githubSendAction(app: ReviewApp): SendAction {
+  const count = app.github?.pending?.drafts ?? 0;
+  return {
+    label: 'Submit to GitHub',
+    title: `Submit to GitHub · ${plural(count, 'draft comment')} · visible to everyone on the PR`,
+    mark: (size) => icon('github', size),
+    count,
+    github: true,
+    disabled: false,
+    run: () => openQueue(app, 'github'),
+  };
+}
+
+/** Each destination keeps its own queue, including when the reviewer changes review mode. */
+export function pendingSendActions(app: ReviewApp): SendAction[] {
+  const actions = [agentSendAction(app)];
+  if (app.github?.ok) actions.push(githubSendAction(app));
+  return actions.filter((action) => action.count > 0);
+}
+
+/** A single pending destination takes precedence. Where only one action can be offered, mode breaks a tie. */
+export function sendAction(app: ReviewApp, pending = pendingSendActions(app)): SendAction {
+  const team = app.services.threads.teamMode;
+  return pending.find((action) => action.github === team) ?? pending[0] ?? (team ? githubSendAction(app) : agentSendAction(app));
+}
+
+/** Both queues in one pill. Only the destination icons are actions. */
+export function sendDestinations(actions: SendAction[], size: number, run: (action: SendAction) => void): HTMLElement {
+  const choice = (action: SendAction) => h('button', {
+    class: 'rr-icon-btn rr-send-choice',
+    title: action.title,
+    'aria-label': action.title,
+    'data-send-destination': action.github ? 'github' : 'agent',
+    onclick: () => run(action),
+  }, action.mark(size));
+  return h('div', { class: 'rr-send-destinations', role: 'group', 'aria-label': 'Send comments' },
+    h('span', { class: 'rr-send-destinations__label' }, 'Send'),
+    choice(actions[0]),
+    h('span', { class: 'rr-send-destinations__slash', 'aria-hidden': 'true' }, '/'),
+    choice(actions[1]),
+  );
+}
+
 /** The send action as a button (the phone's Send): its icon, label and count. */
-export function feedbackButton(app: ReviewApp): HTMLElement {
-  const a = sendAction(app);
+export function feedbackButton(app: ReviewApp, size = 14): HTMLElement {
+  const pending = pendingSendActions(app);
+  if (pending.length === 2) return sendDestinations(pending, size, (action) => { action.run(); });
+  const a = sendAction(app, pending);
   return h(
     'button',
-    { class: 'rr-btn rr-btn--primary rr-send-btn', title: a.title, 'aria-label': a.title, disabled: a.disabled, onclick: () => a.run() },
-    icon(a.icon, 14),
+    { class: 'rr-btn rr-btn--primary rr-send-btn' + (a.github ? ' is-github' : ''), title: a.title, 'aria-label': a.title, disabled: a.disabled, onclick: () => a.run() },
+    a.mark(size),
     h('span', null, a.label),
     a.count ? h('span', { class: 'rr-badge' }, String(a.count)) : null,
   );
@@ -195,9 +205,11 @@ export function roundMenu(app: ReviewApp, anchor: HTMLElement) {
           { checked: (app.viewRound || app.state.round) === r.n, hint: r.status === 'open' ? 'current' : r.status },
         ),
       ),
-    // with a note, or an approval: the send pill sends the queue as it is
     !app.services.threads.teamMode && currentRound(app.state)?.status === 'open'
-      ? menuItem('Finish round…', () => { close(); sendDialog(app); }, { icon: 'send' })
+      ? menuItem(`${agentSendAction(app).label}…`, () => { close(); openQueue(app, 'agent'); }, { icon: 'send' })
+      : null,
+    !app.services.threads.teamMode && currentRound(app.state)?.status === 'open'
+      ? menuItem('Approve round…', () => { close(); approveRound(app); }, { icon: 'check' })
       : null,
   ]);
 }

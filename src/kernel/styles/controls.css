@@ -232,21 +232,21 @@
   animation: rr-shimmer 1.2s infinite linear;
   margin: var(--rr-space-10) var(--rr-space-12);
 }
-/* Send while replies wait (send-pill.desktop.ts): a slow warm ring. The element may set --_shadow to keep
+/* Send while comments wait (send-pill.desktop.ts): a slow ring in the destination's colour. The element may set --_shadow to keep
    its own shadow under the ring. */
 @keyframes rr-glow {
   0%,
   100% {
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--rr-send-glow) var(--rr-mix-lg), transparent), var(--_shadow, 0 0 transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--_send-glow) var(--rr-mix-lg), transparent), var(--_shadow, 0 0 transparent);
   }
   50% {
-    box-shadow: 0 0 0 1px var(--rr-send-glow), 0 0 0 6px color-mix(in srgb, var(--rr-send-glow) var(--rr-mix-md), transparent), var(--_shadow, 0 0 transparent);
+    box-shadow: 0 0 0 1px var(--_send-glow), 0 0 0 6px color-mix(in srgb, var(--_send-glow) var(--rr-mix-md), transparent), var(--_shadow, 0 0 transparent);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .rr-send-pill {
     animation: none !important;
-    box-shadow: 0 0 0 1px var(--rr-send-glow), var(--_shadow, 0 0 transparent);
+    box-shadow: 0 0 0 1px var(--_send-glow), var(--_shadow, 0 0 transparent);
   }
 }
 @keyframes rr-shimmer {

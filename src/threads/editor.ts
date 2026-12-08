@@ -43,6 +43,7 @@ export function createEditor(
     /** where the caret starts (default: the end) */
     caret?: number;
     placeholder: string;
+    ariaLabel?: string;
     linkPattern: RegExp;
     label(ref: string): string;
     onChange(): void;
@@ -79,7 +80,7 @@ export function createEditor(
       chipView,
       placeholder(o.placeholder),
       EditorView.lineWrapping,
-      EditorView.contentAttributes.of({ 'aria-label': o.placeholder, spellcheck: 'true' }),
+      EditorView.contentAttributes.of({ 'aria-label': o.ariaLabel ?? o.placeholder, spellcheck: 'true' }),
       EditorView.updateListener.of((u) => u.docChanged && o.onChange()),
       // "[[" opens the link picker
       EditorView.inputHandler.of((v, from, to, text) => {

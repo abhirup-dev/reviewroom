@@ -107,7 +107,7 @@ interface ComposerContext {
   selection: { kind: 'code'; path: string; side: 'base' | 'head'; start: number; end: number } | { kind: 'doc'; anchor: Extract<Anchor, { kind: 'doc' }> } | null;
 }
 
-export function composer(app: ComposerContext, opts: { placeholder: string; buttons: SendButton[]; initial?: string; autofocus?: boolean; draftKey?: string; onCancel?(): void }) {
+export function composer(app: ComposerContext, opts: { placeholder: string; ariaLabel?: string; buttons: SendButton[]; initial?: string; autofocus?: boolean; draftKey?: string; onCancel?(): void; explicitSubmit?: boolean; allowEmpty?: boolean }) {
   const buttons = opts.buttons;
   const main = buttons.find((b) => b.main && !b.off) ?? buttons.find((b) => !b.off) ?? buttons[0];
   const ed = h('div', { class: 'rr-composer__input' });
@@ -135,13 +135,13 @@ export function composer(app: ComposerContext, opts: { placeholder: string; butt
   };
   // CodeMirror is its own chunk (editor.ts): until it arrives a plain textarea takes the typing, then hands over
   // its text and caret, so nothing typed straight after opening is lost
-  const stand = h('textarea', { class: 'rr-composer__stand', placeholder: opts.placeholder, 'aria-label': opts.placeholder, spellcheck: 'true' });
+  const stand = h('textarea', { class: 'rr-composer__stand', placeholder: opts.placeholder, 'aria-label': opts.ariaLabel ?? opts.placeholder, spellcheck: 'true' });
   stand.value = initial;
   ed.append(stand);
   stand.addEventListener('input', () => keepDraft(serialize()));
   stand.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') onEscape(e);
-    else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+    else if (!opts.explicitSubmit && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
       void submit();
     }
@@ -156,10 +156,11 @@ export function composer(app: ComposerContext, opts: { placeholder: string; butt
       initial: stand.value,
       caret,
       placeholder: opts.placeholder,
+      ariaLabel: opts.ariaLabel,
       linkPattern: RR_LINK,
       label: (r) => app.label(r),
       onChange: () => keepDraft(serialize()),
-      onSubmit: () => void submit(),
+      onSubmit: () => { if (!opts.explicitSubmit) void submit(); },
       onLinkPicker: () => void linkPicker(),
       onPasteRef: (ref) => {
         insertRef(ref);
@@ -209,13 +210,14 @@ export function composer(app: ComposerContext, opts: { placeholder: string; butt
   const submit = async (b: SendButton = main) => {
     if (b.off) return;
     const body = serialize();
-    if (!body) return focus();
+    if (!body && !opts.allowEmpty) return focus();
     if (busy) return;
     busy = true;
     // false (GitHub refused it, say): keep the text so nothing typed is lost
     const ok = await Promise.resolve(b.onSubmit(body)).finally(() => (busy = false));
     if (ok === false) return;
     keepDraft(''); // sending may have destroyed the view, and with it the listener that would clear the draft
+    if (gone) return;
     if (editor) editor.clear();
     else stand.value = '';
     focus();
@@ -255,7 +257,7 @@ export function composer(app: ComposerContext, opts: { placeholder: string; butt
       ...buttons.map((b) => b.to ? sendButton({ ...b, to: b.to }, () => submit(b)) : h('button', { class: 'rr-btn' + (b === main ? ' rr-btn--primary' : ''), type: 'button', title: b.title, onclick: () => submit(b) }, b.label)),
     ),
   );
-  return { el, focus, ready };
+  return { el, focus, ready, dispose: () => editors.get(ed)?.destroy() };
 }
 
 // ------------------------------------------------------------------ anchor context

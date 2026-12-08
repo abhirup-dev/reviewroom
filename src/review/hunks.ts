@@ -40,6 +40,21 @@ export function changeBlocks(d: Diff): ChangeBlock[] {
   });
 }
 
+/** The corresponding line in the other revision, or the line beside a one-sided change. */
+export function counterpartLine(blocks: ChangeBlock[], side: 'deletions' | 'additions', line: number) {
+  let offset = 0;
+  for (const { del, add, at, oldAt } of blocks) {
+    const from = side === 'deletions' ? del : add;
+    const to = side === 'deletions' ? add : del;
+    const fromStart = side === 'deletions' ? oldAt : at;
+    const toStart = side === 'deletions' ? at : oldAt;
+    if (line < fromStart) break;
+    if (from && line <= from[1]) return to ? Math.min(toStart + line - fromStart, to[1]) : Math.max(1, toStart);
+    offset = (to ? to[1] + 1 : toStart) - (from ? from[1] + 1 : fromStart);
+  }
+  return line + offset;
+}
+
 /** The blocks a line range touches, whole: on the new side (`additions`) or the old one (`deletions`). */
 export function touchedBlocks(blocks: ChangeBlock[], side: 'additions' | 'deletions', start: number, end: number) {
   const hit = (r: Lines | null) => !!r && r[0] <= end && start <= r[1];

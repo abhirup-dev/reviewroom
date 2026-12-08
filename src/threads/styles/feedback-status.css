@@ -1,4 +1,4 @@
-.rr-root.is-approved .rr-send-btn {
+.rr-root.is-approved .rr-send-btn:not(.is-github) {
   opacity: 0.6;
 }
 /* beats .rr-pill's display; the root class for the status shows one */

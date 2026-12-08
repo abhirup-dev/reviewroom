@@ -18,9 +18,50 @@
 .rr-sheet .rr-btn {
   height: var(--rr-touch);
 }
-/* every dialog's buttons are full pills, like the sheet's (Finish round's Send feedback, GitHub's Comment) */
+/* Every dialog's buttons are full pills, like the sheet's. */
 :root:has(.is-phone) .rr-modal .rr-btn {
   border-radius: var(--rr-shape-full);
+}
+.rr-queue-sheet .rr-seg > button,
+.rr-queue-sheet .rr-composer__foot > .rr-btn {
+  min-height: var(--rr-touch);
+}
+@media (max-width: 430px) {
+  .rr-queue-sheet .rr-composer__bar {
+    flex-wrap: wrap;
+  }
+  .rr-queue-sheet .rr-queue-summary__label {
+    flex-basis: 100%;
+  }
+  .rr-queue-sheet .rr-composer__bar > .rr-toolbar__spacer {
+    display: none;
+  }
+}
+.rr-phonebar .rr-send-destinations {
+  height: var(--rr-touch);
+  margin-inline-start: var(--rr-space-4);
+  border-radius: var(--rr-shape-full);
+}
+.rr-phonebar .rr-send-destinations .rr-send-choice {
+  width: var(--rr-touch);
+  height: var(--rr-touch);
+  border-radius: var(--rr-shape-full);
+}
+@media (max-width: 430px) {
+  .rr-phonebar:has(.rr-send-destinations) {
+    flex-wrap: wrap;
+    height: auto;
+    padding-block: var(--rr-space-4);
+  }
+  .rr-phonebar:has(.rr-send-destinations)::before {
+    content: '';
+    flex-basis: 100%;
+    order: 1;
+  }
+  .rr-phonebar .rr-send-destinations {
+    margin-inline-start: auto;
+    order: 2;
+  }
 }
 /* Send (Agent orange, PR neutral tonal, in the composer): M3E filled pills, as on the desktop but rounded.
    Flat; hover and press are a state layer, not a lift; unavailable is flat and muted, not dashed */
