@@ -31,10 +31,15 @@ export interface HeaderContributions {
 
 export function buildHeader(app: ReviewApp, features: HeaderContributions): HTMLElement {
   const m = app.meta;
-  const bar = h('header', { class: 'rr-header' });
+  const bar = h('header', { class: 'rr-header rr-header--review' });
   const paint = () => {
     const themeIcon = app.resolvedTheme() === 'dark' ? 'moon' : 'sun';
-    const layoutBtn = h('button', { class: 'rr-hbtn rr-hbtn--icon', 'aria-label': 'Layout', title: 'Layouts', 'aria-haspopup': 'menu' }, icon('layout', 16));
+    const layoutBtn = h(
+      'button',
+      { class: 'rr-hbtn rr-header__tool', 'aria-label': 'Layout', title: 'Layouts', 'aria-haspopup': 'menu' },
+      icon('layout', 16),
+      h('span', { class: 'rr-header__tool-label' }, 'Layout'),
+    );
     const mine = () => Object.keys(app.layout.saved);
     layoutBtn.onclick = () => {
       const def = app.layout.defaultId ? app.layout.all()[app.layout.defaultId] : undefined;
@@ -53,37 +58,47 @@ export function buildHeader(app: ReviewApp, features: HeaderContributions): HTML
           .map((d) => menuItem(d.title, () => { close(); if (hasPanel(app, d.id)) closePanel(app, d.id); else app.layout.ensurePanel(d.id); }, { checked: hasPanel(app, d.id) })),
       ]);
     };
-    // under the title: where the change is from, as the About menu has it; the author with their avatar, else GitHub's mark
     const gh = app.github?.description;
     const author = gh?.login ?? m.author;
-    const from = [m.repo, m.headLabel && m.baseLabel ? `${m.headLabel} → ${m.baseLabel}` : null].filter(Boolean).join(' · ');
     const byline = author
-      ? h('span', { class: 'rr-header__by' }, gh?.avatar ? h('img', { class: 'rr-avatar rr-avatar--gh', src: avatarUrl(gh.avatar, 32), alt: '' }) : icon('github', 12), author)
+      ? h('span', { class: 'rr-header__by' }, gh?.avatar ? h('img', { class: 'rr-avatar rr-avatar--gh', src: avatarUrl(gh.avatar, 32), alt: '' }) : icon('github', 12), h('span', null, author))
       : null;
+    const branch = m.headLabel ? h('span', { class: 'rr-header__branch', title: m.headLabel }, m.headLabel) : null;
+    const repo = m.repo ? h('span', { class: 'rr-header__repo', title: m.repo }, m.repo) : null;
+    const mark = h('span', { class: 'rr-mark', 'aria-hidden': 'true' }, 'rr');
     bar.replaceChildren(
-      // install is in the palette (Install app) and on the hub
-      app.backend.kind === 'server'
-        ? h('a', { class: 'rr-hbtn rr-header__home', href: hubHref(), target: '_blank', title: 'All reviews' }, h('span', { class: 'rr-mark', 'aria-hidden': 'true' }, 'rr'), icon('building', 14), h('span', null, 'All reviews'))
-        : h('span', { class: 'rr-mark', 'aria-hidden': 'true' }, 'rr'),
-      h('span', { class: 'rr-header__rule', 'aria-hidden': 'true' }),
       h(
         'div',
-        { class: 'rr-header__id' },
+        { class: 'rr-header__identity' },
+        app.backend.kind === 'server'
+          ? h('a', { class: 'rr-hbtn rr-header__home', href: hubHref(), target: '_blank', title: 'All reviews' }, mark, 'All reviews')
+          : mark,
         // the title opens the change's details too (a bigger target than the icon beside it)
         h(
           'button',
           { class: 'rr-header__titles', title: `${m.title}: about this change`, 'aria-haspopup': 'menu', onclick: (e: MouseEvent) => aboutChange(app, e.currentTarget as HTMLElement) },
           h('span', { class: 'rr-header__line' }, h('span', { class: 'rr-header__title' }, m.number ? h('span', { class: 'rr-faint' }, `#${m.number} `) : null, m.title), h('span', { class: 'rr-header__info', 'aria-hidden': 'true' }, icon('info', 14))),
-          from || byline ? h('span', { class: 'rr-header__from' }, from, from && byline ? ' · ' : null, byline) : null,
+          repo || branch || byline ? h('span', { class: 'rr-header__from' }, repo, branch, byline) : null,
         ),
       ),
-      h('button', { class: 'rr-search-btn', onclick: () => app.openPalette(''), title: 'Search review' }, icon('search', 14), h('span', null, 'Jump to file, @symbol, #thread'), h('kbd', null, `${modLabel}P`)),
+      h(
+        'button',
+        { class: 'rr-search-btn', onclick: () => app.openPalette(''), 'aria-label': 'Search review', title: 'Search review: jump to a file, symbol or thread' },
+        icon('search', 14),
+        h('span', null, 'Search review'),
+        h('kbd', null, `${modLabel}P`),
+      ),
       h(
         'div',
         { class: 'rr-header__actions' },
         ...features.beforeLayout(),
         layoutBtn,
-        h('button', { class: 'rr-hbtn rr-hbtn--icon', title: 'Switch theme', 'aria-label': 'Toggle theme', onclick: () => app.setPref('theme', app.prefs.theme === 'system' ? (app.resolvedTheme() === 'dark' ? 'light' : 'dark') : app.prefs.theme === 'dark' ? 'light' : 'system') }, icon(themeIcon, 16)),
+        h(
+          'button',
+          { class: 'rr-hbtn rr-header__tool', title: 'Switch theme', 'aria-label': 'Toggle theme', onclick: () => app.setPref('theme', app.prefs.theme === 'system' ? (app.resolvedTheme() === 'dark' ? 'light' : 'dark') : app.prefs.theme === 'dark' ? 'light' : 'system') },
+          icon(themeIcon, 16),
+          h('span', { class: 'rr-header__tool-label' }, 'Theme'),
+        ),
         ...(features.afterTheme?.() ?? []),
       ),
     );

@@ -181,10 +181,15 @@ export function feedbackButton(app: ReviewApp, size = 14): HTMLElement {
   );
 }
 
-/** Round navigation and the walkthrough comment picker, in their header order. */
+/** The report element picker in the desktop header. */
 export function threadHeaderControls(app: ReviewApp): (HTMLElement | null)[] {
   return [
-    h('button', { class: 'rr-hbtn rr-hbtn--icon' + (app.picking ? ' is-on' : ''), title: 'Pick an element', 'aria-label': 'Pick element to comment', onclick: () => app.bus.emit('picker', !app.picking) }, icon('target', 16)),
+    h(
+      'button',
+      { class: 'rr-hbtn rr-header__tool' + (app.picking ? ' is-on' : ''), title: 'Comment on an element', 'aria-label': 'Comment on an element', 'aria-pressed': String(app.picking), onclick: () => app.bus.emit('picker', !app.picking) },
+      icon('target', 16),
+      h('span', { class: 'rr-header__tool-label' }, 'Comment on…'),
+    ),
   ];
 }
 
