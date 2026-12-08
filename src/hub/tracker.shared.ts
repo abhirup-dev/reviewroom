@@ -149,6 +149,10 @@ export interface TrackerSnapshot {
   /** tracker.json doesn't parse: shown as a banner, never overwritten. */
   configError: string | null;
   identity: Identity | null;
+  githubAccess?: {
+    accounts: { name: string; login?: string; source: string; git: string }[];
+    defaults: Record<string, string>;
+  };
   rows: InboxRow[];
   /** Rows per bucket. */
   totals: Partial<Record<Bucket, number>>;

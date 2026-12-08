@@ -17,6 +17,7 @@ import { cmdThreads, cmdReply, cmdComment } from './commands/threads.ts';
 import { cmdHome, cmdList, cmdStatus, cmdStop, type StatusOpts } from './commands/status.ts';
 import { version } from '../package.json';
 import { cmdCheck, WALKTHROUGH_SCHEMA } from './commands/check.ts';
+import { cmdAccess } from './commands/access.ts';
 import { cmdExport } from './commands/export.ts';
 import { cmdPublishSlides } from './commands/walkthrough.ts';
 import { cmdHub, type HubOpts } from './commands/hub.ts';
@@ -61,6 +62,7 @@ cli
   .option('--head <ref>', 'Head revision; worktree includes uncommitted changes')
   .option('--title <text>', 'Review title')
   .option('--remote <name>', 'Git remote for a branch, or a bare PR number (default: origin)')
+  .option('--github-account <name>', 'Use and save a configured GitHub account for this PR')
   .option('--reclone', 'Delete the PR repository\'s clone and clone it again')
   .option('--force', `Replace ${REPORT_FILE} and PR walkthrough`)
   .option('--profile <name>', 'Report profile: the report\'s sections and guide (default: explainer)')
@@ -73,6 +75,12 @@ cli
   .example('  reviewroom pr \'acme/api#31\'')
   .example('  reviewroom pr feature --head worktree')
   .action(run<PrOpts>((repo, o, pos) => cmdPr(repo, o, pos[0])));
+
+cli
+  .command('access <review>', 'Show the GitHub account and transport selected for a review')
+  .option('--json', 'Print a secret-free JSON snapshot')
+  .option('--check', 'Verify GitHub API and Git read access')
+  .action(run(forReview<Global & { json?: boolean; check?: boolean }>('access', cmdAccess)));
 
 cli
   .command('start <review>', 'Ensure a review server is running')

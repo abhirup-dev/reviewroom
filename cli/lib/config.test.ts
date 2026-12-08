@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { needCheckout, resolveReview, shellArg } from './config.ts';
 import { localReviewFolder, reviewFolder } from './review-id.ts';
+import { githubAccess, saveGitHubAccess, setGitHubDefault } from './github-access.ts';
+import { saveSetting } from './paths.ts';
 import { reviewStore } from './review-store.ts';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rr-config-'));
@@ -68,4 +70,29 @@ test("a PR review reads only its own worktree of the clone, never the checkout c
   expect(resolveReview(repo, {}, 'acme/api#31', 'start').repo).toBe(tree);
   expect(resolveReview(null, {}, local, 'start').repo).toBe(fs.realpathSync(repo));
   expect(() => needCheckout(null, local)).toThrow('not inside a git repository');
+});
+
+test('an organization default selects new reviews but cannot change a saved account', () => {
+  saveSetting('github', {
+    accounts: {
+      work: { host: 'github.com', source: 'gh', login: 'work-login' },
+      personal: { host: 'github.com', source: 'env', login: 'personal-login', variable: 'PERSONAL_TOKEN' },
+    },
+    defaults: { 'github.com': 'personal', 'github.com/acme': 'work' },
+  });
+  const selected = githubAccess('github.com', 'ACME');
+  expect(selected).toMatchObject({ account: 'work', login: 'work-login', selection: 'organization' });
+  const review = reviewStore(pull).config;
+  const previousConfig = review.read()!;
+  try {
+    review.write({ ...previousConfig, github: saveGitHubAccess(selected, 'work-login') });
+    setGitHubDefault('github.com', 'acme', 'personal');
+    expect(githubAccess('github.com', 'acme').account).toBe('personal');
+    expect(githubAccess('github.com', 'acme', review.read()?.github)).toMatchObject({
+      account: 'work', login: 'work-login', selection: 'saved',
+    });
+  } finally {
+    review.write(previousConfig);
+    saveSetting('github', null);
+  }
 });

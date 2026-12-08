@@ -22,7 +22,7 @@ Review folders live outside the checkout; PR reviews at `<home>/reviews/<owner>_
 
 | File | Written by | Holds |
 | --- | --- | --- |
-| `config.json` | `reviewroom pr` | `repoPath`: a local review's checkout (a PR review records none: it reads its PR worktree, below), base, head, PR metadata, report profile. `reportScaffoldHash`: the untouched scaffold (Remove asks before losing edits). `assistant: true`: the built-in assistant runs this review (hub Play, `pr --assistant`). |
+| `config.json` | `reviewroom pr` | `repoPath`: a local review's checkout (a PR review records none: it reads its PR worktree, below), base, head, PR metadata, report profile. `github` holds the selected host, account reference, and verified login when available. `reportScaffoldHash`: the untouched scaffold (Remove asks before losing edits). `assistant: true`: the built-in assistant runs this review (hub Play, `pr --assistant`). |
 | `state.json` | the CLI and the server | Threads, rounds, viewed files, sign-offs. Schema in `src/kernel/state/schema.shared.ts`; `bun run schema` regenerates `schema/state.schema.json`. |
 | `state.lock` | the CLI and the server | `{pid, port}`. A running server holds it; otherwise the CLI holds it for one write. While a server holds it, the CLI sends writes to the server. |
 | `server.json`, `server.log` | the review server | The running server; its output. |
@@ -65,7 +65,7 @@ only the review's own URL, never through the hub (ADR 0001).
   running hub.
 - `layouts/<name>.json`: saved layouts (`src/kernel/layouts/layout.shared.ts`); `default-layout.json` names the default.
 - `config.json`: the reviewer's settings: `publicOrigin`, `defaultAgentHarness`, `defaultReviewModel`,
-  `defaultReviewEffort`, `reviewAgentPromptFile`, `claudeExecutable`, `reposDir`.
+  `defaultReviewEffort`, `reviewAgentPromptFile`, `claudeExecutable`, `reposDir`, `github`.
 - `repos/<owner>/<repo>/`: the repository clones (`cli/lib/repos.ts`, the only code that builds their paths), or
   wherever `reposDir` points (`~` expanded; the hub's Identity & teams page edits it, refusing a folder inside a git
   checkout or `reviews/`). Every PR review reads its code in its repository's full clone, never the reviewer's
@@ -86,3 +86,34 @@ only the review's own URL, never through the hub (ADR 0001).
   `teams` (`org/slug`; absent: all the viewer's teams), `repos` (`{ repo, show }`). The reviewer, the agent and the hub's settings views edit it; a
   broken file is reported, never overwritten, and a write refuses when the file changed since it was read.
 - `assistant/`: the assistant harness's runtime files.
+
+## GitHub access
+
+Machine config at `~/.reviewroom/config.json` (or under `REVIEWROOM_HOME`) can define account names and defaults:
+
+```json
+{
+  "github": {
+    "accounts": {
+      "personal": { "host": "github.com", "source": "gh", "login": "ana" },
+      "work": { "host": "github.com", "source": "env", "login": "ana-work", "variable": "WORK_GITHUB_TOKEN" }
+    },
+    "defaults": { "github.com": "personal", "github.com/acme": "work" }
+  }
+}
+```
+
+A new PR review chooses its organization default before the host default. Without either it discovers the
+host's environment token or active `gh` login. Set `GH_HOST` for automatic token discovery on an Enterprise host.
+Setup → Repos & teams can assign accounts already defined in machine config. `reviewroom pr <review> --github-account <name>`
+chooses a specific account. Stop a running review before changing its account. Subsequent commands use the saved
+selection without a flag, including after an organization default changes.
+
+Use `source: "keychain"` with `service` and `login` to read an existing macOS generic-password entry.
+Managed Git uses HTTPS with the API credential by default. An account with `git: "ssh"` uses SSH, with optional
+`sshHost` naming an alias from SSH config. For a code-only SSH account, use `source: "none"` and `git: "ssh"`.
+Reviewroom stores names and references only. Set environment credentials in the shell that starts the hub and review
+servers. Restart those processes after changing their environment.
+
+`reviewroom access <review> --json` prints the configured selection without secrets. Add `--check` to verify the API
+viewer, PR author and repository access over the selected Git transport.

@@ -45,6 +45,7 @@ export interface Actions {
   /** Clone (missing, failed) or Reclone (broken) a tracked repository's clone. */
   cloneAction(repo: string, action: 'clone' | 'reclone'): Promise<boolean>;
   /** Where clones live ('' for the default); true when it was saved. */
+  setGitHubDefault(owner: string | null, account: string | null): Promise<boolean>;
   setReposDir(dir: string): Promise<boolean>;
   // Active reviews
   addReview(url: string): Promise<boolean>;
@@ -198,6 +199,7 @@ export function startApp(root: HTMLElement) {
       }));
     },
     cloneAction: (repo, action) => run(() => api.cloneAction(repo, action)),
+    setGitHubDefault: (owner, account) => run(() => api.setGitHubDefault(owner, account)),
     setReposDir: (dir) => run(() => api.setReposDir(dir)),
     addReview: async (url) => {
       say({ text: `Adding ${url}: cloning or fetching, then setting up the review…` });

@@ -62,9 +62,9 @@ number you link is the head sha's, so read files with `git -C <repo> show <head>
 run `git diff <base> --stat`, read files from disk, and add untracked files
 (`git ls-files --others --exclude-standard`), which `git diff` leaves out. Find the entry point, the new pieces,
 storage / proto / config changes, failure paths and what the tests cover. Read the PR description
-when `gh` is available. For a PR, compare `gh pr view <n | url> --json author --jq .author.login`
-with `gh api user --jq .login` from the repo. If they differ, explain and review only: **never change
-code, including in later rounds**. If ownership is unknown, establish it before changing code.
+when available. For a PR, run `reviewroom access <review> --check --json`. Compare `verification.author` with
+`verification.login` only when `verification.api` is `ok` and both logins are present. If they differ, explain
+and review only: **never change code, including in later rounds**. If ownership is unknown, establish it before changing code.
 
 **Take line numbers from ast-grep, not by counting.** A range that is off by a few lines cuts a
 function in half or highlights the wrong statement, and the reviewer has to fix it. Pipe the head

@@ -11,8 +11,8 @@ import { promisify } from 'node:util';
 import { readConfig } from '../lib/config.ts';
 import { reviewStore } from '../lib/review-store.ts';
 import { reviewSummary, type ReviewSummary } from '../lib/review-summary.ts';
-import { allReviewFolders, formatReviewId, parseReviewId, reviewFolder, type ReviewId } from '../lib/review-id.ts';
-import { ensureClone, removeWorktree, serialized, why, worktreePath } from '../lib/repos.ts';
+import { allReviewFolders, parseReviewId, reviewFolder, type ReviewId } from '../lib/review-id.ts';
+import { removeWorktree, serialized, why, worktreePath } from '../lib/repos.ts';
 import { routeId, runningServer, startDetached, type ServerRecord } from '../lib/registry.ts';
 
 const run = promisify(execFile);
@@ -56,16 +56,10 @@ export async function addPr(url: string, entry = process.argv[1], host = 'github
     return { ok: false, error: `That is not a GitHub pull request URL (https://${host}/<owner>/<repo>/pull/<number>).` };
   }
   try {
-    await ensureClone(host, pr.owner, pr.repo); // pr then fetches the PR's head and base
-  } catch (e) {
-    return { ok: false, error: (e as Error).message };
-  }
-  try {
     // the Review ID names the folder: a re-add waits for a Play or close of it, and they for it
-    const id = formatReviewId(pr);
     const dir = reviewFolder(pr);
     const running = await serialized(dir, async () => {
-      await run(process.execPath, [entry, 'pr', id, '--no-agent', '--no-serve', '--no-open'], { maxBuffer: 1 << 24 });
+      await run(process.execPath, [entry, 'pr', raw, '--no-agent', '--no-serve', '--no-open'], { maxBuffer: 1 << 24 });
       return !!(await runningServer(dir));
     });
     return { ok: true, routeId: routeId(dir), dir, running };
