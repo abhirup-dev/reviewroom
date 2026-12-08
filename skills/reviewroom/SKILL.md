@@ -13,8 +13,8 @@ also be the PR's author) starts threads on any sentence, block or code line, and
 flagged question and round is kept from one round to the next.
 
 The CLI guides you: `reviewroom` alone lists running reviews, every command ends with the next
-commands to run (`help:`), and `reviewroom <command> --help` has its flags. If `reviewroom` is not on
-PATH, use `bunx reviewroom …`.
+commands to run (`help:`), and `reviewroom <command> --help` has its flags. If `reviewroom` is missing from
+PATH, ask the reviewer to follow the [CLI installation instructions](https://github.com/abhirup-dev/reviewroom#install-the-linux-cli).
 
 ## The review directory
 

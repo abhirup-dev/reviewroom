@@ -7,14 +7,14 @@ import { until } from '../src/testing/wait.ts';
 import { reviewStore } from '../cli/lib/review-store.ts';
 
 const entry = path.resolve(import.meta.dir, '../dist/cli/reviewroom.js');
-const bun = process.execPath; // the CLI runs on the same Bun as the tests
+const cli = process.env.REVIEWROOM_TEST_BINARY ? [path.resolve(process.env.REVIEWROOM_TEST_BINARY)] : [process.execPath, entry];
 type CliEnv = Record<string, string | undefined>;
 export const runCli = async (env: CliEnv, args: string[], input = '') => {
-  const r = await $`${bun} ${entry} ${args} < ${new Response(input)}`.env(env).nothrow().quiet();
+  const r = await $`${cli} ${args} < ${new Response(input)}`.env(env).nothrow().quiet();
   return { code: r.exitCode, stdout: r.stdout.toString(), stderr: r.stderr.toString() };
 };
 export const spawnCli = (env: CliEnv, args: string[], cwd?: string) =>
-  Bun.spawn([bun, entry, ...args], { env, cwd, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' });
+  Bun.spawn([...cli, ...args], { env, cwd, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' });
 
 export const read = (...p: string[]) => fs.readFileSync(path.join(...p), 'utf8');
 export const readJson = (...p: string[]) => JSON.parse(read(...p));

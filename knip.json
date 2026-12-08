@@ -25,6 +25,7 @@
   "ignoreExportsUsedInFile": true,
   "ignoreBinaries": [
     "pgrep",
-    "osascript"
+    "osascript",
+    "openssl"
   ]
 }

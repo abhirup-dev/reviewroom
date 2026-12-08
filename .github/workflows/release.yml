@@ -1,0 +1,141 @@
+name: Build Reviewroom release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - name: Build and test the Linux installer
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            bun run release:build "$GITHUB_REF_NAME"
+          else
+            bun run release:build
+          fi
+          bun run check
+          archive=(release/reviewroom-linux-*.tar.gz)
+          bun_path=$(command -v bun)
+          install_dir="$RUNNER_TEMP/reviewroom"
+          cli="$install_dir/bin/reviewroom"
+          PATH=/usr/bin:/bin bash install.sh --archive "${archive[0]}" --prefix "$install_dir/data" --bin-dir "$install_dir/bin"
+          PATH=/usr/bin:/bin "$cli" --version
+          PATH=/usr/bin:/bin REVIEWROOM_HOME="$RUNNER_TEMP/reviewroom-home" "$cli"
+          for spec in e2e/links.test.ts e2e/hub-reviews.test.ts e2e/source.test.ts; do
+            PATH=/usr/bin:/bin REVIEWROOM_TEST_BINARY="$cli" "$bun_path" test "$spec" --timeout 30000
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli-${{ matrix.runner }}
+          path: |
+            release/reviewroom-linux-*.tar.gz
+            release/reviewroom-linux-*.tar.gz.sha256
+          if-no-files-found: error
+
+  claude:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - name: Package the Claude skill
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            bun run package:claude "$GITHUB_REF_NAME"
+          else
+            bun run package:claude
+          fi
+          unzip -t release/reviewroom-claude.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: claude-marketplace
+          path: |
+            release/marketplace.json
+            release/reviewroom-claude.zip
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - name: Build and verify the universal DMG
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            bun run release:build "$GITHUB_REF_NAME"
+          else
+            bun run release:build
+          fi
+          (cd release && shasum -a 256 -c Reviewroom_*_universal.dmg.sha256)
+          hdiutil verify release/Reviewroom_*_universal.dmg
+          app=app/target/universal-apple-darwin/release/bundle/macos/Reviewroom.app
+          executable=$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist")
+          arches=$(lipo -archs "$app/Contents/MacOS/$executable")
+          [[ " $arches " == *" arm64 "* && " $arches " == *" x86_64 "* ]]
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-universal
+          path: |
+            release/Reviewroom_*_universal.dmg
+            release/Reviewroom_*_universal.dmg.sha256
+          if-no-files-found: error
+
+  draft:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [build, claude, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cli-*
+          path: assets
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: claude-marketplace
+          path: assets
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-universal
+          path: assets
+      - uses: actions/checkout@v6
+        with:
+          path: source
+      - name: Upload assets to a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cp source/install.sh assets/install.sh
+          if draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft); then
+            test "$draft" = true
+            gh release upload "$GITHUB_REF_NAME" assets/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" assets/* --draft --verify-tag --generate-notes
+          fi
