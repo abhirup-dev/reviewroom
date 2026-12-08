@@ -18,56 +18,58 @@ docking panels, contents, a file tree, symbol search, anchored comment threads, 
 
 ## Quick start
 
-Register the skill with Claude Code 2.1.336 or later:
-
-```bash
-claude plugin install reviewroom --marketplace https://raw.githubusercontent.com/abhirup-dev/reviewroom/refs/heads/abhirup/claude-marketplace/.claude-plugin/marketplace.json
-```
-
-The marketplace installs the skill and its references. To run reviews, install the
-Reviewroom CLI [on Linux](#install-the-linux-cli) or [from source on macOS](#install-the-macos-app). Then ask Claude to
-*“review PR 4821 in reviewroom”*. For another agent, point it at
-[`skills/reviewroom/`](skills/reviewroom/SKILL.md). Run `reviewroom --help` for CLI usage.
-
-Contributing to reviewroom itself: [AGENTS.md](AGENTS.md).
-
-## Install the Linux CLI
-
-On glibc-based Linux (x64 or arm64), with Git, curl, tar, unzip and standard Linux utilities:
+Install the CLI on macOS or glibc-based Linux (x64 or arm64):
 
 ```bash
 curl -fsSL https://github.com/abhirup-dev/reviewroom/releases/latest/download/install.sh | bash
 ```
 
-The installer selects a GitHub release for your CPU and verifies its checksum. It downloads
-the release's pinned Bun, installs ast-grep and the CLI runtime, and prepares the locked Claude assistant packages.
-It puts `reviewroom` in `~/.local/bin` and stores releases under
-`${XDG_DATA_HOME:-$HOME/.local/share}/reviewroom`. Add `~/.local/bin` to your PATH if needed.
-GitHub PR reviews also use `gh`.
+Answer yes to add the Reviewroom plugin to Claude Code. The installer can install Claude Code if
+it is missing. Start or restart Claude Code, sign in if needed, and ask it to *“review PR 4821 in
+Reviewroom”*. For another agent, point it at [`skills/reviewroom/`](skills/reviewroom/SKILL.md).
+Run `reviewroom --help` for CLI usage.
 
-For walkthrough validation (`reviewroom slide-lint`) and screenshots (`reviewroom shot`), install
-Chrome or Chromium on the machine running the CLI. The browser runs headlessly, including on servers
-without a desktop. If Reviewroom cannot find the browser, set `BUN_CHROME_PATH` to its executable path
-in the environment that runs Reviewroom. The installer reports whether it can start the renderer. The
-hub and basic CLI commands work without a local renderer.
+Contributing to Reviewroom itself: [AGENTS.md](AGENTS.md).
 
-Rerun the command to update. Pass `--version vX.Y.Z` using `bash -s -- --version vX.Y.Z`
-to install a specific release. The command switches to the new release after it passes its
-startup check. Running review servers keep using their original release files.
+## Install options
+
+The installer selects and verifies the archive for your OS and CPU. It provisions the pinned
+Bun, ast-grep, sem, and Claude assistant dependencies separately. It puts `reviewroom` in
+`~/.local/bin` and stores releases under `${XDG_DATA_HOME:-$HOME/.local/share}/reviewroom`.
+Add `~/.local/bin` to your PATH if prompted, then run `reviewroom --version`.
+
+The installer can offer to install missing Git, GitHub CLI, and Linux Chromium with the
+system tools available on your machine. On macOS, Git may require Apple's Command Line Tools.
+Run `gh auth login` after installing GitHub CLI if you use it for GitHub PR reviews.
+
+Walkthrough validation (`reviewroom slide-lint`) and screenshots (`reviewroom shot`) on Linux
+require Chrome or Chromium on the machine running the CLI. If Reviewroom cannot find it, set
+`BUN_CHROME_PATH` to the browser executable on that machine. Basic CLI and hub use can proceed
+without a local renderer.
+
+Rerun the installer to update the CLI. Pass options after `bash -s --`:
+
+- `--claude` or `--yes` installs the Claude plugin and provisions Claude Code if needed.
+- `--no-claude` skips Claude plugin setup.
+- `--system-deps` enables system dependency installation where supported. The package manager may ask for sudo.
+- `--no-system-deps` skips changes through the system package manager.
+- `--version vX.Y.Z` selects a specific release. Running review servers keep using their original release files.
+- `--archive FILE` installs a local archive with its adjacent `.sha256` file. Runtime dependency downloads still apply.
+
+Optional steps default to no without a terminal. Releases through v0.1.2 include Linux CLI archives.
+For the Mac CLI from those releases, use `bun run setup:cli` in a matching source checkout.
 
 ### Build and install from a checkout
 
-Run these commands on the target Linux architecture with the Bun version in `package.json`:
+On the target OS and architecture, use the Bun version pinned in `package.json`:
 
 ```bash
 bun install --frozen-lockfile
 bun run release:cli
-./install.sh --archive release/reviewroom-linux-x64.tar.gz
 ```
 
-Use `reviewroom-linux-arm64.tar.gz` on arm64. Ship the archive with its adjacent
-`.sha256` file. The installer still fetches runtime dependencies. For development in the
-checkout, use `bun run setup:cli` to build and link it.
+Pass the generated archive under `release/` to `./install.sh --archive`. For development,
+use `bun run setup:cli` to build and link the checkout.
 
 ## Install the macOS app
 
@@ -91,9 +93,8 @@ To clear quarantine for that verified copy from Terminal, run the following and 
 xattr -dr com.apple.quarantine /Applications/Reviewroom.app
 ```
 
-Install the CLI separately. In a source checkout at the matching release tag, run `bun run setup:cli`.
-The app expects `reviewroom` and Bun on your login shell's PATH. CLI setup prepares the pinned Claude
-assistant runtime without starting Claude. Run `reviewroom setup-assistant` to prepare it again after
+Install the CLI using the [installer above](#quick-start). The app expects `reviewroom` on your login
+shell's PATH. CLI setup prepares the pinned Claude assistant runtime without starting Claude. Run `reviewroom setup-assistant` to prepare it again after
 clearing review data. Bun can reuse its package downloads outside the review home.
 
 ## Package and release the Claude skill
@@ -105,7 +106,7 @@ It also creates a local marketplace in `.claude-package/` for development:
 claude plugin install reviewroom --marketplace ./.claude-package
 ```
 
-The tagged release workflow attaches the catalog and ZIP to the same draft as the Linux CLI and
+The tagged release workflow attaches the catalog and ZIP to the same draft as the Linux and macOS CLI archives and
 universal macOS DMG. Publishing the draft triggers the workflow that copies the latest stable release catalog
 to the `abhirup/claude-marketplace` branch. The ZIP carries the package version, and Claude Code
 verifies its SHA-256 against the catalog. Users can refresh it with
