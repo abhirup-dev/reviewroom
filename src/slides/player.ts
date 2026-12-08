@@ -415,7 +415,6 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
   };
   const paintThreads = () => {
     if (!ctx().doc) return;
-    slideContext.repaint();
     const { chapter, step } = anchor();
     paintQuestionLinks(chapter, step);
     if (!threads || !badge) return;
@@ -760,7 +759,10 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     [left, right, lead, stepText, slideContext.contextEl, slideContext.returnBar].forEach((el) => sized.observe(el));
     app.onDispose(() => sized.disconnect());
   }
-  app.bus.on('state', paintThreads);
+  app.bus.on('state', () => {
+    slideContext.repaint();
+    paintThreads();
+  });
   app.bus.on('code-landed', ({ panel }) => views.some((v) => v.id === panel) && actor.send({ type: 'landed' }));
 
   // ← → while playing (not while typing or in a menu or dialog; toasts and tooltips are manual popovers, never in the way);

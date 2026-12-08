@@ -21,6 +21,16 @@ export function slideClarifications(step: Step, requests: ClarificationThread[])
   return { covered, moved, open, questions: [...new Set([...asked, ...open.map((t) => t.messages[0].body)])] };
 }
 
+/** Animate live moves on the current slide, once per answer. */
+export function trackClarificationMoves() {
+  let previous: { slide: string; targets: ReadonlySet<string> } | undefined;
+  return (slide: string, targets: ReadonlySet<string>) => {
+    const before = previous?.slide === slide ? previous.targets : targets;
+    previous = { slide, targets };
+    return new Set([...targets].filter((target) => !before.has(target)));
+  };
+}
+
 export function clarificationControls(app: ReviewApp): PrereqControls {
   return {
     available: () => !!app.meta.clarification,

@@ -9,7 +9,7 @@ import { parseRef } from '../kernel/refs/refs.shared';
 import type { Walkthrough } from './model.shared';
 import { PREREQ_ACTIONS, type PrereqAction } from './prerequisites.shared';
 import type { PrereqControls } from './player';
-import { clarificationRow, slideClarifications } from './prerequisites';
+import { clarificationRow, slideClarifications, trackClarificationMoves } from './prerequisites';
 import { LONG_WORDS, wordsOf } from './fit';
 
 type ReturnTarget = {
@@ -68,7 +68,6 @@ function paintToggle(button: HTMLButtonElement, section: ContextSection, open: b
   button.setAttribute('aria-expanded', String(open));
   button.removeAttribute('title'); // a hover previews the list
   button.setAttribute('aria-label', `${open ? 'Hide' : 'Show'} “${LABELS[section]}” (${status || count})`);
-  button.classList.toggle('is-queued', !!status);
   button.replaceChildren(h('span', null, LABELS[section]), h('span', { class: 'rr-tour__ctx-count' }, status || String(count)), icon('chevronDown', 12));
 }
 const COVERED_TIP = 'Where this slide\'s ideas come up elsewhere';
@@ -360,22 +359,22 @@ export function createSlideContext(deps: SlideContextDeps) {
     else repaint();
   };
 
-  const renderCovered = (doc: Walkthrough, label: string, ref: string, clarified: boolean) => {
+  const trackMoves = trackClarificationMoves();
+  const renderCovered = (doc: Walkthrough, label: string, ref: string, clarified: boolean, arriving: boolean) => {
     const r = parseRef(ref);
-    const className = 'rr-tour__covered-btn' + (clarified ? ' is-active' : '');
     const row = (tag: 'button' | 'span', attrs: Record<string, unknown>, dest: string, mono = false) =>
-      h('li', { class: 'rr-tour__covered-row' }, h(tag, attrs, h('span', { class: 'rr-tour__covered-mark' }, icon('arrowRight', 12)), h('span', { class: 'rr-tour__covered-label' }, label), clarified ? null : h('span', { class: 'rr-tour__covered-dest' + (mono ? ' is-mono' : '') }, dest)));
+      h('li', { class: 'rr-tour__covered-row' + (arriving ? ' is-arriving' : '') }, h(tag, attrs, h('span', { class: 'rr-tour__covered-mark' }, icon('arrowRight', 12)), h('span', { class: 'rr-tour__covered-label' }, label), clarified ? null : h('span', { class: 'rr-tour__covered-dest' + (mono ? ' is-mono' : '') }, dest)));
     if (r?.type === 'tour') {
       const ci = doc.chapters.findIndex((c) => c.id === r.chapter);
       const si = ci >= 0 ? doc.chapters[ci].steps.findIndex((s) => s.id === r.step) : -1;
       const dest = ci >= 0 && si >= 0 ? slideDest(ci, r.step, si) : `${r.chapter}/${r.step}`;
       const tip = ci >= 0 && si >= 0 ? `Jump to ${doc.chapters[ci].title} · slide ${si + 1}` : 'Jump to slide';
-      return row('button', { type: 'button', class: className, title: tip, onclick: () => deps.jumpSlide(r.chapter, r.step) }, dest, true);
+      return row('button', { type: 'button', class: 'rr-tour__covered-btn', title: tip, onclick: () => deps.jumpSlide(r.chapter, r.step) }, dest, true);
     }
     const docId = r?.type === 'doc' ? r.id : '';
     const dest = deps.hasReport && docId ? deps.docLabel(docId) : 'Report';
-    if (!deps.hasReport) return row('span', { class: className + ' is-static', title: 'In full report' }, dest);
-    return row('button', { type: 'button', class: className, title: `Open "${dest}" in the report`, onclick: () => deps.openDoc(ref) }, dest);
+    if (!deps.hasReport) return row('span', { class: 'rr-tour__covered-btn is-static', title: 'In full report' }, dest);
+    return row('button', { type: 'button', class: 'rr-tour__covered-btn', title: `Open "${dest}" in the report`, onclick: () => deps.openDoc(ref) }, dest);
   };
 
   const repaint = () => {
@@ -386,6 +385,7 @@ export function createSlideContext(deps: SlideContextDeps) {
     const ch = doc.chapters[chapter];
     const st = ch?.steps[step];
     const { covered, moved, open: requests, questions: prereqs } = slideClarifications(st, deps.prerequisites?.requests(ch.id, st.id) ?? []);
+    const arriving = trackMoves(lastKey, moved);
     const interactive = !!deps.prerequisites?.available();
     const row = (question: string) => {
       const thread = requests.find((t) => t.messages[0].body === question);
@@ -401,7 +401,7 @@ export function createSlideContext(deps: SlideContextDeps) {
             h('ul', { class: 'rr-tour__prereqs' }, ...prereqs.map(row)),
             interactive ? PREREQ_TIP_LIVE : PREREQ_TIP_READONLY,
           )
-        : renderSection(s, h('ul', { class: 'rr-tour__covered' }, ...covered.map((c) => renderCovered(doc, c.label, c.ref, moved.has(c.ref)))), COVERED_TIP);
+        : renderSection(s, h('ul', { class: 'rr-tour__covered' }, ...covered.map((c) => renderCovered(doc, c.label, c.ref, moved.has(c.ref), arriving.has(c.ref)))), COVERED_TIP);
 
     const shown = present.filter((s) => !folds || sectionOpen[s]);
     contextEl.hidden = !shown.length;
