@@ -674,7 +674,11 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     }
     paintLead();
     form.foldLead?.();
-    position.textContent = `Chapter ${chapter + 1} of ${d.chapters.length}`;
+    player.toggleAttribute('data-snapshot', cur.isSnapshot);
+    position.textContent = cur.isSnapshot ? '' : `Chapter ${chapter + 1} of ${d.chapters.length}`;
+    chapterPrev.hidden = cur.isSnapshot;
+    chapterNext.hidden = cur.isSnapshot;
+    position.hidden = cur.isSnapshot;
     chapterPrev.toggleAttribute('disabled', chapter === 0);
     chapterNext.toggleAttribute('disabled', chapter === d.chapters.length - 1);
     prose(stepText, `${chapter}/${step}`, cur.step.text);
@@ -691,13 +695,13 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
       ...d.chapters.map((c, ci) =>
         h(
           'div',
-          { class: 'rr-tour__seg' + (ci === chapter ? ' is-on' : ''), style: `--rr-steps:${c.steps.length}` },
+          { class: 'rr-tour__seg' + (!cur.isSnapshot && ci === chapter ? ' is-on' : ''), style: `--rr-steps:${c.steps.length}` },
           h('span', { class: 'rr-tour__seg-label', 'aria-hidden': 'true' }, `${ci + 1} · ${c.title}`),
           h(
             'div',
             { class: 'rr-tour__ticks' },
             ...c.steps.map((_, si) => {
-              const at = ci < chapter || (ci === chapter && si < step) ? ' is-done' : ci === chapter && si === step ? ' is-on' : '';
+              const at = cur.isSnapshot ? '' : ci < chapter || (ci === chapter && si < step) ? ' is-done' : ci === chapter && si === step ? ' is-on' : '';
               return h('button', { class: 'rr-tour__tick' + at, 'data-chapter': c.id, 'data-step': c.steps[si].id, title: `${c.title} · slide ${si + 1}`, 'aria-label': `${c.title}, slide ${si + 1}`, onclick: () => actor.send({ type: 'goto', chapter: ci, step: si }) });
             }),
           ),

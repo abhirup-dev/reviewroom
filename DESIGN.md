@@ -529,9 +529,9 @@ The canvas has no frame. Diagrams in the review, desktop walkthrough and Hub sho
 them visible on touch. The source button opens the Mermaid text. Expand opens the diagram at its natural size, fits
 it to the viewport when needed, and supports zoom. The walkthrough's focused node is outlined in `focus`.
 The `rr-diagram-*` names are the agents': restyle them, never rename them. Optional semantic node classes (`external`,
-`store`, `contract`, `layer`, `risk`) draw on the existing focus, warn, symbol, and risk tokens for both themes; solo
-walkthrough snapshot slides narrow the chrome (36px footer without chapter labels) and support `.rr-snapshot-split`
-(1fr / 1.6fr, collapsing under 960px).
+`store`, `contract`, `layer`, `risk`) draw on the existing focus, warn, symbol, and risk tokens for both themes; an
+opening snapshot cover hides the chapter heading and top-bar chapter counter while keeping the standard footer unfilled
+with a `Start` button, and supports `.rr-snapshot-split` (1fr / 1.6fr) and `.rr-snapshot-aside` (side caption).
 
 **A thread on a report block** is marked by its chip in the thread rail. Quoted text keeps its highlight. Hovering over
 the chip shows its preview without changing the report.
