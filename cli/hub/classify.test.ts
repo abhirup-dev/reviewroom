@@ -78,6 +78,11 @@ describe('tool versions', () => {
       plannotator: { installed: '0.27.8', verifiedAgainst: '0.27.8', status: 'verified' },
     });
   });
+  test('reads the version and prerelease from the Crit fork', () => {
+    const { crit } = assessCompatibility({ crit: 'crit v0.24.0-abhirup.2 (abcd)' });
+    expect(crit).toMatchObject({ installed: '0.24.0-abhirup.2', status: 'unverified' });
+  });
+
   test('a newer or missing version is never called verified', () => {
     const r = assessCompatibility({ crit: 'crit 0.20.0', plannotator: null });
     expect([r.crit.status, r.plannotator.status]).toEqual(['unverified', 'unavailable']);
