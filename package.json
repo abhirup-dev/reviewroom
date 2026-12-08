@@ -105,7 +105,7 @@
     "oxc-parser": "0.153.0",
     "oxlint": "^1.88.0",
     "oxlint-tsgolint": "^7.0.2004",
-    "pele": "1.10.0",
+    "pele": "1.13.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "regex": "^6.1.0",

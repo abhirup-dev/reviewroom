@@ -104,6 +104,31 @@ rr-mermaid.rr-diagram-signal {
   text-decoration: line-through;
 }
 
+/* Theme-safe semantic roles for architecture and snapshot diagrams (work on any <rr-mermaid>, light and dark). */
+rr-mermaid .pele-node:is(.external, .store, .contract, .layer, .risk) :is(rect, polygon, circle, ellipse, path) {
+  stroke-width: 1.5;
+}
+rr-mermaid .pele-node.external :is(rect, polygon, circle, ellipse, path) {
+  fill: var(--rr-focus-soft);
+  stroke: var(--rr-focus);
+}
+rr-mermaid .pele-node.store :is(rect, polygon, circle, ellipse, path) {
+  fill: var(--rr-warn-soft);
+  stroke: var(--rr-warn);
+}
+rr-mermaid .pele-node.contract :is(rect, polygon, circle, ellipse, path) {
+  fill: color-mix(in srgb, var(--rr-sym-fn) var(--rr-mix-sm), var(--rr-surface-sheet));
+  stroke: var(--rr-sym-fn);
+}
+rr-mermaid .pele-node.layer :is(rect, polygon, circle, ellipse, path) {
+  fill: color-mix(in srgb, var(--rr-sym-type) var(--rr-mix-sm), var(--rr-surface-sheet));
+  stroke: var(--rr-sym-type);
+}
+rr-mermaid .pele-node.risk :is(rect, polygon, circle, ellipse, path) {
+  fill: var(--rr-risk-soft);
+  stroke: var(--rr-risk);
+}
+
 rr-mermaid .pele-node.clickable:hover,
 rr-mermaid .pele-node:has(a:focus-visible) {
   filter: drop-shadow(0 2px 3px color-mix(in srgb, var(--rr-ink) var(--rr-mix-sm), transparent));

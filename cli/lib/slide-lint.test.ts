@@ -130,7 +130,11 @@ test('lint: questions open with How/When/Where/What and stay short; Covered labe
 
 test('judge: context footer height is excluded from prose overflow while real prose overflow still warns', () => {
   // a 600px pane with a 140px footer: 660px fits once the footer is set aside, 790px doesn't
-  const at = (content: number, used: number) => judge([{ viewport: '1280x800', chapter: 'c', step: 's1', errors: [], audit: { left: { visible: 600, content, lead: 0, used, room: 560, context: 140 }, chunks: [], wide: [], stripped: { lead: [], text: [] }, settled: true } }]);
+  const at = (content: number, used: number, o: Partial<{ solo: boolean; soloDiagram: boolean }> = {}) => judge([{ viewport: '1280x800', chapter: 'c', step: 's1', ...o, errors: [], audit: { left: { visible: 600, content, lead: 0, used, room: 560, context: 140 }, chunks: [], wide: [], stripped: { lead: [], text: [] }, settled: true } }]);
   expect(at(660, 500).filter((f) => f.check === 'overflow')).toEqual([]);
   expect(at(790, 620).map((f) => `${f.check}: ${f.message}`)).toEqual(['overflow: the narration needs scrolling (1280x800: 50px more than the 600px it has)']);
+  // prose-only solo slides still warn on overflow; solo diagram slides allow up to one extra screen height
+  expect(at(790, 620, { solo: true }).map((f) => f.check)).toEqual(['overflow']);
+  expect(at(1250, 1080, { solo: true, soloDiagram: true }).filter((f) => f.check === 'overflow')).toEqual([]);
+  expect(at(1450, 1280, { solo: true, soloDiagram: true }).map((f) => f.check)).toEqual(['overflow']);
 });

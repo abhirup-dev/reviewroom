@@ -31,7 +31,9 @@ export async function cmdSlideLint(repo: string | null, dir: string, o: SlideOpt
     const chapter = tour.chapters.findIndex((ch) => ch.id === at.chapter);
     const step = tour.chapters[chapter].steps.findIndex((s) => s.id === at.step);
     const solo = target({ doc: tour, chapter, step }).kind === 'empty'; // prose only, full width
-    return { ...at, ownRef: partial || tour.chapters[chapter].steps[step].ref !== undefined, solo };
+    const stepDoc = tour.chapters[chapter].steps[step];
+    const soloDiagram = solo && /<rr-mermaid\b/i.test(stepDoc.text);
+    return { ...at, ownRef: partial || stepDoc.ref !== undefined, solo, soloDiagram };
   });
   const rendered = await withServer(repo, dir, (url) => auditSlides(url, { viewports, slides, jobs, native: o.native }));
   const { engine, boot, measurements: ms } = rendered;
@@ -61,8 +63,10 @@ export async function shotSlide(repo: string | null, dir: string, o: SlideOpts, 
   const [chapter, step] = at.split('/');
   const w = readWalkthrough(dir);
   if (!w?.ok) fail(w ? schemaReport(w.issues) : `no ${WALKTHROUGH_FILE} in ${dir}`);
-  const ch = w.value.chapters.find((x) => x.id === chapter);
-  if (!ch || !ch.steps.some((s) => s.id === step)) fail(`usage: reviewroom shot <chapter>/<step>; steps: ${w.value.chapters.flatMap((x) => x.steps.map((s) => `${x.id}/${s.id}`)).join(', ')}`, 2);
+  const chIdx = w.value.chapters.findIndex((x) => x.id === chapter);
+  const ch = w.value.chapters[chIdx];
+  const stIdx = ch?.steps.findIndex((s) => s.id === step) ?? -1;
+  if (!ch || stIdx < 0) fail(`usage: reviewroom shot <chapter>/<step>; steps: ${w.value.chapters.flatMap((x) => x.steps.map((s) => `${x.id}/${s.id}`)).join(', ')}`, 2);
   const theme = (o.theme ?? 'light') as 'light' | 'dark';
   const [vp] = parseViewports(o.viewport ?? '1280x800');
   const out = path.join(path.resolve(o.out ?? path.join(os.tmpdir(), 'reviewroom-shots')), `${chapter}-${step}-${vpName(vp)}-${theme}${o.proseOnly ? '-prose' : ''}${o.native ? '-native' : ''}.png`);
@@ -75,7 +79,10 @@ export async function shotSlide(repo: string | null, dir: string, o: SlideOpts, 
       console.log(out);
       const size = await pngSize(png);
       console.log(`${size.width}x${size.height} pixels; ${vpName(vp)} CSS viewport${o.proseOnly ? '; prose only (code pane not audited)' : ''}`);
-      const found = judge([{ viewport: vpName(vp), chapter, step, audit, errors: page.errors(), ownRef: ch.steps.find((s) => s.id === step)!.ref !== undefined }]);
+      const solo = target({ doc: w.value, chapter: chIdx, step: stIdx }).kind === 'empty';
+      const stepDoc = ch.steps[stIdx];
+      const soloDiagram = solo && /<rr-mermaid\b/i.test(stepDoc.text);
+      const found = judge([{ viewport: vpName(vp), chapter, step, audit, errors: page.errors(), ownRef: stepDoc.ref !== undefined, solo, soloDiagram }]);
       if (found.length) console.log(findingReport(found, w.value));
     }, 1, { animations: false, rasterHeight: o.native ? undefined : 480 }),
   );
