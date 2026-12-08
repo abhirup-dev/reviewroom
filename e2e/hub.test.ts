@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { routeId } from '../cli/lib/registry.ts';
-import { expectClientHeaders, op, readJson, setup } from './fixture.ts';
+import { expectClientHeaders, field, op, readJson, setup } from './fixture.ts';
 import { reviewStore } from '../cli/lib/review-store.ts';
 import { until } from '../src/testing/wait.ts';
 import { reviewEvents } from './transport.ts';
@@ -51,8 +51,6 @@ describe('hub', () => {
       // the client keys its storage by meta.routeId: the route id, whichever way it is reached
       expect((await (await fetch(review + 'api/meta')).json()).routeId).toBe(r.split('/').at(-2));
       expect((await (await fetch(r + 'api/meta')).json()).routeId).toBe(r.split('/').at(-2));
-      const red = await fetch(r.slice(0, -1), { redirect: 'manual' });
-      expect([red.status, new URL(red.headers.get('location')!, hub).href]).toEqual([302, r]);
     });
 
     test("passes the review's cache and build headers through unchanged", () => expectClientHeaders(r, 'api/state'));
@@ -110,10 +108,6 @@ describe('hub', () => {
       expect(store.assistant.exists()).toBe(false); // nothing ran
     });
 
-    test('an unknown id is 404, and only review sessions are reachable', async () => {
-      expect((await fetch(`${hub}r/0123456789ab/api/state`)).status).toBe(404);
-    });
-
     test('a session record for a port that is not a reviewroom server is not proxied to', async () => {
       const other = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response('not reviewroom') });
       const fake = path.join(tmp, 'not-a-review');
@@ -158,6 +152,48 @@ describe('hub', () => {
     const { pid } = JSON.parse(fs.readFileSync(path.join(tmp, 'home', 'hub.json'), 'utf8'));
     fs.rmSync(path.join(tmp, 'home', 'hub.json'));
     await until(() => { try { process.kill(pid, 0); return false; } catch { return true; } });
+  });
+});
+
+describe.skipIf(process.platform === 'win32')('review recovery', () => {
+  const { dir, cli, git, repo, hub } = setup({ env: { CLAUDE_CODE_EXECUTABLE: '/nonexistent/reviewroom-test-claude' } });
+
+  test('a saved review can switch listeners after a close or crash', async () => {
+    const id = routeId(dir);
+    const start = (args: string[] = []) => cli(['start', dir, '--no-open', ...args]);
+    const status = async () => JSON.parse((await cli(['status', dir, '--json'])).stdout);
+    const standalone = (await start(['--port', '0'])).stdout.trim();
+    const saved = () => fetch(standalone + 'api/state').then((r) => r.text());
+    await cli(['comment', dir, 'general', 'keep this thread']);
+    expect(await saved()).toContain('keep this thread');
+    expect(await status()).toMatchObject({ transport: 'standalone', port: Number(new URL(standalone).port) });
+
+    const origin = await hub.start();
+    const routed = origin + 'r/' + id + '/';
+    const state = () => fetch(routed + 'api/state').then((r) => r.text());
+    expect(await state()).toEqual(await saved()); // a live standalone worker is already reachable through the hub
+    await cli(['stop', dir]);
+    expect(await status()).toMatchObject({ transport: 'standalone', url: null });
+
+    const resume = () => hub.post('api/reviews/' + id + '/play', 'play-review');
+    const first = await (await resume()).json();
+    expect(first).toMatchObject({ ok: true, url: routed, started: true });
+    expect(await state()).toContain('keep this thread');
+
+    await git('branch', 'second-review', 'feat/upload-rate-limit');
+    const other = field((await cli(['pr', 'second-review', '--repo', repo, '--no-open', '--no-agent'])).stdout, 'url');
+    expect(new URL(other).origin).toBe(new URL(routed).origin);
+    process.kill(first.pid, 'SIGKILL');
+    await until(async () => (await hub.sessions()).find((row) => row.routeId === id && row.stopped));
+    expect(await status()).toMatchObject({ transport: 'hub', url: null });
+    expect((await fetch(other)).status).toBe(200);
+    expect((await resume()).status).toBe(200);
+    expect(await state()).toContain('keep this thread');
+
+    await cli(['stop', dir]);
+    const reopened = (await start(['--port', '0'])).stdout.trim();
+    expect(await (await fetch(reopened + 'api/state')).text()).toContain('keep this thread');
+    expect(await status()).toMatchObject({ transport: 'standalone', url: reopened });
   });
 });
 

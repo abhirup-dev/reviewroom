@@ -26,10 +26,11 @@ export type SavedGitHubAccess = z.infer<typeof SavedGitHubAccess>;
 export const ConfigFile = z.looseObject({ repoPath: text, base: text, head: text, title: text, remote: text, author: text, baseLabel: text, headLabel: text, profile: text, reportScaffoldHash: text, target: text, id: z.string().optional(), github: SavedGitHubAccess.optional(), assistant: z.boolean().optional().catch(undefined) });
 export type ConfigFile = z.infer<typeof ConfigFile>;
 
-export const ServerRecord = z.object({ pid: z.number(), port: z.number(), url: z.string(), startedAt: z.string() });
+export const ServerRecord = z.object({ pid: z.number(), port: z.number().nullable(), socket: text, url: z.string(), startedAt: z.string() })
+  .refine((r) => r.port !== null || !!r.socket);
 export type ServerRecord = z.infer<typeof ServerRecord>;
 
-const Closed = z.object({ at: z.string(), pid: z.number() });
+const Closed = z.object({ at: z.string(), pid: z.number(), port: z.number().nullable().optional() });
 
 export const LastLayout = z.object({ dock: z.looseObject({ grid: z.looseObject({}), panels: z.looseObject({}) }), offered: z.array(z.string()), layout: z.string().optional() });
 

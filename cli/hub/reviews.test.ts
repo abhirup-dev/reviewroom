@@ -25,7 +25,7 @@ function stub(meta: object, answers: ([number, object] | null)[]) {
     return a ? Response.json(a[1], { status: a[0] }) : new Promise<Response>(() => {});
   } });
   servers.push(s);
-  return { url: `http://127.0.0.1:${s.port}/`, calls };
+  return { port: s.port!, calls };
 }
 
 test.each<[string, object, ([number, object] | null)[], object, number]>([

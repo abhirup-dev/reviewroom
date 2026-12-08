@@ -24,15 +24,19 @@ Review folders live outside the checkout; PR reviews at `<home>/reviews/<owner>_
 | --- | --- | --- |
 | `config.json` | `reviewroom pr` | `repoPath`: a local review's checkout (a PR review records none: it reads its PR worktree, below), base, head, PR metadata, report profile. `github` holds the selected host, account reference, and verified login when available. `reportScaffoldHash`: the untouched scaffold (Remove asks before losing edits). `assistant: true`: the built-in assistant runs this review (hub Play, `pr --assistant`). |
 | `state.json` | the CLI and the server | Threads, rounds, viewed files, sign-offs. Schema in `src/kernel/state/schema.shared.ts`; `bun run schema` regenerates `schema/state.schema.json`. |
-| `state.lock` | the CLI and the server | `{pid, port}`. A running server holds it; otherwise the CLI holds it for one write. While a server holds it, the CLI sends writes to the server. |
-| `server.json`, `server.log` | the review server | The running server; its output. |
-| `closed.json` | `stop`, the hub's Close | The review was closed on purpose: a pending `wait` exits 3. The next start removes it. |
+| `state.lock` | the CLI and the server | `{pid, port, socket?}`. A running server holds it with a Unix socket or TCP port. A CLI writing directly holds it with a null port and no socket. While a server holds it, the CLI sends writes to that server. |
+| `server.json`, `server.log` | the review server | The running server's PID, endpoint, browser URL and start time, plus its output. A socket-backed server has a null port and a hub URL. |
+| `closed.json` | `stop`, the hub's Close | An intentional close records the last listener and makes a pending `wait` exit 3. The next start removes it. After a crash the last listener is still in `server.json`. |
 | `progress.jsonl` | the CLI and the server | Generation events per document (below). |
 | `layout.json` | the browser | The dock as the reviewer left it. |
 | `github.json` | the server | The last PR snapshot. |
 | `assistant.json` | the server | The assistant's transcript and resume state (mode 0600). |
 | `assistant-process.json` | the server | The assistant's process group, reaped after a crash. |
 | `rounds/<n>/` | the server | Each finished round: the report snapshot and `feedback.md`. |
+
+To change a saved review's listener, stop the worker and use `reviewroom start <review>` for the hub or
+`reviewroom start <review> --port <n>` for standalone TCP. Both read the same directory. A running standalone
+review is also reachable at its hub route.
 
 **Rounds.** The server saves `feedback.md`, then marks the round sent. `wait` prints the oldest undelivered round and
 then records `deliveredAt`; an interrupted `wait` can reprint it.
@@ -53,8 +57,9 @@ Events before the first request are ignored, except a walkthrough imported from 
 stopped by the server. Unknown events are skipped.
 
 **The assistant** runs each turn with every tool approved. A turn's stream lives in server memory and is served at
-`api/assistant/<chatId>/stream?turn=<id>`; leaving the page doesn't stop it, `POST api/assistant/stop` does. It answers
-only the review's own URL, never through the hub (ADR 0001).
+`api/assistant/<chatId>/stream?turn=<id>`. Leaving the page keeps the turn running. Use `POST api/assistant/stop` to stop
+it. The assistant answers on the hub's loopback URL for socket-backed workers and on the direct URL for
+standalone workers (ADR 0001).
 
 ## In `~/.reviewroom/`
 

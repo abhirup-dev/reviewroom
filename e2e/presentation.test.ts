@@ -37,7 +37,7 @@ describe('presentations boot', () => {
   writeSlideCase(dir, { ...slideCases.demo, tour });
 
   test.skipIf(!browser)('a computer gets the dock and its player, ?phone the phone shell and the phone player', async () => {
-    const url = await serve();
+    const url = await serve('shared');
     for (const [query, vp, want, player] of [
       ['', { width: 1280, height: 800 }, { kind: 'dock', phone: false, phoneBar: false, dock: true, phoneChunk: false, deskChunk: true }, 'desktop'],
       ['?phone', { width: 390, height: 844 }, { kind: 'phone', phone: true, phoneBar: true, dock: false, phoneChunk: true, deskChunk: false }, 'phone'],
@@ -47,7 +47,7 @@ describe('presentations boot', () => {
         expect(JSON.parse(await page.evaluate<string>(FACTS))).toEqual(want);
         expect(await page.evaluate<string>(PLAYER)).toBe(player);
         // the worker sits beside the entry, whichever chunk the update code ended up in
-        expect(await page.evaluate<string>(WORKER)).toBe(new URL('sw.js', url).href);
+        expect(await page.evaluate<string>(WORKER)).toBe(new URL('/sw.js', url).href);
         const selected = () => page.evaluate<string[]>(`Array.from(
           document.querySelector('.rr-tour__layer:not(.is-leaving) diffs-container')?.shadowRoot?.querySelectorAll('[data-selected-line]') ?? [],
           (line) => line.getAttribute('data-line')

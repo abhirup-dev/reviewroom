@@ -14,10 +14,11 @@ import { compress } from 'hono/compress';
 import { hubAccess } from './access.ts';
 import { assessCompatibility } from './compat.ts';
 import type { Hub } from './hub.ts';
-import { guarded, requireAction } from '../lib/server.ts';
+import { requireAction } from '../lib/server.ts';
+import { guarded } from '../lib/http-access.ts';
 import { HUB_ACTIONS } from '../../src/hub/model.shared.ts';
 import { PWA_HEAD, serveClient } from '../lib/pwa.ts';
-import { serveProxy } from './proxy.ts';
+import { reviewRoutes } from './proxy.ts';
 import { clonesByName } from '../lib/repos.ts';
 import { addPr, play, remove, stopGeneration } from './reviews.ts';
 import { githubAccess, githubDefaults } from '../lib/github-access.ts';
@@ -63,7 +64,7 @@ export function hubApp(hub: Hub, publicOrigin: string | null = null, tracker: Tr
   app.get('/', (c) => c.html(PAGE, 200, { 'cache-control': 'no-cache' }));
   serveClient(app);
   app.get('/favicon.ico', (c) => c.body(null, 204));
-  serveProxy(app, hub);
+  app.route('/', reviewRoutes((id) => hub.review(id)));
   app.get('/api/sessions', async (c) => {
     await hub.fresh();
     return c.json(hub.snapshot());

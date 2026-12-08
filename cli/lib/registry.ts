@@ -13,6 +13,12 @@ import { reviewStore, type ServerRecord } from './review-store.ts';
 export type { ServerRecord };
 /** Directory hash for hub routes and client storage keys (ADR 0001). */
 export const routeId = (dir: string) => createHash('sha1').update(dir).digest('hex').slice(0, 12);
+export const reviewPath = (id: string) => `/r/${id}/`;
+export function reviewUrl(dir: string, server: ServerRecord, hub = readHub()) {
+  return server.socket && hub?.reviewSockets
+    ? `http://127.0.0.1:${hub.port}${reviewPath(routeId(dir))}`
+    : server.url;
+}
 export function liveServer(dir: string): ServerRecord | null {
   const rec = reviewStore(dir).server.read();
   try {
@@ -22,10 +28,20 @@ export function liveServer(dir: string): ServerRecord | null {
     return null;
   }
 }
+
+export function lastReviewPort(dir: string) {
+  const { server, closed } = reviewStore(dir);
+  const recorded = server.read();
+  return recorded ? recorded.port : closed.read()?.port;
+}
+
+export const reviewTransport = (port: number | null | undefined) =>
+  port === undefined ? undefined : port === null ? 'hub' as const : 'standalone' as const;
+
 export async function runningServer(dir: string) {
   const rec = liveServer(dir);
   // A busy server can time out. A different process on that port is stale.
-  return rec && (await answers(rec.pid, rec.port, 1500)) !== false ? rec : null;
+  return rec && (await answers(rec, 1500)) !== false ? rec : null;
 }
 // Per-user registry of running servers, one <pid>.json each, so other local tools (an annotation hub)
 // can list reviews without knowing which repos have them (AGENTS.md: a contract). Best effort: a failure never stops a review.
@@ -46,27 +62,34 @@ export function unregister(pid: number) {
 // server.json can outlive its server and the pid be reused: only signal a pid that our server reports.
 // `pid`: stop only that server (the hub closing the session it showed), not one that has replaced it since.
 export async function stopServer(dir: string, pid?: number) {
+  const store = reviewStore(dir);
+  const markClosed = (record: ServerRecord) =>
+    store.closed.write({ at: new Date().toISOString(), pid: record.pid, port: record.port });
   const rec = liveServer(dir);
   if (!rec) {
-    const { server } = reviewStore(dir);
+    const { server } = store;
     // A concurrent start writes its record under this lock.
     if (pid === undefined && server.exists() && !(await takeLock(dir))) {
       try {
-        if (!liveServer(dir)) server.remove();
+        const stale = server.read();
+        if (stale && !liveServer(dir)) {
+          markClosed(stale);
+          server.remove();
+        }
       } finally {
         releaseLock(dir);
       }
     }
     return null;
   }
-  if (rec.pid === process.pid || (pid !== undefined && rec.pid !== pid) || !(await answers(rec.pid, rec.port, 1500))) return null;
+  if (rec.pid === process.pid || (pid !== undefined && rec.pid !== pid) || !(await answers(rec, 1500))) return null;
   try {
     process.kill(rec.pid, 'SIGTERM');
   } catch {}
   // past the server's shutdown grace (serve.ts: its assistant saves its session and ends its processes first)
   for (let i = 0; i < 100 && liveServer(dir); i++) await new Promise((r) => setTimeout(r, 100));
   try {
-    reviewStore(dir).closed.write({ at: new Date().toISOString(), pid: rec.pid });
+    if (!liveServer(dir) && store.closed.read()?.pid !== rec.pid) markClosed(rec);
   } catch {}
   return rec;
 }
@@ -111,19 +134,25 @@ export async function startDetached(repo: string, dir: string, extra: string[] =
 }
 
 /** The hub (`reviewroom hub`), if one answers as the process its hub.json names. */
-export async function liveHub(): Promise<ServerRecord | null> {
+export type HubEndpoint = Omit<ServerRecord, 'port' | 'socket'> & { port: number; reviewSockets?: true; publicOrigin?: string };
+export function readHub(): HubEndpoint | null {
   try {
-    const rec: ServerRecord = JSON.parse(fs.readFileSync(hubFile(), 'utf8'));
-    return (await answers(rec.pid, rec.port)) ? rec : null;
+    const rec: HubEndpoint = JSON.parse(fs.readFileSync(hubFile(), 'utf8'));
+    return Number.isInteger(rec.port) && rec.port > 0 && rec.port <= 65535 ? rec : null;
   } catch {
     return null;
   }
 }
-/** The hub's URL, starting it in the background first if none runs (null: it did not start, see hub.log).
+
+export async function liveHub(): Promise<HubEndpoint | null> {
+  const rec = readHub();
+  return rec && (await answers({ pid: rec.pid, port: rec.port })) ? rec : null;
+}
+/** The hub's record, starting it in the background first if none runs (null: it did not start, see hub.log).
  *  Respawns the running entry (the source or the bundle). */
-export async function ensureHub(port?: string): Promise<string | null> {
+export async function ensureHub(port?: string): Promise<HubEndpoint | null> {
   const live = await liveHub();
-  if (live) return live.url;
+  if (live) return live;
   fs.mkdirSync(path.dirname(hubLog()), { recursive: true });
   const out = fs.openSync(hubLog(), 'a');
   spawn(process.execPath, [process.argv[1], 'hub', 'serve', '--no-open', ...(port ? ['--port', port] : [])], { detached: true, stdio: ['ignore', out, out] }).unref();
@@ -131,7 +160,7 @@ export async function ensureHub(port?: string): Promise<string | null> {
   for (let i = 0; i < 50; i++) {
     await new Promise((r) => setTimeout(r, 100));
     const rec = await liveHub();
-    if (rec) return rec.url;
+    if (rec) return rec;
   }
   return null;
 }
