@@ -65,10 +65,28 @@ checkout, use `bun run setup:cli` to build and link it.
 
 ## Install the macOS app
 
-Download `Reviewroom_<version>_universal.dmg` from the [latest GitHub release](https://github.com/abhirup-dev/reviewroom/releases/latest). The same DMG serves Intel and Apple Silicon Macs on macOS 13 or later.
-The initial DMG is ad-hoc signed and has no Apple notarization, so Gatekeeper can block a downloaded copy.
-The app uses the Reviewroom CLI on your login shell's PATH. From a source checkout on macOS,
-`bun run setup:cli` builds and links the CLI.
+Download the universal DMG and its matching `.sha256` file from the
+[latest GitHub release](https://github.com/abhirup-dev/reviewroom/releases/latest). The DMG supports Intel and
+Apple Silicon on macOS 13 or later. From the download folder, verify the checksum before opening the DMG.
+For v0.1.0, run:
+
+```bash
+shasum -a 256 -c Reviewroom_0.1.0_universal.dmg.sha256
+```
+
+If verification succeeds, open the DMG and drag Reviewroom to Applications. The v0.1.0 app is ad-hoc signed
+and has no Apple notarization. If Gatekeeper blocks this verified copy because the developer is unidentified,
+try opening it once, then use **System Settings → Privacy & Security → Open Anyway** for Reviewroom.
+See [Apple's first-launch instructions](https://support.apple.com/en-us/102445).
+
+To clear quarantine for that verified copy from Terminal, run the following and reopen Reviewroom:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Reviewroom.app
+```
+
+Install the CLI separately. In a source checkout at the matching release tag, run `bun run setup:cli`.
+The app expects `reviewroom` and Bun on your login shell's PATH.
 
 ## Package and release the Claude skill
 
