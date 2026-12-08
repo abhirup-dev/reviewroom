@@ -74,6 +74,14 @@ verify() {
   [[ $1 =~ ^[[:xdigit:]]{64}$ && ${digest%% *} == "$1" ]] || die "SHA-256 mismatch for $2"
 }
 
+prepare_assistant() {
+  local release_root=$1
+  # Assets from before this setup command shipped have only the version and Bun fields.
+  if [[ $(sed -n '3p' "$release_root/release-info") == assistant-setup ]]; then
+    "$release_root/bin/reviewroom" setup-assistant || die "Claude assistant setup failed. Retry installation after resolving the error above."
+  fi
+}
+
 current=$(managed_target)
 name="reviewroom-linux-$arch"
 if [[ -n $archive ]]; then
@@ -95,6 +103,7 @@ installed_root=${current%/bin/reviewroom}
 if [[ -x $current && -x $installed_root/node_modules/@ast-grep/cli/ast-grep &&
       $(cat "$installed_root/archive.sha256" 2>/dev/null) == "$digest" ]]; then
   if installed_version=$("$current" --version) && [[ -z $tag || $tag == "v$installed_version" ]]; then
+    prepare_assistant "$installed_root"
     printf 'Reviewroom %s is already installed at %s\n' "$installed_version" "$entry"
     exit 0
   fi
@@ -135,6 +144,7 @@ printf 'Installing ast-grep and Reviewroom runtime packages\n'
 rm -- "$payload/package.json" "$payload/bun.lock"
 ln -s -- "$bun" "$payload/bin/bun"
 [[ $("$payload/bin/reviewroom" --version) == "$version" ]] || die "could not run Reviewroom $version"
+prepare_assistant "$payload"
 printf '%s\n' "$digest" > "$payload/archive.sha256"
 
 # Switch the command only after the new installation works. Existing servers can keep

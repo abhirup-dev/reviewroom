@@ -40,7 +40,7 @@ curl -fsSL https://github.com/abhirup-dev/reviewroom/releases/latest/download/in
 ```
 
 The installer selects a GitHub release for your CPU and verifies its checksum. It downloads
-the release's pinned Bun and installs ast-grep and the runtime packages from the lockfile.
+the release's pinned Bun, installs ast-grep and the CLI runtime, and prepares the locked Claude assistant packages.
 It puts `reviewroom` in `~/.local/bin` and stores releases under
 `${XDG_DATA_HOME:-$HOME/.local/share}/reviewroom`. Add `~/.local/bin` to your PATH if needed.
 GitHub PR reviews also use `gh`.
@@ -86,7 +86,9 @@ xattr -dr com.apple.quarantine /Applications/Reviewroom.app
 ```
 
 Install the CLI separately. In a source checkout at the matching release tag, run `bun run setup:cli`.
-The app expects `reviewroom` and Bun on your login shell's PATH.
+The app expects `reviewroom` and Bun on your login shell's PATH. CLI setup prepares the pinned Claude
+assistant runtime without starting Claude. Run `reviewroom setup-assistant` to prepare it again after
+clearing review data. Bun can reuse its package downloads outside the review home.
 
 ## Package and release the Claude skill
 
