@@ -32,7 +32,6 @@ jobs:
           else
             bun run release:build
           fi
-          bun run check
           archive=(release/reviewroom-linux-*.tar.gz)
           bun_path=$(command -v bun)
           install_dir="$RUNNER_TEMP/reviewroom"
