@@ -44,14 +44,16 @@ function readyMacRust(cargoHome: string, env: Env): Env | undefined {
   const bin = path.join(cargoHome, 'bin');
   const rustup = path.join(bin, 'rustup');
   if (!existsSync(rustup) || path.basename(realpathSync(rustup)) !== 'rustup') return;
-  const toolchain = capture([rustup, 'show', 'active-toolchain'], env).split(/\s+/)[0];
+  const probeEnv = { ...env, CARGO_HOME: cargoHome, RUSTUP_AUTO_INSTALL: '0' };
+  const toolchain = capture([rustup, 'show', 'active-toolchain'], probeEnv).split(/\s+/)[0];
   if (!toolchain) return;
-  const selected = { ...env, RUSTUP_TOOLCHAIN: toolchain };
+  const selected = { ...probeEnv, RUSTUP_TOOLCHAIN: toolchain };
   const cargo = capture([rustup, 'which', 'cargo'], selected);
   const rustc = capture([rustup, 'which', 'rustc'], selected);
   if (!cargo || !rustc || path.dirname(cargo) !== path.dirname(rustc)) return;
   const installed = capture([rustup, 'target', 'list', '--installed'], selected).split(/\s+/);
   if (!macTargets.every((target) => installed.includes(target))) return;
+  console.log(`Using Rustup toolchain ${toolchain} in ${path.dirname(cargo)}`);
   return { ...selected, RUSTC: rustc, PATH: [path.dirname(cargo), bin, env.PATH].filter(Boolean).join(path.delimiter) };
 }
 
