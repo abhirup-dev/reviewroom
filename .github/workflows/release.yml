@@ -93,6 +93,7 @@ jobs:
           (cd release && shasum -a 256 -c Reviewroom_*_universal.dmg.sha256)
           hdiutil verify release/Reviewroom_*_universal.dmg
           app=app/target/universal-apple-darwin/release/bundle/macos/Reviewroom.app
+          codesign --verify --deep --strict "$app"
           executable=$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist")
           arches=$(lipo -archs "$app/Contents/MacOS/$executable")
           [[ " $arches " == *" arm64 "* && " $arches " == *" x86_64 "* ]]
