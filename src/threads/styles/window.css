@@ -420,6 +420,18 @@
   cursor: progress;
   animation: none;
 }
+.rr-send-pill.is-github {
+  background: var(--rr-solid);
+  color: var(--rr-on-solid);
+  animation: none;
+}
+.rr-send-pill.is-github:hover {
+  background: var(--rr-solid-2);
+}
+.rr-send-pill.is-github .rr-badge {
+  background: var(--rr-on-solid);
+  color: var(--rr-solid);
+}
 
 /* a thread in the code, as one row: its latest message, Open, the tick */
 .rr-ithread.is-row {

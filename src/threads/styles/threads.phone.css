@@ -18,9 +18,15 @@
 .rr-sheet .rr-btn {
   height: var(--rr-touch);
 }
-/* every dialog's buttons are full pills, like the sheet's (Finish round's Send feedback, GitHub's Comment) */
+/* Every dialog's buttons are full pills, like the sheet's. */
 :root:has(.is-phone) .rr-modal .rr-btn {
   border-radius: var(--rr-shape-full);
+}
+:root:has(.is-phone) .rr-send-dialog .rr-modal__foot {
+  flex-wrap: wrap;
+}
+:root:has(.is-phone) .rr-send-dialog .rr-modal__foot > :last-child {
+  margin-inline-start: auto;
 }
 /* Send (Agent orange, PR neutral tonal, in the composer): M3E filled pills, as on the desktop but rounded.
    Flat; hover and press are a state layer, not a lift; unavailable is flat and muted, not dashed */

@@ -601,9 +601,10 @@ One place for threads on the desktop: the Threads window, opened from its pill.
 - **Pill:** bottom right, floating over the panels, `solid`, 32px. Idle: "Threads" and
   its open count. While the agent works on your feedback: its mark, animated, and "answering". When a round the agent
   answered is in: "Round N recap" and how many it answered, until that recap is opened.
-- **Send:** on the right of Threads, in one row with it. It exists only while replies are queued (yours this round;
-  in team review, your GitHub drafts): the send icon, "Send", the count in a badge (the fill's colours swapped), and the glow. One click sends the round; a note or an approval
-  goes through Finish round (its menu, or the palette). A queued message carries a `queued` tag (`comment-soft`).
+- **Send:** on the right of Threads, in one row with it. "Send to Claude" shows the agent's mark, the queued comment count
+  and the warm, glowing Send fill. One click sends the round. Use the rounds menu or the palette to add a note or approve.
+  "Submit to GitHub" shows the GitHub mark, the draft count and the neutral `solid` fill. One click opens the GitHub review dialog.
+  A queued message carries a `queued` tag (`comment-soft`).
 - **Window:** the list on paper (420px; 320px on a laptop) beside the thread on its sheet. Text tabs (Round N while it
   has threads, Open, Resolved), the active one underlined in ink. The top bar and list share the paper, around the
   rounded conversation sheet with the workspace's sheet gap. Round N groups Answered (with Resolve all) and Needs
@@ -640,7 +641,7 @@ permissions for its own), the composer's words, and "a reply since this round be
 colleague's on GitHub), which every new-reply mark reads.
 
 **Sending** is one action (`sendAction()`, `threads/controls.ts`) wherever it is offered (the Send pill, the phone's
-Send, the palette): Send to the agent, Export when the round is copied instead, Submit review in Team review. Comment targets
+Send, the palette): Send to Claude, Copy for Claude when the round is copied, Submit to GitHub in Team review. Comment targets
 say where a comment goes: For Claude, On the PR.
 Action popups use the shared menu surface: hover fills sit over an opaque background, and clear labels need no repeated tooltip.
 

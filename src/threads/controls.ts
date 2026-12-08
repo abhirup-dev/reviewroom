@@ -1,5 +1,5 @@
 // Agent round and GitHub review controls.
-import { h, icon, copyText, plural, relTime, seg } from '../kernel/dom';
+import { agentMark, h, icon, copyText, plural, relTime, seg } from '../kernel/dom';
 import { feedbackMarkdown, yoursIn } from './feedback.shared';
 import type { GitHubAction } from '../kernel/state/schema.shared';
 import { currentRound } from '../kernel/state/ops.shared';
@@ -45,7 +45,7 @@ export function queueStatus(app: ReviewApp): HTMLElement | null {
   if (!n) return null;
   return h(
     'span',
-    { class: 'rr-statusbar__item rr-statusbar__queue', title: `Goes to ${AGENT.name} when you send the round (Send, bottom right)` },
+    { class: 'rr-statusbar__item rr-statusbar__queue', title: `Goes to ${AGENT.name} when you send the round` },
     h('span', { class: 'rr-statusbar__dot', 'aria-hidden': 'true' }),
     `${replies(n)} queued`,
   );
@@ -53,22 +53,29 @@ export function queueStatus(app: ReviewApp): HTMLElement | null {
 
 export function sendDialog(app: ReviewApp) {
   const pending = app.services.threads.pendingFeedback();
-  const note = h('textarea', { class: 'rr-composer__input', rows: '4', placeholder: 'Overall note for the agent (optional, markdown)' });
+  const action = sendAction(app);
+  const recipient = app.backend.finish ? `Only ${AGENT.name} receives these comments. Sending closes round ${app.state.round}.` : `Copy round ${app.state.round} to paste to ${AGENT.name}.`;
+  const note = h('textarea', { class: 'rr-composer__input', rows: '4', placeholder: `Overall note for ${AGENT.name} (optional, markdown)` });
   const go = (kind: 'feedback' | 'approve') => () => finishRound(app, kind, note.value.trim() || undefined);
   noteDialog(
-    'Finish round',
-    `Finish round ${app.state.round}`,
+    action.label,
+    action.label,
     note,
     (act, close) => [
       [
-        h('p', { class: 'rr-muted' }, pending.length ? `${plural(pending.length, 'thread')} with new comments:` : 'No new comments this round.'),
+        h('p', { class: 'rr-muted' }, recipient),
+        h('p', { class: 'rr-muted rr-small' }, pending.length ? `${plural(action.count, 'new comment')} in ${plural(pending.length, 'thread')}.` : 'No new comments this round.'),
         h('ul', { class: 'rr-send__list' }, ...pending.map((t) => h('li', null, h('span', { class: 'rr-chip rr-chip--static' }, app.anchorLabel(t.anchor)), ' ', plural(t.messages.filter((m) => yoursIn(m, app.state.round)).length, 'comment')))),
         note,
-        app.backend.finish ? null : h('p', { class: 'rr-muted rr-small' }, 'Feedback will be copied for you to paste to your agent.'),
       ],
-      [h('button', { class: 'rr-btn rr-btn--ghost', onclick: act(go('approve')) }, icon('check', 12), 'Approve'), h('span', { class: 'rr-toolbar__spacer' }), h('button', { class: 'rr-btn rr-btn--ghost', onclick: close }, 'Cancel'), h('button', { class: 'rr-btn rr-btn--primary', onclick: act(go('feedback')) }, icon('send', 12), 'Send feedback')],
+      [
+        h('button', { class: 'rr-btn rr-btn--ghost', title: app.backend.finish ? `Approve in reviewroom and send the verdict to ${AGENT.name}` : `Approve in reviewroom and copy the verdict for ${AGENT.name}`, onclick: act(go('approve')) }, icon('check', 12), 'Approve'),
+        h('span', { class: 'rr-toolbar__spacer' }),
+        h('button', { class: 'rr-btn rr-btn--ghost', onclick: close }, 'Cancel'),
+        h('button', { class: 'rr-btn rr-btn--primary', title: action.title, onclick: act(go('feedback')) }, action.mark(14), action.label),
+      ],
     ],
-  );
+  ).classList.add('rr-send-dialog');
 }
 
 // ---------------------------------------------------------------- submit GitHub review
@@ -78,8 +85,8 @@ export function submitReviewDialog(app: ReviewApp) {
   const go = (done: string, action: () => GitHubAction) => async () => (await app.services.github.act(action())) && (app.toast(done), true);
   const submit = (event: Extract<GitHubAction, { action: 'submit' }>['event'], done: string) => go(done, () => ({ action: 'submit', event, body: note.value }));
   noteDialog(
-    'Submit review on GitHub',
-    'Submit your review on GitHub',
+    'Submit to GitHub',
+    'Submit to GitHub',
     note,
     (act) => [
       [
@@ -94,7 +101,7 @@ export function submitReviewDialog(app: ReviewApp) {
         h('button', { class: 'rr-btn rr-btn--primary', title: 'Comment only', onclick: act(submit('comment', 'Review submitted')) }, icon('send', 12), 'Comment'),
       ],
     ],
-  );
+  ).classList.add('rr-send-dialog');
 }
 
 /** GitHub status + the Agent/Team switch: shown only for reviews of a GitHub PR. */
@@ -144,28 +151,30 @@ export function reviewModeSwitch(app: ReviewApp) {
 export function sendAction(app: ReviewApp) {
   if (app.services.threads.teamMode) {
     const n = app.github?.pending?.drafts ?? 0;
-    return { label: 'Submit review', title: `Submit your review on GitHub with ${plural(n, 'draft comment')}`, icon: 'send' as const, count: n, disabled: false, run: (_ask = true) => submitReviewDialog(app) };
+    return { label: 'Submit to GitHub', title: `Submit to GitHub · ${plural(n, 'draft comment')} · visible to everyone on the PR`, mark: (size: number) => icon('github', size), count: n, github: true, disabled: false, run: (_ask = true) => submitReviewDialog(app) };
   }
   const n = queuedReplies(app);
   const live = !!app.backend.finish;
+  const label = live ? `Send to ${AGENT.name}` : `Copy for ${AGENT.name}`;
   const round = currentRound(app.state);
   return {
-    label: live ? 'Send' : 'Export',
-    title: live ? `Send ${replies(n)} to ${AGENT.name}: finishes round ${app.state.round}` : `Copy ${replies(n)} as feedback to paste to ${AGENT.name}`,
-    icon: live ? ('send' as const) : ('copy' as const),
+    label,
+    title: live ? `${label} · ${plural(n, 'comment')} · closes round ${app.state.round}` : `${label} · ${plural(n, 'comment')} · copies feedback to your clipboard`,
+    mark: live ? agentMark : (size: number) => icon('copy', size),
     count: n,
+    github: false,
     disabled: !!round && round.status !== 'open',
     run: (ask = true) => (ask ? sendDialog(app) : finishRound(app, 'feedback')),
   };
 }
 
 /** The send action as a button (the phone's Send): its icon, label and count. */
-export function feedbackButton(app: ReviewApp): HTMLElement {
+export function feedbackButton(app: ReviewApp, size = 14): HTMLElement {
   const a = sendAction(app);
   return h(
     'button',
     { class: 'rr-btn rr-btn--primary rr-send-btn', title: a.title, 'aria-label': a.title, disabled: a.disabled, onclick: () => a.run() },
-    icon(a.icon, 14),
+    a.mark(size),
     h('span', null, a.label),
     a.count ? h('span', { class: 'rr-badge' }, String(a.count)) : null,
   );
@@ -197,7 +206,7 @@ export function roundMenu(app: ReviewApp, anchor: HTMLElement) {
       ),
     // with a note, or an approval: the send pill sends the queue as it is
     !app.services.threads.teamMode && currentRound(app.state)?.status === 'open'
-      ? menuItem('Finish round…', () => { close(); sendDialog(app); }, { icon: 'send' })
+      ? menuItem(`${sendAction(app).label}…`, () => { close(); sendDialog(app); }, { icon: 'send' })
       : null,
   ]);
 }
