@@ -17,10 +17,10 @@ The installer brings its own Bun and puts `reviewroom` in `~/.local/bin`; add th
 isn't found. Walkthroughs need Chrome or Chromium on the same machine (on Ubuntu: `sudo snap install chromium`). Set
 `BUN_CHROME_PATH` if the browser is somewhere unusual.
 
-**macOS** (v0.1.2 has no Mac installer: build from source with [Bun](https://bun.sh) 1.4.2):
+**macOS** (no installer yet: build from source with [Bun](https://bun.sh)):
 
 ```bash
-git clone --branch v0.1.2 --depth 1 https://github.com/abhirup-dev/reviewroom.git
+git clone --depth 1 https://github.com/abhirup-dev/reviewroom.git
 cd reviewroom
 bun run setup:cli
 reviewroom --version
@@ -28,8 +28,6 @@ reviewroom --version
 
 This links `reviewroom` into Bun's `bin` folder (usually `~/.bun/bin`); add that to your PATH if the last command
 isn't found. Keep the `reviewroom` folder: the link points into it.
-
-The next release installs on macOS and Linux with the same command, and can add Claude Code and the plugin for you.
 
 ## 2. Add the Claude Code plugin
 
@@ -55,13 +53,13 @@ CLI reference.
 
 The app shows the hub and your reviews in native tabs. Download the universal DMG and its matching `.sha256` file
 from the [GitHub release](https://github.com/abhirup-dev/reviewroom/releases/latest), then verify it before opening.
-For v0.1.2:
+From the download folder:
 
 ```bash
-shasum -a 256 -c Reviewroom_0.1.2_universal.dmg.sha256
+shasum -a 256 -c Reviewroom_*_universal.dmg.sha256
 ```
 
-Drag Reviewroom to Applications. It expects `reviewroom` on your login shell's PATH. The v0.1.2 app is ad-hoc signed
+Drag Reviewroom to Applications. It expects `reviewroom` on your login shell's PATH. The app is ad-hoc signed
 and not notarized: if macOS blocks it, see [Apple's first-launch instructions](https://support.apple.com/en-us/102445).
 
 See also the [experimental phone setup](src/kernel/phone.md).
