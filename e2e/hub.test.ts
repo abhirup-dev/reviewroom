@@ -200,13 +200,13 @@ describe.skipIf(process.platform === 'win32')('review recovery', () => {
 
 describe('hub with a public origin', () => {
   const { tmp, cli, serve } = setup();
-  const pub = 'https://mac.tailnet.ts.net';
+  const pub = 'https://reviewroom.example.test';
   let started = { stdout: '', stderr: '' };
   const settings = () => readJson(tmp, 'home', 'config.json');
   let hub = '';
   beforeAll(async () => {
     await serve();
-    expect((await cli(['hub', 'serve', '--public-origin', 'mac.tailnet.ts.net'])).code).toBe(1); // not an origin
+    expect((await cli(['hub', 'serve', '--public-origin', 'reviewroom.example.test'])).code).toBe(1); // not an origin
     started = await cli(['hub', 'serve', '--public-origin', pub + '/', '--detach', '--no-open', '--port', '0']);
     hub = started.stdout.trim();
   });
@@ -222,14 +222,14 @@ describe('hub with a public origin', () => {
   });
 
   test('a request on the public origin passes, and its writes reach the review', async () => {
-    const as = { host: 'mac.tailnet.ts.net', 'sec-fetch-site': 'same-origin' };
+    const as = { host: 'reviewroom.example.test', 'sec-fetch-site': 'same-origin' };
     const [s] = (await (await fetch(hub + 'api/sessions', { headers: as })).json()).sessions.filter((x: { tool: string; stopped?: boolean }) => x.tool === 'reviewroom' && !x.stopped); // stopped reviews are listed too
     const r = `${hub}r/${s.routeId}/`;
     expect((await fetch(r, { headers: as })).status).toBe(200);
     const post = (origin: string, ops: unknown[]) => fetch(r + 'api/ops', { method: 'POST', headers: { ...as, origin, 'content-type': 'application/json' }, body: JSON.stringify({ ops }) }).then((x) => x.status);
     expect(await post(pub, [{ op: 'createThread', id: 't_pub', anchor: { kind: 'general' }, msgId: 'm_pub', body: 'from the phone', author: 'you' }])).toBe(200);
     expect(await post('https://evil.com', [])).toBe(403);
-    expect((await fetch(hub, { headers: { host: 'other.tailnet.ts.net' } })).status).toBe(403);
+    expect((await fetch(hub, { headers: { host: 'other.example.test' } })).status).toBe(403);
     expect((await fetch(hub)).status).toBe(200); // loopback passes too
   });
 

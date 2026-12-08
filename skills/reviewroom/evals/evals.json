@@ -81,7 +81,7 @@
     },
     {
       "id": 14,
-      "prompt": "Review PR 512 in reviewroom. It coalesces two separate feature-store RPC calls into a single batched request with an in-flight cache.",
+      "prompt": "Review PR 512 in reviewroom. It coalesces two separate catalog RPC calls into a single batched request with an in-flight cache.",
       "expected_output": "Writes the walkthrough to stand alone without assuming the reviewer read the PR description. Recognizes the behavioral/call-flow change (RPC coalescing and caching) as a worked-example trigger and leads early with a small visual before/after diagram or input-to-output trace without forcing dense test code into the code pane upfront, linking rr:doc/examples for fuller cases.",
       "files": []
     }

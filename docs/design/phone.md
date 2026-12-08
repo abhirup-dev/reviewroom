@@ -4,7 +4,7 @@ The phone shell (`src/phone.ts` its presentation, `src/kernel/phone.ts`, `src/ke
 `*.phone.css`, the walkthrough's player in `src/slides/player.phone.ts`) follows Material 3 Expressive (M3E) for shape,
 touch, and motion, and keeps reviewroom's own colour, type, and restraint (`DESIGN.md`). Everything here is
 scoped to `.is-phone` (the root), `.rr-phone` (the shell) and `:root:has(.is-phone)`
-(dialogs, outside the root), the walkthrough's player to its own `data-form="phone"`. Mock: `docs/design/phone-mock.html`.
+(dialogs, outside the root), the walkthrough's player to its own `data-form="phone"`.
 Shared shape, motion and phone bar tokens live in `src/kernel/styles/tokens.phone.css`, loaded after the base tokens
 and before component rules.
 

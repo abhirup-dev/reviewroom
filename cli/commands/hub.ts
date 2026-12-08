@@ -21,7 +21,7 @@ export function parseOrigin(v: unknown): string | null {
 /** `--public-origin <url>|none`: saved in ~/.reviewroom/config.json (other keys kept), read when the hub starts. */
 function savePublicOrigin(v: string) {
   const origin = v === 'none' ? null : parseOrigin(v);
-  if (v !== 'none' && !origin) fail(`--public-origin wants an origin like https://mac.tailnet.ts.net (or none), not ${v}`);
+  if (v !== 'none' && !origin) fail(`--public-origin wants an origin like https://reviewroom.example.test (or none), not ${v}`);
   saveSetting('publicOrigin', origin);
   console.error(origin ? `reviewroom: public origin ${origin} saved in ${settingsFile()}` : 'reviewroom: public origin cleared');
 }

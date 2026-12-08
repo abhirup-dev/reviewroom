@@ -56,7 +56,7 @@ describe('loopback validation', () => {
   test('URLs: loopback http(s) only', () => {
     expect(sanitizeLoopbackUrl('http://localhost:51723/').url).toBe('http://localhost:51723/');
     expect(sanitizeLoopbackUrl('https://127.0.0.1:443/x').url).toBe('https://127.0.0.1/x');
-    expect(sanitizeLoopbackUrl('https://my-app.loca.lt/session').note).toContain('non-loopback');
+    expect(sanitizeLoopbackUrl('https://reviewroom.example.test/session').note).toContain('non-loopback');
     for (const junk of ['', undefined, 'not a url', 'ftp://localhost:21', 42]) expect(sanitizeLoopbackUrl(junk).url).toBeNull();
   });
   test("Crit's host", () => {
