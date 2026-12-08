@@ -549,6 +549,7 @@ only on layers that float above the page.
 
 The Threads window keeps the dock's tab indicator, paper surface and single pane dividers inside its rounded outer frame. Existing threads and the new-comment dialog show their anchor preview on the conversation surface. Code anchors
 in changed files show a single unified excerpt from the same diff as the Code pane, with the referenced lines marked in the gutter.
+The gutter's add-thread plus uses the `comment` fill with a `surface-paper` glyph and a `focus` outline on keyboard focus.
 
 ### Named rules
 **The Float-Only Shadow Rule.** If it doesn't float, it has no shadow beyond the sheet's ring.

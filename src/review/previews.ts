@@ -70,6 +70,10 @@ export const CODE_CSS =
   CODE_CORNERS_CSS +
   `[data-line] span,[data-edit-prediction-suffix] span{color:light-dark(oklch(from var(--diffs-token-light,var(--diffs-light)) calc(l * (1 - var(--rr-code-contrast))) c h),${DARK_INK})}` +
   `[data-diff-span] span{--diffs-token-light:var(--_word-ink)!important;color:light-dark(var(--diffs-token-light),${DARK_INK})}` +
+  // The gutter's add-thread control uses the same accent as the thread it creates.
+  `[data-utility-button]{background-color:var(--rr-comment);color:var(--rr-surface-paper)}` +
+  `[data-utility-button]:hover{background-color:color-mix(in srgb,var(--rr-comment),var(--rr-ink) var(--rr-mix-sm))}` +
+  `[data-utility-button]:focus-visible{outline:var(--rr-space-2) solid var(--rr-focus);outline-offset:var(--rr-space-2)}` +
   // the unmodified-line rows between hunks (on the code's own surface, diffs.css): faint until pointed at
   `[data-separator-content],[data-expand-button]{opacity:0.6}[data-separator-content]:hover,[data-expand-button]:hover{opacity:1}` +
   // its horizontal bars as every other scrollbar (controls.css: --_thumb and --_thumb-inset inherit into the shadow root),
