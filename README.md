@@ -65,6 +65,12 @@ Stage multiple inline comments, preview the pending review, and submit it to Git
 
 ![Staging multiple comments and publishing the review to GitHub](docs/media/features/05-github-comment-draft.gif)
 
+#### Walkthrough clarifications
+
+Ask Claude to add a clarification slide or explain a prerequisite in the report. Open the answer from the walkthrough and return to the slide where you asked.
+
+![Requesting walkthrough and report clarifications, opening both answers, and returning to the original slides](docs/media/features/10-11-clarification-loop.gif)
+
 ### Built-in agent
 
 Ask Claude a question from the assistant panel. Follow a link in its reply to jump directly to the finding in the report.
