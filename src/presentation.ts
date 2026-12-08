@@ -17,7 +17,7 @@ import { mountDesktopPalette } from './review/palette.desktop';
 import type { PlayerFormFactory } from './slides/player';
 import { walkthroughCards } from './slides/card';
 import { provideContentsLead } from './review/contents';
-import { mountThreadsPill, mountThreadsWindow } from './threads/window.desktop';
+import { mountThreadsPill, mountThreadsWindow, pillDock } from './threads/window.desktop';
 import { mountSendPill } from './threads/send-pill.desktop';
 import { threadsHost } from './threads/host';
 import { provideInlineThread } from './review/code';
@@ -84,6 +84,37 @@ export const desktop: PresentationModule = {
     mountThreadsPill(app, () => threadsHost(app)?.list());
     mountSendPill(app);
     provideInlineThread(app, inlineThreadCard); // the conversation under its lines, in the diff and the walkthrough
-    app.layout.mount(host, lastLayout, { dock, panelAvailability: githubPanelAvailability(app) });
+    const surface = app.layout.mount(host, lastLayout, { dock, panelAvailability: githubPanelAvailability(app) });
+    if (app.meta.assistant) {
+      const row = pillDock();
+      const position = () => {
+        const panel = host.querySelector('[data-rr-kind="assistant"]')?.getBoundingClientRect();
+        // Measure the resting corner, independently of the current animation.
+        const left = row.offsetLeft;
+        const top = row.offsetTop;
+        const right = left + row.offsetWidth;
+        const gap = window.innerWidth - right;
+        let x = 0;
+        let y = 0;
+        if (panel?.width && panel.height && panel.left < right + gap && panel.right > left - gap &&
+            panel.top < top + row.offsetHeight && panel.bottom > top) {
+          const besideLeft = panel.left - gap - right;
+          const besideRight = panel.right + gap - left;
+          if (left + besideLeft >= gap) x = besideLeft;
+          else if (right + besideRight <= window.innerWidth - gap) x = besideRight;
+          // A maximized or wide panel leaves no room beside it. Keep the row at the top, clear of the composer.
+          else y = Math.min(0, panel.top + gap - top);
+        }
+        row.style.setProperty('--_pill-x', `${x}px`);
+        row.style.setProperty('--_pill-y', `${y}px`);
+      };
+      const layout = surface.onDidLayoutChange(position);
+      const maximize = surface.onDidMaximizedGroupChange(position);
+      const resize = new ResizeObserver(position);
+      resize.observe(host);
+      resize.observe(row); // queue changes change how much room the row needs
+      position();
+      app.onDispose(() => { layout.dispose(); maximize.dispose(); resize.disconnect(); row.remove(); });
+    }
   },
 };

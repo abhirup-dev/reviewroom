@@ -55,6 +55,45 @@ const live = `(document.querySelector('.rr-gen__live')?.textContent ?? '')`;
 const panel = `(document.querySelector('.rr-assistant__island')?.textContent ?? '')`;
 const box = `document.querySelector('.rr-assistant__island textarea')`;
 const closePlayer = `document.querySelector('.rr-tour__top [aria-label="Close the walkthrough"], .rr-tour__top [title="Close the walkthrough"]')?.click()`;
+
+describe('assistant panel and review actions', () => {
+  const { serve } = scripted();
+  test.skipIf(!browser)('Threads and the queued review action clear the assistant Send button', async () => {
+    const page = await open(await serve());
+    const row = `document.querySelector('.rr-pill-dock')`;
+    const actions = `${row}.getBoundingClientRect()`;
+    const assistant = `document.querySelector('.rr-assistant').getBoundingClientRect()`;
+    const dockPanel = `rr.app.dock.getPanel('assistant')`;
+    try {
+      await page.evaluate(`rr.app.setPref('theme', 'light')`);
+      const gap = await page.evaluate<number>(`window.innerWidth - ${actions}.right`);
+      await page.evaluate(`rr.app.commands.run('assistant.open')`);
+      await until(page, `${actions}.right < ${assistant}.left`);
+      await page.evaluate(`rr.app.services.threads.createThread({ kind: 'general' }, 'A review comment')`);
+      await until(page, `${row}.querySelector('.rr-send-pill') && ${actions}.right < ${assistant}.left`);
+      const edge = await page.evaluate<number>(`${assistant}.left`);
+      await page.evaluate(`${dockPanel}.group.api.setSize({ width: 480 })`);
+      await until(page, `${assistant}.left < ${edge} && ${actions}.right < ${assistant}.left`);
+      await page.evaluate(`rr.app.setPref('theme', 'dark')`);
+      await page.resize(1000, 720);
+      await until(page, `${actions}.right < ${assistant}.left && ${actions}.left >= 0`);
+      await page.evaluate(`${dockPanel}.group.api.maximize()`);
+      await until(page, `${actions}.top > ${assistant}.top && ${actions}.top < ${assistant}.top + 30`);
+      await page.evaluate(`${box}.focus(), document.execCommand('insertText', false, 'What changed?')`);
+      await until(page, `(() => {
+        const send = [...document.querySelectorAll('.rr-assistant__composer button')].find((b) => b.textContent === 'Send');
+        if (!send || send.disabled) return false;
+        const r = send.getBoundingClientRect();
+        return send.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      })()`);
+      await page.evaluate(`${dockPanel}.api.close()`);
+      await until(page, `Math.abs(window.innerWidth - ${actions}.right - ${gap}) < 1`);
+    } finally {
+      await page.close();
+    }
+  }, 60_000);
+});
+
 /** Lets the walkthrough pass (`go(1)`): it plays, with no reload (the page takes it as data), and one Close leaves it
  *  closed; then the panel. */
 async function pastPlayer(page: Page, go: () => void) {
