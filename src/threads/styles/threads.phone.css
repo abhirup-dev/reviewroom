@@ -22,12 +22,6 @@
 :root:has(.is-phone) .rr-modal .rr-btn {
   border-radius: var(--rr-shape-full);
 }
-:root:has(.is-phone) .rr-send-dialog .rr-modal__foot {
-  flex-wrap: wrap;
-}
-:root:has(.is-phone) .rr-send-dialog .rr-modal__foot > :last-child {
-  margin-inline-start: auto;
-}
 .rr-phonebar .rr-send-destinations {
   height: var(--rr-touch);
   margin-inline-start: var(--rr-space-4);
