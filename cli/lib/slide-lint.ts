@@ -99,8 +99,20 @@ export function lintTour(w: Walkthrough, changed: ChangedFile[], symPath: (name:
             out.push({ check: 'covered-self', level: 'warn', where, message: `covered ref "${item.ref}" points to this slide itself`, fix: 'Point covered links at another slide or a report section.' });
         }
       }
+      for (const ref of stepRefs(s)) {
+        const r = parseRef(ref);
+        if ((r?.type === 'code' || r?.type === 'file') && r.start === undefined) {
+          out.push({
+            check: 'missing-lines',
+            level: 'warn',
+            where,
+            message: `${ref} has no line range (opens at line 1 with no highlight)`,
+            fix: 'Add #L<start>-<end> to highlight and scroll to the exact lines, or use rr:sym/<name> for a whole declaration.',
+          });
+        }
+      }
       if (!estimates) return;
-      const words = plain(s.text).split(' ').filter(Boolean).length;
+      const words = plain(s.text.replace(/<rr-mermaid\b[^>]*>[\s\S]*?<\/rr-mermaid>/g, '')).split(' ').filter(Boolean).length;
       if (words > MAX_WORDS) out.push({ check: 'long-text', level: 'warn', where, message: `${words} words; likely needs scrolling`, fix: `Split the slide, or move the detail to the report (${REPORT_FILE}) and link it. \`reviewroom slide-lint\` measures it.` });
       const refs = stepRefs(s);
       if (refs.length > 2) out.push({ check: 'short-chunk', level: 'warn', where, message: `${refs.length} refs stacked`, fix: 'Stack at most 2 refs (about 10 lines each), or split the slide.' });
@@ -120,10 +132,11 @@ const MIN_VISIBLE = 8; // code lines a stacked chunk should show at once
 const SPARSE_ONE = 0.6;
 const SPARSE_PAIR = 0.5;
 const LEAD_SHARE = 0.4; // of the narration's height, past which the lead is named as the cause of an overflow
+const SOLO_DIAGRAM_OVERFLOW_BUDGET = 1.0; // solo diagram slides (e.g. a stacked snapshot view) may scroll up to one extra screen height
 
 /** One step measured at one viewport (`slide-lint`). `solo`: prose only, the code pane empty and the narration full
- *  width (`target()` is `empty`). */
-export const Measured = z.object({ viewport: z.string(), chapter: z.string(), step: z.string(), audit: StepAudit, errors: z.array(z.string()), ownRef: z.boolean().optional(), solo: z.boolean().optional() });
+ *  width (`target()` is `empty`). `soloDiagram`: a solo slide carrying an `<rr-mermaid>` snapshot. */
+export const Measured = z.object({ viewport: z.string(), chapter: z.string(), step: z.string(), audit: StepAudit, errors: z.array(z.string()), ownRef: z.boolean().optional(), solo: z.boolean().optional(), soloDiagram: z.boolean().optional() });
 export type Measured = z.infer<typeof Measured>;
 
 const overflowOf = (a: StepAudit) => a.left.content - (a.left.context ?? 0) - a.left.visible;
@@ -137,10 +150,11 @@ export function judge(ms: Measured[]): Finding[] {
     if (had) had.at.push(`${viewport}: ${detail}`);
     else found.set(key, { ...f, at: [`${viewport}: ${detail}`] });
   };
-  for (const { viewport, chapter, step, audit: a, errors, ownRef = true } of ms) {
+  for (const { viewport, chapter, step, audit: a, errors, ownRef = true, soloDiagram = false } of ms) {
     const where = `${chapter}/${step}`;
     const over = overflowOf(a);
-    if (over > 2) {
+    const maxOver = soloDiagram ? Math.round(a.left.visible * SOLO_DIAGRAM_OVERFLOW_BUDGET) : 2;
+    if (over > maxOver) {
       const lead = a.left.lead / a.left.visible > LEAD_SHARE ? ` The chapter lead takes ${Math.round((a.left.lead / a.left.visible) * 100)}% of it: shorten the lead, or fold its diagram into the slides that need it.` : '';
       add({ check: 'overflow', level: 'warn', where, message: 'the narration needs scrolling', fix: `Shorten or split the slide; move detail to the walkthrough (${REPORT_FILE}) and link it.${lead}` }, viewport, `${over}px more than the ${a.left.visible}px it has`);
     }

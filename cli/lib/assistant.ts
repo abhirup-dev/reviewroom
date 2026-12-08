@@ -15,13 +15,13 @@ import { PKG, astGrepBinary, settingsFile, assistantHome } from './paths.ts';
 import { readConfig, type ReviewConfig } from './config.ts';
 import { readState } from './state.ts';
 import { AskMetadata, contextPrompt, TURN_HEADER } from '../../src/assistant/context.shared.ts';
-import { bunCommand, reapAssistantGroup, spawnAssistantBridge } from './assistant-process.ts';
+import { reapAssistantGroup, spawnAssistantBridge } from './assistant-process.ts';
+import { assistantSetupRun, createAssistantHarness } from './assistant-runtime.ts';
 import { assistantStore, type SavedAssistant } from './assistant-store.ts';
 import { readProgress, requestGeneration, stopAssistantWork } from './progress.ts';
 import { ARTIFACTS } from '../../src/kernel/state/progress.shared.ts';
 import { errorText } from '../../src/kernel/errors.shared.ts';
 import { replayStream, type ReplayStream } from './replay-stream.ts';
-
 
 // Where the review's one conversation with the assistant stands, and what each place allows.
 /** What started a turn: the reviewer's question, or api/generate. A paused turn keeps its origin when continued. */
@@ -101,16 +101,10 @@ function readAssistantSettings(file = settingsFile()) {
   }
 }
 
-/** @ai-sdk/harness-acp's bootstrap command (its PNPM_INSTALL_COMMAND, not exported): checked on upgrades by the first start. */
-const PNPM_INSTALL = 'pnpm install --frozen-lockfile --prod --store-dir .pnpm-store';
-
 const generationSteps = {
   walkthrough: 'Once you have read the diff, record it with `reviewroom progress <review> read`, before writing anything. Then write the walkthrough (Step 4). Run a full `reviewroom slide-lint <review>` and fix what it reports, repeating until it passes. Scoped runs do not count.',
   report: 'Fill the report sections (Step 4b). Run `reviewroom check <review> --fix` and fix what it reports, repeating until it passes.',
 };
-
-/** The native agent's package and lock: the harness installs them once under assistantHome() and reuses them. */
-const agentFile = (f: string) => fs.readFileSync(path.join(PKG, 'cli/lib/assistant-agent', f), 'utf8');
 
 function instructions(repo: string, dir: string, cfg: ReviewConfig, promptFile: string) {
   const prompt = fs.readFileSync(promptFile, 'utf8').trim();
@@ -134,7 +128,8 @@ function claudeBinary(settings: Settings) {
 
 /** The review's native session: started on its first question, resumed from the review's saved state when there is one. */
 async function start({ repo, dir, cfg, settings, store, model }: { repo: string; dir: string; cfg: ReviewConfig; settings: Settings; store: Store; model: () => string }) {
-  const previous = store.saved.session;
+  const coldResumeData = z.object({ acpSessionId: z.string().min(1), coldSession: z.looseObject({}) });
+  const previous = coldResumeData.safeParse(store.saved.session?.resume?.data).success ? store.saved.session : undefined;
   const claudeExecutable = claudeBinary(settings);
   const prompt = instructions(repo, dir, cfg, settings.reviewAgentPromptFile);
   const [{ HarnessAgent }, { createACP }, { createLocalSandbox }] = await Promise.all([import('@ai-sdk/harness/agent'), import('@ai-sdk/harness-acp'), import('ai-sdk-sandbox-local')]);
@@ -159,16 +154,9 @@ async function start({ repo, dir, cfg, settings, store, model }: { repo: string;
     const free = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response() });
     const port = free.port!;
     await free.stop();
-    const harness = createACP({
-      harnessId: 'reviewroom-claude', // stable: the installed agent's bootstrap is keyed by it
-      source: { type: 'npm-locked', packageJson: agentFile('package.json'), pnpmLockYaml: agentFile('pnpm-lock.yaml') },
-      executable: 'claude-agent-acp',
-      modelMapping: { type: 'session-config-option', path: 'model' }, // the adapter has no session/set_model
-      isMcpToolCall: (tc) => typeof tc.title === 'string' && tc.title.startsWith('mcp__'),
-      resolveHostToolCall: () => undefined,
+    const harness = createAssistantHarness(createACP, {
       port,
       portEndpoint: { url: `ws://127.0.0.1:${port}` }, // ai-sdk-sandbox-local lacks getPortEndpoint
-      auth: 'direct',
       session: { meta: { claudeCode: { options: {
         plugins: [{ type: 'local', path: PKG, skipMcpDiscovery: true }],
         // the reviewer's own hooks (settings files and plugins: command guards, output rewriters) are for their sessions,
@@ -188,12 +176,7 @@ async function start({ repo, dir, cfg, settings, store, model }: { repo: string;
     const runner = local;
     const launchEnv = (env?: Record<string, string>) => ({ ...env, REVIEWROOM_ASSISTANT_DIR: dir, PATH: `${bin}${path.delimiter}${process.env.PATH ?? ''}` });
     const adapt = (view: ReturnType<typeof runner.restricted>) => Object.assign(Object.create(view) as typeof view, {
-      run: (o: Parameters<typeof view.run>[0]) => {
-        if (o.command.startsWith('pnpm ') && o.command !== PNPM_INSTALL) throw new Error('The ACP bootstrap command changed. Update the Review Room Bun adapter before upgrading the harness.');
-        // The harness derives its fixed cache/state path from runner HOME. Only its setup commands use this HOME.
-        // Bun writes a migrated lock here; discard it on bootstrap so the shipped pnpm lock remains authoritative on upgrades.
-        return view.run({ ...o, env: { ...launchEnv(o.env), HOME: home }, command: o.command === PNPM_INSTALL ? `rm -f bun.lock && ${bunCommand} install --frozen-lockfile --production` : o.command });
-      },
+      run: assistantSetupRun((o) => view.run({ ...o, env: launchEnv(o.env) }), home),
       spawn: (o: Parameters<typeof view.spawn>[0]) => spawnAssistantBridge(dir, repo, { ...o, env: launchEnv(o.env) }, claudeExecutable ?? undefined),
     });
     const sandbox = Object.assign(adapt(runner), { restricted: () => adapt(runner.restricted()) });
@@ -205,6 +188,7 @@ async function start({ repo, dir, cfg, settings, store, model }: { repo: string;
       throw new Error(`Could not resume this review's Claude Code session (${errorText(error)}). The conversation is preserved in ${store.file}. Move that file aside to keep it, or delete it to start a new conversation.`, { cause: error });
     }
     const remember = (resume: NonNullable<SavedAssistant['session']>['resume']) => {
+      if (!coldResumeData.safeParse(resume.data).success) return;
       store.saved.session = { id: session.sessionId, sandboxId: runner.id, resume };
       store.write();
     };
@@ -402,9 +386,9 @@ export function assistantRoutes({ repo, dir, cfg, readSettings = readAssistantSe
     };
     const early = refused();
     if (early) return early;
-    const body: { trigger?: string; messages?: unknown } = await c.req.json().catch(() => ({}));
+    const body = await c.req.json<{ trigger?: string; messages?: unknown } | null>().catch(() => null);
     // the native session cannot branch: regenerating or editing a past message would desync it from the transcript
-    if (body.trigger !== 'submit-message') return c.text('The assistant only takes new messages.', 400);
+    if (body?.trigger !== 'submit-message') return c.text('The assistant only takes new messages.', 400);
     const s = load();
     const { validateUIMessages } = await import('ai');
     let incoming: UIMessage[];

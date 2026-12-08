@@ -59,6 +59,15 @@ export function trackerRoutes(app: Hono, tracker: Tracker) {
     }
   });
 
+  app.put('/api/tracker/github-default', requireAction(HUB_ACTIONS.config), jsonBody(z.object({
+    owner: z.string().regex(/^[\w.-]+$/).nullable(),
+    account: z.string().regex(/^[\w.-]+$/).nullable(),
+  })), (c) => fromGitHub(c, async () => {
+    const { owner, account } = c.req.valid('json');
+    await tracker.setGitHubDefault(owner, account);
+    return { ok: true };
+  }));
+
   app.get('/api/tracker/repos', async (c) => c.json(await tracker.repos()));
 
   app.get('/api/tracker/repo', async (c) => {

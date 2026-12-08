@@ -52,4 +52,5 @@ export function noteDialog(label: string, title: string, note: HTMLElement, cont
   const box = modalFrame({ label, title, body, foot });
   box.showModal();
   note.focus();
+  return box;
 }

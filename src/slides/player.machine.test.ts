@@ -98,6 +98,11 @@ test('the code pane target: own ref, last ref in the chapter, an earlier ref (ne
   const at = (chapter: number, step: number) => target({ doc: d, chapter, step });
   const a1: PaneWant = { kind: 'refs', refs: ['rr:code/a.go#L1'] };
   expect([at(0, 0), at(0, 1), at(0, 2), at(1, 0), at(2, 0)]).toEqual<PaneWant[]>([{ kind: 'empty' }, a1, a1, a1, a1]);
+  // snapshot cover: only the first step, with no code ref and an <rr-mermaid> in its text
+  const snap: Walkthrough = { ...d, chapters: [{ id: 'a', title: 'A', steps: [{ id: 's1', text: '<rr-mermaid>flowchart LR\nA-->B</rr-mermaid>' }, { id: 's2', text: '<rr-mermaid>flowchart LR\nA-->B</rr-mermaid>' }] }] };
+  expect(current({ doc: snap, chapter: 0, step: 0 }).isSnapshot).toBe(true);
+  expect(current({ doc: snap, chapter: 0, step: 1 }).isSnapshot).toBe(false);
+  expect(current({ doc: d, chapter: 0, step: 0 }).isSnapshot).toBe(false);
 });
 
 test('deep link: ?walkthrough=<chapter>/<step>, either part optional', () => {

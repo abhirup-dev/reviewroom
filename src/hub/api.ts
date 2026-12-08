@@ -35,6 +35,8 @@ export const api = {
   prDetail: (url: string) => call<PrDetail>(`api/tracker/pr?${new URLSearchParams({ url })}`),
   cloneAction: (repo: string, action: 'clone' | 'reclone' | 'delete') => post<{ ok: true }>('api/tracker/clone', { repo, action }, HUB_ACTIONS.clone),
   cloneSize: (repo: string) => call<{ bytes: number | null }>(`api/tracker/clone/size?${new URLSearchParams({ repo })}`),
+  setGitHubDefault: (owner: string | null, account: string | null) =>
+    call<{ ok: true }>('api/tracker/github-default', { method: 'PUT', body: JSON.stringify({ owner, account }) }, HUB_ACTIONS.config),
   setReposDir: (dir: string) => call<{ ok: true }>('api/tracker/repos-dir', { method: 'PUT', body: JSON.stringify({ dir }) }, HUB_ACTIONS.reposDir),
   // Active reviews
   health: () => call<{ compatibility?: Record<string, unknown> }>('api/health'),

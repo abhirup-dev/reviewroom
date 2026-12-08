@@ -4,7 +4,7 @@ import { CodeView, type CodeViewItem, type CodeViewOptions, type DiffLineAnnotat
 import { authorName, copyText, diffstat, h, icon, onDrag, plural, seg, threadBadge, threadCounts } from '../kernel/dom';
 import { authorOf } from '../kernel/state/threads.shared';
 import { plainExcerpt } from '../kernel/markdown';
-import { changeBlocks, oldToNewLine, touchedBlocks, type ChangeBlock } from './hunks';
+import { changeBlocks, counterpartLine, oldToNewLine, touchedBlocks, type ChangeBlock } from './hunks';
 import { place } from './placement';
 import type { ChangedFile, Thread } from '../kernel/state/model.shared';
 import { addPanelAt, definePanel, setPanelTitle, type PanelInstance, type DockPlacement } from '../kernel/dock';
@@ -261,8 +261,8 @@ class CodePanel implements PanelInstance {
           recentre: ({ context }) => this.land(context.target!, matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'),
           // restart the pulse: it runs while --rr-pulse names it. The walkthrough's pane doesn't pulse: it snaps to the
           // lines and keeps them highlighted
-          glow: () => {
-            if (this.embedded) return;
+          glow: ({ context }) => {
+            if (this.embedded || context.target?.scrollOnly) return;
             this.scroller.style.removeProperty('--rr-pulse');
             requestAnimationFrame(() => this.revealer.getSnapshot().matches('glowing') && this.scroller.style.setProperty('--rr-pulse', 'rr-pulse'));
           },
@@ -297,7 +297,11 @@ class CodePanel implements PanelInstance {
       else if (c === 'prevFile') this.jumpFile(-1);
     });
     void this.rebuild();
-    if (this.pin && (params.view === 'base' || params.view === 'head')) queueMicrotask(() => this.openFile(this.pin!, params.view as 'base' | 'head'));
+    if (this.pin && (params.view === 'base' || params.view === 'head')) {
+      const path = this.pin, side = params.view;
+      const at = params as unknown as CodeTarget;
+      queueMicrotask(() => at.start ? this.reveal({ ...at, path, side, view: 'file', panel: this.panelId }) : this.openFile(path, side));
+    }
     else if (params.path) queueMicrotask(() => this.reveal({ ...(params as unknown as CodeTarget), panel: this.panelId }));
   }
 
@@ -517,8 +521,33 @@ class CodePanel implements PanelInstance {
       list ? h('button', { class: 'rr-file__pos', title: 'Jump to file', 'aria-haspopup': 'menu', onclick: (e: Event) => this.fileList(e.currentTarget as HTMLElement, f.path) }, `${[...this.files.keys()].indexOf(f.path) + 1} / ${this.files.size}`, icon('chevronDown', 12)) : null,
       entry.diff ? null : h('span', { class: 'rr-pill' }, f.binary ? 'Binary file' : 'Could not load file contents'),
       // what identifies the file on the left; its threads, size and actions on the right
-      ...this.fileTrail(f, cb, this.pin ? null : popoutButton(app, f, this.panelId), 'Mark as viewed: collapses the file and counts toward your progress'),
+      ...this.fileTrail(f, cb, this.pin ? null : popoutButton(app, f, this.panelId, () => this.popoutPosition(f.path)), 'Mark as viewed: collapses the file and counts toward your progress'),
     );
+  }
+
+  /** The top visible row beneath the file header, with the new side preferred when both columns share it. */
+  private popoutPosition(path: string) {
+    const item = this.cv.getRenderedItems().find((it) => it.id === path);
+    const root = item?.element?.shadowRoot;
+    const diff = this.files.get(path)?.diff;
+    if (!root || !diff || item?.type !== 'diff' || item.item.collapsed) return;
+    const viewport = this.scroller.getBoundingClientRect();
+    const header = item.element?.querySelector('.rr-file__head')?.getBoundingClientRect();
+    const top = Math.max(viewport.top, header?.bottom ?? 0);
+    let first: { line: number; side: Side; top: number } | undefined;
+    for (const el of root.querySelectorAll('[data-line][data-line-type]')) {
+      const row = el.getBoundingClientRect();
+      if (!row.height || row.bottom <= top || row.top >= viewport.bottom) continue;
+      const side = el.getAttribute('data-line-type') === 'change-deletion' || el.closest('[data-deletions]') ? 'deletions' : 'additions';
+      if (!first || row.top < first.top || (row.top === first.top && side === 'additions')) first = { line: Number(el.getAttribute('data-line')), side, top: row.top };
+    }
+    if (!first?.line) return;
+    const { line, side } = first;
+    return (view: PopoutView): CodeTarget => {
+      const targetSide = view === 'diff' ? side : sideOf(view);
+      const start = targetSide === side ? line : counterpartLine(changeBlocks(diff), side, line);
+      return { path, side: revOf(targetSide), start, scrollOnly: true };
+    };
   }
 
   private toggleCollapse(path: string, force?: boolean) {
@@ -747,6 +776,11 @@ class CodePanel implements PanelInstance {
    *  centred above it). */
   private land(t: CodeTarget, behavior: 'instant' | 'smooth' = 'instant') {
     const side = sideOf(t.side);
+    if (t.scrollOnly) {
+      this.cv.scrollTo({ type: 'line', id: t.path, lineNumber: t.start!, side, align: 'start', behavior });
+      this.cv.render(true);
+      return;
+    }
     const lines = { start: t.start!, end: t.end ?? t.start! };
     const range = this.mode === 'file' ? lines : { ...lines, side, endSide: side };
     this.cv.setSelectedLines({ id: t.path, range }, { notify: false });
@@ -1070,10 +1104,11 @@ export function openInNewPanel(app: ReviewApp, path: string, view: PopoutView = 
   return id;
 }
 
-function popoutButton(app: ReviewApp, f: ChangedFile, panelId: string) {
+function popoutButton(app: ReviewApp, f: ChangedFile, panelId: string, position: () => ((view: PopoutView) => CodeTarget) | undefined) {
   const b = h('button', { class: 'rr-icon-btn', title: 'Open in panel', 'aria-label': 'Open this file in a new panel', 'aria-haspopup': 'menu' }, icon('popout', 14));
   b.onclick = () =>
     popMenu(b, (close) => {
+      const at = position();
       const place = app.prefs.popoutPlacement;
       const placeRow = h(
         'div',
@@ -1092,7 +1127,7 @@ function popoutButton(app: ReviewApp, f: ChangedFile, panelId: string) {
       );
       const open = (v: PopoutView) => () => {
         close();
-        openInNewPanel(app, f.path, v, app.prefs.popoutPlacement, panelId);
+        openInNewPanel(app, f.path, v, app.prefs.popoutPlacement, panelId, at?.(v));
       };
       return [
         menuLabel(`Open ${f.path.split('/').pop()} in a new panel`),

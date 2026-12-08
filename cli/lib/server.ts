@@ -13,6 +13,7 @@ import { readConfig, reviewArgs, type ReviewConfig } from './config.ts';
 import { readState, readWalkthrough, validWalkthrough, writeState } from './state.ts';
 import { defaultLayoutFile, hubLog, layoutsDir } from './paths.ts';
 import { ensureHub, routeId } from './registry.ts';
+import { workerAccess } from './http-access.ts';
 import { builtinLayouts, Layout, LayoutId } from '../../src/kernel/layouts/layout.shared.ts';
 import { applyOp, OpError, ReviewroomError } from '../../src/kernel/state/ops.shared.ts';
 import { formatReviewRepository, parseReviewId, pullUrl } from './review-id.ts';
@@ -34,8 +35,8 @@ import { z } from 'zod';
 import { errorText } from '../../src/kernel/errors.shared.ts';
 import { FinishRound, GitHubAction, issueText, type Anchor, type Op } from '../../src/kernel/state/schema.shared.ts';
 import { streamSSE, type SSEStreamingApi } from 'hono/streaming';
-import { getBunServer, serveStatic } from '@hono/bun';
-import { buildId, serveClient } from './pwa.ts';
+import { serveStatic } from '@hono/bun';
+import { serveClient } from './pwa.ts';
 import { reportPage } from './report-page.ts';
 import { assistantEnabled, assistantRoutes, VIA_HUB } from './assistant.ts';
 
@@ -123,39 +124,6 @@ function narrativeCheck(repo: string, dir: string, cfg: ReviewConfig, commit: (o
   };
 }
 
-/** What the access checks look at in a request. */
-export type AccessRequest = { host?: string; origin?: string; site?: string; method: string; path: string };
-export const accessRequest = (c: Context): AccessRequest => ({ host: c.req.header('host'), origin: c.req.header('origin'), site: c.req.header('sec-fetch-site'), method: c.req.method, path: c.req.path });
-export const serverPort = (c: Context) => getBunServer<Bun.Server<undefined>>(c)?.port;
-
-/** Host is one of `hosts`; API requests (`isApi`) are not cross-site, and writes carry no Origin or one of `origins`. */
-export function sameSite(r: AccessRequest, hosts: string[], origins: string[], isApi = (p: string) => p.startsWith('/api/')) {
-  if (!hosts.includes(r.host ?? '')) return false;
-  if (!isApi(r.path.replace(/\/{2,}/g, '/'))) return true; // the router reads //api/ops as /api/ops
-  if (r.site && r.site !== 'same-origin' && r.site !== 'none') return false;
-  return r.method === 'GET' || r.method === 'HEAD' || r.origin === undefined || origins.includes(r.origin);
-}
-
-// Only this machine's browser tab may talk to us: other sites can reach 127.0.0.1 too (no-cors GETs, form POSTs,
-// DNS rebinding), so check Host, Sec-Fetch-Site and Origin.
-export const loopbackHosts = (port: number | undefined) => [`127.0.0.1:${port}`, `localhost:${port}`];
-function allowed(c: Context) {
-  const hosts = loopbackHosts(serverPort(c));
-  return sameSite(accessRequest(c), hosts, hosts.map((h) => `http://${h}`));
-}
-
-/** Every response says which process and which client build sent it (lock.ts `answers`); requests `ok` refuses get a 403.
- *  The hub's server uses this too, with its own check (hubAccess). */
-export const guarded = (ok: (c: Context) => boolean): MiddlewareHandler => async (c, next) => {
-  c.header('x-reviewroom-pid', String(process.pid));
-  const id = buildId();
-  if (id) c.header('x-reviewroom-build', id);
-  c.header('cache-control', 'no-store'); // unless a route says otherwise
-  if (!ok(c)) return c.json({ error: 'forbidden' }, 403);
-  await next();
-};
-export const localOnly = guarded(allowed);
-
 /** A JSON body checked against `schema`: bodies are untrusted, and a bad one is a 400 shaped like an OpError's. */
 export const jsonBody = <T extends z.ZodType>(schema: T) =>
   zValidator('json', schema, (r, c) => {
@@ -196,7 +164,7 @@ function codeRoutes(app: Hono, repo: string, prov: Provider, dir: string) {
   }, entityGraph);
   app.get('/api/symbols', async (c) => {
     const q = c.req.query();
-    return c.json(await symbols(q.q ?? '', q.base || prov.base, q.head || prov.head, Math.min(Math.max(+q.limit || 100, 1), 500)));
+    return c.json(await symbols(q.q ?? '', q.base || prov.base, q.head || prov.head, Math.min(Math.max(Number(q.limit) || 100, 1), 500)));
   });
   const calls = reviewCalls(src);
   app.get('/api/calls', async (c) => {
@@ -205,14 +173,14 @@ function codeRoutes(app: Hono, repo: string, prov: Provider, dir: string) {
   });
 }
 
-type ServerOpts = { repo: string; dir: string; cfg: ReviewConfig; onClient?: () => void; readOnly?: boolean };
-export function startServer({ repo, dir, cfg, onClient, readOnly }: ServerOpts) {
+type ServerOpts = { repo: string; dir: string; cfg: ReviewConfig; onClient?: () => void; readOnly?: boolean; socket?: boolean };
+export function startServer({ repo, dir, cfg, onClient, readOnly, socket }: ServerOpts) {
   const prov = makeProvider(repo, cfg);
   const started = new Date().toISOString(); // a page tells this run from the next one by it
   const clients = new Set<SSEStreamingApi>();
   const pr = cfg.id ? parseReviewId(cfg.id) : null;
-  const host = (pr && remoteHost(repo, cfg.remote ?? 'origin')) || 'github.com';
-  const github = makeGitHub({ repo, dir, id: pr, host, prov, onChange: (snap) => send('github', snap) });
+  const host = cfg.github?.host ?? ((pr && remoteHost(repo, cfg.remote ?? 'origin')) || 'github.com');
+  const github = makeGitHub({ dir, id: pr, host, prov, onChange: (snap) => send('github', snap) });
   const store = reviewStore(dir);
   // A reconnecting client reloads when the Git range or either artifact changes.
   // each file's part of the hash; a pending artifact's part is 'pending', so saves while the agent writes don't change it
@@ -285,7 +253,7 @@ export function startServer({ repo, dir, cfg, onClient, readOnly }: ServerOpts) 
   // with the assistant's generation, when one runs here
   const progress = () => (assistant ? assistant.progress() : readProgress(dir));
   const app = new Hono();
-  app.use(localOnly);
+  app.use(workerAccess(socket));
   app.use(async (c, next) => {
     if (c.req.path !== '/favicon.ico') checkIdentity();
     await next();
@@ -307,7 +275,7 @@ export function startServer({ repo, dir, cfg, onClient, readOnly }: ServerOpts) 
   app.get('/index.html', page);
   serveClient(app);
   app.get('/favicon.ico', (c) => c.body(null, 204, { 'cache-control': 'max-age=86400' }));
-  // Direct and proxied requests share a route ID. Only direct requests can use the assistant.
+  // Direct and proxied requests share a route ID. The hub marks requests from its public origin.
   app.get('/api/meta', (c) => {
     const meta = prov.meta();
     return json(c, {
@@ -326,6 +294,7 @@ export function startServer({ repo, dir, cfg, onClient, readOnly }: ServerOpts) 
   app.get('/api/patch', (c) => c.text(prov.patch(c.req.query('base') || prov.base, c.req.query('head') || prov.head, !!c.req.query('ws'))));
   app.get('/api/read', (c) => {
     const { rev, path: p } = c.req.query();
+    if (!rev || !p) return json(c, { error: 'not found' }, 404);
     const text = prov.read(rev, p);
     if (text === null) return json(c, { error: 'not found' }, 404);
     return c.text(text, 200, { 'cache-control': isFullSha(rev) ? 'max-age=86400' : 'no-store' });
@@ -333,9 +302,10 @@ export function startServer({ repo, dir, cfg, onClient, readOnly }: ServerOpts) 
   // a symbol's definitions come from the sem index (the one declaration resolver), its references from git grep; with no
   // index, both from git grep
   app.get('/api/search', async (c) => {
-    const q = c.req.query(), rev = q.rev || prov.head, limit = +q.limit || 60;
+    const q = c.req.query(), rev = q.rev || prov.head, limit = Number(q.limit) || 60;
     const hits = prov.search(q.q, rev, !!q.symbol, limit);
-    const graph = q.symbol && q.q ? await headGraph(repo, rev) : null;
+    if (!q.symbol || !q.q) return json(c, hits);
+    const graph = await headGraph(repo, rev);
     if (!graph) return json(c, hits);
     const defs = definitionHits(graph, q.q, prov, rev), at = new Set(defs.map((d) => d.path + ':' + d.line));
     return json(c, [...defs, ...hits.filter((h) => h.kind !== 'definition' && !at.has(h.path + ':' + h.line))].slice(0, limit));
@@ -361,8 +331,8 @@ export function startServer({ repo, dir, cfg, onClient, readOnly }: ServerOpts) 
   });
   // the hub: every review running on this machine; started on first use
   app.get('/api/hub', async (c) => {
-    const url = await ensureHub();
-    return url ? c.redirect(url) : json(c, { error: `the hub did not start; see ${hubLog()}` }, 500);
+    const hub = await ensureHub();
+    return hub ? c.redirect(hub.url) : json(c, { error: `the hub did not start; see ${hubLog()}` }, 500);
   });
   // this review's dock as the reviewer left it (dockview JSON, kept whole) and the PR panels already offered
   const lastLayout = reviewStore(dir).layout;

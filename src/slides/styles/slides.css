@@ -197,8 +197,8 @@
   height: var(--rr-control-lg);
   border: 1px solid var(--rr-line-strong);
 }
-.rr-tour[data-form='desktop'] .rr-tour__seg.is-on {
-  flex: calc(var(--rr-steps, 1) + 3); /* the current chapter takes room for its name */
+.rr-tour[data-form='desktop'] .rr-tour__seg {
+  flex: calc(var(--rr-steps, 1) + 1); /* fixed share per chapter so the strip never shifts on navigation */
 }
 .rr-tour[data-form='desktop'] .rr-tour__seg-label {
   font-size: var(--rr-text-xs);
@@ -289,6 +289,54 @@
   /* stylelint-disable-next-line declaration-property-value-disallowed-list -- centres a 720px text column */
   padding-inline: max(var(--rr-space-24), calc((100% - 720px) / 2));
 }
+.rr-tour__body.is-solo .rr-tour__left:has(rr-mermaid) {
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- single or stacked snapshot diagrams sit cleanly within ~70% laptop width */
+  padding-inline: max(var(--rr-space-24), calc((100% - 880px) / 2));
+  padding-bottom: var(--rr-space-8);
+}
+.rr-tour__body.is-solo .rr-tour__left:has(:is(.rr-snapshot-split, .rr-snapshot-aside)) {
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- side-by-side split or side-caption snapshot layouts use the wider laptop canvas */
+  padding-inline: max(var(--rr-space-24), calc((100% - 1180px) / 2));
+}
+.rr-snapshot-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: var(--rr-space-16);
+  align-items: start;
+}
+.rr-snapshot-aside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 260px);
+  gap: var(--rr-space-24);
+  align-items: center;
+}
+.rr-snapshot-aside:has(> rr-mermaid:last-child) {
+  grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+}
+:is(.rr-snapshot-split, .rr-snapshot-aside) > * {
+  min-width: 0;
+}
+@media (max-width: 960px) {
+  :is(.rr-snapshot-split, .rr-snapshot-aside),
+  .rr-snapshot-aside:has(> rr-mermaid:last-child) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.rr-tour[data-form='desktop'] .rr-tour__player[data-snapshot] .rr-tour__chapter-head {
+  display: none;
+}
+.rr-tour[data-form='desktop'] .rr-tour__player:has(.is-solo .rr-tour__left rr-mermaid) .rr-tour__lead[hidden] + .rr-tour__divider-row {
+  display: none;
+}
+.rr-tour[data-form='desktop'] .rr-tour__player:has(.is-solo .rr-tour__left rr-mermaid) rr-mermaid {
+  margin: var(--rr-space-8) 0;
+}
+.rr-tour[data-form='desktop'] .rr-tour__player:has(.is-solo .rr-tour__left rr-mermaid) .rr-tour__actions {
+  position: static;
+  margin-top: var(--rr-space-4);
+  margin-bottom: 0;
+  padding: var(--rr-space-4) 0;
+}
 .rr-tour__left {
   contain: paint; /* author prose (maybe from a PR) can't paint over the controls, even position: fixed */
   background: var(--rr-surface-sheet);
@@ -308,10 +356,9 @@
 .rr-tour__lead[hidden] + .rr-tour__divider-row .rr-tour__divider {
   visibility: hidden;
 }
-/* a diagram sits centred in the narration */
+/* a diagram sits centred in the narration (margin-inline: auto on svg in prose.css; block avoids flex height clipping in WebKit) */
 .rr-tour__left .rr-mermaid__diagram {
-  display: flex;
-  justify-content: center;
+  display: block;
 }
 .rr-tour__prose.is-in {
   animation: rr-tour-in 0.2s ease;

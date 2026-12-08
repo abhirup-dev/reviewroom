@@ -22,3 +22,6 @@ examples/*/state.json.corrupt-*
 .beads-credential-key
 .beads/proxieddb/
 *.gate.lock*
+
+/release/
+/.claude-package/

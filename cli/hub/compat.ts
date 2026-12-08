@@ -11,7 +11,7 @@ export interface ToolCompatibility {
 /** From each tool's `--version` output (null: not installed). */
 export function assessCompatibility(versions: Record<string, string | null>): Record<Tool, ToolCompatibility> {
   const entries = Object.entries(VERIFIED_TOOL_VERSIONS).map(([tool, verifiedAgainst]) => {
-    const installed = versions[tool]?.match(/\b(\d+\.\d+\.\d+)\b/)?.[1] ?? null;
+    const installed = versions[tool]?.match(/\bv?(\d+\.\d+\.\d+(?:-[\da-z.-]+)?(?:\+[\da-z.-]+)?)\b/i)?.[1] ?? null;
     return [tool, { installed, verifiedAgainst, status: installed === null ? 'unavailable' : installed === verifiedAgainst ? 'verified' : 'unverified' }];
   });
   return Object.fromEntries(entries);

@@ -22,7 +22,7 @@ import { createCodePanel, litFor, type CodePanelOptions, type Fit } from '../rev
 import { loadDiffs } from '../review/diff-source';
 import type { ChangeBlock } from '../review/hunks';
 import { codeWidth, fitDiff, foldedHeight, shapeOf, stackSize, viewOf } from './fit';
-import { current, deepLink, target, decodeWalkthrough, edgeBetween, inFocus, stepRefs, type SlideAuditOptions, type StepAudit, type Walkthrough } from './model.shared';
+import { current, deepLink, isSnapshotStep, target, decodeWalkthrough, edgeBetween, inFocus, stepRefs, type SlideAuditOptions, type StepAudit, type Walkthrough } from './model.shared';
 import { createSlideContext } from './context';
 import type { PrereqAction, PrereqMatch } from './prerequisites.shared';
 import { measure, settle } from './audit';
@@ -674,7 +674,11 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     }
     paintLead();
     form.foldLead?.();
-    position.textContent = `Chapter ${chapter + 1} of ${d.chapters.length}`;
+    player.toggleAttribute('data-snapshot', cur.isSnapshot);
+    position.textContent = cur.isSnapshot ? '' : `Chapter ${chapter + 1} of ${d.chapters.length}`;
+    chapterPrev.hidden = cur.isSnapshot;
+    chapterNext.hidden = cur.isSnapshot;
+    position.hidden = cur.isSnapshot;
     chapterPrev.toggleAttribute('disabled', chapter === 0);
     chapterNext.toggleAttribute('disabled', chapter === d.chapters.length - 1);
     prose(stepText, `${chapter}/${step}`, cur.step.text);
@@ -687,22 +691,26 @@ export function mountWalkthrough(app: ReviewApp, opts: PlayerOptions = {}) {
     slideContext.paint(d, chapter, step);
     prev.toggleAttribute('disabled', cur.isFirst);
     form.paintNav(cur);
+    const hasCover = isSnapshotStep({ doc: d, chapter: 0, step: 0 }) && d.chapters[0].steps.length > 1;
     progress.replaceChildren(
-      ...d.chapters.map((c, ci) =>
-        h(
+      ...d.chapters.map((c, ci) => {
+        const start = ci === 0 && hasCover ? 1 : 0;
+        const steps = c.steps.slice(start);
+        return h(
           'div',
-          { class: 'rr-tour__seg' + (ci === chapter ? ' is-on' : ''), style: `--rr-steps:${c.steps.length}` },
+          { class: 'rr-tour__seg' + (!cur.isSnapshot && ci === chapter ? ' is-on' : ''), style: `--rr-steps:${steps.length}` },
           h('span', { class: 'rr-tour__seg-label', 'aria-hidden': 'true' }, `${ci + 1} · ${c.title}`),
           h(
             'div',
             { class: 'rr-tour__ticks' },
-            ...c.steps.map((_, si) => {
-              const at = ci < chapter || (ci === chapter && si < step) ? ' is-done' : ci === chapter && si === step ? ' is-on' : '';
-              return h('button', { class: 'rr-tour__tick' + at, 'data-chapter': c.id, 'data-step': c.steps[si].id, title: `${c.title} · slide ${si + 1}`, 'aria-label': `${c.title}, slide ${si + 1}`, onclick: () => actor.send({ type: 'goto', chapter: ci, step: si }) });
+            ...steps.map((st, idx) => {
+              const si = idx + start;
+              const at = cur.isSnapshot ? '' : ci < chapter || (ci === chapter && si < step) ? ' is-done' : ci === chapter && si === step ? ' is-on' : '';
+              return h('button', { class: 'rr-tour__tick' + at, 'data-chapter': c.id, 'data-step': st.id, title: `${c.title} · slide ${idx + 1}`, 'aria-label': `${c.title}, slide ${idx + 1}`, onclick: () => actor.send({ type: 'goto', chapter: ci, step: si }) });
             }),
           ),
-        ),
-      ),
+        );
+      }),
     );
     paintThreads();
     if (left.offsetWidth > 0) slideContext.syncOverflow(); // fold before placing the text, not a frame later

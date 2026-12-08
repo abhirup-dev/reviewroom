@@ -9,7 +9,7 @@ export function status(s: State): { inline: StatusItem[]; panel: StatusItem[] } 
   const t = s.tracker;
   const github = s.route === 'prs' || s.route === 'track'; // the views GitHub and tracker.json feed
   const blocking: StatusItem[] = [];
-  if (t?.identity?.error) blocking.push({ text: `GitHub: ${t.identity.error}`, tone: 'risk', fix: 'The tracker uses the GitHub CLI’s login:', cmd: `gh auth login -h ${t.identity.host}` });
+  if (t?.identity?.error) blocking.push({ text: `GitHub: ${t.identity.error}`, tone: 'risk', fix: 'Check the GitHub account in Setup → Repos & teams.' });
   if (t?.configError) blocking.push({ text: `tracker.json can’t be read, so the hub won’t change it: ${t.configError}`, tone: 'risk', fix: 'Fix the file, or delete it to start over.' });
   const fetches: StatusItem[] = (t?.errors ?? []).map((e) => ({ text: `${e.source === 'github' ? 'GitHub' : e.source}: ${e.message}`, tone: 'warn', fix: 'The hub asks again every 2 min.; Refresh on Open PRs asks now.' }));
   const fetchesInline = s.route === 'prs' && !t?.rows.length; // they break Open PRs only when nothing could be listed

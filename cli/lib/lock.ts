@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import { reviewStore } from './review-store.ts';
+import { fetchWorker, type ReviewEndpoint } from './review-transport.ts';
 
-// state.lock {pid, port}: a running server holds it for its lifetime (port set); a CLI holds it
-// for one read-modify-write (port null). CLI writes go to the server while it holds the lock.
+// A running server holds state.lock with its endpoint; a CLI holds it for one read-modify-write
+// with a null port and no socket. CLI writes go to the server while it holds the lock.
 const lockPath = (dir: string) => reviewStore(dir).lockFile;
 export const alive = (pid: number) => {
   try {
@@ -12,22 +13,22 @@ export const alive = (pid: number) => {
     return (e as NodeJS.ErrnoException).code === 'EPERM';
   }
 };
-/** Does a reviewroom server with this pid answer on this port? null = no answer in time (busy: git calls are synchronous). */
-export async function answers(pid: number, port: number, timeout = 800): Promise<boolean | null> {
+/** Does this endpoint answer as that reviewroom process? null = no answer in time (git calls are synchronous). */
+export async function answers({ pid, ...endpoint }: LockHolder, timeout = 800): Promise<boolean | null> {
   try {
-    const r = await fetch(`http://127.0.0.1:${port}/favicon.ico`, { signal: AbortSignal.timeout(timeout) });
+    const r = await fetchWorker(endpoint, '/favicon.ico', { signal: AbortSignal.timeout(timeout) });
     return r.headers.get('x-reviewroom-pid') === String(pid);
   } catch (e) {
     return (e as Error).name === 'TimeoutError' ? null : false;
   }
 }
-/** Take state.lock. Returns null once it is ours, or the {pid, port} of the live server holding it. */
-export type LockHolder = { pid: number; port: number | null };
-export async function takeLock(dir: string, port: number | null = null): Promise<LockHolder | null> {
+/** Take state.lock. Returns null once it is ours, or the live server holding it. */
+export type LockHolder = ReviewEndpoint & { pid: number };
+export async function takeLock(dir: string, endpoint: ReviewEndpoint = { port: null }): Promise<LockHolder | null> {
   fs.mkdirSync(dir, { recursive: true });
   for (let i = 0; ; i++) {
     try {
-      fs.writeFileSync(lockPath(dir), JSON.stringify({ pid: process.pid, port }), { flag: 'wx' });
+      fs.writeFileSync(lockPath(dir), JSON.stringify({ pid: process.pid, ...endpoint }), { flag: 'wx' });
       return null;
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
@@ -37,9 +38,9 @@ export async function takeLock(dir: string, port: number | null = null): Promise
       h = JSON.parse((raw = fs.readFileSync(lockPath(dir), 'utf8')));
     } catch {}
     if (h?.pid === process.pid) return null;
-    let busy = h ? alive(h.pid) && !h.port : true; // a CLI mid-write, or a holder still writing the file
-    if (h?.port && alive(h.pid)) {
-      const up = await answers(h.pid, h.port);
+    let busy = !h || alive(h.pid);
+    if (h && busy && (h.port || h.socket)) {
+      const up = await answers(h);
       if (up) return h;
       busy = up === null; // a busy server is not a dead one
     }

@@ -11,6 +11,8 @@ import { stubShiki } from './shiki';
 const root = new URL('..', import.meta.url).pathname;
 // RR_DIST: build somewhere other than dist/ (e2e/build.test.ts, so it never wipes the dist/ parallel tests run)
 const at = (p: string) => (process.env.RR_DIST && /^dist(\/|$)/.test(p) ? process.env.RR_DIST + p.slice(4) : root + p);
+const tablerLicenseFile = 'src/kernel/LICENSE.tabler-icons';
+const tablerLicenseBanner = () => `/*! Tabler Icons\n${readFileSync(at(tablerLicenseFile), 'utf8').trimEnd()}\n*/`;
 
 // Fragments within a group must stay interleaved in this order: regrouping them by owner would change the cascade.
 const shellStyles = [
@@ -117,7 +119,7 @@ const sheets = (groups: string[][]) => groups.map((group) => group.map(sheet).jo
 const hubCss = () => [fontFaces((_pkg, file) => `./fonts/${file}`), sheets(hubStyles)].join('\n');
 // lit-html's production files, not the dev-mode ones Bun's "development" export condition picks (it drops that
 // condition only when NODE_ENV=production at startup, which would change every bundle)
-const litProduction: import('bun').BunPlugin = {
+const litProduction: BunPlugin = {
   name: 'lit-html-production',
   setup(build) {
     build.onResolve({ filter: /^lit-html(\/.*)?$/ }, (args) => ({ path: at(`node_modules/lit-html/${args.path.slice('lit-html/'.length) || 'lit-html.js'}`) }));
@@ -131,13 +133,15 @@ export const clientCss = (fontSrc: FontSrc) => [fontFaces(fontSrc), dockviewCss(
 const BUILD_PLACEHOLDER = 'rr-build-id!';
 
 /** Bundle the client. The CSS is inlined into the JS (src/bundle.css exists only in the build) and injected at boot. */
-export function clientBuild({ css, plugins = [], ...opts }: { css: string; plugins?: BunPlugin[] } & Omit<Bun.BuildConfig, 'entrypoints' | 'plugins'>) {
+export function clientBuild({ css, files, plugins = [], ...opts }: { css: string } & Omit<Bun.BuildConfig, 'entrypoints'> & { entrypoints?: string[] }) {
   return Bun.build({
     entrypoints: [at('src/main.ts')],
     format: 'esm',
     target: 'browser',
     minify: true,
-    files: { [realpathSync(at('src')) + '/bundle.css']: css },
+    // The single-file demo has no dist/ alongside it.
+    banner: opts.splitting ? undefined : tablerLicenseBanner(),
+    files: { ...files, [realpathSync(at('src')) + '/bundle.css']: css },
     define: { __RR_BUILD__: JSON.stringify(BUILD_PLACEHOLDER) },
     plugins,
     ...opts,
@@ -154,6 +158,7 @@ async function buildStandalone() {
     format: 'esm',
     target: 'browser',
     minify: true,
+    banner: tablerLicenseBanner(),
     splitting: false,
     metafile: true,
     plugins: [stubShiki(languages)],
@@ -186,6 +191,7 @@ async function build() {
   const t = performance.now();
   rmSync(at('dist'), { recursive: true, force: true });
   mkdirSync(at('dist/fonts'), { recursive: true });
+  copyFileSync(at(tablerLicenseFile), at('dist/LICENSE.tabler-icons'));
   for (const [, pkg, file] of fonts) copyFileSync(fontFile(pkg, file), at(`dist/fonts/${file}`));
   // the composer's emoji picker reads its data from here (its default is a CDN); GitHub's shortcodes for search
   copyFileSync(at('node_modules/emoji-picker-element-data/en/github/data.json'), at('dist/emoji.json'));
@@ -194,23 +200,28 @@ async function build() {
   for (const f of readdirSync(at('src/pwa'))) copyFileSync(at(`src/pwa/${f}`), at(`dist/${f}`));
   writeFileSync(at('dist/reviewroom.css'), clientCss((_pkg, file) => `./fonts/${file}`));
   // __RR_FONTS__ is resolved at runtime against the script's own URL (injectCSS in src/main.ts)
-  const res = await clientBuild({
+  // One browser build lets the hub and review share kernels such as the icon registry. The virtual entries
+  // keep the public URLs stable and preserve the review entry's exports for code that imports it.
+  const reviewEntry = at('src/reviewroom.ts');
+  const hubEntry = at('src/hub.ts');
+  const client = await clientBuild({
+    entrypoints: [reviewEntry, hubEntry],
+    files: { [reviewEntry]: "export * from './main';", [hubEntry]: "import './hub/main';" },
     css: clientCss((_pkg, file) => `__RR_FONTS__/${file}`),
     outdir: at('dist'),
     splitting: true,
     sourcemap: 'linked',
     metafile: true,
-    naming: { entry: 'reviewroom.[ext]', chunk: 'chunks/[name]-[hash].[ext]' },
+    plugins: [litProduction],
+    naming: { entry: '[name].[ext]', chunk: 'chunks/[name]-[hash].[ext]' },
   });
   writeFileSync(at('dist/hub.css'), hubCss());
-  // split: ui-sdk loads as a chunk after the first paint (src/hub/ui.ts); chunks are hashed, so cached for good.
-  const hub = await Bun.build({ entrypoints: [at('src/hub/main.ts')], format: 'esm', target: 'browser', minify: true, splitting: true, plugins: [litProduction], define: { __RR_BUILD__: JSON.stringify(BUILD_PLACEHOLDER) }, outdir: at('dist'), naming: { entry: 'hub.[ext]', chunk: 'chunks/hub-[name]-[hash].[ext]' } });
   // dist/cli/ sits as deep as cli/lib/, so the CLI's `../..` package-root lookup holds in both
   // the experimental assistant's packages (cli/lib/assistant.ts) load from node_modules: the harness reads its bridge
   // files beside its own module, which bundling breaks
   const external = ['ai', '@ai-sdk/*', 'ai-sdk-sandbox-local'];
   const cli = await Bun.build({ entrypoints: [at('cli/reviewroom.ts')], target: 'bun', format: 'esm', outdir: at('dist/cli'), naming: '[name].js', external });
-  for (const r of [res, hub, cli]) {
+  for (const r of [client, cli]) {
     if (r.success) continue;
     for (const log of r.logs) console.error(log);
     throw new Error('build failed');
@@ -218,7 +229,7 @@ async function build() {
   chmodSync(at('dist/cli/reviewroom.js'), 0o755);
   // Each presentation is a lazy chunk (src/main.ts), part of the app shell: precached with the editor, so a page that is
   // open keeps working offline (its first composer, say). Pages themselves come from the network (src/sw.ts).
-  const meta = res.metafile!;
+  const meta = client.metafile!;
   const lazy = (src: string) => Object.entries(meta.outputs).find(([, o]) => o.entryPoint?.endsWith(src))?.[0] ?? fail(`no chunk for ${src}`);
   // the composer's editor (CodeMirror) loads when the first composer opens; it too is part of the shell
   const [desktop, phone, turned, editor] = ['src/presentation.ts', 'src/phone.ts', 'src/turned.ts', 'src/threads/editor.ts'].map(lazy);
@@ -230,8 +241,15 @@ async function build() {
   // a module's URL is its chunk's: anything resolved against it (sw.js, build-info.json, fonts) belongs in the entry
   leaks('import.meta.url in a shared chunk (pass the entry\'s URL in)', Object.keys(meta.outputs).filter((o) => o.startsWith('./chunks/') && o.endsWith('.js') && readFileSync(at(`dist/${o.slice(2)}`), 'utf8').includes('import.meta.url')));
   leaks('CodeMirror at boot', inputs('./reviewroom.js', desktop, phone, turned).filter((i) => i.includes('node_modules/@codemirror')));
+  const reviewShell = staticImports(meta, './reviewroom.js', desktop, phone, turned, editor);
+  const hubShell = staticImports(meta, './hub.js');
+  const iconOutputs = Object.entries(meta.outputs).filter(([, o]) => Object.keys(o.inputs).some((p) => p.endsWith('/kernel/tabler-icons.ts')));
+  const iconChunk = iconOutputs[0]?.[0].replace(/^\.\//, '');
+  if (iconOutputs.length !== 1 || !iconChunk || !reviewShell.has(iconChunk) || !hubShell.has(iconChunk)) {
+    fail('the hub and the review must share one Tabler icon chunk');
+  }
   await buildStandalone();
-  await buildWorker(staticImports(meta, './reviewroom.js', desktop, phone, turned, editor));
+  await buildWorker(new Set([...reviewShell, ...hubShell]));
   await precompress();
   console.log(`built dist/ in ${Math.round(performance.now() - t)}ms`);
 }

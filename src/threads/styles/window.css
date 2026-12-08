@@ -101,6 +101,31 @@
   min-height: var(--rr-bar-h);
   padding: 0 var(--rr-space-10) 0 var(--rr-space-16);
 }
+.rr-tw.is-queue .rr-tw__list-head {
+  display: none;
+}
+.rr-tw .rr-tw-summary {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--rr-space-8);
+  width: calc(100% - 2 * var(--rr-space-8));
+  min-height: var(--rr-bar-h);
+  border: 0;
+  background: transparent;
+  color: var(--rr-ink);
+  font: 600 var(--rr-text-md) / 1.3 var(--rr-font);
+  text-align: start;
+}
+.rr-tw .rr-tw-summary:hover {
+  background: var(--rr-hover);
+}
+.rr-tw .rr-tw-summary.is-on {
+  background: var(--rr-active);
+}
+.rr-tw .rr-tw-summary > .rr-icon,
+.rr-tw .rr-tw-summary > .rr-agent-mark {
+  flex: none;
+}
 .rr-tw__filter.is-on {
   border-color: transparent;
   background: var(--rr-focus-soft);
@@ -350,6 +375,19 @@
 .rr-tw .rr-composer {
   margin: 0 var(--rr-space-24) var(--rr-space-16);
 }
+.rr-tw .rr-queue-summary {
+  padding: var(--rr-space-24);
+}
+.rr-tw .rr-queue-summary .rr-composer {
+  display: grid;
+  grid-template-rows: minmax(min-content, 1fr) auto;
+  flex: 1;
+  margin: var(--rr-space-12) 0 0;
+}
+.rr-tw .rr-queue-summary__writer {
+  align-self: end;
+  --_queue-input-h: clamp(calc(2 * var(--rr-space-48)), 37vh, calc(4.5 * var(--rr-space-48)));
+}
 
 /* the row the floating pills share, bottom right: Threads, then Send */
 .rr-pill-dock {
@@ -398,12 +436,15 @@
   background: currentcolor;
 }
 
-/* Send, on the right of Threads (send-pill.desktop.ts): there only while replies are queued, the count in a badge; it
-   alone glows */
+/* Send, on the right of Threads (send-pill.desktop.ts): queued comments in a badge, with a destination-coloured glow. */
+.rr-pill-dock .rr-send-destinations {
+  box-shadow: var(--rr-shadow-lg);
+}
 .rr-send-pill {
   padding-right: var(--rr-space-8);
   background: var(--rr-send);
   color: var(--rr-on-send);
+  --_send-glow: var(--rr-send-glow);
   animation: rr-glow 2.4s ease-in-out infinite;
 }
 .rr-send-pill:hover {
@@ -413,12 +454,17 @@
   background: var(--rr-on-send);
   color: var(--rr-send);
 }
-.rr-send-pill[hidden] {
-  display: none;
+.rr-send-pill.is-github {
+  background: var(--rr-solid);
+  color: var(--rr-on-solid);
+  --_send-glow: var(--rr-faint);
 }
-.rr-send-pill.is-sending {
-  cursor: progress;
-  animation: none;
+.rr-send-pill.is-github:hover {
+  background: var(--rr-solid-2);
+}
+.rr-send-pill.is-github .rr-badge {
+  background: var(--rr-on-solid);
+  color: var(--rr-solid);
 }
 
 /* a thread in the code, as one row: its latest message, Open, the tick */

@@ -17,13 +17,20 @@ import type { Snapshot } from './github.ts';
 // config.json is hand-editable: a field of the wrong type is dropped, not trusted; unknown fields are kept.
 // assistant: this review runs the built-in assistant, set by the hub's Play and `pr --assistant`, never by an external agent's `pr`.
 const text = z.string().optional().catch(undefined);
-export const ConfigFile = z.looseObject({ repoPath: text, base: text, head: text, title: text, remote: text, author: text, baseLabel: text, headLabel: text, profile: text, reportScaffoldHash: text, target: text, id: z.string().optional(), assistant: z.boolean().optional().catch(undefined) });
+const SavedGitHubAccess = z.strictObject({
+  host: z.string(), login: z.string().optional(), account: z.string().optional(),
+  source: z.enum(['gh', 'env', 'keychain', 'none']).optional(), variable: z.string().optional(),
+});
+export type SavedGitHubAccess = z.infer<typeof SavedGitHubAccess>;
+
+export const ConfigFile = z.looseObject({ repoPath: text, base: text, head: text, title: text, remote: text, author: text, baseLabel: text, headLabel: text, profile: text, reportScaffoldHash: text, target: text, id: z.string().optional(), github: SavedGitHubAccess.optional(), assistant: z.boolean().optional().catch(undefined) });
 export type ConfigFile = z.infer<typeof ConfigFile>;
 
-export const ServerRecord = z.object({ pid: z.number(), port: z.number(), url: z.string(), startedAt: z.string() });
+export const ServerRecord = z.object({ pid: z.number(), port: z.number().nullable(), socket: text, url: z.string(), startedAt: z.string() })
+  .refine((r) => r.port !== null || !!r.socket);
 export type ServerRecord = z.infer<typeof ServerRecord>;
 
-const Closed = z.object({ at: z.string(), pid: z.number() });
+const Closed = z.object({ at: z.string(), pid: z.number(), port: z.number().nullable().optional() });
 
 export const LastLayout = z.object({ dock: z.looseObject({ grid: z.looseObject({}), panels: z.looseObject({}) }), offered: z.array(z.string()), layout: z.string().optional() });
 

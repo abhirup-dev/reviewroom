@@ -12,9 +12,10 @@ import { canAnimate, grow, opener, settle, shrink } from '../kernel/morph';
 import { busyDots } from '../review/generation';
 import type { ReviewApp } from '../app';
 import { threadView } from './view';
-import { provideThreadsHost, type ThreadsTab } from './host';
+import { isSendQueue, provideThreadsHost, type SendQueue, type ThreadsTab } from './host';
 import { ThreadFilter, WHERE, whereOf, type Where } from './filter';
 import { authorOf, shows } from '../kernel/state/threads.shared';
+import { otherQueue, queueCount, queueMark, queueName, queueSummary, stagedThreads, summaryTitle } from './staging';
 
 
 /** This round's threads: open ones the agent answered this round, or that you wrote in last round. */
@@ -90,6 +91,51 @@ function nonePane(any: boolean, narrowed: boolean, tab: ThreadsTab) {
   return h('div', { class: 'rr-empty rr-tw__none' }, icon('thread', 24), h('p', null, say), hint ? h('p', { class: 'rr-tw__none-hint' }, hint) : null);
 }
 
+function summaryRow(tab: SendQueue, active: boolean, select: () => void) {
+  return h('button', {
+    class: 'rr-tw-item rr-tw-summary' + (active ? ' is-on' : ''),
+    'aria-current': active ? 'true' : null,
+    onclick: select,
+  }, queueMark(tab, 14), summaryTitle(tab));
+}
+
+function threadsHeader(
+  app: ReviewApp, tab: ThreadsTab, all: Record<'round' | 'open' | 'resolved', Thread[]>,
+  { searching, selectTab, toggleSearch, close }: { searching: boolean; selectTab: (tab: ThreadsTab) => void; toggleSearch: () => void; close: () => void },
+) {
+  const unread = all.round.filter((t) => app.services.threads.hasReply(t)).length;
+  const tabBtn = (id: ThreadsTab, label: string, n: number) =>
+    h(
+      'button',
+      { class: 'rr-tw-tab' + (tab === id ? ' is-on' : ''), role: 'tab', 'aria-selected': String(tab === id), 'data-tab': id, onclick: () => selectTab(id) },
+      id === 'round' && unread ? h('span', { class: 'rr-talk-dot is-new' }) : null,
+      isSendQueue(id) ? queueMark(id, 14) : null,
+      label,
+      h('span', { class: 'rr-tw-tab__n' }, String(n)),
+    );
+  return [
+    h('span', { class: 'rr-tw__title' }, icon('thread', 15), 'Threads'),
+    h(
+      'div',
+      { class: 'rr-tw__tabs', role: 'tablist' },
+      all.round.length || tab === 'round' ? tabBtn('round', `Round ${app.state.round}`, all.round.length) : null,
+      tabBtn('open', 'Open', all.open.length),
+      tabBtn('resolved', 'Resolved', all.resolved.length),
+      ...(['agent', 'github'] as const).flatMap(to => {
+        const n = queueCount(app, to);
+        return n || tab === to ? [tabBtn(to, queueName(to), n)] : [];
+      }),
+    ),
+    h('span', { class: 'rr-toolbar__spacer' }),
+    ...(isSendQueue(tab) ? [] : [h('button', { class: 'rr-icon-btn' + (searching ? ' is-on' : ''), title: 'Search threads', 'aria-label': 'Search threads', onclick: toggleSearch }, icon('search', 14))]),
+    h('button', { class: 'rr-icon-btn', title: 'Close', 'aria-label': 'Close', onclick: close }, icon('close', 14)),
+  ];
+}
+
+const placeGroups = (ts: Thread[]) => (Object.keys(WHERE) as Where[]).map(w => ({
+  label: WHERE[w], ts: ts.filter(t => whereOf(t) === w),
+}));
+
 export function mountThreadsWindow(app: ReviewApp) {
   const threads = app.services.threads;
   let tab: ThreadsTab = 'open';
@@ -101,12 +147,17 @@ export function mountThreadsWindow(app: ReviewApp) {
   let query = '';
   let searching = false;
   let pane: (ReturnType<typeof threadView> & { id: string; wide: boolean; position: string }) | null = null;
+  const summaries = new Map<SendQueue, ReturnType<typeof queueSummary>>();
+  const dropSummaries = () => {
+    for (const summary of summaries.values()) summary.dispose();
+    summaries.clear();
+  };
 
   // it grows out of what opened it (the pill, a thread's marker) and shrinks back into it: Esc, ×, the backdrop
   let origin: Element | null = null;
   let closing = false;
   const box = h('dialog', {
-    class: 'rr-modal rr-tw', 'aria-label': 'Threads', onclose: () => dropPane(),
+    class: 'rr-modal rr-tw', 'aria-label': 'Threads', onclose: () => { dropPane(); dropSummaries(); },
     oncancel: (e: Event) => { e.preventDefault(); void hide(); },
     onmousedown: (e: MouseEvent) => { if (e.target === e.currentTarget) { e.preventDefault(); void hide(); } }, // the backdrop
   });
@@ -141,6 +192,7 @@ export function mountThreadsWindow(app: ReviewApp) {
   };
   /** The list's groups, in the order it shows them. */
   const groups = (): { label: string; ts: Thread[]; resolveAll?: boolean }[] => {
+    if (isSendQueue(tab)) return placeGroups(stagedThreads(app, tab));
     const all = tabs();
     if (tab === 'round') {
       const answered = all.round.filter((t) => threads.hasReply(t));
@@ -149,8 +201,7 @@ export function mountThreadsWindow(app: ReviewApp) {
         { label: 'Needs you', ts: all.round.filter((t) => !answered.includes(t)) },
       ];
     }
-    const ts = all[tab];
-    return (Object.keys(WHERE) as Where[]).map((w) => ({ label: WHERE[w], ts: ts.filter((t) => whereOf(t) === w) }));
+    return placeGroups(all[tab]);
   };
   const shown = () => groups().flatMap((g) => g.ts);
 
@@ -161,30 +212,13 @@ export function mountThreadsWindow(app: ReviewApp) {
     app.toast(`Resolved ${ts.length} threads`);
   }
 
-  function renderHead() {
-    const all = tabs();
-    const unread = all.round.filter((t) => threads.hasReply(t)).length;
-    const tabBtn = (id: ThreadsTab, label: string, n: number) =>
-      h(
-        'button',
-        { class: 'rr-tw-tab' + (tab === id ? ' is-on' : ''), role: 'tab', 'aria-selected': String(tab === id), onclick: () => { tab = id; selected = null; render(); } },
-        id === 'round' && unread ? h('span', { class: 'rr-talk-dot is-new' }) : null,
-        label,
-        h('span', { class: 'rr-tw-tab__n' }, String(n)),
-      );
-    head.replaceChildren(
-      h('span', { class: 'rr-tw__title' }, icon('thread', 15), 'Threads'),
-      h(
-        'div',
-        { class: 'rr-tw__tabs', role: 'tablist' },
-        all.round.length || tab === 'round' ? tabBtn('round', `Round ${app.state.round}`, all.round.length) : null,
-        tabBtn('open', 'Open', all.open.length),
-        tabBtn('resolved', 'Resolved', all.resolved.length),
-      ),
-      h('span', { class: 'rr-toolbar__spacer' }),
-      h('button', { class: 'rr-icon-btn' + (searching ? ' is-on' : ''), title: 'Search threads', 'aria-label': 'Search threads', onclick: () => toggleSearch() }, icon('search', 14)),
-      h('button', { class: 'rr-icon-btn', title: 'Close', 'aria-label': 'Close', onclick: () => void hide() }, icon('close', 14)),
-    );
+  const renderHead = () => head.replaceChildren(...threadsHeader(app, tab, tabs(), { searching, selectTab, toggleSearch, close: () => void hide() }));
+
+  function selectTab(to: ThreadsTab, focus = true) {
+    tab = to;
+    selected = null;
+    render();
+    if (focus) head.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
   }
 
   function renderListHead() {
@@ -209,9 +243,16 @@ export function mountThreadsWindow(app: ReviewApp) {
     if (on) listHead.querySelector<HTMLInputElement>('.rr-tw__search')?.focus();
   }
 
+  function selectSummary() {
+    selected = null;
+    render();
+    listBody.querySelector<HTMLButtonElement>('.rr-tw-summary')?.focus();
+  }
+
   function renderList() {
     const gs = groups().filter((g) => g.ts.length);
     const out: HTMLElement[] = [];
+    if (isSendQueue(tab)) out.push(summaryRow(tab, !selected, selectSummary));
     for (const g of gs)
       out.push(
         h(
@@ -255,6 +296,24 @@ export function mountThreadsWindow(app: ReviewApp) {
   }
 
   function renderPane(focusComposer = false) {
+    if (!selected && isSendQueue(tab)) {
+      dropPane();
+      const destination = tab;
+      let summary = summaries.get(destination);
+      if (!summary || (summary.round !== undefined && summary.round !== app.state.round)) {
+        summary?.dispose();
+        summary = queueSummary(app, destination, () => {
+          if (!box.open || closing || tab !== destination) return;
+          const next = otherQueue(destination);
+          if (queueCount(app, next)) selectTab(next);
+          else void hide();
+        });
+        summaries.set(destination, summary);
+      }
+      if (!side.contains(summary.el)) side.replaceChildren(summary.el);
+      summary.refresh();
+      return;
+    }
     if (selected && f.file && !shown().some(t => t.id === selected)) selected = shown()[0]?.id ?? null;
     if (!selected || !threads.thread(selected)) {
       dropPane();
@@ -294,10 +353,13 @@ export function mountThreadsWindow(app: ReviewApp) {
 
   function render(focusComposer = false) {
     box.classList.toggle('is-one', !wide);
+    box.classList.toggle('is-queue', isSendQueue(tab));
     if (wide && tab === 'round') queueMicrotask(() => markRecapSeen(app));
     // a thread that left this list (resolved, filtered out): the one now in its place
     const ts = shown();
-    if (wide && (!selected || !ts.some((t) => t.id === selected))) selected = ts[Math.min(lastIndex, ts.length - 1)]?.id ?? null;
+    if (wide && (!selected || !ts.some((t) => t.id === selected))) {
+      selected = isSendQueue(tab) ? null : ts[Math.min(lastIndex, ts.length - 1)]?.id ?? null;
+    }
     lastIndex = Math.max(0, ts.findIndex((t) => t.id === selected));
     renderHead();
     renderListHead();
@@ -318,7 +380,7 @@ export function mountThreadsWindow(app: ReviewApp) {
   }
 
   const offs = [app.bus.on('state', () => box.open && render()), app.bus.on('prefs', () => box.open && render())];
-  app.onDispose(() => { offs.forEach((f) => f()); dropPane(); box.remove(); });
+  app.onDispose(() => { offs.forEach((f) => f()); dropPane(); dropSummaries(); box.remove(); });
 
   provideThreadsHost(app, {
     open(id, o) {
@@ -345,8 +407,8 @@ export function mountThreadsWindow(app: ReviewApp) {
       wide = true;
       tab = to ?? (roundThreads(app, filtered()).length ? 'round' : 'open');
       selected = null;
-      const fresh = show(document.querySelector('.rr-tw-pill'));
-      render();
+      const fresh = show(to && isSendQueue(to) ? opener() : document.querySelector('.rr-tw-pill'));
+      selectTab(tab, isSendQueue(tab));
       if (fresh) grow(box, origin);
     },
   });

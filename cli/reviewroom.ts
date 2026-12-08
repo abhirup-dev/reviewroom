@@ -17,6 +17,7 @@ import { cmdThreads, cmdReply, cmdComment } from './commands/threads.ts';
 import { cmdHome, cmdList, cmdStatus, cmdStop, type StatusOpts } from './commands/status.ts';
 import { version } from '../package.json';
 import { cmdCheck, WALKTHROUGH_SCHEMA } from './commands/check.ts';
+import { cmdAccess } from './commands/access.ts';
 import { cmdExport } from './commands/export.ts';
 import { cmdPublishSlides } from './commands/walkthrough.ts';
 import { cmdHub, type HubOpts } from './commands/hub.ts';
@@ -24,6 +25,7 @@ import { cmdShot } from './commands/shot.ts';
 import { cmdSlideLint } from './commands/slides.ts';
 import { ReviewroomError } from '../src/kernel/state/ops.shared.ts';
 import { recordRead } from './lib/progress.ts';
+import { prepareAssistantRuntime } from './lib/assistant-runtime.ts';
 
 if (process.argv.length === 3 && ['-v', '-V', '--version'].includes(process.argv[2] ?? '')) {
   console.log(version);
@@ -61,13 +63,14 @@ cli
   .option('--head <ref>', 'Head revision; worktree includes uncommitted changes')
   .option('--title <text>', 'Review title')
   .option('--remote <name>', 'Git remote for a branch, or a bare PR number (default: origin)')
+  .option('--github-account <name>', 'Use and save a configured GitHub account for this PR')
   .option('--reclone', 'Delete the PR repository\'s clone and clone it again')
   .option('--force', `Replace ${REPORT_FILE} and PR walkthrough`)
   .option('--profile <name>', 'Report profile: the report\'s sections and guide (default: explainer)')
   .option('--no-agent', 'Request no walkthrough or report; generation stays idle')
   .option('--no-serve', 'Set up the review only; start no server, print its dir')
   .option('--assistant', 'Run the built-in assistant for this review (its Ask panel, Generate)')
-  .option('--port <n>', 'Port (default: 4848)')
+  .option('--port <n>', 'Serve a new review on its own TCP port')
   .option('--no-open', 'Do not open the browser')
   .option('--browser', 'Open browser instead of macOS app')
   .example('  reviewroom pr \'acme/api#31\'')
@@ -75,10 +78,27 @@ cli
   .action(run<PrOpts>((repo, o, pos) => cmdPr(repo, o, pos[0])));
 
 cli
+  .command('setup-assistant', 'Install the pinned Claude assistant dependencies for this user')
+  .action(async () => {
+    try {
+      await prepareAssistantRuntime();
+      console.log('Reviewroom Claude assistant dependencies are ready.');
+    } catch (error) {
+      die(`Could not prepare the Reviewroom Claude assistant: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  });
+
+cli
+  .command('access <review>', 'Show the GitHub account and transport selected for a review')
+  .option('--json', 'Print a secret-free JSON snapshot')
+  .option('--check', 'Verify GitHub API and Git read access')
+  .action(run(forReview<Global & { json?: boolean; check?: boolean }>('access', cmdAccess)));
+
+cli
   .command('start <review>', 'Ensure a review server is running')
   .usage('start <review> [options]')
   .option('--foreground', 'Run the server in this process')
-  .option('--port <n>', 'Port for a new server (default: 4848)')
+  .option('--port <n>', 'Serve a new review on its own TCP port')
   .option('--no-open', 'Do not open the browser')
   .option('--browser', 'Open browser instead of macOS app')
   .example('  reviewroom start \'acme/api#31\'')
@@ -87,7 +107,7 @@ cli
 cli
   .command('wait <review>', 'Wait for and print the next undelivered round')
   .usage('wait <review> [options]')
-  .option('--port <n>', 'Port for a new server (default: 4848)')
+  .option('--port <n>', 'Serve a new review on its own TCP port')
   .option('--no-open', 'Do not open the browser')
   .option('--browser', 'Open browser instead of macOS app')
   .option('--timeout <minutes>', 'Give up after this many minutes without a round, exit 0 (default: no limit)')
@@ -250,7 +270,8 @@ const notes: Record<string, string> = {
   --no-agent sets the review up without asking anyone: the built-in assistant can generate later.
   --assistant turns the built-in assistant on for this review only (the hub's Play does the same); a plain pr never turns it off.
   --no-serve stops after setup: the hub's Add a PR runs pr <url> --no-agent --no-serve, and its Play starts the server.`,
-  'start': `  Prints the review URL. Reuses a running server and its port.`,
+  'start': `  Prints the review URL. By default it uses the hub's /r/<id>/ route.
+  Reuses a running review server, including one started with --port.`,
   'list': `  Lists running reviews across repositories, as \`reviewroom\` does. The hub can be stopped.`,
   'wait': `  Starts a detached server if needed and leaves it running.
   Prints saved feedback or APPROVED to stdout and records delivery.
@@ -359,7 +380,7 @@ try {
     await (cli.options.json ? cmdList({ json: true }) : cmdHome());
   } else if (c) {
     if (!cli.options.help) c.checkUnknownOptions(); // a typo'd flag is reported before anything else
-    if (!['hub', 'list'].includes(c.name) && !cli.args.length && !cli.options.help) {
+    if (!['hub', 'list', 'setup-assistant'].includes(c.name) && !cli.args.length && !cli.options.help) {
       resolveReview(repoRoot(path.resolve(cli.options.repo ?? process.cwd())), cli.options, undefined, c.name);
     }
     await cli.runMatchedCommand();

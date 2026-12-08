@@ -13,8 +13,8 @@ also be the PR's author) starts threads on any sentence, block or code line, and
 flagged question and round is kept from one round to the next.
 
 The CLI guides you: `reviewroom` alone lists running reviews, every command ends with the next
-commands to run (`help:`), and `reviewroom <command> --help` has its flags. If `reviewroom` is not on
-PATH, use `bunx reviewroom …`.
+commands to run (`help:`), and `reviewroom <command> --help` has its flags. If `reviewroom` is missing from
+PATH, ask the reviewer to follow the [CLI installation instructions](https://github.com/abhirup-dev/reviewroom#install-the-linux-cli).
 
 ## The review directory
 
@@ -62,9 +62,9 @@ number you link is the head sha's, so read files with `git -C <repo> show <head>
 run `git diff <base> --stat`, read files from disk, and add untracked files
 (`git ls-files --others --exclude-standard`), which `git diff` leaves out. Find the entry point, the new pieces,
 storage / proto / config changes, failure paths and what the tests cover. Read the PR description
-when `gh` is available. For a PR, compare `gh pr view <n | url> --json author --jq .author.login`
-with `gh api user --jq .login` from the repo. If they differ, explain and review only: **never change
-code, including in later rounds**. If ownership is unknown, establish it before changing code.
+when available. For a PR, run `reviewroom access <review> --check --json`. Compare `verification.author` with
+`verification.login` only when `verification.api` is `ok` and both logins are present. If they differ, explain
+and review only: **never change code, including in later rounds**. If ownership is unknown, establish it before changing code.
 
 **Take line numbers from ast-grep, not by counting.** A range that is off by a few lines cuts a
 function in half or highlights the wrong statement, and the reviewer has to fix it. Pipe the head
@@ -83,9 +83,10 @@ syntax). To show a whole declaration, `rr:sym/<name>` needs no numbers.
 
 ## Step 4: Outline, then write the walkthrough first
 
-Read `references/walkthrough-craft.md` for the story, `references/report-craft.md` for the
-record, `references/profiles/index.md`, and the guide of the review's report profile. Read
-`references/authoring.md` for the format and `references/visual-formats.md` when writing visuals.
+Read `references/walkthrough-craft.md` for the story, `references/snapshot-craft.md` for the
+opening snapshot view, `references/report-craft.md` for the record, `references/profiles/index.md`,
+and the guide of the review's report profile. Read `references/authoring.md` for the format and
+`references/visual-formats.md` when writing visuals.
 The report already has its sections, from the profile.
 
 Always provide a walkthrough. If `reviewroom pr` pulled one shipped with the PR, use it as is;
@@ -112,8 +113,9 @@ Only after the walkthrough passes, fill the report's sections as the profile's g
 Keep their ids; the HTML inside is yours.
 
 The walkthrough tells the story; the report keeps the detailed review and later answers.
-They need not mirror each other. Both are read in a narrow panel (about 400px) or on a phone:
-design every diagram, table and widget for that width. Prefer Mermaid for diagrams.
+They need not mirror each other. Keep diagrams, tables and widgets readable within a single laptop
+width (avoid wide sprawling layouts; see `references/snapshot-craft.md` for the opening snapshot).
+Prefer Mermaid for diagrams.
 
 Run `reviewroom check <review> --fix` and follow its output until it passes; it then prints the
 hand-over message for the reviewer.

@@ -1,12 +1,9 @@
 // GitHub side of a PR review: read the PR's human comment threads and post to them, through GitHub's
-// GraphQL API (Octokit) as the `gh` CLI's logged-in user (no token ever reaches the browser). GitHub stays the source
+// GraphQL API (Octokit) as the review's selected GitHub account. GitHub stays the source
 // of truth: nothing here is written to state.json, only cached in github.json for the CLI.
 //
 // New comments go into the viewer's pending review (GitHub's own drafts, also visible on github.com)
 // until submitted; replies and PR conversation comments post at once.
-import { execFile } from 'node:child_process';
-import os from 'node:os';
-import { promisify } from 'node:util';
 import { Octokit } from '@octokit/core';
 import { paginateGraphQL } from '@octokit/plugin-paginate-graphql';
 import { retry } from '@octokit/plugin-retry';
@@ -19,6 +16,7 @@ import type { GitHubAction } from '../../src/kernel/state/schema.shared.ts';
 import { fail } from './args.ts';
 import { formatReviewId, formatReviewRepository, pullUrl, type ReviewId } from './review-id.ts';
 import { reviewStore } from './review-store.ts';
+import { accessLabel, githubAccess, githubToken, saveGitHubAccess, type GitHubAccess } from './github-access.ts';
 
 // GitHub's own GraphQL types: they describe every field, PR_QUERY decides which are fetched.
 type Connection<T> = { nodes?: Maybe<Maybe<T>[]> } | null | undefined;
@@ -30,48 +28,75 @@ type GitHubThread = Thread & { gh: NonNullable<Thread['gh']>; messages: (Message
 /** The last fetched GitHub threads of a review dir (the CLI reads them; only the server fetches). */
 export const cachedThreads = (dir: string): Thread[] => reviewStore(dir).github.read()?.threads ?? [];
 
-const execFileP = promisify(execFile);
 const GH = Octokit.plugin(paginateGraphQL, retry);
-const clients = new Map<string, Promise<InstanceType<typeof GH>>>();
-// github.com and GHE.com (Enterprise Cloud) serve the API on api.<host>; GitHub Enterprise Server on <host>/api/v3
+
+// github.com and GHE.com serve the API on api.<host>; GitHub Enterprise Server on <host>/api/v3.
 const apiUrl = (host: string) => (host === 'github.com' || host.endsWith('.ghe.com') ? `https://api.${host}` : `https://${host}/api/v3`);
-/** An Octokit for `host` with gh's token (`gh auth token`): no login of our own, the token stays in this process. */
-function client(cwd: string, host: string) {
-  let c = clients.get(host);
-  if (!c) {
-    c = execFileP('gh', ['auth', 'token', '--hostname', host], { cwd, timeout: 10_000 }).then(
-      ({ stdout }) => {
-        // one retry a second later: GitHub's 5xx and "Something went wrong" (e.g. the PR query right after a review is deleted)
-        const gh = new GH({ auth: stdout.trim(), baseUrl: apiUrl(host), retry: { retries: 1 } });
-        gh.hook.before('request', (o) => void (o.request = { ...o.request, signal: AbortSignal.timeout(30_000) })); // per request, also per page
-        return gh;
-      },
-      (e) => {
-        throw new Error(e.code === 'ENOENT' ? 'the GitHub CLI (gh) is not installed' : String(e.stderr || e.message).trim().split('\n')[0], { cause: e });
-      },
-    );
-    c.catch(() => clients.delete(host)); // a failed lookup (gh not logged in yet) is retried next time
-    clients.set(host, c);
-  }
-  return c;
+function client(host: string, token: string) {
+  const api = new GH({ auth: token, baseUrl: apiUrl(host), retry: { retries: 1 } });
+  api.hook.before('request', (o) => void (o.request = { ...o.request, signal: AbortSignal.timeout(30_000) }));
+  return api;
 }
 
-/** gh's user's Octokit for callers outside a review (the hub's tracker): `gh auth token` runs in the home directory. */
-export const githubClient = (host: string) => client(os.homedir(), host);
-/** Drop the client for `host` (its token was revoked or rotated): the next request asks gh again. */
-export const forgetGithubClient = (host: string) => void clients.delete(host);
+export type GitHubSession = { access: GitHubAccess; token: string; login: string; api: ReturnType<typeof client> };
 
-/** GraphQL as gh's user; `paginate` follows the one connection with `pageInfo` (variable `$cursor`). Rejects with GitHub's own error text. */
-export async function gql<T extends object>(cwd: string, host: string, query: string, variables: Record<string, unknown> = {}, { paginate = false } = {}): Promise<T> {
-  try {
-    const c = await client(cwd, host); // a failed `gh auth token` is a GitHub problem too (502)
-    const vars = query.startsWith('mutation') ? { ...variables, request: { retries: 0 } } : variables; // never twice: it may have landed
-    return await (paginate ? c.graphql.paginate<T>(query, vars) : c.graphql<T>(query, vars));
-  } catch (err) {
-    const e = err as Error & { status?: number; errors?: { message: string }[] }; // Octokit's RequestError / GraphqlResponseError
-    if (e.status === 401) forgetGithubClient(host); // token revoked or rotated: ask gh again next time
-    throw new ReviewroomError(e.errors?.length ? e.errors.map((x) => x.message).join('; ') : e.message, 502, { cause: err });
+export async function connectGitHub(access: GitHubAccess): Promise<GitHubSession> {
+  const token = await githubToken(access);
+  const api = client(access.host, token);
+  const { data } = await api.request('GET /user').catch(() => {
+    throw new ReviewroomError(`Could not verify GitHub access as ${accessLabel(access)}. Check the credential and connection.`, 502);
+  });
+  if (access.login && data.login.toLowerCase() !== access.login.toLowerCase()) {
+    throw new ReviewroomError(`GitHub credential for ${accessLabel(access)} belongs to ${data.login}. Select the correct account.`, 403);
   }
+  return { api, token, access, login: data.login };
+}
+
+export async function connectReviewGitHub(dir: string, host: string, owner: string) {
+  const store = reviewStore(dir);
+  const saved = store.config.read()?.github;
+  const session = await connectGitHub(githubAccess(host, owner, saved));
+  const previous = saved ? saved.login : store.github.read()?.viewer;
+  requireReviewViewer(previous, session.login);
+  return session;
+}
+
+export function requireReviewViewer(previous: string | undefined, login: string) {
+  if (previous && previous.toLowerCase() !== login.toLowerCase()) {
+    throw new ReviewroomError(`This review uses GitHub as ${previous}, but the credential belongs to ${login}. Reopen with --github-account to change it.`, 409);
+  }
+}
+
+function saveFirstViewer(dir: string, session: GitHubSession) {
+  const file = reviewStore(dir).config;
+  const config = file.read();
+  if (config?.id && !config.github) file.write({ ...config, github: saveGitHubAccess(session.access, session.login) });
+}
+
+/** The tracker-wide viewer uses the host default. Repo operations may supply an owner. */
+export async function githubClient(host: string, owner?: string) {
+  const access = githubAccess(host, owner);
+  const { api, login } = await connectGitHub(access);
+  return { api, login, source: access.source };
+}
+
+async function gql<T extends object>({ api, token, login, access }: GitHubSession, query: string, variables: Record<string, unknown>, { paginate = false } = {}): Promise<T> {
+  try {
+    const vars = query.startsWith('mutation') ? { ...variables, request: { retries: 0 } } : variables; // it may already have landed
+    return await (paginate ? api.graphql.paginate<T>(query, vars) : api.graphql<T>(query, vars));
+  } catch (err) {
+    const e = err as Error & { status?: number; errors?: { message: string }[] };
+    const detail = (e.errors?.length ? e.errors.map((x) => x.message).join('. ') : e.message).replaceAll(token, '[redacted]');
+    throw new ReviewroomError(`GitHub as ${login} (${access.source}) on ${access.host}: ${detail}`, 502);
+  }
+}
+
+export async function prMetadata(session: GitHubSession, id: ReviewId) {
+  const { repository } = await gql<Pick<Query, 'repository'>>(session, `query($owner: String!, $name: String!, $number: Int!) {
+    repository(owner: $owner, name: $name) { pullRequest(number: $number) { title author { login } baseRefName baseRefOid headRefName } }
+  }`, { owner: id.owner, name: id.repo, number: id.number });
+  if (!repository?.pullRequest) throw new Error(`GitHub as ${session.login} (${session.access.source}) cannot see ${pullUrl(id, session.access.host)}. Check the PR and account.`);
+  return repository.pullRequest;
 }
 
 const AUTHOR = 'author { login avatarUrl }';
@@ -107,12 +132,12 @@ const COMMENTS_QUERY = `query($owner: String!, $name: String!, $number: Int!, $c
 }`;
 
 /** Fetch everything and normalize. shortcut: reviews stop at the last 100, page them if a PR ever has more. */
-export async function fetchPr(cwd: string, id: ReviewId, localHead: string | null, host = 'github.com') {
+export async function fetchPr(session: GitHubSession, id: ReviewId, localHead: string | null) {
   const vars = { owner: id.owner, name: id.repo, number: id.number };
-  const [data, conv] = await Promise.all([gql<Pick<Query, 'viewer' | 'repository'>>(cwd, host, PR_QUERY, vars, { paginate: true }), gql<Pick<Query, 'repository'>>(cwd, host, COMMENTS_QUERY, vars, { paginate: true })]);
+  const [data, conv] = await Promise.all([gql<Pick<Query, 'viewer' | 'repository'>>(session, PR_QUERY, vars, { paginate: true }), gql<Pick<Query, 'repository'>>(session, COMMENTS_QUERY, vars, { paginate: true })]);
   const pr = data.repository?.pullRequest;
   if (!pr) throw new Error(`PR ${formatReviewId(id)} not found`);
-  return normalize({ ...pr, comments: conv.repository?.pullRequest?.comments ?? pr.comments }, data.viewer.login, localHead, pullUrl(id, host));
+  return normalize({ ...pr, comments: conv.repository?.pullRequest?.comments ?? pr.comments }, data.viewer.login, localHead, pullUrl(id, session.access.host));
 }
 
 const VERDICT: Record<string, string | undefined> = { APPROVED: '**Approved**', CHANGES_REQUESTED: '**Requested changes**', DISMISSED: '_Review dismissed_' };
@@ -209,7 +234,7 @@ type Live = Snapshot & { ok: true; pr: string; headSha: string };
 const live = (s: Snapshot | null): s is Live => !!s?.ok && !!s.pr && !!s.headSha;
 
 /** Per-server GitHub link: cached snapshot (also written to <dir>/github.json), refresh, actions. */
-export function makeGitHub({ repo, dir, id, host, prov, onChange }: { repo: string; dir: string; id: ReviewId | null; host: string; prov: Provider; onChange?: (snap: Snapshot) => void }) {
+export function makeGitHub({ dir, id, host, prov, onChange }: { dir: string; id: ReviewId | null; host: string; prov: Provider; onChange?: (snap: Snapshot) => void }) {
   const localHead = isFullSha(prov.head) ? prov.head : null;
   const file = reviewStore(dir).github;
   let snap: Snapshot | null = file.read();
@@ -219,7 +244,9 @@ export function makeGitHub({ repo, dir, id, host, prov, onChange }: { repo: stri
     (inflight ??= (async () => {
       try {
         if (!id) return (snap = { ok: false, threads: [], error: 'not a GitHub pull request' });
-        snap = { ...(await fetchPr(repo, id, localHead, host)), at: new Date().toISOString() };
+        const session = await connectReviewGitHub(dir, host, id.owner);
+        snap = { ...(await fetchPr(session, id, localHead)), at: new Date().toISOString() };
+        saveFirstViewer(dir, session);
         file.write(snap);
       } catch (e) {
         // keep showing the last good threads; say why they may be old
@@ -235,9 +262,14 @@ export function makeGitHub({ repo, dir, id, host, prov, onChange }: { repo: stri
   const act = (a: GitHubAction) => perform(a).then(refresh, async (e) => { await refresh(); throw e; });
   async function perform(a: GitHubAction) {
     if (!id) throw new ReviewroomError('this review is not about a GitHub pull request', 400);
-    const s = live(snap) ? snap : await refresh();
-    if (!live(s)) throw new ReviewroomError(s.error || 'GitHub is not reachable', 502);
-    const run = (query: string, vars: Record<string, unknown>) => gql<Mutation>(repo, host, query, vars);
+    const session = await connectReviewGitHub(dir, host, id.owner);
+    if (snap?.ok && snap.viewer && snap.viewer.toLowerCase() !== session.login.toLowerCase()) {
+      throw new ReviewroomError('GitHub account changed. Refresh the review before sending an action.', 409);
+    }
+    const s = await fetchPr(session, id, localHead);
+    saveFirstViewer(dir, session);
+    if (!live(s)) throw new ReviewroomError('GitHub is not reachable', 502);
+    const run = (query: string, vars: Record<string, unknown>) => gql<Mutation>(session, query, vars);
     const md = (body: string) => toGitHubMarkdown(body, id, { base: prov.base, head: localHead || s.headSha }, host);
     const thread = (id: string) => s.threads.find((t) => t.id === id)?.gh?.node ?? fail(`no GitHub thread ${id}`, 404);
     const comment = (id: string) => s.threads.flatMap((t) => t.messages).find((m) => m.id === id)?.gh ?? fail(`no GitHub comment ${id}`, 404);
@@ -290,13 +322,13 @@ export const ownMarked = (s: Pick<GitHubSnapshot, 'threads'>, marker: string) =>
 
 /** Post `body` to the PR conversation, or update the viewer's comment carrying `marker` in place; the comment's URL.
  */
-export async function upsertComment(cwd: string, id: ReviewId, marker: string, body: string, host = 'github.com') {
-  const s = await fetchPr(cwd, id, null, host);
+export async function upsertComment(session: GitHubSession, id: ReviewId, marker: string, body: string) {
+  const s = await fetchPr(session, id, null);
   const mine = ownMarked(s, marker);
   if (mine?.gh) {
-    const r = await gql<Mutation>(cwd, host, 'mutation($id: ID!, $body: String!) { updateIssueComment(input: {id: $id, body: $body}) { issueComment { url } } }', { id: mine.gh.node, body });
+    const r = await gql<Mutation>(session, 'mutation($id: ID!, $body: String!) { updateIssueComment(input: {id: $id, body: $body}) { issueComment { url } } }', { id: mine.gh.node, body });
     return r.updateIssueComment?.issueComment?.url ?? mine.gh.url;
   }
-  const r = await gql<Mutation>(cwd, host, 'mutation($pr: ID!, $body: String!) { addComment(input: {subjectId: $pr, body: $body}) { commentEdge { node { url } } } }', { pr: s.pr, body });
+  const r = await gql<Mutation>(session, 'mutation($pr: ID!, $body: String!) { addComment(input: {subjectId: $pr, body: $body}) { commentEdge { node { url } } } }', { pr: s.pr, body });
   return r.addComment?.commentEdge?.node?.url ?? s.url;
 }

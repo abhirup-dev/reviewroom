@@ -58,7 +58,7 @@ export const desktop: PresentationModule = {
         // the mock's order: who comments go to, GitHub, Claude; then the quiet tools. Generate sits in the status
         // bar; the walkthrough plays from its card in Contents
         return [
-          mode ?? null,
+          mode ? h('div', { class: 'rr-header__mode' }, h('span', { class: 'rr-header__tool-label' }, 'Review mode'), mode) : null,
           github ?? null,
           app.meta.assistant
             ? h('button', { class: 'rr-hbtn', title: 'Open assistant', onclick: () => app.commands.run('assistant.open') }, agentMark(14), h('span', null, AGENT.name))
