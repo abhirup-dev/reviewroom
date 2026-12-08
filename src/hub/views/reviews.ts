@@ -52,7 +52,8 @@ const githubUrl = (s: SessionInfo, host: string) => {
 function reviewCell(s: SessionInfo, st: State) {
   const name = subject(s);
   const num = /#(\d+)$/.exec(s.reviewId ?? '')?.[1];
-  const where = [prettyKind(s.kind), s.branch, s.cwd, s.origin && `started by ${AGENTS[s.origin] ?? s.origin}`, s.pid != null && `pid ${s.pid}`].filter(Boolean).join(' · ');
+  const listener = s.transport === 'hub' ? 'hub' : s.transport === 'standalone' ? `standalone port ${s.port}` : '';
+  const where = [prettyKind(s.kind), s.branch, s.cwd, listener && `${s.stopped ? 'last listener: ' : ''}${listener}`, s.origin && `started by ${AGENTS[s.origin] ?? s.origin}`, s.pid != null && `pid ${s.pid}`].filter(Boolean).join(' · ');
   const dot = s.health === 'unreachable' ? html`<span class="rr-hb-dot is-risk" title="Not answering: its server may be busy or stopped"></span>`
     : tabs(s) ? html`<span class="rr-hb-dot is-ok" title=${`Open now, in ${plural(tabs(s), 'tab')}`}></span>` : nothing;
   return html`${dot}${num ? html`<span class="rr-hb-faint rr-hb-mono">#${num}</span>` : nothing}

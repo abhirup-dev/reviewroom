@@ -69,7 +69,7 @@ cli
   .option('--no-agent', 'Request no walkthrough or report; generation stays idle')
   .option('--no-serve', 'Set up the review only; start no server, print its dir')
   .option('--assistant', 'Run the built-in assistant for this review (its Ask panel, Generate)')
-  .option('--port <n>', 'Port (default: 4848)')
+  .option('--port <n>', 'Serve a new review on its own TCP port')
   .option('--no-open', 'Do not open the browser')
   .option('--browser', 'Open browser instead of macOS app')
   .example('  reviewroom pr \'acme/api#31\'')
@@ -86,7 +86,7 @@ cli
   .command('start <review>', 'Ensure a review server is running')
   .usage('start <review> [options]')
   .option('--foreground', 'Run the server in this process')
-  .option('--port <n>', 'Port for a new server (default: 4848)')
+  .option('--port <n>', 'Serve a new review on its own TCP port')
   .option('--no-open', 'Do not open the browser')
   .option('--browser', 'Open browser instead of macOS app')
   .example('  reviewroom start \'acme/api#31\'')
@@ -95,7 +95,7 @@ cli
 cli
   .command('wait <review>', 'Wait for and print the next undelivered round')
   .usage('wait <review> [options]')
-  .option('--port <n>', 'Port for a new server (default: 4848)')
+  .option('--port <n>', 'Serve a new review on its own TCP port')
   .option('--no-open', 'Do not open the browser')
   .option('--browser', 'Open browser instead of macOS app')
   .option('--timeout <minutes>', 'Give up after this many minutes without a round, exit 0 (default: no limit)')
@@ -258,7 +258,8 @@ const notes: Record<string, string> = {
   --no-agent sets the review up without asking anyone: the built-in assistant can generate later.
   --assistant turns the built-in assistant on for this review only (the hub's Play does the same); a plain pr never turns it off.
   --no-serve stops after setup: the hub's Add a PR runs pr <url> --no-agent --no-serve, and its Play starts the server.`,
-  'start': `  Prints the review URL. Reuses a running server and its port.`,
+  'start': `  Prints the review URL. By default it uses the hub's /r/<id>/ route.
+  Reuses a running review server, including one started with --port.`,
   'list': `  Lists running reviews across repositories, as \`reviewroom\` does. The hub can be stopped.`,
   'wait': `  Starts a detached server if needed and leaves it running.
   Prints saved feedback or APPROVED to stdout and records delivery.

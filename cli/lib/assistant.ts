@@ -403,9 +403,9 @@ export function assistantRoutes({ repo, dir, cfg, readSettings = readAssistantSe
     };
     const early = refused();
     if (early) return early;
-    const body: { trigger?: string; messages?: unknown } = await c.req.json().catch(() => ({}));
+    const body = await c.req.json<{ trigger?: string; messages?: unknown } | null>().catch(() => null);
     // the native session cannot branch: regenerating or editing a past message would desync it from the transcript
-    if (body.trigger !== 'submit-message') return c.text('The assistant only takes new messages.', 400);
+    if (body?.trigger !== 'submit-message') return c.text('The assistant only takes new messages.', 400);
     const s = load();
     const { validateUIMessages } = await import('ai');
     let incoming: UIMessage[];

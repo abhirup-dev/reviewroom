@@ -4,6 +4,14 @@ status: accepted
 
 # A phone reaches reviewroom through the hub, at one configured public origin
 
+The hub's `/r/<id>/` routes are also the default for desktop reviews. A new review has its own worker process
+and private Unix socket on macOS and Linux. The hub is the shared TCP listener. It discovers workers from the
+session registry after a restart. The Mac app keys routed tabs by review ID. An explicit `--port` still starts
+a standalone TCP worker, and the hub still routes to those workers. The assistant is available through the
+hub's direct loopback origin for socket-backed reviews. The configured public origin keeps its existing access.
+
+The original phone-origin decision follows.
+
 An installed PWA is bound to one origin forever (manifest `scope` and `start_url`, the service worker, storage), and
 service workers only run on an HTTPS origin the phone trusts. Today every review is its own origin
 (`http://127.0.0.1:<4848+>`), and `allowed()` in `cli/lib/server.ts` answers only `127.0.0.1` and `localhost`.

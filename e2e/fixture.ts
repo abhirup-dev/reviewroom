@@ -94,6 +94,7 @@ export function setup({ env: extraEnv = {}, assistant = false, repo: kind = 'dem
     reviewStore(dir).config.update((c) => ({ ...c, repoPath: repo }));
   }
   const cli = (args: string[], input?: string) => runCli(env, args, input);
+  const hub = hubClient(cli);
   const git = (...args: string[]) => $`git -C ${repo} ${args}`.quiet();
   const sessions = () => fs.existsSync(path.join(home, 'sessions')) ? fs.readdirSync(path.join(home, 'sessions')).map((f) => readJson(home, 'sessions', f)) : [];
   afterAll(async () => {
@@ -103,7 +104,7 @@ export function setup({ env: extraEnv = {}, assistant = false, repo: kind = 'dem
     fs.rmSync(tmp, { recursive: true, force: true });
   });
   return {
-    tmp, repo, home, reviews, dir, d, cli, hub: hubClient(cli),
+    tmp, repo, home, reviews, dir, d, cli, hub,
     state: (reviewDir = dir) => readJson(reviewStore(reviewDir).state.file),
     /** The per-user session registry. */
     sessions,
@@ -130,8 +131,12 @@ echo '{"number":'$3',"title":"PR '$3'","headRefName":"patch-1","baseRefName":"ma
       Object.assign(env, { REVIEWROOM_TEST_CLONE_ROOT: clones, CLAUDE_CODE_EXECUTABLE: path.join(tmp, 'no-claude'), PATH: `${bin}:${process.env.PATH}` });
       return { clones, bare };
     },
-    /** `pr` on a free port: the URL. */
-    serve: async () => field((await cli(['pr', branch, '--no-open', '--port', '0', '--repo', repo, ...(assistant ? ['--assistant'] : [])])).stdout, 'url'),
+    /** `pr` with an OS-assigned port for the standalone server or the shared hub. */
+    serve: async (mode: 'standalone' | 'shared' = 'standalone') => {
+      if (mode === 'shared') await hub.start();
+      const transport = mode === 'standalone' ? ['--port', '0'] : [];
+      return field((await cli(['pr', branch, '--no-open', ...transport, '--repo', repo, ...(assistant ? ['--assistant'] : [])])).stdout, 'url');
+    },
     /** A foreground command (killed in afterAll). */
     spawn: (args: string[], cwd?: string) => {
       const p = spawnCli(env, args, cwd);
