@@ -1,6 +1,6 @@
 {
   "name": "reviewroom",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Agent-driven code review workbench: freeform narrative + live diffs (@pierre/diffs) + dockable panels + round-based threads.",
   "type": "module",
   "license": "MIT",

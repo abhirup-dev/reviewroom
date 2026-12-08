@@ -39,7 +39,7 @@ case "$(uname -m)" in
   *) die "unsupported CPU architecture: $(uname -m)" ;;
 esac
 getconf GNU_LIBC_VERSION >/dev/null 2>&1 || die "a glibc-based Linux distribution is required"
-for tool in curl tar sha256sum unzip git flock; do
+for tool in curl tar sha256sum unzip git flock timeout; do
   command -v "$tool" >/dev/null || die "install $tool with your system package manager and try again"
 done
 
@@ -82,6 +82,23 @@ prepare_assistant() {
   fi
 }
 
+report_renderer() {
+  local bun=$1
+  if timeout --kill-after=2s 15s "$bun" -e '
+    const view = new Bun.WebView({ backend: { type: "chrome", url: false } });
+    try {
+      await view.navigate("about:blank");
+    } finally {
+      view.close();
+    }
+  ' >/dev/null 2>&1; then
+    printf 'Walkthrough renderer is ready (Chrome or Chromium).\n'
+  else
+    printf '%s\n' 'Reviewroom could not start a headless browser for walkthrough validation and screenshots.' \
+      'Install Chrome or Chromium, or set BUN_CHROME_PATH to its executable, then rerun the installer to check.' >&2
+  fi
+}
+
 current=$(managed_target)
 name="reviewroom-linux-$arch"
 if [[ -n $archive ]]; then
@@ -105,6 +122,7 @@ if [[ -x $current && -x $installed_root/node_modules/@ast-grep/cli/ast-grep &&
   if installed_version=$("$current" --version) && [[ -z $tag || $tag == "v$installed_version" ]]; then
     prepare_assistant "$installed_root"
     printf 'Reviewroom %s is already installed at %s\n' "$installed_version" "$entry"
+    report_renderer "$installed_root/bin/bun"
     exit 0
   fi
 fi
@@ -145,6 +163,7 @@ rm -- "$payload/package.json" "$payload/bun.lock"
 ln -s -- "$bun" "$payload/bin/bun"
 [[ $("$payload/bin/reviewroom" --version) == "$version" ]] || die "could not run Reviewroom $version"
 prepare_assistant "$payload"
+report_renderer "$bun"
 printf '%s\n' "$digest" > "$payload/archive.sha256"
 
 # Switch the command only after the new installation works. Existing servers can keep
