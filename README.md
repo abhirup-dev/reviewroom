@@ -21,7 +21,7 @@ docking panels, contents, a file tree, symbol search, anchored comment threads, 
 Register the skill with Claude Code 2.1.336 or later:
 
 ```bash
-claude plugin install reviewroom --marketplace https://github.com/abhirup-dev/reviewroom/releases/latest/download/marketplace.json
+claude plugin install reviewroom --marketplace https://raw.githubusercontent.com/abhirup-dev/reviewroom/refs/heads/abhirup/claude-marketplace/.claude-plugin/marketplace.json
 ```
 
 The marketplace installs the skill and its references. To run reviews, install the
@@ -80,8 +80,9 @@ claude plugin install reviewroom --marketplace ./.claude-package
 ```
 
 The tagged release workflow attaches the catalog and ZIP to the same draft as the Linux CLI and
-universal macOS DMG. Publish the draft to make the downloads available. The ZIP carries the package version, and Claude Code
-verifies its SHA-256 against the catalog. Users following the latest-release catalog can refresh it with
+universal macOS DMG. Publishing the draft triggers the workflow that copies the latest stable release catalog
+to the `abhirup/claude-marketplace` branch. The ZIP carries the package version, and Claude Code
+verifies its SHA-256 against the catalog. Users can refresh it with
 `claude plugin marketplace update reviewroom` and then `claude plugin update reviewroom@reviewroom`.
 
 Run `bun run test:claude-marketplace` after packaging to test the hosted install in a fresh Claude
