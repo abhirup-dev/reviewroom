@@ -65,11 +65,29 @@ Stage multiple inline comments, preview the pending review, and submit it to Git
 
 ![Staging multiple comments and publishing the review to GitHub](docs/media/features/05-github-comment-draft.gif)
 
+#### Review hub
+
+See open pull requests in tracked repositories. Start a review from the hub and follow Claude's progress as it generates the report and walkthrough.
+
+![Starting a review from the hub and following generation into the walkthrough](docs/media/features/08-hub-review-flow.gif)
+
+#### Guided walkthrough
+
+Step through the change chapter by chapter. Click a diagram node to open its code, and leave comments on the slide or directly in the code gutter.
+
+![Following a diagram link and commenting on a walkthrough slide and its code](docs/media/features/09-walkthrough-and-comments.gif)
+
 #### Walkthrough clarifications
 
 Ask Claude to add a clarification slide or explain a prerequisite in the report. Open the answer from the walkthrough and return to the slide where you asked.
 
 ![Requesting walkthrough and report clarifications, opening both answers, and returning to the original slides](docs/media/features/10-11-clarification-loop.gif)
+
+#### Walkthrough export
+
+Download the walkthrough as a standalone HTML file and open it in a browser.
+
+![Downloading the walkthrough and opening the standalone HTML export](docs/media/features/12-walkthrough-export.gif)
 
 ### Built-in agent
 
