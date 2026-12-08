@@ -1,6 +1,6 @@
 // `bun run setup-phone`, apart from `bun run setup`: puts the hub on this Mac's tailnet (tailscale serve, HTTPS on
 // :4847) and on portless (https://reviewroom.localhost:1355), saves the tailnet address as the hub's public origin and
-// restarts the hub. A phone then installs the app from that fixed address (README: Use reviewroom from a phone).
+// restarts the hub. A phone then installs the app from that fixed address (see src/kernel/phone.md).
 // Safe to run again. `--dry-run` prints the commands instead.
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';

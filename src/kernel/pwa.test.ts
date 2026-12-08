@@ -15,8 +15,8 @@ test('a reload waits for unsent work, an open dialog, an active assistant, or th
 test('the worker is the hub root one, at a review server root and under the hub proxy', () => {
   expect(workerScope('http://127.0.0.1:4848/_rr/reviewroom.js').href).toBe('http://127.0.0.1:4848/');
   expect(workerScope('http://127.0.0.1:4847/_rr/hub.js').href).toBe('http://127.0.0.1:4847/');
-  expect(workerScope('https://box.ts.net/r/0123456789ab/_rr/reviewroom.js').href).toBe('https://box.ts.net/');
-  expect(workerScope('https://box.ts.net/rr/r/0123456789ab/_rr/reviewroom.js').href).toBe('https://box.ts.net/rr/');
+  expect(workerScope('https://reviewroom.example.test/r/0123456789ab/_rr/reviewroom.js').href).toBe('https://reviewroom.example.test/');
+  expect(workerScope('https://reviewroom.example.test/rr/r/0123456789ab/_rr/reviewroom.js').href).toBe('https://reviewroom.example.test/rr/');
 });
 
 test('once per build: a second reload for the same build is refused, a newer build may reload again', () => {

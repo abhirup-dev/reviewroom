@@ -1,101 +1,85 @@
-# reviewroom
+# ReviewRoom
 
-An agent-driven code review workbench. The agent writes a **freeform HTML report** of a diff;
-reviewroom puts it next to a **live diff of your local clone** and gives you everything around it:
-docking panels, contents, a file tree, symbol search, anchored comment threads, and Crit-style
-**review rounds** with the agent.
+**An agent-driven code review workspace and harness, for you, your agents <img src="docs/media/clawd.png" alt="" height="20" align="top"> and your human collaborators 🧑‍💻👩‍💻**
 
-```
-┌ header: PR · ⌘P · Agent / Team · Claude · pick · layout · theme ──────────────────────────┐
-│ Contents  │ Review (agent's HTML)                       ┊ │ Code (@pierre/diffs)           │
-│           │   prose, Mermaid diagrams, widgets,       ┊ │   all files, split/unified,    │
-│───────────│   live <rr-code> snippets, rr: links        ┊ │   ws, +/− focus, wrap,         │
-│ Files     │   highlights + thread chips in the margin → ┊ │   inline threads, base/head    │
-│ Threads   │                                             ┊ │   full file, commit ranges     │
-└───────────┴─────────────────────────────────────────────┴─┴────────────────────────────────┘
-       every pane is a dockview panel: drag tabs to split/stack, float, maximise; layouts persist
-```
+Your agent reads the diff and writes you a guided walkthrough and a detailed report. You read them beside the live
+code and comment on anything. The agent answers round by round, and your team sees the comments you post to GitHub.
 
-## Quick start
+ReviewRoom helped review and build itself!
 
-Install the CLI on macOS or glibc-based Linux (x64 or arm64):
+## Here’s your workflow in ReviewRoom
 
-```bash
-curl -fsSL https://github.com/abhirup-dev/reviewroom/releases/latest/download/install.sh | bash
-```
+### Start from the hub
 
-Answer yes to add the Reviewroom plugin to Claude Code. The installer can install Claude Code if
-it is missing. Start or restart Claude Code, sign in if needed, and ask it to *“review PR 4821 in
-Reviewroom”*. For another agent, point it at [`skills/reviewroom/`](skills/reviewroom/SKILL.md).
-Run `reviewroom --help` for CLI usage.
+See the open pull requests across the repositories you track. Pick one and watch the agent write its walkthrough
+and report.
 
-Contributing to Reviewroom itself: [AGENTS.md](AGENTS.md).
+![Starting a review from the hub and following generation into the walkthrough](docs/media/features/08-hub-review-flow.gif)
 
-## Install options
+### Walk through what changed
 
-The installer selects and verifies the archive for your OS and CPU. It provisions the pinned
-Bun, ast-grep, sem, and Claude assistant dependencies separately. It puts `reviewroom` in
-`~/.local/bin` and stores releases under `${XDG_DATA_HOME:-$HOME/.local/share}/reviewroom`.
-Add `~/.local/bin` to your PATH if prompted, then run `reviewroom --version`.
+#### Follow the story, chapter by chapter
 
-The installer can offer to install missing Git, GitHub CLI, and Linux Chromium with the
-system tools available on your machine. On macOS, Git may require Apple's Command Line Tools.
-Run `gh auth login` after installing GitHub CLI if you use it for GitHub PR reviews.
+The walkthrough tells the change in chapters: narration and diagrams on one side, the code they describe on the
+other. Click a diagram node to open its code. Comment on a slide or a line.
 
-Walkthrough validation (`reviewroom slide-lint`) and screenshots (`reviewroom shot`) on Linux
-require Chrome or Chromium on the machine running the CLI. If Reviewroom cannot find it, set
-`BUN_CHROME_PATH` to the browser executable on that machine. Basic CLI and hub use can proceed
-without a local renderer.
+![Following a diagram link and commenting on a walkthrough slide and its code](docs/media/features/09-walkthrough-and-comments.gif)
 
-Rerun the installer to update the CLI. Pass options after `bash -s --`:
+#### Ask for clarifications
 
-- `--claude` or `--yes` installs the Claude plugin and provisions Claude Code if needed.
-- `--no-claude` skips Claude plugin setup.
-- `--system-deps` enables system dependency installation where supported. The package manager may ask for sudo.
-- `--no-system-deps` skips changes through the system package manager.
-- `--version vX.Y.Z` selects a specific release. Running review servers keep using their original release files.
-- `--archive FILE` installs a local archive with its adjacent `.sha256` file. Runtime dependency downloads still apply.
+Stuck on a slide? Ask. The agent adds a clarification slide or explains the prerequisite in the report, then
+brings you back to where you asked.
 
-Optional steps default to no without a terminal. Releases through v0.1.2 include Linux CLI archives.
-For the Mac CLI from those releases, use `bun run setup:cli` in a matching source checkout.
+![Requesting walkthrough and report clarifications, opening both answers, and returning to the original slides](docs/media/features/10-11-clarification-loop.gif)
 
-### Build and install from a checkout
+#### Share it as a single HTML file
 
-On the target OS and architecture, use the Bun version pinned in `package.json`:
+Export the walkthrough as one standalone HTML page that anyone can open in a browser.
 
-```bash
-bun install --frozen-lockfile
-bun run release:cli
-```
+![Downloading the walkthrough and opening the standalone HTML export](docs/media/features/12-walkthrough-export.gif)
 
-Pass the generated archive under `release/` to `./install.sh --archive`. For development,
-use `bun run setup:cli` to build and link the checkout.
+### Explore the diff with your agents
 
-## Install the macOS app
+The agent's report, its diagrams and the live diff sit side by side, and everything links to code.
 
-Download the universal DMG and its matching `.sha256` file from the
-[latest GitHub release](https://github.com/abhirup-dev/reviewroom/releases/latest). The DMG supports Intel and
-Apple Silicon on macOS 13 or later. From the download folder, verify the checksum before opening the DMG.
-For v0.1.2, run:
+![Opening files and code from the review report and its diagram](docs/media/features/01-report-and-diagram.gif)
 
-```bash
-shasum -a 256 -c Reviewroom_0.1.2_universal.dmg.sha256
-```
+#### Jump to a symbol, then up its call stack
 
-If verification succeeds, open the DMG and drag Reviewroom to Applications. The v0.1.2 app is ad-hoc signed
-and has no Apple notarization. If Gatekeeper blocks this verified copy because the developer is unidentified,
-try opening it once, then use **System Settings → Privacy & Security → Open Anyway** for Reviewroom.
-See [Apple's first-launch instructions](https://support.apple.com/en-us/102445).
+Press **⌘P**, type **@** and jump to any symbol. Build its call stack, skip the tests, and hover a frame to see
+the call.
 
-To clear quarantine for that verified copy from Terminal, run the following and reopen Reviewroom:
+![Using the command palette to jump to a symbol](docs/media/features/03-jump-to-symbol.gif)
 
-```bash
-xattr -dr com.apple.quarantine /Applications/Reviewroom.app
-```
+![Generating a call stack, skipping tests, and inspecting a call site](docs/media/features/02-call-stack.gif)
 
-Install the CLI using the [installer above](#quick-start). The app expects `reviewroom` on your login
-shell's PATH. CLI setup prepares the pinned Claude assistant runtime without starting Claude. Run `reviewroom setup-assistant` to prepare it again after
-clearing review data. Bun can reuse its package downloads outside the review home.
+#### Annotate for your agents and your peers
+
+Comment on the report or any line of code. Send the threads to your agent as one round, or stage them as a GitHub
+review for your teammates.
+
+![Commenting on the report and code, then handing the threads off to the agent](docs/media/features/04-comments-and-agent-handoff.gif)
+
+![Staging multiple comments and publishing the review to GitHub](docs/media/features/05-github-comment-draft.gif)
+
+#### Clarify with the built-in agent
+
+Ask Claude about the change without leaving the review. Its answers link straight to the report and the code.
+
+![Asking Claude about the change and following its reply to the report](docs/media/features/07-built-in-agent.gif)
+
+#### Arrange the layout your way
+
+Switch between Reading and Code focus, drag and resize panels, and save the layouts you like.
+
+![Switching layouts, rearranging and resizing panels, saving a layout, and undoing a change](docs/media/features/06-layout-customization.gif)
+
+**Coming soon: the full review experience on your phone!**
+
+## Get started
+
+See [Getting started](getting-started.md) to install ReviewRoom and open your first review.
+Contributing to ReviewRoom itself: [AGENTS.md](AGENTS.md).
 
 ## Package and release the Claude skill
 
@@ -128,24 +112,7 @@ threads, rounds, viewed files and the panels as you left them. Browse old rounds
 
 ## Use reviewroom from a phone
 
-A phone reaches your reviews through the hub, which serves each one at `/r/<id>/`. reviewroom only binds
-`127.0.0.1`; something that ends in HTTPS sits in front of the hub, and the hub is told that public origin once.
-With Tailscale (HTTPS certificates on), one optional step, not part of `bun run setup`, does it all:
-
-```bash
-bun run setup-phone   # tailscale serve --bg --https=4847 → the hub; portless alias reviewroom 4847 (if installed);
-                      # saves https://<this mac>.<tailnet>.ts.net:4847 as the public origin; restarts the hub
-```
-
-The phone address is then fixed (the Mac's tailnet name and port 4847), and on this Mac the hub is also
-`https://reviewroom.localhost:1355`. Any other front works too: `reviewroom hub serve --public-origin <https origin>`, saved
-in your settings ([review state](docs/review-state.md); restart the hub to apply).
-
-Open the public URL on the phone: the hub lists your reviews, and each opens in a phone layout (bottom tabs,
-sheets, touch commenting). Install it from **More › Install app** or the palette (`Install app`); on iOS, Safari's
-**Share › Add to Home Screen**. It updates itself when you rebuild or upgrade reviewroom, waiting while a comment is
-unsent. Pick the origin for good: an installed app is tied to it. Anyone the front lets through can read and write
-every running review.
+See [Experimental phone setup](src/kernel/phone.md).
 
 ## Walkthroughs
 
