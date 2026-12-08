@@ -11,6 +11,8 @@ import { stubShiki } from './shiki';
 const root = new URL('..', import.meta.url).pathname;
 // RR_DIST: build somewhere other than dist/ (e2e/build.test.ts, so it never wipes the dist/ parallel tests run)
 const at = (p: string) => (process.env.RR_DIST && /^dist(\/|$)/.test(p) ? process.env.RR_DIST + p.slice(4) : root + p);
+const tablerLicenseFile = 'src/kernel/LICENSE.tabler-icons';
+const tablerLicenseBanner = () => `/*! Tabler Icons\n${readFileSync(at(tablerLicenseFile), 'utf8').trimEnd()}\n*/`;
 
 // Fragments within a group must stay interleaved in this order: regrouping them by owner would change the cascade.
 const shellStyles = [
@@ -137,6 +139,8 @@ export function clientBuild({ css, plugins = [], ...opts }: { css: string; plugi
     format: 'esm',
     target: 'browser',
     minify: true,
+    // The single-file demo has no dist/ alongside it.
+    banner: opts.splitting ? undefined : tablerLicenseBanner(),
     files: { [realpathSync(at('src')) + '/bundle.css']: css },
     define: { __RR_BUILD__: JSON.stringify(BUILD_PLACEHOLDER) },
     plugins,
@@ -154,6 +158,7 @@ async function buildStandalone() {
     format: 'esm',
     target: 'browser',
     minify: true,
+    banner: tablerLicenseBanner(),
     splitting: false,
     metafile: true,
     plugins: [stubShiki(languages)],
@@ -186,6 +191,7 @@ async function build() {
   const t = performance.now();
   rmSync(at('dist'), { recursive: true, force: true });
   mkdirSync(at('dist/fonts'), { recursive: true });
+  copyFileSync(at(tablerLicenseFile), at('dist/LICENSE.tabler-icons'));
   for (const [, pkg, file] of fonts) copyFileSync(fontFile(pkg, file), at(`dist/fonts/${file}`));
   // the composer's emoji picker reads its data from here (its default is a CDN); GitHub's shortcodes for search
   copyFileSync(at('node_modules/emoji-picker-element-data/en/github/data.json'), at('dist/emoji.json'));
