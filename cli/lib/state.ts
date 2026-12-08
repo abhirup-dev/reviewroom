@@ -1,6 +1,7 @@
 // state.json ops, applied under state.lock or through the running server.
 import crypto from 'node:crypto';
 import { takeLock, releaseLock } from './lock.ts';
+import { fetchWorker } from './review-transport.ts';
 import { emptyState, type ReviewState } from '../../src/kernel/state/model.shared.ts';
 import { applyOp, OpError, type OpErrorCode } from '../../src/kernel/state/ops.shared.ts';
 import type { StoredState, Op } from '../../src/kernel/state/schema.shared.ts';
@@ -27,7 +28,7 @@ export const writeState = (dir: string, s: ReviewState) => reviewStore(dir).stat
 export async function commitOps(dir: string, ops: Op[]): Promise<number | undefined> {
   const holder = await takeLock(dir);
   if (holder) {
-    const r = await fetch(`http://127.0.0.1:${holder.port}/api/ops`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ops }) });
+    const r = await fetchWorker(holder, '/api/ops', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ops }) });
     const b = (await r.json().catch(() => ({}))) as { rev?: number; error?: string; code?: OpErrorCode };
     if (!r.ok) throw new OpError(b.code || 'bad_op', b.error || `server answered ${r.status}`);
     return b.rev;

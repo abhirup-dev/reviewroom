@@ -564,6 +564,8 @@ define controls and separate rows. The phone takes Material 3 Expressive shapes 
 ## Components
 
 ### Buttons
+- **Glyphs:** Use the locally bundled Tabler Icons through the shared icon adapter. Outline glyphs use Tabler's
+  24-unit grid and 2-unit stroke, inherit the control's colour, and scale to its requested icon size.
 - **Default:** 32px, 12px side padding, strong hairline border, current-surface fill, 500 weight. Hover: the
   translucent hover fill. Disabled: 50% opacity.
 - **Primary:** ink fill with paper-coloured text; hover lightens to `ink-2`.

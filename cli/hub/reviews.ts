@@ -4,16 +4,17 @@
 //   reviews on disk   every review folder (allReviewFolders) with a config.json, read on each poll (no timer)
 //   Add a PR          clone (or fetch) the repository (cli/lib/repos.ts), then `reviewroom pr <owner/repo#n> --no-agent --no-serve`
 //   Play              `assistant: true` in the review's config.json, `start` in the background on the existing
-//                     folder (startDetached), then POST api/generate on its own loopback URL (the proxy refuses it by design)
+//                     folder (startDetached), then POST api/generate directly to its worker
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import { promisify } from 'node:util';
 import { readConfig } from '../lib/config.ts';
 import { reviewStore } from '../lib/review-store.ts';
 import { reviewSummary, type ReviewSummary } from '../lib/review-summary.ts';
-import { allReviewFolders, formatReviewId, parseReviewId, reviewFolder, type ReviewId } from '../lib/review-id.ts';
-import { ensureClone, removeWorktree, serialized, why, worktreePath } from '../lib/repos.ts';
-import { routeId, runningServer, startDetached, type ServerRecord } from '../lib/registry.ts';
+import { allReviewFolders, parseReviewId, reviewFolder, type ReviewId } from '../lib/review-id.ts';
+import { removeWorktree, serialized, why, worktreePath } from '../lib/repos.ts';
+import { reviewUrl, routeId, runningServer, startDetached } from '../lib/registry.ts';
+import { fetchWorker, type ReviewEndpoint } from '../lib/review-transport.ts';
 
 const run = promisify(execFile);
 
@@ -56,16 +57,10 @@ export async function addPr(url: string, entry = process.argv[1], host = 'github
     return { ok: false, error: `That is not a GitHub pull request URL (https://${host}/<owner>/<repo>/pull/<number>).` };
   }
   try {
-    await ensureClone(host, pr.owner, pr.repo); // pr then fetches the PR's head and base
-  } catch (e) {
-    return { ok: false, error: (e as Error).message };
-  }
-  try {
     // the Review ID names the folder: a re-add waits for a Play or close of it, and they for it
-    const id = formatReviewId(pr);
     const dir = reviewFolder(pr);
     const running = await serialized(dir, async () => {
-      await run(process.execPath, [entry, 'pr', id, '--no-agent', '--no-serve', '--no-open'], { maxBuffer: 1 << 24 });
+      await run(process.execPath, [entry, 'pr', raw, '--no-agent', '--no-serve', '--no-open'], { maxBuffer: 1 << 24 });
       return !!(await runningServer(dir));
     });
     return { ok: true, routeId: routeId(dir), dir, running };
@@ -78,17 +73,17 @@ export async function addPr(url: string, entry = process.argv[1], host = 'github
 export type GenerateResult = { ok: true; started: boolean } | { ok: false; code: string | null; error: string };
 export type PlayResult = { ok: true; url: string; pid: number; started: boolean; generate: GenerateResult | null } | { ok: false; error: string };
 
-/** api/generate on the review's own loopback URL: `starting` (the server is still recovering) is retried a few times. */
-export async function generate(rec: Pick<ServerRecord, 'url'>, timeoutMs = 5000): Promise<GenerateResult | null> {
+/** Call the worker directly; retry while the server is recovering. */
+export async function generate(rec: ReviewEndpoint, timeoutMs = 5000): Promise<GenerateResult | null> {
   // each request, body included, is bounded: Play holds the review's lock, and a close or re-add waits behind it
-  const call = (p: string, init: RequestInit = {}) => fetch(rec.url + p, { ...init, signal: AbortSignal.timeout(timeoutMs) })
+  const call = (p: string, init: RequestInit = {}) => fetchWorker(rec, p, { ...init, signal: AbortSignal.timeout(timeoutMs) })
     // a body that isn't JSON (a plain-text error) reads as {}; one that never ends is a timeout
     .then(async (r) => ({ r, body: (await r.json().catch((e: Error) => { if (e.name !== 'SyntaxError') throw e; return {}; })) as { generate?: boolean; started?: boolean; code?: string; error?: string } }));
-  const meta = await call('api/meta').then(({ body }) => body, (e: Error) => e);
+  const meta = await call('/api/meta').then(({ body }) => body, (e: Error) => e);
   if (meta instanceof Error) return { ok: false, code: null, error: `The review did not answer: ${meta.message}` };
   if (!meta.generate) return { ok: false, code: 'assistant_off', error: 'The review did not turn the built-in assistant on, so nothing was generated.' };
   for (let i = 0; ; i++) {
-    const res = await call('api/generate', { method: 'POST' }).catch((e: Error) => e);
+    const res = await call('/api/generate', { method: 'POST' }).catch((e: Error) => e);
     if (res instanceof Error) return { ok: false, code: null, error: `The review did not answer: ${res.message}` };
     const { r, body } = res;
     if (r.ok) return { ok: true, started: !!body.started };
@@ -100,17 +95,16 @@ export async function generate(rec: Pick<ServerRecord, 'url'>, timeoutMs = 5000)
   }
 }
 
-/** Stop the built-in assistant's running turn in a running review: its own loopback api/assistant (the hub proxy refuses
- *  the assistant by design), the turn named by activeStreamId. The review keeps running and keeps what it wrote. */
+/** Stop the worker's active assistant turn. The review keeps running and keeps what it wrote. */
 export async function stopGeneration(route: string, timeoutMs = 5000): Promise<{ ok: true } | { ok: false; error: string }> {
   const review = diskReviews().find((r) => r.routeId === route);
   const rec = review && (await runningServer(review.dir));
   if (!rec) return { ok: false, error: 'The review is not running.' };
   try {
     const signal = AbortSignal.timeout(timeoutMs);
-    const now = (await (await fetch(rec.url + 'api/assistant', { signal })).json()) as { activeStreamId?: string | null };
+    const now = (await (await fetchWorker(rec, '/api/assistant', { signal })).json()) as { activeStreamId?: string | null };
     if (!now.activeStreamId) return { ok: false, error: 'The assistant is not writing anything now.' };
-    const r = await fetch(rec.url + 'api/assistant/stop', { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ streamId: now.activeStreamId }) });
+    const r = await fetchWorker(rec, '/api/assistant/stop', { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ streamId: now.activeStreamId }) });
     return r.ok ? { ok: true } : { ok: false, error: `The review answered ${r.status}.` };
   } catch (e) {
     return { ok: false, error: `The review did not answer: ${(e as Error).message}` };
@@ -129,7 +123,7 @@ export async function play(route: string, entry = process.argv[1]): Promise<Play
     const review = diskReviews().find((r) => r.routeId === route); // as it is now, after whatever held the lock before
     if (!review) return { ok: false, error: 'No such review on this machine.' };
     const rec = await runningServer(review.dir);
-    if (rec) return { ok: true, url: rec.url, pid: rec.pid, started: false, generate: null };
+    if (rec) return { ok: true, url: reviewUrl(review.dir, rec), pid: rec.pid, started: false, generate: null };
     if (!review.repo || !fs.existsSync(review.repo)) return { ok: false, error: `The review's repository is gone: ${review.repo || 'not recorded'}` };
     reviewStore(review.dir).config.update((c) => ({ ...c, assistant: true }));
     try {

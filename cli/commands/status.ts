@@ -7,7 +7,7 @@ import { loadConfig, readConfig, reviewArgs, shellArg } from '../lib/config.ts';
 import { reviewStore } from '../lib/review-store.ts';
 import { readState } from '../lib/state.ts';
 import { countsOf } from '../lib/review-summary.ts';
-import { liveServer, stopServer } from '../lib/registry.ts';
+import { lastReviewPort, liveServer, readHub, reviewTransport, reviewUrl, stopServer } from '../lib/registry.ts';
 import { readReviewroom } from '../hub/sources.ts';
 import { runningServer } from './serve.ts';
 
@@ -22,12 +22,15 @@ export function summary(repo: string | null, dir: string) {
   } catch {}
   const cfg = readConfig(dir);
   const role = process.env.REVIEWROOM_ASSISTANT_DIR && path.resolve(process.env.REVIEWROOM_ASSISTANT_DIR) === dir ? 'assistant' : 'external';
-  return { ...s, id: cfg.id, repo, dir, role, review: reviewStore(dir).report.file, profile: cfg.profile, url: liveServer(dir)?.url ?? null, base, head };
+  const server = liveServer(dir);
+  const port = server ? server.port : lastReviewPort(dir);
+  return { ...s, id: cfg.id, repo, dir, role, review: reviewStore(dir).report.file, profile: cfg.profile, url: server ? reviewUrl(dir, server) : null, transport: reviewTransport(port), port, base, head };
 }
 
 export function printSummary(x: ReturnType<typeof summary>) {
   console.log([
     ...(x.id ? [`review: ${shellArg(x.id)}`] : []), `url: ${x.url ?? 'not running'}`, ...(x.repo ? [`repo: ${x.repo}`] : []), `dir: ${x.dir}`, `report: ${x.review} (profile ${x.profile ?? 'explainer'})`,
+    ...(x.transport ? [`listener: ${x.url ? '' : 'last used '}${x.port === null ? 'hub' : `standalone port ${x.port}`}`] : []),
     `base: ${x.base ?? '?'}  head: ${x.head ?? '?'}`, `round: ${x.round} (${x.roundStatus})  role: ${x.role}`,
     `threads: ${x.open} open, ${x.awaitingAgent} awaiting your reply`,
     ...(x.unread.length ? [`feedback: round ${x.unread.join(', ')} sent and not read yet`] : []),
@@ -49,16 +52,18 @@ export function cmdStatus(repo: string | null, dir: string, o: StatusOpts) {
 
 export async function cmdStop(_repo: string | null, dir: string) {
   const rec = await stopServer(dir);
-  console.log(rec ? `stopped server on port ${rec.port}` : 'no server running for this review (no-op)');
+  if (!rec) return console.log('no server running for this review (no-op)');
+  console.log(rec.socket ? `stopped server at ${reviewUrl(dir, rec)}` : `stopped server on port ${rec.port}`);
 }
 
 async function runningReviews() {
-  const sessions = await Promise.all(readReviewroom().map(async ({ dir, pid, port, title, url }) => {
+  const hub = readHub();
+  const sessions = await Promise.all(readReviewroom().map(async ({ dir, pid, title }) => {
     if (!dir) return null;
     const server = await runningServer(dir);
-    if (server?.pid !== pid || server.port !== port) return null;
+    if (server?.pid !== pid) return null;
     try {
-      return { id: readConfig(dir).id, dir, url, pid, title };
+      return { id: readConfig(dir).id, dir, url: reviewUrl(dir, server, hub), transport: reviewTransport(server.port), port: server.port, pid, title };
     } catch { return null; }
   }));
   return sessions.filter((review) => review !== null).sort((a, b) => (a.id ?? a.dir).localeCompare(b.id ?? b.dir));

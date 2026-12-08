@@ -14,7 +14,7 @@ import type { SessionInfo } from '../model.shared';
 import { CRIT_LOGO, PLANNOTATOR_LOGO } from '../logos';
 import { activity, facetCounts, facetOf, filterSessions, haystack, prettyKind, reviewsWhy, sessionPhase, subject, tabs, TILES, TOOLS, type ReviewsFacet, type ReviewsGroup } from '../reviews.model';
 import { toggled } from '../tracker.shared';
-import { diff, face, phaseBadge, segmented } from './bits';
+import { actionMenu, diff, face, phaseBadge, segmented } from './bits';
 import { confirmClose, confirmRemove, ownAgent } from './dialogs';
 import { cardList, emptyWhy, findInput, lenses, rail, railItem, railSection, withOn, type ListColumn } from './list';
 
@@ -52,7 +52,8 @@ const githubUrl = (s: SessionInfo, host: string) => {
 function reviewCell(s: SessionInfo, st: State) {
   const name = subject(s);
   const num = /#(\d+)$/.exec(s.reviewId ?? '')?.[1];
-  const where = [prettyKind(s.kind), s.branch, s.cwd, s.origin && `started by ${AGENTS[s.origin] ?? s.origin}`, s.pid != null && `pid ${s.pid}`].filter(Boolean).join(' · ');
+  const listener = s.transport === 'hub' ? 'hub' : s.transport === 'standalone' ? `standalone port ${s.port}` : '';
+  const where = [prettyKind(s.kind), s.branch, s.cwd, listener && `${s.stopped ? 'last listener: ' : ''}${listener}`, s.origin && `started by ${AGENTS[s.origin] ?? s.origin}`, s.pid != null && `pid ${s.pid}`].filter(Boolean).join(' · ');
   const dot = s.health === 'unreachable' ? html`<span class="rr-hb-dot is-risk" title="Not answering: its server may be busy or stopped"></span>`
     : tabs(s) ? html`<span class="rr-hb-dot is-ok" title=${`Open now, in ${plural(tabs(s), 'tab')}`}></span>` : nothing;
   return html`${dot}${num ? html`<span class="rr-hb-faint rr-hb-mono">#${num}</span>` : nothing}
@@ -81,34 +82,23 @@ function actionsCell(s: SessionInfo, st: State, a: Actions) {
   const name = subject(s);
   const gh = githubUrl(s, st.tracker?.config.host ?? 'github.com');
   const remove = () => (s.hasWork ? confirmRemove(s, () => void a.remove(s, true)) : void a.remove(s, false));
-  const run: Record<string, () => void> = {
-    walkthrough: () => s.url && openTab(`${s.url}?walkthrough`),
-    github: () => gh && openTab(gh),
-    browser: () => s.url && openTab(`${s.url}#rr-browser`), // #rr-browser: the macOS app hands this one to the browser
-    agent: () => ownAgent(s),
-    stop: () => confirmClose([s], (ids) => void a.close(ids)),
-    remove,
-  };
-  const item = (value: string, label: string, ic: Parameters<typeof icon>[0], risk = false) =>
-    html`<ui-menu-item class=${risk ? 'rr-menu__item is-risk' : 'rr-menu__item'} value=${value}>${icon(ic, 14)}${label}</ui-menu-item>`;
+  const url = s.url;
   return html`<div class="rr-hb-actions">
     ${s.stopped
       ? html`<button class="rr-btn rr-btn--small" type="button" title="Start its server again and open it" @click=${() => void a.play(s.routeId ?? '')}>Resume</button>`
       : s.url
         ? html`<a class="rr-btn rr-btn--small" href=${s.url} target="_blank" rel="noopener" title=${inApp ? 'Open in a tab here' : 'Open in a new tab'}>Open</a>`
         : nothing}
-    <ui-menu @action=${(e: CustomEvent<{ value: string }>) => run[e.detail.value]?.()}>
-      <ui-menu-trigger><button class="rr-icon-btn" type="button" title="More actions" aria-label=${`More actions for ${name}`}>${icon('dots', 14)}</button></ui-menu-trigger>
-      <ui-menu-content class="rr-menu" side="bottom" align="end">
-        ${s.url && s.walkthrough ? item('walkthrough', 'Play walkthrough', 'play') : nothing}
-        ${gh ? item('github', 'Open on GitHub', 'github') : nothing}
-        ${inApp && s.url ? item('browser', 'Open in the browser', 'popout') : nothing}
-        ${s.stopped && s.tool === 'reviewroom' ? item('agent', 'Use my own agent', 'copy') : nothing}
-        ${s.stopped
-          ? item('remove', s.hasWork ? 'Remove from the hub…' : 'Remove from the hub', 'trash', true)
-          : item('stop', 'Stop…', 'stop', true)}
-      </ui-menu-content>
-    </ui-menu>
+    ${actionMenu('More actions', `More actions for ${name}`, [
+      url && s.walkthrough ? { value: 'walkthrough', label: 'Play walkthrough', icon: 'play', run: () => openTab(`${url}?walkthrough`) } : null,
+      gh ? { value: 'github', label: 'Open on GitHub', icon: 'github', run: () => openTab(gh) } : null,
+      // #rr-browser: the macOS app hands this one to the browser
+      inApp && url ? { value: 'browser', label: 'Open in the browser', icon: 'popout', run: () => openTab(`${url}#rr-browser`) } : null,
+      s.stopped && s.tool === 'reviewroom' ? { value: 'agent', label: 'Use my own agent', icon: 'copy', run: () => ownAgent(s) } : null,
+      s.stopped
+        ? { value: 'remove', label: s.hasWork ? 'Remove from the hub…' : 'Remove from the hub', icon: 'trash', risk: true, run: remove }
+        : { value: 'stop', label: 'Stop…', icon: 'stop', risk: true, run: () => confirmClose([s], (ids) => void a.close(ids)) },
+    ])}
   </div>`;
 }
 

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { ChangedFile, Commit, ReviewMeta, SearchHit } from '../../src/kernel/state/model.shared.ts';
 import { ReviewroomError } from '../../src/kernel/state/ops.shared.ts';
+import type { GitHubTransport } from './github-transport.ts';
 import type { ReviewConfig } from './config.ts';
 
 type GitOpts = { soft?: boolean; encoding?: BufferEncoding };
@@ -20,15 +21,22 @@ export function git(args: string[], cwd: string, opts: GitOpts = {}): string | n
   }
 }
 // Network fetches must never hang on an SSH passphrase / host-key prompt or a dead VPN.
-export const fetchRef = (remote: string, refspec: string, cwd: string) => {
+export const gitNetworkEnv = () => ({
+  ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND || 'ssh -o BatchMode=yes -o ConnectTimeout=10',
+});
+
+export function fetchRef(remote: string, refspec: string, cwd: string, transport?: GitHubTransport): string | null {
   try {
-    execFileSync('git', ['fetch', '--quiet', '--end-of-options', remote, refspec], {
-      cwd, stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND || 'ssh -o BatchMode=yes -o ConnectTimeout=10' },
+    execFileSync('git', [...transport?.args ?? [], 'fetch', '--quiet', '--end-of-options', transport?.url ?? remote, refspec], {
+      cwd, stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000, env: transport?.env ?? gitNetworkEnv(),
     });
-    return true;
-  } catch { return false; }
-};
+    return null;
+  } catch (e) {
+    const err = e as { stderr?: Buffer; code?: string };
+    const detail = err.stderr?.toString().trim() || (err.code === 'ETIMEDOUT' ? 'Git fetch timed out' : 'Git fetch failed');
+    return transport?.redact(detail) ?? detail;
+  }
+}
 // `git grep --max-count` needs git >= 2.38 (Ubuntu 22.04 ships 2.34); cap in JS otherwise.
 const GREP_MAX = (() => {
   const m = (git(['--version'], process.cwd(), { soft: true }) || '').match(/(\d+)\.(\d+)/);
@@ -60,12 +68,15 @@ export function defaultBase(repo: string) {
   return 'HEAD~1';
 }
 
-const remoteUrl = (repo: string, remote: string) => git(['remote', 'get-url', remote], repo, { soft: true })?.trim() ?? '';
+export const remoteUrl = (repo: string, remote: string) => git(['remote', 'get-url', remote], repo, { soft: true })?.trim() ?? '';
+
+export function gitUrlHost(url: string): string | undefined {
+  // Parse the scp form separately. URL.parse treats host:path as a URL scheme.
+  return (url.includes('://') ? URL.parse(url)?.hostname : /^(?:[^@/:]+@)?([^/:]+):[^/]/.exec(url)?.[1])?.toLowerCase();
+}
 
 export function remoteHost(repo: string, remote: string): string | undefined {
-  const url = remoteUrl(repo, remote);
-  // Git also accepts scp-style SSH remotes such as git@github.com:owner/repo.git.
-  return URL.parse(url)?.hostname || /^(?:[^@/:]+@)?([^/:]+):[^/]/.exec(url)?.[1];
+  return gitUrlHost(git(['config', '--get', `remote.${remote}.url`], repo, { soft: true })?.trim() ?? '');
 }
 
 export function remoteName(repo: string, remote = 'origin') {

@@ -15,7 +15,8 @@ import type { ReviewSummary } from '../lib/review-summary.ts';
 import { defaultCritHome, readCritRaw, readPlanRaw, readReviewroom, resolvePlannotatorDataDir } from './sources.ts';
 import type { HubSnapshot, SessionInfo, ToolName } from '../../src/hub/model.shared.ts';
 import { alive } from '../lib/lock.ts';
-import { routeId, stopServer, unregister } from '../lib/registry.ts';
+import { lastReviewPort, readHub, reviewTransport, reviewUrl, routeId, stopServer, unregister, type SessionRecord } from '../lib/registry.ts';
+import { fetchWorker } from '../lib/review-transport.ts';
 import { registryDir } from '../lib/paths.ts';
 import { parseReviewId } from '../lib/review-id.ts';
 
@@ -88,6 +89,7 @@ export class Hub {
   private readonly agents = new Map<number, { at: number; value: Promise<Agent | null> }>();
   private readonly cwds = new Map<number, { at: number; value: Promise<string | null> }>();
   private sessions = new Map<string, SessionInfo>();
+  private reviews = new Map<string, SessionRecord>();
   private lastError: string | null = null;
   private polling: Promise<SessionInfo[]> | null = null;
   private versions: Promise<Record<string, string | null>> | null = null;
@@ -143,8 +145,11 @@ export class Hub {
   }
 
   private async doPoll(): Promise<SessionInfo[]> {
+    const registry = mtime(registryDir());
+    const hub = readHub();
     const now = new Date().toISOString();
     const next = new Map<string, SessionInfo>();
+    const reviews = new Map<string, SessionRecord>();
     const enrich: Promise<unknown>[] = [];
     const errors: string[] = [];
     const read = <T>(what: string, fn: () => T[]) => {
@@ -228,8 +233,9 @@ export class Hub {
     }
 
     for (const r of read('reviewroom sessions', readReviewroom)) {
+      const id = routeId(r.dir);
       const info = session(`reviewroom:${r.pid}`, 'reviewroom', now, {
-        pid: r.pid, port: r.port, url: r.url, cwd: r.repo, author: r.author ?? null, label: r.title, project: projectOf(r.repo, r.reviewId), reviewPath: r.dir, routeId: routeId(r.dir), reviewId: r.reviewId,
+        pid: r.pid, port: r.port, transport: reviewTransport(r.port), url: reviewUrl(r.dir, r, hub), cwd: r.repo, author: r.author ?? null, label: r.title, project: projectOf(r.repo, r.reviewId), reviewPath: r.dir, routeId: id, reviewId: r.reviewId,
         startedAt: r.startedAt || null, updatedAt: r.registryUpdatedAt,
       });
       withSummary(info, summaryOf(r.dir));
@@ -238,17 +244,21 @@ export class Hub {
       // nothing answers as this server: it died without cleaning up (SIGKILL, crash)
       const gone = () => {
         next.delete(info.id);
+        if (r.socket && !alive(r.pid)) {
+          try { fs.rmSync(r.socket, { force: true }); } catch {}
+        }
         return unregister(r.pid);
       };
       enrich.push((async () => {
         let res: Response | null = null;
         try {
-          res = await fetch(`${r.url}api/summary`, { redirect: 'manual', signal: AbortSignal.timeout(this.healthTimeoutMs) });
+          res = await fetchWorker(r, '/api/summary', { signal: AbortSignal.timeout(this.healthTimeoutMs) });
         } catch (e) {
           if ((e as Error).name !== 'TimeoutError') return gone();
           info.health = 'unreachable'; // busy (git calls are synchronous), not gone
         }
-        if (res && res.headers.get('x-reviewroom-pid') !== String(r.pid)) return gone(); // another process on its port
+        if (res && res.headers.get('x-reviewroom-pid') !== String(r.pid)) return gone();
+        reviews.set(id, r);
         if (res) {
           info.health = res.ok ? 'ok' : 'unreachable';
           // what only the live server knows (its pages, the diff size from git); the rest came from the folder. Optional:
@@ -269,7 +279,9 @@ export class Hub {
     // reviews on disk not running show as stopped (Play starts them); a running one is listed above already
     for (const d of read('reviews on disk', diskReviews)) {
       if ([...next.values()].some((s) => s.tool === 'reviewroom' && s.reviewPath === d.dir)) continue;
+      const port = lastReviewPort(d.dir);
       const info = session(`review:${d.routeId}`, 'reviewroom', now, {
+        port: port ?? null, transport: reviewTransport(port),
         cwd: d.repo || null, label: d.title, project: projectOf(d.repo, d.reviewId), reviewPath: d.dir, routeId: d.routeId, reviewId: d.reviewId, branch: d.branch,
         repository: projectOf(d.repo, d.reviewId), repoRoot: d.repo || null, stopped: true, hasWork: d.summary.hasWork,
       });
@@ -279,6 +291,8 @@ export class Hub {
     }
     for (const info of next.values()) info.firstSeenAt = this.sessions.get(info.id)?.firstSeenAt ?? info.firstSeenAt;
     this.sessions = next;
+    this.reviews = reviews;
+    this.polledRegistry = registry;
     this.lastError = errors.join('; ') || null;
     this.lastPollAtMs = Date.now();
     return [...next.values()];
@@ -286,13 +300,14 @@ export class Hub {
 
   /** The live review server for /r/<routeId>/ (the proxy): from the last poll, polling again only when a server came or
    *  went (its sessions/<pid>.json) or the poll is a minute old, so neither each request nor an unknown id polls. */
-  async review(route: string): Promise<SessionInfo | null> {
+  async review(route: string): Promise<SessionRecord | null> {
     const m = mtime(registryDir());
     if (m !== this.polledRegistry || Date.now() - this.lastPollAtMs > 60_000) {
       await this.poll();
-      this.polledRegistry = m;
+      // A poll already in flight may have started before the new worker registered.
+      if (this.polledRegistry !== mtime(registryDir()) && !this.reviews.has(route)) await this.poll();
     }
-    return [...this.sessions.values()].find((s) => s.tool === 'reviewroom' && s.routeId === route && s.port && s.pid) ?? null;
+    return this.reviews.get(route) ?? null;
   }
 
   /** The next look polls again (a review was added or started). */

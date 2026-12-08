@@ -10,6 +10,7 @@ import { normalizeTimestamp, parseStrictPid, parseStrictPort } from './loopback.
 import type { RawCritEntry, RawPlanEntry } from '../../src/hub/model.shared.ts';
 import type { SessionRecord } from '../lib/registry.ts';
 import { registryDir } from '../lib/paths.ts';
+import { isReviewSocket } from '../lib/review-transport.ts';
 
 type Obj = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === 'string' ? v : null);
@@ -76,18 +77,20 @@ export function readPlanRaw(dataDir: string): RawPlanEntry[] {
   }));
 }
 
-/** reviewroom's own session records: written by `serve`, removed on exit. The URL is rebuilt from the port, so it
- *  is loopback by construction. */
+/** Review workers publish their local endpoint. Only sockets in reviewroom's private directory are accepted. */
 export function readReviewroom(): (SessionRecord & { registryUpdatedAt: string | null })[] {
   return readJsonDir(registryDir(), /^(\d{1,8})\.json$/).flatMap(({ m, o, mtime }) => {
     const pid = parseStrictPid(o.pid);
     const port = parseStrictPort(o.port);
-    if (pid === null || pid !== +m[1] || port === null) return [];
+    if (pid === null || pid !== +m[1]) return [];
+    const socket = isReviewSocket(o.socket, pid) ? o.socket : undefined;
+    if (port === null && !socket) return [];
     const agent = o.agent as Obj | null | undefined;
     return [{
       pid,
       port,
-      url: `http://127.0.0.1:${port}/`,
+      socket,
+      url: socket ? str(o.url) ?? '' : `http://127.0.0.1:${port}/`,
       repo: str(o.repo) ?? '',
       dir: str(o.dir) ?? '',
       title: str(o.title),

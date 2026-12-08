@@ -106,6 +106,8 @@ export interface SessionInfo {
   walkthrough?: boolean;
   /** reviewroom: first 12 hex of sha1(review dir); the hub serves the review at /r/<routeId>/ */
   routeId?: string;
+  /** The review worker's listener, from its current or last recorded launch. */
+  transport?: 'hub' | 'standalone';
   /** reviewroom: a review folder on disk with no server running (Play starts one) */
   stopped?: boolean;
   generation?: GenerationState;

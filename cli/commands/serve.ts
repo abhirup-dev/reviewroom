@@ -8,8 +8,9 @@ import { stopAssistantWork } from '../lib/progress.ts';
 import { takeLock, releaseLock } from '../lib/lock.ts';
 import { undelivered } from '../../src/kernel/state/ops.shared.ts';
 import { startServer, listen, openBrowser } from '../lib/server.ts';
-import { DIST, PKG } from '../lib/paths.ts';
-import { type ServerRecord, liveServer, register, runningServer, startDetached, unregister } from '../lib/registry.ts';
+import { DIST, PKG, hubLog } from '../lib/paths.ts';
+import { ensureHub, type ServerRecord, liveServer, register, reviewPath, reviewUrl, routeId, runningServer, startDetached, unregister } from '../lib/registry.ts';
+import { prepareReviewSocket } from '../lib/review-transport.ts';
 import { reviewStore } from '../lib/review-store.ts';
 import { agentAncestor } from '../hub/proc.ts';
 
@@ -17,9 +18,22 @@ export { runningServer };
 
 export type StartOpts = Global & { port?: string; open: boolean; browser?: boolean; foreground?: boolean; timeout?: string };
 
+async function reviewHub() {
+  const hub = await ensureHub();
+  if (!hub) fail(`the hub did not start - see ${hubLog()}`);
+  return hub;
+}
+
+async function reuseServer(dir: string, live: ServerRecord) {
+  if (!live.socket) return live;
+  const hub = await reviewHub();
+  if (!hub.reviewSockets) fail('the running hub needs an update to serve this review; restart it with the current reviewroom CLI');
+  return { ...live, url: reviewUrl(dir, live, hub) };
+}
+
 export async function ensureServer(repo: string | null, dir: string, o: StartOpts): Promise<ServerRecord> {
   const live = await runningServer(dir);
-  if (live) return live;
+  if (live) return reuseServer(dir, live);
   const checkout = needCheckout(repo, dir);
   const args = [];
   if (o.port) args.push('--port', o.port);
@@ -69,27 +83,43 @@ export async function cmdWait(repo: string | null, dir: string, o: StartOpts) {
 
 async function serve(selected: string | null, dir: string, o: StartOpts) {
   const live = await runningServer(dir);
-  if (live) return live;
+  if (live) return reuseServer(dir, live);
   const repo = needCheckout(selected, dir);
   const cfg = loadConfig(dir, repo);
   if (!fs.existsSync(path.join(DIST, 'reviewroom.js'))) fail(`missing build at ${DIST} - run \`bun run build\` in ${PKG}`);
   const agent = await agentAncestor(process.pid); // before the detached child's parent sees server.json and exits
+  const hub = o.port === undefined && process.platform !== 'win32' ? await reviewHub() : null;
+  if (hub && !hub.reviewSockets) console.error('reviewroom: the running hub predates shared review ports; using TCP for this review until the hub is restarted');
+  const socket = hub?.reviewSockets ? prepareReviewSocket() : undefined;
   let seen = false; // a page (browser or app tab) connected
-  const { app, watch, close, ready } = startServer({ repo, dir, cfg, onClient: () => (seen = true) });
-  const server = listen(app, +(o.port || 4848));
-  const port = server.port!;
-  const url = `http://127.0.0.1:${port}/`;
-  const holder = await takeLock(dir, port);
+  const { app, watch, close, ready } = startServer({ repo, dir, cfg, socket: !!socket, onClient: () => (seen = true) });
+  const server = socket ? Bun.serve({
+    unix: socket,
+    fetch(req, upstream) {
+      upstream.timeout(req, 0); // SSE can sit idle until the next heartbeat
+      return app.fetch(req, upstream);
+    },
+  }) : listen(app, +(o.port || 4848));
+  const port = server.port ?? null;
+  const endpoint = { port, ...(socket && { socket }) };
+  const url = socket ? new URL(reviewPath(routeId(dir)), hub!.url).href : `http://127.0.0.1:${port}/`;
+  const removeSocket = () => { if (socket) fs.rmSync(socket, { force: true }); };
+  process.on('exit', removeSocket);
+  const holder = await takeLock(dir, endpoint);
   if (holder) {
     await server.stop(true);
     await close();
     return liveServer(dir);
   }
   const store = reviewStore(dir);
+  let stopping = false;
   const cleanup = () => {
     unregister(process.pid);
     try {
-      if (store.server.read()?.pid === process.pid) store.server.remove();
+      if (stopping && store.server.read()?.pid === process.pid) {
+        store.closed.write({ at: new Date().toISOString(), pid: process.pid, port });
+        store.server.remove();
+      }
     } catch {}
     releaseLock(dir);
   };
@@ -108,7 +138,6 @@ async function serve(selected: string | null, dir: string, o: StartOpts) {
       process.exit(0);
     }
   };
-  let stopping = false;
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => {
     if (stopping) exit();
     stopping = true;
@@ -116,7 +145,7 @@ async function serve(selected: string | null, dir: string, o: StartOpts) {
   });
   const s = readState(dir);
   watch();
-  const rec = { pid: process.pid, port, url, startedAt: new Date().toISOString() };
+  const rec = { pid: process.pid, ...endpoint, url, startedAt: new Date().toISOString() };
   register({ ...rec, repo, dir, title: cfg.title ?? null, reviewId: cfg.id, head: cfg.headLabel ?? cfg.head, agent, author: cfg.id ? (cfg.author ?? null) : null });
   store.server.write(rec);
   console.error(`reviewroom: ${path.relative(process.cwd(), dir) || '.'} | round ${s.round} | ${url}`);

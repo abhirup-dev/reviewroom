@@ -74,9 +74,31 @@ fn idle_after() -> Duration {
     Duration::from_secs(secs)
 }
 
-/// One tab per server: a restarted round takes over its review's port, and the open tab reconnects.
+fn review_id(url: &Url) -> Option<&str> {
+    let mut parts = url.path_segments()?;
+    if parts.next() != Some("r") {
+        return None;
+    }
+    parts.next().filter(|id| {
+        id.len() == 12 && id.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    })
+}
+
+/// A routed review keeps its tab when its worker restarts. Standalone servers still have port-based tabs.
 fn label_of(u: &Url) -> String {
-    format!("tab-{}", u.port_or_known_default().unwrap_or(0))
+    if let Some(id) = review_id(u) {
+        format!("review-{id}")
+    } else {
+        format!("tab-{}", u.port_or_known_default().unwrap_or(0))
+    }
+}
+
+fn is_page_root(url: &Url) -> bool {
+    if let Some(id) = review_id(url) {
+        url.path().trim_end_matches('/') == format!("/r/{id}")
+    } else {
+        url.path() == "/"
+    }
 }
 
 fn url_of(app: &AppHandle, label: &str) -> Option<Url> {
@@ -152,10 +174,13 @@ fn is_loopback(u: &Url) -> bool {
     u.scheme() == "http" && matches!(u.host_str(), Some("127.0.0.1" | "localhost"))
 }
 
-fn is_own(url: &Url, port: u16) -> bool {
+fn is_own(url: &Url, current: &Url) -> bool {
     match url.scheme() {
         "about" | "blob" => true,
-        _ => is_loopback(url) && url.port_or_known_default() == Some(port),
+        _ => is_loopback(url)
+            && url.fragment() != Some("rr-browser")
+            && url.port_or_known_default() == current.port_or_known_default()
+            && review_id(url) == review_id(current),
     }
 }
 
@@ -192,8 +217,10 @@ fn route(app: &AppHandle, u: &Url) {
 fn open_tab(app: &AppHandle, u: &Url, focus: bool) -> tauri::Result<()> {
     let label = label_of(u);
     if let Some(w) = app.get_window(&label) {
+        let previous = url_of(app, &label);
+        let moved = previous.as_ref().is_some_and(|v| v.origin() != u.origin());
         let tour = |u: &Url| u.query_pairs().find(|(k, _)| k == "walkthrough").map(|(_, v)| !v.is_empty());
-        if tour(u) == Some(false) {
+        if tour(u) == Some(false) && !moved {
             // the hub's Play (?walkthrough, no slide): play this tab's walkthrough, or resume it where it is;
             // a page that hasn't reported one yet (still loading) is loaded with the link, which plays once ready
             let ready = app.state::<State>().walkthrough.lock().unwrap().get(&label).is_some_and(|t| t != "none");
@@ -204,10 +231,10 @@ fn open_tab(app: &AppHandle, u: &Url, focus: bool) -> tauri::Result<()> {
                     let _ = p.navigate(u.clone());
                 }
                 // unloaded: it comes back on its slide if it had one (unload_idle kept the URL), else plays from the start
-                None if url_of(app, &label).is_some_and(|v| tour(&v) != Some(true)) => set_url(app, &label, u.clone()),
+                None if previous.as_ref().is_some_and(|v| tour(v) != Some(true)) => set_url(app, &label, u.clone()),
                 None => {}
             }
-        } else if u.query().is_some() || u.path() != "/" {
+        } else if moved || u.query().is_some() || !is_page_root(u) {
             // a link to a place in the page (?walkthrough=<chapter>/<step>) goes there, not just to the tab
             set_url(app, &label, u.clone());
             if let Some(p) = page(app, &label) {
@@ -266,13 +293,16 @@ fn page(app: &AppHandle, label: &str) -> Option<Webview> {
 }
 
 fn attach(w: &Window, u: &Url) -> tauri::Result<()> {
-    let port = u.port_or_known_default().unwrap_or(0);
     let n = PAGES.fetch_add(1, Ordering::Relaxed);
     let (app, app2) = (w.app_handle().clone(), w.app_handle().clone());
+    let (label, initial) = (w.label().to_string(), u.clone());
     let b = WebviewBuilder::new(format!("{}-page-{n}", w.label()), WebviewUrl::External(u.clone()))
         .auto_resize()
         .initialization_script("window.reviewroomApp = true") // the hub page adds Open in browser
-        .on_navigation(move |u| is_own(u, port) || (route(&app, u), false).1)
+        .on_navigation(move |u| {
+            let current = url_of(&app, &label).unwrap_or_else(|| initial.clone());
+            is_own(u, &current) || (route(&app, u), false).1
+        })
         .on_new_window(move |u, _| {
             route(&app2, &u);
             NewWindowResponse::Deny
@@ -403,6 +433,36 @@ fn ns_window(w: &Window) -> Option<&NSWindow> {
 fn selected(w: &Window) -> bool {
     let Some(win) = ns_window(w) else { return true };
     win.tabGroup().and_then(|g| g.selectedWindow()).is_none_or(|sel| std::ptr::eq(&*sel, win))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{is_own, is_page_root, label_of, Url};
+
+    #[test]
+    fn review_tabs_follow_the_route_on_a_shared_port() {
+        let url = |path: &str| Url::parse(&format!("http://127.0.0.1:4847{path}")).unwrap();
+        let hub = url("/");
+        let review = url("/r/0123456789ab/");
+        let other = url("/r/0123456789ac/");
+        let step = url("/r/0123456789ab/?walkthrough=chapter/step");
+        let asset = url("/r/0123456789ab/diagram.html");
+        assert_ne!(label_of(&review), label_of(&hub));
+        assert_ne!(label_of(&review), label_of(&other));
+        assert_eq!(label_of(&review), label_of(&step));
+        assert!(is_own(&step, &review));
+        assert!(is_own(&asset, &review));
+        assert!(!is_own(&hub, &review));
+        assert!(!is_own(&review, &hub));
+        assert!(!is_own(&other, &review));
+        assert!(is_page_root(&review));
+        assert!(!is_page_root(&asset));
+        assert!(!is_own(&url("/r/0123456789ab/#rr-browser"), &review));
+
+        let standalone = Url::parse("http://127.0.0.1:4848/").unwrap();
+        assert_eq!(label_of(&standalone), "tab-4848");
+        assert!(!is_own(&hub, &standalone));
+    }
 }
 
 fn main() {

@@ -22,7 +22,6 @@ import { ARTIFACTS } from '../../src/kernel/state/progress.shared.ts';
 import { errorText } from '../../src/kernel/errors.shared.ts';
 import { replayStream, type ReplayStream } from './replay-stream.ts';
 
-
 // Where the review's one conversation with the assistant stands, and what each place allows.
 /** What started a turn: the reviewer's question, or api/generate. A paused turn keeps its origin when continued. */
 type Origin = 'question' | 'generation';
@@ -134,7 +133,8 @@ function claudeBinary(settings: Settings) {
 
 /** The review's native session: started on its first question, resumed from the review's saved state when there is one. */
 async function start({ repo, dir, cfg, settings, store, model }: { repo: string; dir: string; cfg: ReviewConfig; settings: Settings; store: Store; model: () => string }) {
-  const previous = store.saved.session;
+  const coldResumeData = z.object({ acpSessionId: z.string().min(1), coldSession: z.looseObject({}) });
+  const previous = coldResumeData.safeParse(store.saved.session?.resume?.data).success ? store.saved.session : undefined;
   const claudeExecutable = claudeBinary(settings);
   const prompt = instructions(repo, dir, cfg, settings.reviewAgentPromptFile);
   const [{ HarnessAgent }, { createACP }, { createLocalSandbox }] = await Promise.all([import('@ai-sdk/harness/agent'), import('@ai-sdk/harness-acp'), import('ai-sdk-sandbox-local')]);
@@ -205,6 +205,7 @@ async function start({ repo, dir, cfg, settings, store, model }: { repo: string;
       throw new Error(`Could not resume this review's Claude Code session (${errorText(error)}). The conversation is preserved in ${store.file}. Move that file aside to keep it, or delete it to start a new conversation.`, { cause: error });
     }
     const remember = (resume: NonNullable<SavedAssistant['session']>['resume']) => {
+      if (!coldResumeData.safeParse(resume.data).success) return;
       store.saved.session = { id: session.sessionId, sandboxId: runner.id, resume };
       store.write();
     };
@@ -402,9 +403,9 @@ export function assistantRoutes({ repo, dir, cfg, readSettings = readAssistantSe
     };
     const early = refused();
     if (early) return early;
-    const body: { trigger?: string; messages?: unknown } = await c.req.json().catch(() => ({}));
+    const body = await c.req.json<{ trigger?: string; messages?: unknown } | null>().catch(() => null);
     // the native session cannot branch: regenerating or editing a past message would desync it from the transcript
-    if (body.trigger !== 'submit-message') return c.text('The assistant only takes new messages.', 400);
+    if (body?.trigger !== 'submit-message') return c.text('The assistant only takes new messages.', 400);
     const s = load();
     const { validateUIMessages } = await import('ai');
     let incoming: UIMessage[];

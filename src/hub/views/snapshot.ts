@@ -14,7 +14,7 @@ import type { State } from '../store';
 import { jobSteps, openRoute, prPhase, reviewLines, type ReviewLine } from '../inbox.model';
 import { WAITING } from '../reviews.model';
 import { jobFor, jobRunning, type InboxRow, type ReviewJob } from '../tracker.shared';
-import { ago, avatar, banner, ciText, face, reviewButton } from './bits';
+import { actionMenu, ago, avatar, banner, ciText, face, reviewButton } from './bits';
 
 /** A step's look in the list of checks (hub.css): its tone, spinning while it runs, muted while to do. */
 const STEP_CLASS = { done: 'is-ok', failed: 'is-risk', now: 'is-now', todo: 'rr-muted' } as const;
@@ -105,12 +105,9 @@ function actions(r: InboxRow, job: ReviewJob | undefined, a: Actions) {
     ${job?.step === 'generating'
       ? html`<button class="rr-btn rr-btn--ghost" type="button" title="Stop the assistant writing it" @click=${() => void a.stopReview(p.url)}>Stop</button>`
       : !r.review && !jobRunning(job)
-        ? html`<ui-menu @action=${(e: CustomEvent<{ value: string }>) => e.detail.value === 'setup' && void a.startReview(p.url, 'setup')}>
-            <ui-menu-trigger><button class="rr-icon-btn" type="button" title="More ways to review" aria-label="More ways to review">${icon('dots', 14)}</button></ui-menu-trigger>
-            <ui-menu-content class="rr-menu" side="bottom" align="end">
-              <ui-menu-item class="rr-menu__item" value="setup">Set up only, for your own agent</ui-menu-item>
-            </ui-menu-content>
-          </ui-menu>`
+        ? actionMenu('More ways to review', 'More ways to review', [
+            { value: 'setup', label: 'Set up only, for your own agent', run: () => void a.startReview(p.url, 'setup') },
+          ])
         : nothing}
   </div>`;
 }

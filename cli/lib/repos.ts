@@ -1,6 +1,6 @@
 // A GitHub repository's local clone: every PR review reads its repository here, never the reviewer's own checkout.
 // Clones live in `<reposDir>/<owner>/<repo>` (reposDir in config.json, default <home>/repos); nothing else builds
-// that path. Full clones (`git clone`, or `gh repo clone` for the host's auth), one at a time on this machine's hub.
+// that path. Full clones (`git clone`), one at a time on this machine's hub.
 // Each PR review reads its own worktree of that clone, `<reposDir>/.worktrees/<owner>/<repo>/<n>`, detached at the PR's
 // head: the server, sem and the assistant all work there, so two reviews of one repository never share a checkout.
 import { execFile, spawn } from 'node:child_process';
@@ -9,9 +9,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import type { CloneState } from '../../src/hub/tracker.shared.ts';
-import { git, remoteName } from './git.ts';
+import { git, remoteHost, remoteName } from './git.ts';
 import { homeDir, readSettings, reviewsDir, saveSetting } from './paths.ts';
 import { parseReviewRepository } from './review-id.ts';
+import { githubAccess, MissingGitHubCredential } from './github-access.ts';
+import { connectGitHub } from './github.ts';
+import { checkGitHubOrigin, githubTransport, type GitHubTransport } from './github-transport.ts';
 import { ReviewroomError } from '../../src/kernel/state/ops.shared.ts';
 
 const run = promisify(execFile);
@@ -69,15 +72,12 @@ function reposDirProblem(dir: string) {
   return null;
 }
 
-// Test seam: REVIEWROOM_TEST_CLONE_ROOT=<dir> clones <dir>/<owner>/<repo>.git instead of GitHub (e2e has no GitHub).
-// Only the tests set it; nothing documents it for users.
-const cloneSource = (owner: string, repo: string) => (process.env.REVIEWROOM_TEST_CLONE_ROOT ? path.join(process.env.REVIEWROOM_TEST_CLONE_ROOT, owner, `${repo}.git`) : null);
-
 /** What went wrong, readable: the command's last line, without git's or the CLI's prefixes; null when it isn't installed. */
 export const why = (e: unknown) => {
   const err = e as { stdout?: string; stderr?: string; message?: string; code?: string };
   if (err.code === 'ENOENT') return null;
-  const line = (err.stdout || err.stderr || err.message || String(e)).trim().split('\n').filter(Boolean).at(-1) ?? '';
+  const lines = (err.stderr || err.stdout || err.message || String(e)).trim().split('\n').filter(Boolean);
+  const line = lines.findLast((line) => /^(fatal|error|reviewroom):/i.test(line)) ?? lines.at(-1) ?? '';
   return line.replace(/^(fatal|error|reviewroom):\s*/i, '');
 };
 
@@ -88,6 +88,7 @@ export function parseProgress(text: string): { phase: string; percent: number } 
 }
 
 /** Running and failed clones (in this process); the rest is read from disk. */
+const inflightClones = new Map<string, Promise<string>>();
 const ops = new Map<string, Extract<CloneState, { state: 'cloning' | 'failed' }>>();
 
 /** What is wrong with the folder for `owner/repo` (not a git repository of its own, another origin), or null. */
@@ -128,20 +129,33 @@ function remove(dest: string) {
   fs.rmSync(dest, { recursive: true, force: true });
 }
 
-type CloneOpts = { onProgress?: (p: { phase: string; percent: number }) => void };
+type CloneOpts = { transport?: GitHubTransport; onProgress?: (p: { phase: string; percent: number }) => void };
+async function repoTransport(host: string, owner: string, repo: string, cwd?: string) {
+  const access = githubAccess(host, owner);
+  const session = process.env.REVIEWROOM_TEST_CLONE_ROOT || access.source === 'none' ? null : await connectGitHub(access).catch((e: unknown) => {
+    if (access.selection !== 'automatic' || !(e instanceof MissingGitHubCredential)) throw e;
+    return null;
+  });
+  return githubTransport(access, `${owner}/${repo}`, session, cwd);
+}
+
 /** One clone at a time on this machine (the same key for every repository), into a temporary folder renamed into place. */
 function cloneLocked(host: string, owner: string, repo: string, dest: string, o: CloneOpts) {
   ops.set(dest, { state: 'cloning', path: dest, phase: 'Waiting', percent: null });
   return serialized(path.join(os.tmpdir(), 'reviewroom-clone-queue'), async () => {
-    const source = cloneSource(owner, repo);
-    // inside reposDir (same disk, for the rename): a failed clone leaves no half clone
-    fs.mkdirSync(path.join(reposDir(), '.tmp'), { recursive: true });
-    const tmp = fs.mkdtempSync(path.join(reposDir(), '.tmp', 'clone-'));
+    // Derive the temporary directory from the destination so both stay on the same filesystem.
+    const tmpRoot = path.join(path.dirname(path.dirname(dest)), '.tmp');
+    let tmp: string | undefined;
+    let transport = o.transport;
     try {
+      transport ??= await repoTransport(host, owner, repo);
+      fs.mkdirSync(tmpRoot, { recursive: true });
+      tmp = fs.mkdtempSync(path.join(tmpRoot, 'clone-'));
       ops.set(dest, { state: 'cloning', path: dest, phase: 'Starting', percent: null });
-      const [cmd, args] = source ? ['git', ['clone', '--progress', source, tmp]] : ['gh', ['repo', 'clone', `${host}/${owner}/${repo}`, tmp, '--', '--progress']];
+      const args = [...transport.args, 'clone', '--progress', '--', transport.url, tmp];
+      const { env, redact } = transport;
       await new Promise<void>((resolve, reject) => {
-        const p = spawn(cmd, args, { stdio: ['ignore', 'ignore', 'pipe'], env: GIT_ENV });
+        const p = spawn('git', args, { stdio: ['ignore', 'ignore', 'pipe'], env, timeout: 10 * 60_000 });
         let err = '';
         p.stderr.setEncoding('utf8').on('data', (d: string) => {
           err = (err + d).slice(-4000);
@@ -151,21 +165,24 @@ function cloneLocked(host: string, owner: string, repo: string, dest: string, o:
           o.onProgress?.(at);
         });
         const said = () => err.split(/[\r\n]/).filter((l) => l.trim() && !parseProgress(l)).join('\n');
-        p.on('error', reject).on('close', (code) => (code ? reject(new Error(said() || `${cmd} exited ${code}`)) : resolve()));
+        p.on('error', reject).on('close', (code) => (code === 0 ? resolve() : reject(new Error(redact(said() || 'Git clone failed or timed out')))));
       });
       // marked as ours; and LFS skipped for good, so a later checkout in it downloads nothing either
-      for (const [k, v] of [['reviewroom.clone', 'true'], ['filter.lfs.smudge', 'git-lfs smudge --skip -- %f'], ['filter.lfs.process', 'git-lfs filter-process --skip']]) await run('git', ['-C', tmp, 'config', k, v]);
+      for (const [k, v] of [['reviewroom.clone', 'true'], ['reviewroom.githubHost', host], ['filter.lfs.smudge', 'git-lfs smudge --skip -- %f'], ['filter.lfs.process', 'git-lfs filter-process --skip']]) await run('git', ['-C', tmp, 'config', k, v]);
       fs.mkdirSync(path.dirname(dest), { recursive: true });
       // another process (a terminal's `reviewroom pr`) may have cloned it meanwhile: use that one
-      if (!(fs.existsSync(dest) && !problem(dest, owner, repo))) fs.renameSync(tmp, dest);
+      if (fs.existsSync(dest) && !problem(dest, owner, repo)) {
+        if (!process.env.REVIEWROOM_TEST_CLONE_ROOT) checkGitHubOrigin(dest, host, host, `${owner}/${repo}`);
+      } else fs.renameSync(tmp, dest);
       ops.delete(dest);
     } catch (e) {
       const w = why(e);
-      const error = w ?? (source ? 'git is not installed.' : 'Cloning needs the GitHub CLI (gh): install it and sign in with `gh auth login`.');
+      const detail = w ?? 'git is not installed.';
+      const error = transport ? `${transport.label}: ${transport.redact(detail)}` : detail;
       ops.set(dest, { state: 'failed', path: dest, error });
       throw new Error(`Could not clone ${owner}/${repo}: ${error}`, { cause: e });
     } finally {
-      fs.rmSync(tmp, { recursive: true, force: true });
+      if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
 }
@@ -173,12 +190,17 @@ function cloneLocked(host: string, owner: string, repo: string, dest: string, o:
 /** The clone's path, cloning it first when missing (or after a failure). A broken folder is never touched here. */
 export function ensureClone(host: string, owner: string, repo: string, o: CloneOpts = {}) {
   const dest = clonePath(owner, repo);
-  return serialized(dest, async () => {
+  const key = `${host}/${dest}`;
+  const pending = inflightClones.get(key);
+  if (pending) return pending;
+  const task = serialized(dest, async () => {
     const s = cloneState(owner, repo);
     if (s.state === 'broken') throw new Error(s.error);
     if (s.state !== 'ready') await cloneLocked(host, owner, repo, dest, o);
     return dest;
-  });
+  }).finally(() => inflightClones.delete(key));
+  inflightClones.set(key, task);
+  return task;
 }
 
 /** Deletes the folder (only one reviewroom made) and clones again. */
@@ -193,13 +215,16 @@ export function reclone(host: string, owner: string, repo: string, o: CloneOpts 
 }
 
 /** `git fetch --prune origin` in a ready clone, after any clone or fetch of it. */
-export function fetchClone(owner: string, repo: string) {
+export function fetchClone(owner: string, repo: string, host?: string) {
   const dest = clonePath(owner, repo);
   return serialized(dest, async () => {
     const s = cloneState(owner, repo);
     if (s.state !== 'ready') throw new Error(cloneFix(s, `${owner}/${repo}`, { clone: '', reclone: '' }).trim());
     try {
-      await run('git', ['-C', dest, 'fetch', '--prune', '--quiet', 'origin'], { env: GIT_ENV, timeout: 10 * 60_000 });
+      const transport = await repoTransport(host ?? remoteHost(dest, 'origin') ?? 'github.com', owner, repo, dest);
+      await run('git', [...transport.args, '-C', dest, 'fetch', '--prune', '--quiet', '--', transport.url, '+refs/heads/*:refs/remotes/origin/*'], { env: transport.env, timeout: 10 * 60_000 }).catch((e) => {
+        throw new Error(`${transport.label}: ${transport.redact(why(e) ?? 'Git fetch failed')}`);
+      });
     } catch (e) {
       throw new Error(`Could not fetch ${owner}/${repo} in ${dest}: ${why(e) ?? 'git is not installed.'}`, { cause: e });
     }
@@ -263,7 +288,7 @@ export const clonesByName = {
   notOurs: (name: string) => notOurs(clonePath(...split(name))),
   state: (name: string) => cloneState(...split(name)),
   ensure: (host: string, name: string) => ensureClone(host, ...split(name)),
-  fetch: (name: string) => fetchClone(...split(name)),
+  fetch: (name: string, host?: string) => fetchClone(...split(name), host),
   reclone: (host: string, name: string) => reclone(host, ...split(name)),
   remove: (name: string) => deleteClone(...split(name)),
   size: (name: string) => cloneSize(...split(name)),

@@ -24,8 +24,12 @@
     "README.md"
   ],
   "scripts": {
-    "setup": "bun install --frozen-lockfile && bun run build && bun link && ln -sf \"$PWD/node_modules/@ast-grep/cli/ast-grep\" \"${BUN_INSTALL:-$HOME/.bun}/bin/ast-grep\" && bun scripts/app-install.ts",
+    "setup": "bun run setup:cli && bun run app-install",
+    "setup:cli": "bun install --frozen-lockfile && bun run build && bun link && ln -sf \"$PWD/node_modules/@ast-grep/cli/ast-grep\" \"${BUN_INSTALL:-$HOME/.bun}/bin/ast-grep\"",
     "build": "bun scripts/build.ts",
+    "package:claude": "bun scripts/package-claude.ts",
+    "release:build": "bun scripts/release-build.ts",
+    "release:cli": "bun scripts/release.ts",
     "dev": "bun scripts/build.ts --watch",
     "typecheck": "tsc --noEmit && tsc --noEmit -p cli && tsc --noEmit -p scripts && tsc --noEmit -p tsconfig.shared.json && tsc --noEmit -p src/sw.tsconfig.json",
     "lint": "oxlint --type-aware --deny-warnings && ast-grep scan && stylelint \"src/**/*.css\" && knip && jscpd && bun scripts/ascii.ts && bun scripts/css-usage.ts && bun scripts/quiet-chrome.ts && bun scripts/features.ts",
@@ -41,6 +45,7 @@
     "prepack": "bun scripts/build.ts",
     "app-install": "bun scripts/app-install.ts",
     "setup-phone": "bun scripts/phone-setup.ts",
+    "test:claude-marketplace": "bun e2e/claude-marketplace.ts",
     "test:slides": "bun run build && bun test ./testing/slides --timeout 30000 --parallel",
     "bench:slides": "bun testing/slides/benchmark.ts"
   },
@@ -89,7 +94,7 @@
     "emoji-picker-element-data": "1.8.0",
     "entities": "^8.1.0",
     "fuzzysort": "^4.0.2",
-    "hono": "^4.13.13",
+    "hono": "^5.0.0",
     "jscpd": "^5.4.1",
     "jsdom": "^30.1.3",
     "knip": "^6.41.0",

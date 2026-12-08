@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fail } from '../lib/args.ts';
 import { DIST, PKG, hubFile, hubLog, readSettings, saveSetting, settingsFile } from '../lib/paths.ts';
-import { ensureHub, liveHub, type ServerRecord } from '../lib/registry.ts';
+import { ensureHub, liveHub, readHub, type HubEndpoint } from '../lib/registry.ts';
 import { listen, openBrowser } from '../lib/server.ts';
 import { Hub } from '../hub/hub.ts';
 import { hubApp } from '../hub/server.ts';
@@ -25,16 +25,6 @@ function savePublicOrigin(v: string) {
   saveSetting('publicOrigin', origin);
   console.error(origin ? `reviewroom: public origin ${origin} saved in ${settingsFile()}` : 'reviewroom: public origin cleared');
 }
-
-/** hub.json: the hub's server record and the public origin it was started with. */
-type HubRecord = ServerRecord & { publicOrigin?: string };
-const readHub = (): HubRecord | null => {
-  try {
-    return JSON.parse(fs.readFileSync(hubFile(), 'utf8'));
-  } catch {
-    return null;
-  }
-};
 
 /** Whether hub.json proves this hub (`pid`) no longer owns it: gone (ENOENT), or a valid record naming another pid. Read
  *  once; any other failure (EACCES, a half-written file) proves nothing, so the hub keeps serving. */
@@ -73,10 +63,10 @@ export async function cmdHub(o: HubOpts) {
   }
   if (!fs.existsSync(path.join(DIST, 'hub.js'))) fail(`missing build at ${DIST} - run \`bun run build\` in ${PKG}`);
   if (o.detach) {
-    const url = await ensureHub(o.port);
-    if (!url) fail(`the hub did not start - see ${hubLog()}`);
+    const hub = await ensureHub(o.port);
+    if (!hub) fail(`the hub did not start - see ${hubLog()}`);
     console.error(`reviewroom: hub running in the background${pubNote()} | stop it with \`reviewroom hub stop\``);
-    return show(url);
+    return show(hub.url);
   }
   let stale = '';
   const raw = readSettings().publicOrigin;
@@ -91,7 +81,7 @@ export async function cmdHub(o: HubOpts) {
     if (!pub || (e as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw e;
     fail(`port ${port} is taken; with a public origin the hub stays on it (the front points there)`);
   }
-  const rec: HubRecord = { pid: process.pid, port: server.port!, url: `http://127.0.0.1:${server.port}/`, startedAt: new Date().toISOString(), ...(pub ? { publicOrigin: pub } : {}) };
+  const rec: HubEndpoint = { pid: process.pid, port: server.port!, url: `http://127.0.0.1:${server.port}/`, startedAt: new Date().toISOString(), reviewSockets: true, ...(pub ? { publicOrigin: pub } : {}) };
   // hub.json is the claim: created exclusively, so of two hubs started at once only one is ever published
   fs.mkdirSync(path.dirname(hubFile()), { recursive: true });
   for (let i = 0; ; i++) {
