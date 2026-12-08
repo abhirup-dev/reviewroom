@@ -110,6 +110,26 @@ export function sortButton(label: string, column: string, sort: Sort, set: (s: S
   };
 }
 
+type MenuAction = {
+  value: string;
+  label: string;
+  run: () => void;
+  icon?: Parameters<typeof icon>[0];
+  risk?: boolean;
+};
+
+/** The hub's overflow button and menu, with actions supplied by the view. */
+export function actionMenu(title: string, label: string, actions: readonly (MenuAction | null)[]) {
+  return html`<ui-menu @action=${(e: CustomEvent<{ value: string }>) => actions.find((a) => a?.value === e.detail.value)?.run()}>
+    <ui-menu-trigger><button class="rr-icon-btn" type="button" title=${title} aria-label=${label}>${icon('dots', 14)}</button></ui-menu-trigger>
+    <ui-menu-content class="rr-menu" side="bottom" align="end">
+      ${actions.map((a) => a
+        ? html`<ui-menu-item class=${a.risk ? 'rr-menu__item is-risk' : 'rr-menu__item'} value=${a.value}>${a.icon ? icon(a.icon, 14) : nothing}${a.label}</ui-menu-item>`
+        : nothing)}
+    </ui-menu-content>
+  </ui-menu>`;
+}
+
 /** A segmented control (ui-segmented-control): one of `options`, `value` checked. */
 export function segmented<T extends string>(label: string, options: readonly { value: T; label: string; title?: string }[], value: T, set: (v: T) => void, cls = '') {
   return html`<ui-segmented-control class=${`rr-seg rr-hb-seg ${cls}`} aria-label=${label} value=${value}
