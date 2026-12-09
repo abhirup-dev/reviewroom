@@ -7,6 +7,17 @@ code and comment on anything. The agent answers round by round, and your team se
 
 ReviewRoom helped review and build itself!
 
+## At a glance
+
+- **A story, not a wall of diff.** The agent writes an **interactive walkthrough**: the change told in chapters,
+  with diagrams beside the code they describe, and **inline clarifications** when you're stuck on a slide.
+  [Watch ↓](#follow-the-story-chapter-by-chapter)
+- **Navigate like your editor.** **Jump to any symbol** and trace its **call stack** inside the review, with no
+  checkout and no context switch. [Watch ↓](#jump-to-a-symbol-then-up-its-call-stack)
+- **Annotate the report or the code**, then send your threads to the agent as a round or publish them as a
+  **GitHub review** for your teammates. [Watch ↓](#annotate-for-your-agents-and-your-peers)
+- **Export the walkthrough** as a single HTML file that anyone can open. [Watch ↓](#share-it-as-a-single-html-file)
+
 ## Here’s your workflow in ReviewRoom
 
 ### Start from the hub
