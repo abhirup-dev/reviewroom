@@ -31,10 +31,20 @@ function githubDefaults(t: NonNullable<State['tracker']>, a: Actions) {
   </div>`;
 }
 
+function assistantTile(s: State) {
+  const defaults = s.sessions?.assistantDefaults;
+  return html`<div class="rr-hb-box">
+    <h2 class="rr-hb-h2">Assistant defaults</h2>
+    <p>${defaults?.harness === 'codex' ? 'Codex' : 'Claude Code'} · ${defaults ? `${defaults.model} · ${defaults.effort ?? 'Auto'}` : 'Defaults unavailable'}</p>
+    ${defaults?.families ? html`<p class="rr-hb-dim">Claude reviewer models · ${defaults.families.join(', ')}</p>` : nothing}
+  </div>`;
+}
+
 export function settings(s: State, a: Actions) {
+  const assistant = assistantTile(s);
   const t = s.tracker;
   const id = t?.identity;
-  if (!t || !id) return html`<aside class="rr-hb-setup" aria-label="Identity & teams">${t ? githubDefaults(t, a) : nothing}<div class="rr-hb-box rr-hb-dim">${t?.syncing || !t ? 'Asking GitHub who you are…' : 'Not synced with GitHub yet.'}</div></aside>`;
+  if (!t || !id) return html`<aside class="rr-hb-setup" aria-label="Identity & teams">${assistant}${t ? githubDefaults(t, a) : nothing}<div class="rr-hb-box rr-hb-dim">${t?.syncing || !t ? 'Asking GitHub who you are…' : 'Not synced with GitHub yet.'}</div></aside>`;
   const fix = identityFixes(id);
   const hostAccount = t.githubAccess?.accounts.find((account) => account.name === t.githubAccess?.defaults[t.config.host]);
   const usesGh = !hostAccount || hostAccount.source === 'gh';
@@ -44,7 +54,7 @@ export function settings(s: State, a: Actions) {
   const nameOf = (slug: string | null) => (slug ? teamName(id.teams, slug) : null);
   // recomputed from the file as it is when sent, so a change made elsewhere meanwhile isn't lost (app.ts retries on 409)
   const toggle = (slug: string, on: boolean) => void a.setConfig((c) => ({ teams: toggled(c.teams, slug, on) }));
-  return html`<aside class="rr-hb-setup" aria-label="Identity & teams">
+  return html`<aside class="rr-hb-setup" aria-label="Identity & teams">${assistant}
     ${githubDefaults(t, a)}
     <div class="rr-hb-box">
       <h2 class="rr-hb-h2">Who you are on GitHub</h2>

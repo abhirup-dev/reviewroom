@@ -352,6 +352,9 @@
 .rr-agent-mark {
   flex: none;
 }
+:root[data-rr-codex][data-rr-theme="dark"] .rr-agent-mark {
+  filter: invert(1);
+}
 .rr-agent-mark.is-working {
   animation: rr-bob 1.6s ease-in-out infinite;
 }

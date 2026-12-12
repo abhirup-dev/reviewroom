@@ -43,18 +43,81 @@ describe('the trust boundary in the page', () => {
 
 /** A review whose assistant is scripted (e2e/fake-assistant.ts): a generation turn waits on the test's gates `go-1`
  *  (the walkthrough) and `go-2` (the report). The stand-in claude only passes generate's checks. */
-function scripted() {
+function scripted(codex = false) {
   const gates = fs.mkdtempSync(path.join(os.tmpdir(), 'rr-e2e-gates-'));
   afterAll(() => fs.rmSync(gates, { recursive: true, force: true }));
   const claude = path.join(gates, 'claude');
   fs.writeFileSync(claude, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
-  const { serve } = setup({ env: { CLAUDE_CODE_EXECUTABLE: claude, REVIEWROOM_TEST_ASSISTANT: path.join(import.meta.dir, 'fake-assistant.ts'), REVIEWROOM_TEST_GATES: gates }, assistant: true });
+  const { serve, home } = setup({ env: { CLAUDE_CODE_EXECUTABLE: claude, REVIEWROOM_TEST_ASSISTANT: path.join(import.meta.dir, 'fake-assistant.ts'), REVIEWROOM_TEST_GATES: gates }, assistant: true });
+  if (codex) fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ defaultAgentHarness: 'codex' }));
   return { serve: () => serve('shared'), go: (n: 1 | 2) => fs.writeFileSync(path.join(gates, `go-${n}`), '') };
 }
 const live = `(document.querySelector('.rr-gen__live')?.textContent ?? '')`;
 const panel = `(document.querySelector('.rr-assistant__island')?.textContent ?? '')`;
 const box = `document.querySelector('.rr-assistant__island textarea')`;
 const closePlayer = `document.querySelector('.rr-tour__top [aria-label="Close the walkthrough"], .rr-tour__top [title="Close the walkthrough"]')?.click()`;
+
+describe('Codex machine default', () => {
+  const { serve } = scripted(true);
+  test.skipIf(!browser)('the server chooses the mark, model catalogue and effort levels', async () => {
+    const page = await open(await serve());
+    try {
+      await until(page, `document.querySelector('.rr-agent-mark')?.src.startsWith('data:image/svg+xml')`);
+      await page.evaluate(`rr.app.commands.run('assistant.open')`);
+      const model = `document.querySelector('[aria-label="Assistant model"]')`;
+      const effort = `document.querySelector('[aria-label="Reasoning effort"]')`;
+      await until(page, `${model}?.innerText.includes('GPT-A') && ${effort}.selectedOptions[0].text.includes('low')`);
+      expect(await page.evaluate<string>(`rr.app.dock.getPanel('assistant').title`)).toBe('Codex');
+      await page.evaluate(`${model}.click()`);
+      await until(page, `document.querySelector('.rr-assistant__models:popover-open')`);
+      await page.evaluate(`document.querySelectorAll('.rr-assistant__models button')[1].click()`);
+      await until(page, `${model}.innerText.includes('GPT-B') && ${effort}.selectedOptions[0].text.includes('high')`);
+      expect(await page.evaluate<string>(`[...${effort}.options].map(o => o.value).join(',')`)).toBe(',high,ultra');
+    } finally {
+      await page.close();
+    }
+  }, 60_000);
+});
+
+describe('assistant preferences', () => {
+  const { serve } = scripted();
+  test.skipIf(!browser)('model and effort choices fit and persist across themes and widths', async () => {
+    const page = await open(await serve());
+    const model = `document.querySelector('[aria-label="Assistant model"]')`;
+    const effort = `document.querySelector('[aria-label="Reasoning effort"]')`;
+    try {
+      await page.evaluate(`rr.app.commands.run('assistant.open')`);
+      await until(page, `${model} && !${model}.disabled`);
+      const menu = `document.querySelector('.rr-assistant__models:popover-open')`;
+      await page.evaluate(`${model}.click()`);
+      await until(page, `${menu} && ${menu}.getBoundingClientRect().bottom <= ${model}.getBoundingClientRect().top`);
+      expect(await page.evaluate<string>(`[...${menu}.querySelectorAll('.rr-menu__label')].map(el => el.textContent).join(',')`)).toBe('Opus 5.5,Sonnet 5.5,Fable 5.2');
+      await page.evaluate(`${menu}.querySelector('[aria-label="Older Opus versions"]').click()`);
+      await until(page, `${menu}.innerText.includes('Opus 4.8')`);
+      await page.evaluate(`${menu}.querySelector('.rr-assistant__versions button').click()`);
+      await until(page, `!${model}.disabled && ${model}.innerText.includes('Opus 4.8')`);
+      await page.evaluate(`${model}.click()`);
+      await until(page, `${menu} && !${menu}.innerText.includes('Opus 4.8')`);
+      await page.evaluate(`${menu}.querySelector('button').click()`);
+      await until(page, `!${model}.disabled && ${model}.innerText.includes('Opus 5.5')`);
+      await page.evaluate(`${effort}.value = 'max', ${effort}.dispatchEvent(new Event('change', { bubbles: true }))`);
+      await until(page, `!${effort}.disabled && ${effort}.value === 'max'`);
+      for (const width of [1440, 1024]) {
+        await page.resize(width, 800);
+        for (const theme of ['light', 'dark']) {
+          await page.evaluate(`rr.app.setPref('theme', '${theme}')`);
+          await until(page, `[${model}, ${effort}].every(el => {
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+          })`);
+        }
+      }
+      expect(await page.evaluate<string>(`fetch('api/assistant').then(r => r.json()).then(s => JSON.stringify(s.preferences))`)).toBe('{"model":"opus","effort":"max"}');
+    } finally {
+      await page.close();
+    }
+  }, 60_000);
+});
 
 describe('assistant panel and review actions', () => {
   const { serve } = scripted();

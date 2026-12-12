@@ -1,3 +1,4 @@
+import { Preferences, Effort, Harness } from '../../src/assistant/preferences.shared.ts';
 // Every file in a review folder, declared once: name, schema and write rule (docs/review-state.md).
 // A json file that doesn't parse or breaks its schema is handled as its `bad` says:
 //   aside  moved to <file>.corrupt-<time>; reads stay blocked until it is restored or deleted
@@ -23,7 +24,7 @@ const SavedGitHubAccess = z.strictObject({
 });
 export type SavedGitHubAccess = z.infer<typeof SavedGitHubAccess>;
 
-export const ConfigFile = z.looseObject({ repoPath: text, base: text, head: text, title: text, remote: text, author: text, baseLabel: text, headLabel: text, profile: text, reportScaffoldHash: text, target: text, id: z.string().optional(), github: SavedGitHubAccess.optional(), assistant: z.boolean().optional().catch(undefined) });
+export const ConfigFile = z.looseObject({ repoPath: text, base: text, head: text, title: text, remote: text, author: text, baseLabel: text, headLabel: text, profile: text, reportScaffoldHash: text, target: text, id: z.string().optional(), github: SavedGitHubAccess.optional(), assistantPreferences: Preferences.optional(), assistant: z.boolean().optional().catch(undefined) });
 export type ConfigFile = z.infer<typeof ConfigFile>;
 
 export const ServerRecord = z.object({ pid: z.number(), port: z.number().nullable(), socket: text, url: z.string(), startedAt: z.string() })
@@ -37,12 +38,13 @@ export const LastLayout = z.object({ dock: z.looseObject({ grid: z.looseObject({
 const GitHubFile = z.custom<Snapshot>((v) => !!v && typeof v === 'object' && Array.isArray((v as { threads?: unknown }).threads));
 
 export const SavedAssistant = z.object({
+  harness: Harness.optional(),
   version: z.literal(1),
   repo: z.string(),
   messages: z.array(z.custom<UIMessage>()),
   status: z.enum(['idle', 'working', 'interrupted', 'failed']).default('idle'),
   session: z.object({
-    id: z.string(), sandboxId: z.string(),
+    id: z.string(), sandboxId: z.string(), startupEffort: Effort.nullable().optional(),
     resume: z.custom<HarnessAgentResumeSessionState>(), // validated by the harness when resumed
   }).optional(),
 });

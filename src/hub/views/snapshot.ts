@@ -83,7 +83,7 @@ function facts(r: InboxRow, s: State) {
     <dd><span class="rr-hb-mono rr-hb-line" title=${`${p.headRef} into ${p.baseRef}`}>${p.headRef}</span><span class="rr-hb-faint">into ${p.baseRef} · ${plural(p.changedFiles, 'file')}</span></dd>
     <dt>reviewroom</dt>
     <dd>${phase
-      ? html`<span>${phase.kind === 'ready' ? 'Written, ready to read' : phase.kind === 'writing' ? `Claude is writing round ${phase.round}` : phase.kind === 'stopped' ? `Stopped at round ${phase.round}` : `Round ${phase.round}${rr?.waitingOn ? `, ${WAITING[rr.waitingOn]}` : ''}`}</span>
+      ? html`<span>${phase.kind === 'ready' ? 'Written, ready to read' : phase.kind === 'writing' ? `Assistant is writing round ${phase.round}` : phase.kind === 'stopped' ? `Stopped at round ${phase.round}` : `Round ${phase.round}${rr?.waitingOn ? `, ${WAITING[rr.waitingOn]}` : ''}`}</span>
         ${rr?.newCommits ? html`<span class="rr-hb-tone is-accent" title="Add it again to pick them up">New commits since</span>` : nothing}`
       : html`<span class="rr-hb-faint">Not reviewed here yet</span>`}</dd>
   </dl>`;

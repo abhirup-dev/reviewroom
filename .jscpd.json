@@ -7,7 +7,8 @@
     "testing"
   ],
   "ignore": [
-    "**/*.test.*"
+    "**/*.test.*",
+    "cli/lib/assistant-agent/codex/pnpm-lock.yaml"
   ],
   "minLines": 6,
   "minTokens": 60,

@@ -12,6 +12,8 @@ import { AGENT } from '../kernel/agent';
 import { errorText } from '../kernel/errors.shared';
 import type { AskContext } from './context.shared';
 import { toolTarget, toolVerb } from './tool.shared';
+import { ModelPicker } from './model-picker';
+import { Effort } from './preferences.shared';
 import type { AssistantChat, AssistantState } from './chat';
 
 // a read-only view (the loading screen's): no composer, no approvals
@@ -157,8 +159,14 @@ function TurnError() {
   return error === undefined ? null : <>{errorText(error)}</>;
 }
 
+function TurnSelection() {
+  const selection = useAuiState((s) => s.message.metadata.custom.selection) as { model: string; effort?: string } | undefined;
+  return selection && typeof selection.model === 'string' ? <small title="Model and requested effort for this answer">{selection.model} · {Effort.safeParse(selection.effort).data ?? 'default effort'}</small> : null;
+}
+
 const AssistantMessage = () => (
   <MessagePrimitive.Root className="rr-assistant__msg">
+    <TurnSelection />
     <MessagePrimitive.Parts components={{ Text, tools: { Fallback: Tool } }} />
     <MessagePrimitive.Error>
       <ErrorPrimitive.Root className="rr-assistant__error">
@@ -168,16 +176,44 @@ const AssistantMessage = () => (
   </MessagePrimitive.Root>
 );
 
+function Pickers({ state, service, busy }: { state: AssistantState; service: AssistantChat; busy: boolean }) {
+  const { models, preferences = {} } = state;
+  const defaults = { ...state.defaults };
+  if (state.harness === 'codex' && defaults.model === 'default') defaults.model = models?.find((m) => m.current)?.value;
+  const selected = preferences.model ?? defaults.model ?? state.model;
+  const active = models?.find((m) => m.value === selected);
+  defaults.effort ??= Effort.safeParse(active?.recommended).data;
+  const levels = active?.efforts ?? [];
+  const effort = preferences.effort ?? defaults.effort;
+  const disabled = busy || !state.connected || state.saving || state.paused || !models?.length;
+  return (
+    <>
+      <ModelPicker state={{ ...state, defaults, model: selected }} disabled={disabled} choose={(model) => {
+        const supported = models?.find((m) => m.value === (model ?? defaults.model))?.efforts;
+        void service.choose({ model, effort: preferences.effort && supported?.includes(preferences.effort) ? preferences.effort : undefined });
+      }} />
+      <select className="rr-input" aria-label="Reasoning effort" title={`Effort for the next turn · ${effort ?? 'Auto'}`} disabled={disabled || !levels.length}
+        value={preferences.effort ?? ''} onChange={(e) => void service.choose({ ...preferences, effort: Effort.safeParse(e.currentTarget.value).data })}>
+        <option value="">{defaults.effort ? `Default · ${defaults.effort}` : 'Auto'}</option>
+        {preferences.effort && !levels.includes(preferences.effort) && <option value={preferences.effort}>{preferences.effort}</option>}
+        {levels.map((level) => <option key={level}>{level}</option>)}
+      </select>
+    </>
+  );
+}
+
 /** The panel's status, at its foot beside Send: the model and what it is doing (the busy dots run at the transcript's
  *  foot, the one busy signal). */
-function Status({ state }: { state: AssistantState }) {
+function Status({ state, service }: { state: AssistantState; service: AssistantChat }) {
+  useEffect(() => { void service.loadModels(); }, [service]);
   const running = useAuiState((s) => s.thread.isRunning);
   // Stop ends the browser stream before the server has saved/checkpointed it. Hold reload through both.
   const busy = running || !!state.activeStreamId;
   const status = !state.connected ? 'reconnecting' : busy ? 'working' : state.status === 'interrupted' ? 'interrupted, ask it to continue' : state.status === 'failed' ? 'stopped, ask again' : 'ready';
   return (
     <div className="rr-assistant__status" role="status" data-rr-assistant-running={busy ? '' : undefined}>
-      <span title={state.model}>{state.model} · {status}</span>
+      <Pickers state={state} service={service} busy={busy} />
+      <span>{state.saving ? 'Saving…' : state.paused ? 'Awaiting approval' : !state.models && !state.pickerError ? 'Loading…' : status}</span>
     </div>
   );
 }
@@ -246,7 +282,7 @@ function View({ service, host, readOnly, extra, promptSummary }: { service: Assi
         {state.error && <div className="rr-assistant__error" role="status">{state.error}</div>}
         <ThreadPrimitive.Viewport ref={tail} autoScroll={false} className="rr-scroll rr-assistant__viewport">
           <AuiIf condition={(s) => s.thread.isEmpty}>
-            <div className="rr-empty">Ask Claude Code about this review. It runs on this machine with your login, and can read the diff and run git, gh and reviewroom.</div>
+            <div className="rr-empty">Ask {AGENT.name === 'Claude' ? 'Claude Code' : AGENT.name} about this review. It runs on this machine with your login, and can read the diff and run git, gh and reviewroom.</div>
           </AuiIf>
           <ThreadPrimitive.Messages components={{ UserMessage, AssistantMessage }} />
           <AuiIf condition={(s) => !readOnly && s.thread.isRunning}>
@@ -261,11 +297,12 @@ function View({ service, host, readOnly, extra, promptSummary }: { service: Assi
             <ComposerAbout />
             <ComposerPrimitive.QuoteDismiss className="rr-icon-btn" title="Don't attach this" aria-label="Remove the attached context">×</ComposerPrimitive.QuoteDismiss>
           </ComposerPrimitive.Quote>
+          {state.pickerError && <div role="alert" className="rr-assistant__error">{state.pickerError} {!state.models && <button type="button" className="rr-btn" onClick={() => void service.loadModels()}>Retry</button>}</div>}
           <ComposerPrimitive.Input className="rr-composer__input" placeholder="Ask about this change" rows={2} />
           <div className="rr-assistant__actions">
-            <Status state={state} />
+            <Status state={state} service={service} />
             <AuiIf condition={(s) => !s.thread.isRunning}>
-              <ComposerPrimitive.Send className="rr-btn rr-btn--agent" disabled={!state.connected || !!state.activeStreamId}>Send</ComposerPrimitive.Send>
+              <ComposerPrimitive.Send className="rr-btn rr-btn--agent" disabled={state.saving || !state.connected || !!state.activeStreamId}>Send</ComposerPrimitive.Send>
             </AuiIf>
             {stop}
           </div>

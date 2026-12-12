@@ -12,6 +12,7 @@
 import cssText from './bundle.css' with { type: 'text' };
 import { canInstall, install } from './kernel/install'; // first: it listens for Chrome's install prompt
 import { h } from './kernel/dom';
+import { setAgent } from './kernel/agent';
 import { loadRaw, rekeyStorage } from './kernel/store';
 import { anchorOf, parseRef, formatRef } from './kernel/refs/refs.shared';
 import { renderMarkdown } from './kernel/markdown';
@@ -134,7 +135,7 @@ function takeMeta(app: ReviewApp, page: Document) {
   const root = page.querySelector('rr-app');
   if (!root) return;
   // shortcut: a field the new #rr-meta drops keeps its old value until a reload; refetch provider.meta() if that matters
-  const { theme, assistant: _a, generate: _g, clarification: _c, routeId: _r, base: _b, head: _h, ...fromReport } = authoredMeta(root);
+  const { theme, assistant: _a, assistantHarness: _harness, generate: _g, clarification: _c, routeId: _r, base: _b, head: _h, ...fromReport } = authoredMeta(root);
   applyThemeOverrides(theme ?? {});
   Object.assign(app.meta, fromReport);
   document.title = page.title || app.meta.title;
@@ -184,8 +185,8 @@ export async function boot(root: HTMLElement | null = document.querySelector('rr
     app.provider = provider;
     const pm = await provider.meta();
     // what the server may do here (run the assistant, generate) is the server's to say, never the report's own #rr-meta
-    const { assistant: _assistant, generate: _generate, clarification: _clarification, ...fromReport } = authored;
-    const meta = { ...pm, ...fromReport, ...(provider.name === 'local' ? { base: pm.base, head: pm.head, assistant: pm.assistant, generate: pm.generate, clarification: pm.clarification } : { assistant: undefined, generate: undefined, clarification: undefined }) } as ReviewMeta;
+    const { assistant: _assistant, assistantHarness: _harness, generate: _generate, clarification: _clarification, ...fromReport } = authored;
+    const meta = { ...pm, ...fromReport, ...(provider.name === 'local' ? { base: pm.base, head: pm.head, assistant: pm.assistant, assistantHarness: pm.assistantHarness, generate: pm.generate, clarification: pm.clarification } : { assistant: undefined, generate: undefined, clarification: undefined }) } as ReviewMeta;
     meta.title ||= document.title || 'Code review';
     meta.base ||= 'base';
     meta.head ||= 'head';
@@ -193,6 +194,7 @@ export async function boot(root: HTMLElement | null = document.querySelector('rr
     meta.routeId ||= titleId; // the server sends the directory hash: titles collide once every review shares the hub's origin
     rekeyStorage(titleId, meta.routeId);
     app.meta = meta;
+    setAgent(meta.assistant ? meta.assistantHarness : undefined);
     if (!document.title) document.title = meta.title;
     app.backend = options.backend ?? (backend === 'server' ? new ServerState(root.getAttribute('api') || 'api') : new BrowserState(meta.routeId, seedState ?? undefined, seedTour));
     app.state = { ...emptyState(), ...(await app.backend.load()) };

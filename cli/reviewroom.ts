@@ -25,6 +25,7 @@ import { cmdShot } from './commands/shot.ts';
 import { cmdSlideLint } from './commands/slides.ts';
 import { ReviewroomError } from '../src/kernel/state/ops.shared.ts';
 import { recordRead } from './lib/progress.ts';
+import { readAssistantSettings } from './lib/assistant-settings.ts';
 import { prepareAssistantRuntime } from './lib/assistant-runtime.ts';
 
 if (process.argv.length === 3 && ['-v', '-V', '--version'].includes(process.argv[2] ?? '')) {
@@ -78,13 +79,13 @@ cli
   .action(run<PrOpts>((repo, o, pos) => cmdPr(repo, o, pos[0])));
 
 cli
-  .command('setup-assistant', 'Install the pinned Claude assistant dependencies for this user')
+  .command('setup-assistant', 'Install the pinned default assistant dependencies for this user')
   .action(async () => {
     try {
-      await prepareAssistantRuntime();
-      console.log('Reviewroom Claude assistant dependencies are ready.');
+      await prepareAssistantRuntime(readAssistantSettings().defaultAgentHarness);
+      console.log('Reviewroom assistant dependencies are ready.');
     } catch (error) {
-      die(`Could not prepare the Reviewroom Claude assistant: ${error instanceof Error ? error.message : String(error)}`);
+      die(`Could not prepare the Reviewroom assistant: ${error instanceof Error ? error.message : String(error)}`);
     }
   });
 
@@ -357,15 +358,17 @@ cli.help((sections) => {
       title: 'Experimental',
       body: [
         '  Per review: `pr --assistant`, or Play in the hub, sets "assistant": true in the review\'s config.json: an Assistant panel,',
-        '  a Claude Code chat on this machine (native login, Bun only), which can also generate both documents.',
+        '  a Claude Code or Codex chat on this machine (native login, Bun only), which can also generate both documents.',
         '  Every assistant turn, generation (POST api/generate) or a question, approves every tool it asks for.',
-        '  Requires Git and a Claude login. First use downloads the pinned agent runtime; no global plugin, Node or pnpm needed.',
-        '  Agent runtime/cache: ~/.reviewroom/assistant/ (under REVIEWROOM_HOME); Claude login/settings stay native.',
+        '  Requires Git and a login for the selected agent. First use downloads the pinned agent runtime; no global plugin, Node or pnpm needed.',
+        '  Agent runtime/cache: ~/.reviewroom/assistant/ (under REVIEWROOM_HOME); login/settings stay native.',
         '  claudeExecutable: optional executable name or path (relative to config.json). Restart after changing it.',
         '  Selection: config override, CLAUDE_CODE_EXECUTABLE, claude on PATH, then the bundled binary.',
-        '  ~/.reviewroom/config.json: defaultAgentHarness (claude), defaultReviewModel (sonnet), defaultReviewEffort (low..max).',
+        '  Claude defaults to sonnet. Codex uses its native defaults. Existing chats keep their agent.',
+        '  claudeReviewerModels sets the model picker order (default ["Opus", "Sonnet", "Fable"]).',
+        '  ~/.reviewroom/config.json: defaultAgentHarness (claude or codex), defaultReviewModel, defaultReviewEffort.',
         '  reviewAgentPromptFile: custom Markdown prompt; relative paths resolve beside config.json.',
-        '  Model changes apply to the next new question; restart for harness or prompt changes.',
+        '  Model and effort apply on the next turn. Restart for prompt changes. The machine harness applies to new chats.',
         '  Conversation and transcript are saved in the review dir and restored when it reopens.',
         '  Only on the review\'s own URL: the hub (/r/<id>/) does not reach it.',
       ].join('\n'),

@@ -22,7 +22,7 @@ Review folders live outside the checkout; PR reviews at `<home>/reviews/<owner>_
 
 | File | Written by | Holds |
 | --- | --- | --- |
-| `config.json` | `reviewroom pr` | `repoPath`: a local review's checkout (a PR review records none: it reads its PR worktree, below), base, head, PR metadata, report profile. `github` holds the selected host, account reference, and verified login when available. `reportScaffoldHash`: the untouched scaffold (Remove asks before losing edits). `assistant: true`: the built-in assistant runs this review (hub Play, `pr --assistant`). |
+| `config.json` | `reviewroom pr` | `repoPath`: a local review's checkout (a PR review records none: it reads its PR worktree, below), base, head, PR metadata, report profile. `github` holds the selected host, account reference, and verified login when available. `reportScaffoldHash`: the untouched scaffold (Remove asks before losing edits). `assistant: true`: the built-in assistant runs this review (hub Play, `pr --assistant`). Optional `assistantPreferences` overrides machine defaults by `model` and `effort` for new turns. |
 | `state.json` | the CLI and the server | Threads, rounds, viewed files, sign-offs. Schema in `src/kernel/state/schema.shared.ts`; `bun run schema` regenerates `schema/state.schema.json`. |
 | `state.lock` | the CLI and the server | `{pid, port, socket?}`. A running server holds it with a Unix socket or TCP port. A CLI writing directly holds it with a null port and no socket. While a server holds it, the CLI sends writes to that server. |
 | `server.json`, `server.log` | the review server | The running server's PID, endpoint, browser URL and start time, plus its output. A socket-backed server has a null port and a hub URL. |
@@ -30,7 +30,7 @@ Review folders live outside the checkout; PR reviews at `<home>/reviews/<owner>_
 | `progress.jsonl` | the CLI and the server | Generation events per document (below). |
 | `layout.json` | the browser | The dock as the reviewer left it. |
 | `github.json` | the server | The last PR snapshot. |
-| `assistant.json` | the server | The assistant's transcript and resume state (mode 0600). |
+| `assistant.json` | the server | The assistant's transcript and resume state (mode 0600). The first turn pins `harness`. Older conversations belong to Claude. Session `startupEffort` preserves the original ACP metadata for cold resume. New Claude sessions use null and set effort on the process. Codex uses ACP model IDs containing the effort. |
 | `assistant-process.json` | the server | The assistant's process group, reaped after a crash. |
 | `rounds/<n>/` | the server | Each finished round: the report snapshot and `feedback.md`. |
 
@@ -75,7 +75,12 @@ standalone workers (ADR 0001).
   running hub.
 - `layouts/<name>.json`: saved layouts (`src/kernel/layouts/layout.shared.ts`); `default-layout.json` names the default.
 - `config.json`: the reviewer's settings: `publicOrigin`, `defaultAgentHarness`, `defaultReviewModel`,
-  `defaultReviewEffort`, `reviewAgentPromptFile`, `claudeExecutable`, `reposDir`, `github`.
+  `defaultReviewEffort`, `claudeReviewerModels` (ordered subset of `["Opus", "Sonnet", "Fable"]`, all three by default),
+  `reviewAgentPromptFile`, `claudeExecutable`, `reposDir`, `github`.
+  For the built-in assistant, `defaultAgentHarness` is `claude` (default) or `codex`. Set it before starting a new review server.
+  Claude defaults to Sonnet. Codex uses the model and reasoning level from ACP unless overridden.
+  When changing agents, remove or update model and effort overrides that belong to the previous agent.
+  The machine defaults apply to new conversations. Each existing conversation resumes on its original agent.
 - `repos/<owner>/<repo>/`: the repository clones (`cli/lib/repos.ts`, the only code that builds their paths), or
   wherever `reposDir` points (`~` expanded; the hub's Identity & teams page edits it, refusing a folder inside a git
   checkout or `reviews/`). Every PR review reads its code in its repository's full clone, never the reviewer's
