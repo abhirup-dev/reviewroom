@@ -226,6 +226,13 @@ export function relTime(iso: string): string {
   return new Date(iso).toLocaleDateString();
 }
 
+/** AppKit selections arrive through IPC. Navigate in the app so its router can handle the link. */
+export function openActionLink(url: string | undefined) {
+  if (!url) return;
+  if ((window as { reviewroomApp?: boolean }).reviewroomApp) window.location.assign(url);
+  else window.open(url, '_blank', 'noopener');
+}
+
 export async function copyText(text: string) {
   try {
     await navigator.clipboard.writeText(text);

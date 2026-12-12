@@ -1,5 +1,5 @@
 // Agent round and GitHub review controls.
-import { agentMark, h, icon, plural, relTime, seg } from '../kernel/dom';
+import { agentMark, h, icon, openActionLink, plural, relTime, seg } from '../kernel/dom';
 import { currentRound } from '../kernel/state/ops.shared';
 import type { ReviewApp } from '../app';
 import { noteDialog } from '../kernel/dialog';
@@ -76,7 +76,7 @@ export function githubControls(app: ReviewApp) {
       g.stale ? h('div', { class: 'rr-menu__note' }, `The PR has commits you aren't reviewing yet. Run \`reviewroom pr ${app.meta.number ?? '<n>'}\` again to update; comments still land on the right lines meanwhile.`) : null,
       menuItem('Refresh comments', () => { close(); return app.services.github.refresh().then(() => app.toast('GitHub comments refreshed')); }),
       g.pending ? menuItem('Discard drafts…', () => { close(); discardReview(app); }) : null,
-      g.url ? menuItem('Open the PR on GitHub', () => { close(); window.open(g.url, '_blank', 'noopener'); }, { icon: 'popout' }) : null,
+      g.url ? menuItem('Open the PR on GitHub', () => { close(); openActionLink(g.url); }, { icon: 'popout' }) : null,
     ]);
   return g.ok ? [btn, reviewModeSwitch(app)] : [btn];
 }

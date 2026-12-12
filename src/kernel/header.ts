@@ -1,7 +1,7 @@
 // Shell header: All reviews, the change, search, and the review's controls; where it stands (connection, saving,
 // generation, progress) is the status bar's (statusbar.desktop.ts). On a phone, a status bar and a menu drawer instead
 // (header.phone.ts).
-import { avatarUrl, copyText, h, icon } from './dom';
+import { avatarUrl, copyText, h, icon, openActionLink } from './dom';
 import { modLabel } from './commands';
 import { closePanel, hasPanel, panelDefs } from './dock';
 import type { ReviewApp } from '../app';
@@ -119,7 +119,7 @@ function aboutChange(app: ReviewApp, anchor: HTMLElement) {
     const author = gh?.login ?? m.author;
     return [
       menuLabel(m.number ? `Pull request #${m.number}` : 'Change'),
-      m.url ? menuItem('Open on GitHub', () => { close(); window.open(m.url, '_blank', 'noopener'); }, { icon: 'github', hint: 'the pull request' }) : null,
+      m.url ? menuItem('Open on GitHub', () => { close(); openActionLink(m.url); }, { icon: 'github', hint: 'the pull request' }) : null,
       // owner/name from the GitHub remote; without one, the checkout's folder name, said as such
       m.repo ? copy(m.repo, 'Repository', m.repo.includes('/') ? m.repo : h('span', null, m.repo, h('span', { class: 'rr-muted' }, ' · local, no GitHub remote'))) : null,
       author ? copy(author, 'Author', h('span', { class: 'rr-who' }, gh?.avatar ? h('img', { class: 'rr-avatar rr-avatar--gh', src: avatarUrl(gh.avatar, 32), alt: '' }) : null, author)) : null,

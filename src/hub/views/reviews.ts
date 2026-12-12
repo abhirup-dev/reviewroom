@@ -5,7 +5,7 @@
 // the walkthrough, Open on GitHub, Open in the browser, Use my own agent, Stop or Remove). What is shown is computed in
 // reviews.model.ts; Stop, Remove (with work) and Use my own agent open a dialog (dialogs.ts).
 import { html, nothing } from 'lit-html';
-import { icon, plural } from '../../kernel/dom';
+import { icon, openActionLink, plural } from '../../kernel/dom';
 import type { Actions } from '../app';
 import { inApp } from '../where';
 import type { State } from '../store';
@@ -39,7 +39,6 @@ const FACETS: { key: ReviewsFacet; label: string }[] = [
 const toolMark = (tool: string) =>
   tool === 'reviewroom' ? html`<span class="rr-mark rr-hb-mark" aria-hidden="true">rr</span>` : html`<img class="rr-hb-mark" src=${tool === 'crit' ? CRIT_LOGO : PLANNOTATOR_LOGO} alt="" />`;
 
-const openTab = (url: string) => window.open(url, '_blank', 'noopener');
 /** The PR on GitHub, for a review of one (its Review ID is owner/repo#n). */
 const githubUrl = (s: SessionInfo, host: string) => {
   const m = /^([^#\s]+\/[^#\s]+)#(\d+)$/.exec(s.reviewId ?? '');
@@ -90,14 +89,14 @@ function actionsCell(s: SessionInfo, st: State, a: Actions) {
         ? html`<a class="rr-btn rr-btn--small" href=${s.url} target="_blank" rel="noopener" title=${inApp ? 'Open in a tab here' : 'Open in a new tab'}>Open</a>`
         : nothing}
     ${actionMenu('More actions', `More actions for ${name}`, [
-      url && s.walkthrough ? { value: 'walkthrough', label: 'Play walkthrough', icon: 'play', run: () => openTab(`${url}?walkthrough`) } : null,
-      gh ? { value: 'github', label: 'Open on GitHub', icon: 'github', run: () => openTab(gh) } : null,
+      url && s.walkthrough ? { label: 'Play walkthrough', icon: 'play', run: () => openActionLink(`${url}?walkthrough`) } : null,
+      gh ? { label: 'Open on GitHub', icon: 'github', run: () => openActionLink(gh) } : null,
       // #rr-browser: the macOS app hands this one to the browser
-      inApp && url ? { value: 'browser', label: 'Open in the browser', icon: 'popout', run: () => openTab(`${url}#rr-browser`) } : null,
-      s.stopped && s.tool === 'reviewroom' ? { value: 'agent', label: 'Use my own agent', icon: 'copy', run: () => ownAgent(s) } : null,
+      inApp && url ? { label: 'Open in the browser', icon: 'popout', run: () => openActionLink(`${url}#rr-browser`) } : null,
+      s.stopped && s.tool === 'reviewroom' ? { label: 'Use my own agent', icon: 'copy', run: () => ownAgent(s) } : null,
       s.stopped
-        ? { value: 'remove', label: s.hasWork ? 'Remove from the hub…' : 'Remove from the hub', icon: 'trash', risk: true, run: remove }
-        : { value: 'stop', label: 'Stop…', icon: 'stop', risk: true, run: () => confirmClose([s], (ids) => void a.close(ids)) },
+        ? { label: s.hasWork ? 'Remove from the hub…' : 'Remove from the hub', icon: 'trash', risk: true, run: remove }
+        : { label: 'Stop…', icon: 'stop', risk: true, run: () => confirmClose([s], (ids) => void a.close(ids)) },
     ])}
   </div>`;
 }
@@ -188,7 +187,7 @@ function bar(st: State, a: Actions, rows: SessionInfo[]) {
     <span class="rr-toolbar__spacer"></span>
     ${sel.length
       ? html`<span class="rr-hb-dim">${sel.length} selected</span>
-          <button class="rr-btn rr-btn--small" type="button" ?disabled=${!sel.some((s) => s.url)} title="Open the selected reviews, each in a tab" @click=${() => sel.forEach((s) => s.url && openTab(s.url))}>Open</button>
+          <button class="rr-btn rr-btn--small" type="button" ?disabled=${!sel.some((s) => s.url)} title="Open the selected reviews, each in a tab" @click=${() => sel.forEach((s) => s.url && window.open(s.url, '_blank', 'noopener'))}>Open</button>
           <button class="rr-btn rr-btn--small rr-btn--ghost" type="button" ?disabled=${!sel.some((s) => !s.stopped)} title="Stop the selected reviews’ servers"
             @click=${() => confirmClose(sel.filter((s) => !s.stopped), (ids) => void a.close(ids))}>Stop…</button>
           <button class="rr-icon-btn" type="button" title="Clear the selection" aria-label="Clear the selection" @click=${() => a.reviews({ selected: [] })}>${icon('close', 12)}</button>`

@@ -644,7 +644,10 @@ Saved quotes stay highlighted; selecting text offers Comment. Only Pick/Alt outl
 Pick and Alt share one targeting state; headers and tools reflect it. Composing, opening a thread or changing rounds exits picking.
 
 ### Floating layers
-Menus, the palette and dialogs: `surface-overlay`, hairline border, `--rr-radius-lg`, a shadow from the vocabulary above,
+Action menus use UI SDK in the browser and AppKit in the macOS app. Reviewroom opens them at an action button or at
+the pointer on a Reviewroom context target. Selection tools and the emoji picker use web popovers to keep their controls interactive.
+
+Web menus, the palette and dialogs: `surface-overlay`, hairline border, `--rr-radius-lg`, a shadow from the vocabulary above,
 entering with a short fade (0.12 to 0.14s ease-out). Every dialog is one frame (`modalFrame()`, `kernel/dialog.ts`):
 a title bar (`.rr-titlebar`, drawn as a tab bar, as a thread's header is), a body, a footer of actions.
 

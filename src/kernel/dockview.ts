@@ -239,7 +239,7 @@ function tabMenu(app: ReviewApp, api: DockviewApi, p: IDockviewPanel, e: MouseEv
     floating ? null : menuItem(g.api.isMaximized() ? 'Restore' : 'Maximise', () => { close(); if (g.api.isMaximized()) g.api.exitMaximized(); else { p.api.setActive(); g.api.maximize(); } }, { icon: 'maximize' }),
     menuItem('Close', () => { close(); p.api.close(); }, { icon: 'close' }),
     g.panels.length > 1 ? menuItem('Close others', () => { close(); g.panels.filter((x) => x !== p).forEach((x) => x.api.close()); }) : null,
-  ]);
+  ], { point: e.button === 2 || e.ctrlKey ? { x: e.clientX, y: e.clientY } : undefined });
 }
 
 function dockMenu(api: DockviewApi, group: DockviewGroupPanel, anchor: HTMLElement) {
