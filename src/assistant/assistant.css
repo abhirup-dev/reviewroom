@@ -215,11 +215,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.rr-assistant__status select {
+.rr-assistant__status .rr-input {
   height: var(--rr-control-sm);
   max-width: 100%;
   min-width: 0;
-  field-sizing: content;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
   font-size: inherit;
 }
 .rr-assistant__status span {
@@ -247,24 +249,4 @@
 .rr-assistant__msg.is-prompt .rr-assistant__about {
   display: block;
   margin-bottom: var(--rr-space-4);
-}
-
-.rr-assistant__model {
-  height: var(--rr-control-sm);
-  cursor: pointer;
-}
-.rr-menu.rr-assistant__models {
-  max-height: 60%;
-  overflow-y: auto;
-}
-.rr-assistant__family {
-  display: flex;
-}
-.rr-assistant__family > button + button {
-  width: var(--rr-control);
-  justify-content: center;
-}
-.rr-assistant__versions {
-  padding-left: var(--rr-space-12);
-  color: var(--rr-ink-2);
 }

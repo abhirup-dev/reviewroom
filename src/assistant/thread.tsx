@@ -12,8 +12,8 @@ import { AGENT } from '../kernel/agent';
 import { errorText } from '../kernel/errors.shared';
 import type { AskContext } from './context.shared';
 import { toolTarget, toolVerb } from './tool.shared';
-import { ModelPicker } from './model-picker';
-import { Effort, inheritedEffort } from './preferences.shared';
+import { Pickers } from './model-picker';
+import { Effort } from './preferences.shared';
 import type { AssistantChat, AssistantState } from './chat';
 
 // a read-only view (the loading screen's): no composer, no approvals
@@ -175,32 +175,6 @@ const AssistantMessage = () => (
     </MessagePrimitive.Error>
   </MessagePrimitive.Root>
 );
-
-function Pickers({ state, service, busy }: { state: AssistantState; service: AssistantChat; busy: boolean }) {
-  const { models, preferences = {} } = state;
-  const defaults = { ...state.defaults };
-  if (state.harness === 'codex' && defaults.model === 'default') defaults.model = models?.find((m) => m.current)?.value;
-  const selected = preferences.model ?? defaults.model ?? state.model;
-  const active = models?.find((m) => m.value === selected);
-  defaults.effort = inheritedEffort(active, defaults.effort);
-  const levels = active?.efforts ?? [];
-  const effort = preferences.effort ?? defaults.effort;
-  const disabled = busy || !state.connected || state.saving || state.paused || !models?.length;
-  return (
-    <>
-      <ModelPicker state={{ ...state, defaults, model: selected }} disabled={disabled} choose={(model) => {
-        const supported = models?.find((m) => m.value === (model ?? defaults.model))?.efforts;
-        void service.choose({ model, effort: preferences.effort && supported?.includes(preferences.effort) ? preferences.effort : undefined });
-      }} />
-      <select className="rr-input" aria-label="Reasoning effort" title={`Effort for the next turn · ${effort ?? 'Auto'}`} disabled={disabled || !levels.length}
-        value={preferences.effort ?? ''} onChange={(e) => void service.choose({ ...preferences, effort: Effort.safeParse(e.currentTarget.value).data })}>
-        <option value="">{defaults.effort ? `Default · ${defaults.effort}` : 'Auto'}</option>
-        {preferences.effort && !levels.includes(preferences.effort) && <option value={preferences.effort}>{preferences.effort}</option>}
-        {levels.map((level) => <option key={level}>{level}</option>)}
-      </select>
-    </>
-  );
-}
 
 /** The panel's status, at its foot beside Send: the model and what it is doing (the busy dots run at the transcript's
  *  foot, the one busy signal). */
