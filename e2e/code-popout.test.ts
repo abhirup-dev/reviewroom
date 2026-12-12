@@ -97,7 +97,7 @@ describe('code context menu lookup', () => {
         window.pendingMenuLookup.finish();
       })()`);
       expect(await page.evaluate('window.pendingMenuLookup.signal.aborted')).toBe(true);
-      expect(await page.evaluate(`new Promise(resolve => setTimeout(() => resolve(!!document.querySelector('ui-menu')), 100))`)).toBe(false);
+      expect(await page.evaluate(`new Promise(resolve => requestAnimationFrame(() => resolve(!!document.querySelector('ui-menu'))))`)).toBe(false);
 
       await lookUp();
       await page.evaluate('window.pendingMenuLookup.finish()');

@@ -45,12 +45,26 @@ test('native rows keep the relevant context for otherwise identical actions', as
   ]);
 });
 
+test('native tracking owns dismissal once the popup is invoked', async () => {
+  const selection = Promise.withResolvers<number>();
+  Object.defineProperty(window, '__TAURI_INTERNALS__', {
+    configurable: true,
+    value: { invoke: () => selection.promise },
+  });
+  let selected = false;
+  const closed = Promise.withResolvers<void>();
+  popMenu(opener(), () => [menuItem('Native', () => { selected = true; })], { onClose: () => closed.resolve() });
+  document.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape' }));
+  selection.resolve(0);
+  await closed.promise;
+  expect(selected).toBe(true);
+});
+
 const dismissals: [string, (anchor: HTMLElement) => void][] = [
   ['outside pointer', () => document.body.dispatchEvent(new dom.window.Event('pointerdown', { bubbles: true }))],
   ['Escape', () => document.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape' }))],
   ['navigation', () => window.dispatchEvent(new dom.window.Event('pagehide'))],
   ['history navigation', () => window.dispatchEvent(new dom.window.Event('popstate'))],
-  ['opener removal', (anchor) => anchor.remove()],
   ['replacement', () => popMenu(opener(), () => [menuItem('Replacement', () => {})])],
 ];
 
@@ -65,6 +79,16 @@ test.each(dismissals)('pending menu cancels on %s', async (reason, dismiss) => {
   ready.resolve();
   await tick();
   expect(invocations.flatMap(({ rows }) => rows.map(({ label }) => label))).toEqual(reason === 'replacement' ? ['Replacement'] : []);
+});
+
+test('a deferred menu cannot appear after its owner is detached', async () => {
+  const anchor = opener();
+  const ready = Promise.withResolvers<void>();
+  popMenu(anchor, () => [menuItem('Stale', () => {})], { ready: ready.promise });
+  anchor.remove();
+  ready.resolve();
+  await tick();
+  expect(invocations).toHaveLength(0);
 });
 
 test('a deferred menu opens when ready and a stable owner survives opener repaint', async () => {

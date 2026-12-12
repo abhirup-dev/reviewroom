@@ -25,24 +25,27 @@ export function popMenu(anchor: HTMLElement, build: Build, options: MenuOptions 
   let closed = false;
   let selected: (() => void) | undefined;
   const abort = new AbortController();
-  const pending = new AbortController();
+  let pending: AbortController | undefined;
   const close = () => {
     if (closed) return;
     closed = true;
     if (activeMenu === close) activeMenu = undefined;
-    pending.abort();
+    pending?.abort();
     abort.abort();
     if (!context) anchor.setAttribute('aria-expanded', 'false');
     options.onClose?.();
   };
   activeMenu = close;
   const nodes = build(close).filter((node): node is HTMLElement => node !== null);
-  cancelPendingOnDismiss(owner, close, pending.signal);
   void open().catch(close);
   return close;
 
   async function open() {
-    if (options.ready) await options.ready;
+    if (options.ready) {
+      pending = watchPendingDismissal(close);
+      await options.ready;
+      pending.abort();
+    }
     if (!canPresent()) { close(); return; }
     const rows = menuRows(nodes);
     if (!rows.some((row) => actions.has(row))) { close(); return; }
@@ -75,7 +78,10 @@ export function popMenu(anchor: HTMLElement, build: Build, options: MenuOptions 
   }
 
   async function openWeb(rows: HTMLElement[]) {
+    if (!canPresent()) { close(); return; }
+    pending = watchPendingDismissal(close);
     await import('@ui-sdk/web/menu');
+    pending.abort();
     if (!canPresent()) { close(); return; }
 
     const [side, align] = (options.placement ?? (context ? 'bottom-start' : 'bottom-end')).split('-');
@@ -98,7 +104,6 @@ export function popMenu(anchor: HTMLElement, build: Build, options: MenuOptions 
       if (action.checked !== undefined) item.addEventListener('checkedchange', () => { selected = action.run; });
       group.append(item);
     });
-    pending.abort();
     (dialog ?? document.body).append(menu);
     if (!context) anchor.setAttribute('aria-expanded', 'true');
     // A virtualized row can be replaced while the menu chunk loads.
@@ -119,23 +124,15 @@ export function popMenu(anchor: HTMLElement, build: Build, options: MenuOptions 
 }
 
 /** A pending menu has no popup for the platform to dismiss. */
-function cancelPendingOnDismiss(owner: HTMLElement, close: () => void, signal: AbortSignal) {
-  const options = { capture: true, signal };
+function watchPendingDismissal(close: () => void) {
+  const controller = new AbortController();
+  const options = { capture: true, signal: controller.signal };
   document.addEventListener('pointerdown', close, options);
-  document.addEventListener('click', close, options);
-  document.addEventListener('focusin', (event) => {
-    if (event.target instanceof Node && !owner.contains(event.target)) close();
-  }, options);
-  document.addEventListener('contextmenu', close, options);
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') close();
   }, options);
-  window.addEventListener('pagehide', close, options);
-  window.addEventListener('popstate', close, options);
-  window.addEventListener('hashchange', close, options);
-  const observer = new MutationObserver(() => { if (!owner.isConnected) close(); });
-  observer.observe(document, { childList: true, subtree: true });
-  signal.addEventListener('abort', () => observer.disconnect(), { once: true });
+  for (const event of ['pagehide', 'popstate', 'hashchange']) window.addEventListener(event, close, options);
+  return controller;
 }
 
 /** Interactive controls which need to keep their own DOM and focus. */
