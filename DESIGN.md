@@ -664,10 +664,12 @@ Action popups use the shared menu surface: hover fills sit over an opaque backgr
 
 ### The hub's boards
 Open PRs and Active reviews are one layout on `surface-paper`: the rail, then the board, then (Open PRs) the PR snapshot.
-Repos & teams is two columns, centred: identity and teams (cards, 26em; 20em below 1280px) left, the Track repos board
-(capped at its columns' width) right; below 1080px the board fills the screen with identity under it. Nothing on a board
-moves because data arrived:
-columns have fixed widths, cards keep their order (by name), and the snapshot keeps the PR it shows.
+Repos & teams gives identity and teams 26em on the left (20em below 1280px). Track repos fills the remaining width.
+Below 1080px the board fills the screen with identity under it. The Track form and filter use `control-lg` and grow
+with the board. Repository names get the largest share of extra space. PR counts and push times sit centred in
+their columns, and the last column stays just wide enough for Untrack.
+Column widths depend on available space, never on incoming data. Cards keep their order (by name), and the snapshot
+keeps the PR it shows.
 - **Lenses** (`lenses()`, `src/hub/views/list.ts`): a count (display face, `text-xl`, `faint` at zero) over a one-line
   caption (`text-xs`, `muted`). No second line: what a lens counts is in its title. The one picked is the `active` fill;
   picking it again goes back to the whole list.
