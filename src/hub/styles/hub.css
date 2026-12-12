@@ -606,7 +606,8 @@ a.rr-hb-title:hover {
   --_cols: 1em minmax(0, 1fr) 7.5em 1.5em 6em 3.5em 8em;
 }
 .rr-hb-repos {
-  --_cols: minmax(0, 1fr) 3.5em 4em 8.5em 13.5em 5.5em;
+  /* Keep room for the controls, then share extra width across the row. */
+  --_cols: minmax(0, 4fr) minmax(3.5em, 1fr) minmax(4em, 1.3fr) minmax(8.5em, 1.8fr) minmax(13.5em, 2.2fr) 5.5em;
 }
 .rr-hb-repos .rr-hb-crow {
   column-gap: var(--rr-space-16);
@@ -616,6 +617,9 @@ a.rr-hb-title:hover {
 }
 .rr-hb-crow :is(.c-actions, .c-num, .c-act) {
   justify-content: flex-end;
+}
+.rr-hb-repos .rr-hb-crow .c-num {
+  justify-content: center;
 }
 
 /* a GitHub avatar alone, the login in its title */
@@ -904,12 +908,23 @@ a.rr-hb-title:hover {
 }
 
 /* ------------------------------------------------------------ Repos & teams: identity left, Track repos right
-   Centred on the paper, each as wide as it needs; the identity column scrolls on its own. */
+   Identity scrolls independently. The board takes the remaining width. */
 .rr-hb-body.is-setup {
-  grid-template-columns: minmax(0, 26em) minmax(0, 60em);
-  justify-content: center;
+  grid-template-columns: minmax(0, 26em) minmax(0, 1fr);
   gap: var(--rr-space-16);
   padding: var(--rr-space-8) var(--rr-space-12);
+}
+.is-setup .rr-hb-tools .rr-hb-form {
+  flex-basis: max(26em, 40%);
+}
+.is-setup .rr-hb-tools :is(.rr-input, .rr-btn) {
+  height: var(--rr-control-lg);
+}
+.is-setup .rr-hb-tools .rr-btn {
+  padding-inline: var(--rr-space-16);
+}
+.is-setup .rr-hb-find .rr-input {
+  width: clamp(16em, 18vw, 26em);
 }
 .rr-hb-setup {
   gap: var(--rr-space-8);
@@ -962,7 +977,7 @@ a.rr-hb-title:hover {
     display: inline-flex;
   }
   .rr-hb-body.is-setup { /* Repos & teams: the identity column gives way first */
-    grid-template-columns: minmax(0, 20em) minmax(0, 60em);
+    grid-template-columns: minmax(0, 20em) minmax(0, 1fr);
   }
 }
 @media (min-width: 1280px) and (max-width: 1439px) {

@@ -106,7 +106,7 @@ function actions(r: InboxRow, job: ReviewJob | undefined, a: Actions) {
       ? html`<button class="rr-btn rr-btn--ghost" type="button" title="Stop the assistant writing it" @click=${() => void a.stopReview(p.url)}>Stop</button>`
       : !r.review && !jobRunning(job)
         ? actionMenu('More ways to review', 'More ways to review', [
-            { value: 'setup', label: 'Set up only, for your own agent', run: () => void a.startReview(p.url, 'setup') },
+            { label: 'Set up only, for your own agent', run: () => void a.startReview(p.url, 'setup') },
           ])
         : nothing}
   </div>`;
