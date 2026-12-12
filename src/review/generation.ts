@@ -4,6 +4,7 @@
 // the bus's `generation` event.
 import { createActor, fromPromise } from 'xstate';
 import type { ReviewApp } from '../app';
+import { AGENT } from '../kernel/agent';
 import { agentMark, avatarUrl, h, icon, relTime } from '../kernel/dom';
 import { awaitingApproval, generateOffered, generationMachine, generationSteps, indicatorShown, remembered, screenShown, stageIn, statusText, type GenerationSnapshot, type GenStep, type Remembered } from './generation.machine';
 
@@ -112,7 +113,7 @@ export function mountGeneration(app: ReviewApp) {
   // the right column: the built-in assistant's read-only transcript, in a box of fixed size; shown only where its stream is
   const live = h('div', { class: 'rr-gen__live' });
   // no head: the transcript starts level with the steps' label; Claude's name, the busy dots and Stop sit at its foot
-  const side = h('section', { class: 'rr-gen__side', 'aria-label': 'What Claude is doing', hidden: true }, live);
+  const side = h('section', { class: 'rr-gen__side', 'aria-label': `What ${AGENT.name} is doing`, hidden: true }, live);
   // the actions fill the row under Claude's line; without the box, they sit under the steps. Never a bar of their own
   const actions = h('div', { class: 'rr-gen__actions' }, retry, takeOver, soFar, cont);
   const main = h('div', { class: 'rr-gen__main' }, heading, steps, external, status, approval, error, actions);

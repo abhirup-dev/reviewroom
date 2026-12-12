@@ -1,3 +1,4 @@
+import type { AssistantModel, Harness, Preferences, ReviewerFamily } from './preferences.shared';
 // The page's one conversation with the assistant, and its one store: the AI SDK Chat (the messages) plus what the
 // server says of the conversation, the connection and the context asked about. Views (./thread.tsx: the panel, the
 // loading screen's window) read it with useSyncExternalStore and keep no state of their own.
@@ -9,13 +10,16 @@ import { TURN_HEADER, type AskContext } from './context.shared';
 
 /** GET api/assistant: the saved conversation and the turn it ends in (`activeStreamId`, the AI SDK's resumable stream
  *  id; `origin`: what started it). */
-export type Conversation = { model: string; status: 'idle' | 'working' | 'interrupted' | 'failed'; messages: UIMessage[]; activeStreamId: string | null; origin: 'question' | 'generation' | null };
+export type Conversation = { harness?: Harness; families?: ReviewerFamily[]; preferences?: Preferences; defaults?: Preferences; paused?: boolean; model: string; status: 'idle' | 'working' | 'interrupted' | 'failed'; messages: UIMessage[]; activeStreamId: string | null; origin: 'question' | 'generation' | null };
 /** A prompt currently staged in the composer (kept after the composer takes `quote`/`draft`, until sent, edited, or undone). */
 export type StagedPrompt = { quote: AskContext; text: string };
 /** `error`: why the conversation could not load, or why a question was refused. `quote`, `draft`: for the composer to
  *  take (the context asked about; a refused or staged question's text). `staged`: the live staged prompt. `cleared`:
  *  bumped by `clearDraft()` so a mounted composer clears its own input and quote. */
 export type AssistantState = Omit<Conversation, 'messages'> & {
+  models?: AssistantModel[];
+  saving?: boolean;
+  pickerError?: string;
   connected: boolean;
   error?: string;
   quote?: AskContext;
@@ -143,6 +147,32 @@ export function createAssistantChat() {
   return {
     chat,
     sync,
+    async loadModels() {
+      if (state.models) return;
+      set({ pickerError: undefined });
+      try {
+        const response = await fetch('api/assistant/models');
+        if (!response.ok) throw new Error(await response.text());
+        set({ models: await response.json() });
+      } catch (error) {
+        set({ pickerError: errorText(error) });
+      }
+    },
+    async choose(choice: Preferences) {
+      if (state.saving) return;
+      set({ saving: true, pickerError: undefined });
+      try {
+        const response = await fetch('api/assistant/preferences', {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(choice),
+        });
+        if (!response.ok) throw new Error(await response.text());
+        await sync();
+      } catch (error) {
+        set({ pickerError: errorText(error) });
+      } finally {
+        set({ saving: false });
+      }
+    },
     subscribe: (l: () => void) => {
       listeners.add(l);
       return () => void listeners.delete(l);
@@ -178,7 +208,7 @@ export function createAssistantChat() {
     /** Send a prompt with attached context when idle, or stage quote + draft in the composer when busy or offline. */
     sendPrompt: async (read: Promise<AskContext>, prompt: string, promptLabel?: string): Promise<'sent' | 'staged'> => {
       const [quote] = await Promise.all([read, sync()]);
-      if (!state.connected || state.activeStreamId || chat.status === 'submitted' || chat.status === 'streaming') {
+      if (state.saving || !state.connected || state.activeStreamId || chat.status === 'submitted' || chat.status === 'streaming') {
         set({ quote, draft: prompt, staged: { quote, text: prompt } });
         return 'staged';
       }
