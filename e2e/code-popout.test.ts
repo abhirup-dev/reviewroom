@@ -48,3 +48,63 @@ describe('code pop-out', () => {
     }
   }, 30_000);
 });
+
+describe('code context menu lookup', () => {
+  const { serve } = setup();
+
+  test.skipIf(!browser)('a second-stage lookup only opens while its menu request is current', async () => {
+    const page = await openPage(await serve(), { width: 1280, height: 768 });
+    try {
+      await page.evaluate(`(() => {
+        const code = rr.app.services.code;
+        code.hasCalls = () => true;
+        code.symbols = async () => ({ symbols: [] });
+        code.calls = ({ path, line }, { signal }) => new Promise(resolve => {
+          window.pendingMenuLookup = {
+            signal,
+            finish: () => resolve({ root: { id: 'enclosing', name: 'ResolveBucket', path, line } }),
+          };
+        });
+        window.openCodeContext = () => {
+          const line = [...document.querySelectorAll('.rr-code-scroll diffs-container')]
+            .flatMap(file => [...(file.shadowRoot?.querySelectorAll('[data-line][data-line-type="change-addition"]') ?? [])])
+            .find(el => el.getBoundingClientRect().width > 0);
+          if (!line) return false;
+          const rect = line.getBoundingClientRect();
+          line.dispatchEvent(new MouseEvent('contextmenu', {
+            button: 2, bubbles: true, composed: true, cancelable: true,
+            clientX: rect.left + 20, clientY: rect.top + 5,
+          }));
+          return Boolean(window.pendingMenuLookup);
+        };
+      })()`);
+      const lookUp = async () => {
+        await until(() => page.evaluate<boolean>('window.openCodeContext()'));
+        await until(() => page.evaluate<boolean>(`(() => {
+          const action = [...document.querySelectorAll('ui-menu-item[role=menuitem]')]
+            .find(el => el.textContent === 'Look up call stack…');
+          if (!action) return false;
+          action.click();
+          return true;
+        })()`));
+        await until(() => page.evaluate<boolean>("!document.querySelector('ui-menu')"));
+      };
+
+      await lookUp();
+      expect(await page.evaluate('window.pendingMenuLookup.signal.aborted')).toBe(false);
+      await page.evaluate(`(() => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        window.pendingMenuLookup.finish();
+      })()`);
+      expect(await page.evaluate('window.pendingMenuLookup.signal.aborted')).toBe(true);
+      expect(await page.evaluate(`new Promise(resolve => setTimeout(() => resolve(!!document.querySelector('ui-menu')), 100))`)).toBe(false);
+
+      await lookUp();
+      await page.evaluate('window.pendingMenuLookup.finish()');
+      expect(await until(() => page.evaluate<boolean>(`[...document.querySelectorAll('ui-menu-item')]
+        .some(el => el.textContent.includes('View call stack · ResolveBucket'))`))).toBe(true);
+    } finally {
+      await page.close();
+    }
+  }, 30_000);
+});

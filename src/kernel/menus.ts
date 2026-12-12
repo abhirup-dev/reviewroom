@@ -8,6 +8,8 @@ type MenuOptions = {
   placement?: Parameters<typeof placeNear>[2];
   focus?: boolean;
   ready?: Promise<void>;
+  /** Stable owner when a virtualized opener may be replaced during loading. */
+  owner?: HTMLElement;
 };
 
 type Build = (close: () => void) => (HTMLElement | null)[];
@@ -18,26 +20,30 @@ export function popMenu(anchor: HTMLElement, build: Build, options: MenuOptions 
   activeMenu?.();
   const context = options.point;
   const rect = anchor.getBoundingClientRect();
-  const dialog = anchor.closest('dialog');
+  const owner = options.owner ?? anchor;
+  const dialog = owner.closest('dialog');
   let closed = false;
   let selected: (() => void) | undefined;
   const abort = new AbortController();
+  const pending = new AbortController();
   const close = () => {
     if (closed) return;
     closed = true;
     if (activeMenu === close) activeMenu = undefined;
+    pending.abort();
     abort.abort();
     if (!context) anchor.setAttribute('aria-expanded', 'false');
     options.onClose?.();
   };
   activeMenu = close;
   const nodes = build(close).filter((node): node is HTMLElement => node !== null);
+  cancelPendingOnDismiss(owner, close, pending.signal);
   void open().catch(close);
   return close;
 
   async function open() {
     if (options.ready) await options.ready;
-    if (closed || (dialog && !dialog.open)) { close(); return; }
+    if (!canPresent()) { close(); return; }
     const rows = menuRows(nodes);
     if (!rows.some((row) => actions.has(row))) { close(); return; }
     const invoke = (window as { __TAURI_INTERNALS__?: { invoke: (cmd: string, args: object) => Promise<number | null> } }).__TAURI_INTERNALS__?.invoke;
@@ -48,12 +54,12 @@ export function popMenu(anchor: HTMLElement, build: Build, options: MenuOptions 
         const index = await invoke('popup_page_menu', {
           rows: rows.map((row) => {
             const action = actions.get(row);
-            return action ? { label: action.label, checked: action.checked ?? false, enabled: true }
+            return action ? { label: action.nativeLabel, checked: action.checked ?? false, enabled: true }
               : { label: row.textContent, checked: false, enabled: false };
           }),
           ...point,
         });
-        if (closed) return;
+        if (!canPresent()) { close(); return; }
         selected = index === null ? undefined : actions.get(rows[index])?.run;
         finish();
         return;
@@ -64,9 +70,13 @@ export function popMenu(anchor: HTMLElement, build: Build, options: MenuOptions 
     await openWeb(rows);
   }
 
+  function canPresent() {
+    return !closed && owner.isConnected && (!dialog || dialog.open);
+  }
+
   async function openWeb(rows: HTMLElement[]) {
     await import('@ui-sdk/web/menu');
-    if (closed || (dialog && !dialog.open)) { close(); return; }
+    if (!canPresent()) { close(); return; }
 
     const [side, align] = (options.placement ?? (context ? 'bottom-start' : 'bottom-end')).split('-');
     const content = h('ui-menu-content', { class: 'rr-menu', side, align, 'side-offset': 6, 'collision-padding': 8 });
@@ -88,6 +98,7 @@ export function popMenu(anchor: HTMLElement, build: Build, options: MenuOptions 
       if (action.checked !== undefined) item.addEventListener('checkedchange', () => { selected = action.run; });
       group.append(item);
     });
+    pending.abort();
     (dialog ?? document.body).append(menu);
     if (!context) anchor.setAttribute('aria-expanded', 'true');
     // A virtualized row can be replaced while the menu chunk loads.
@@ -105,6 +116,26 @@ export function popMenu(anchor: HTMLElement, build: Build, options: MenuOptions 
     if (restore && options.focus !== false) (options.returnFocus ?? anchor).focus({ preventScroll: true });
     try { run?.(); } finally { close(); }
   }
+}
+
+/** A pending menu has no popup for the platform to dismiss. */
+function cancelPendingOnDismiss(owner: HTMLElement, close: () => void, signal: AbortSignal) {
+  const options = { capture: true, signal };
+  document.addEventListener('pointerdown', close, options);
+  document.addEventListener('click', close, options);
+  document.addEventListener('focusin', (event) => {
+    if (event.target instanceof Node && !owner.contains(event.target)) close();
+  }, options);
+  document.addEventListener('contextmenu', close, options);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') close();
+  }, options);
+  window.addEventListener('pagehide', close, options);
+  window.addEventListener('popstate', close, options);
+  window.addEventListener('hashchange', close, options);
+  const observer = new MutationObserver(() => { if (!owner.isConnected) close(); });
+  observer.observe(document, { childList: true, subtree: true });
+  signal.addEventListener('abort', () => observer.disconnect(), { once: true });
 }
 
 /** Interactive controls which need to keep their own DOM and focus. */
@@ -147,7 +178,7 @@ function arrows(e: KeyboardEvent) {
 }
 /** A menu row: its icon or check, the label, a hint after it. With `field`, a value shown under its name instead: the
  *  name on the left, the value (cut short, mono for refs and paths), the icon on the right, as the row's action. */
-const actions = new WeakMap<HTMLElement, { label: string; checked?: boolean; run: () => void }>();
+const actions = new WeakMap<HTMLElement, { label: string; nativeLabel: string; checked?: boolean; run: () => void }>();
 const headings = new WeakSet<HTMLElement>();
 
 function menuRows(nodes: Iterable<Element>): HTMLElement[] {
@@ -160,12 +191,15 @@ function menuRows(nodes: Iterable<Element>): HTMLElement[] {
   return rows;
 }
 
-export const menuItem = (label: string | Node, fn: () => void, opts: { hint?: string; checked?: boolean; icon?: Parameters<typeof icon>[0]; field?: string; mono?: boolean; title?: string } = {}) => {
+export const menuItem = (label: string | Node, fn: () => void, opts: { hint?: string; nativeHint?: string; checked?: boolean; icon?: Parameters<typeof icon>[0]; field?: string; mono?: boolean; title?: string } = {}) => {
   const text = typeof label === 'string' ? label : label.textContent ?? '';
   const row = opts.field
     ? h('button', { class: 'rr-menu__item rr-menu__item--field', role: 'menuitem', title: opts.title, onclick: fn }, h('span', { class: 'rr-menu__field' }, opts.field), h('span', { class: 'rr-menu__value' + (opts.mono ? ' rr-menu__value--mono' : '') }, label), opts.icon ? icon(opts.icon, 14) : null)
     : h('button', { class: 'rr-menu__item', role: 'menuitem', title: opts.title, onclick: fn }, h('span', { class: 'rr-menu__check' }, opts.checked ? icon('check', 12) : opts.icon ? icon(opts.icon, 14) : ''), h('span', { class: 'rr-menu__label' }, label), opts.hint ? h('span', { class: 'rr-menu__hint' }, opts.hint) : null);
-  actions.set(row, { label: opts.field ? `${opts.field}: ${text}` : text, checked: opts.checked, run: fn });
+  const accessibleLabel = opts.field ? `${opts.field}: ${text}` : text;
+  const nativeHint = opts.nativeHint ?? opts.hint;
+  const nativeLabel = nativeHint ? `${accessibleLabel} (${nativeHint})` : accessibleLabel;
+  actions.set(row, { label: accessibleLabel, nativeLabel, checked: opts.checked, run: fn });
   return row;
 };
 export const menuLabel = (t: string) => {
