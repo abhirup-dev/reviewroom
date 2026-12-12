@@ -9,7 +9,7 @@ import { CARD_ELEMENTS, cardOf, renderPreview } from './previews';
 import { callsHeader } from './calls';
 import { defaultSide } from './files.shared';
 import { formatRef, parseRef } from '../kernel/refs/refs.shared';
-import { menuItem, popMenu } from '../kernel/menus';
+import { menuItem, popControls } from '../kernel/menus';
 import { byHeading, KIND_ICON } from './palette';
 
 export interface PaletteItem {
@@ -246,7 +246,7 @@ export function mountQuoteComment(app: ReviewApp) {
       button.setAttribute('aria-label', 'Comment on selected text');
       const ask = app.commands.get('assistant.ask') ? menuItem('Ask assistant', () => { hide(); app.commands.run('assistant.ask'); }, { icon: 'thread' }) : null;
       for (const b of [button, ask]) if (b) b.onpointerdown = (e) => e.preventDefault(); // keep the native quote while approaching its action
-      close = popMenu(app.root, () => [button, ask], { point: { x: s.x, y: s.y }, placement: 'top-start', focus: false });
+      close = popControls(app.root, () => [button, ask], { point: { x: s.x, y: s.y }, placement: 'top-start', focus: false });
     }),
     app.bus.on('compose-thread', hide),
     app.bus.on('open-thread', hide),

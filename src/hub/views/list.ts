@@ -54,7 +54,7 @@ function cardHead<T, C>(col: ListColumn<T, C>, o: CardList<T, C>) {
   return html`<div class=${`rr-hb-cell ${col.cls}`} role="columnheader" aria-sort=${b.ariaSort ?? nothing}>${b.button}</div>`;
 }
 
-const CONTROL = 'a, button, input, label, ui-menu, ui-segmented-control';
+const CONTROL = 'a, button, input, label, ui-segmented-control';
 
 function cardRow<T, C>(r: T, o: CardList<T, C>) {
   const at = o.rowAttrs?.(r) ?? {};

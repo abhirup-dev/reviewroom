@@ -25,11 +25,14 @@ describe('code pop-out', () => {
         const number = line?.getAttribute('data-line');
         return Number(number) > 10 ? number : undefined;
       })()`));
-      await page.evaluate(`(() => {
-        const header = ${header};
-        header.querySelector('[title="Open in panel"]').click();
-        [...document.querySelectorAll('[role=menuitem]')].find(el => el.textContent.startsWith('After')).click();
-      })()`);
+      await page.evaluate(`(${header}).querySelector('[title="Open in panel"]').click()`);
+      expect(await until(() => page.evaluate<boolean>(`(() => {
+        const after = [...document.querySelectorAll('ui-menu-item[role=menuitem]')]
+          .find(el => el.textContent.startsWith('After'));
+        if (!after) return false;
+        after.click();
+        return true;
+      })()`))).toBe(true);
       const position = await until(() => page.evaluate<{ visible: boolean; highlighted: boolean } | false>(`(() => {
         const pane = [...document.querySelectorAll('.rr-code-scroll')].find(el => el.parentElement.querySelector('.rr-toolbar__path')?.textContent === 'bucket.go');
         const root = pane?.querySelector('diffs-container')?.shadowRoot;

@@ -14,7 +14,9 @@ serde_json = "1"
 objc2 = "0.6"
 dispatch2 = "0.3" # the main queue: AppKit work after the current event (see after_event)
 # the native tab bar: joining tabs, which tab is shown
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSWindow", "NSWindowTabGroup"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSResponder", "NSWindow", "NSWindowTabGroup", "NSMenu", "NSMenuItem", "NSCell", "NSView"] }
+
+objc2-foundation = "0.3"
 
 # shortcut: macOS 27's ld (27037) + rustc 1.94 can emit proc-macro dylibs dyld rejects ("mis-aligned LINKEDIT
 # string pool"), depending on the target path's length; debug info sidesteps it. Drop once a toolchain fixes it.

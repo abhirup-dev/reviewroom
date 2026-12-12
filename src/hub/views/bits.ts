@@ -2,6 +2,7 @@
 // sortable heads, segmented controls and banners. Marks say little and their titles say the rest. ui-sdk elements are bound by attribute (live), never by property: a property set
 // before the lazy chunk (ui.ts) defines the element would shadow its accessor.
 import { html, nothing } from 'lit-html';
+import { menuItem, popMenu } from '../../kernel/menus';
 import { avatarUrl, copyText, icon, plural, relTime } from '../../kernel/dom';
 import type { Phase } from '../reviews.model';
 import type { Sort, State } from '../store';
@@ -111,7 +112,6 @@ export function sortButton(label: string, column: string, sort: Sort, set: (s: S
 }
 
 type MenuAction = {
-  value: string;
   label: string;
   run: () => void;
   icon?: Parameters<typeof icon>[0];
@@ -120,14 +120,13 @@ type MenuAction = {
 
 /** The hub's overflow button and menu, with actions supplied by the view. */
 export function actionMenu(title: string, label: string, actions: readonly (MenuAction | null)[]) {
-  return html`<ui-menu @action=${(e: CustomEvent<{ value: string }>) => actions.find((a) => a?.value === e.detail.value)?.run()}>
-    <ui-menu-trigger><button class="rr-icon-btn" type="button" title=${title} aria-label=${label}>${icon('dots', 14)}</button></ui-menu-trigger>
-    <ui-menu-content class="rr-menu" side="bottom" align="end">
-      ${actions.map((a) => a
-        ? html`<ui-menu-item class=${a.risk ? 'rr-menu__item is-risk' : 'rr-menu__item'} value=${a.value}>${a.icon ? icon(a.icon, 14) : nothing}${a.label}</ui-menu-item>`
-        : nothing)}
-    </ui-menu-content>
-  </ui-menu>`;
+  return html`<button class="rr-icon-btn" type="button" title=${title} aria-label=${label} aria-haspopup="menu"
+    @click=${(event: MouseEvent) => popMenu(event.currentTarget as HTMLElement, (close) => actions.map((action) => {
+      if (!action) return null;
+      const row = menuItem(action.label, () => { close(); action.run(); }, { icon: action.icon });
+      if (action.risk) row.classList.add('is-risk');
+      return row;
+    }))}>${icon('dots', 14)}</button>`;
 }
 
 /** A segmented control (ui-segmented-control): one of `options`, `value` checked. */
