@@ -13,7 +13,7 @@ import { errorText } from '../kernel/errors.shared';
 import type { AskContext } from './context.shared';
 import { toolTarget, toolVerb } from './tool.shared';
 import { ModelPicker } from './model-picker';
-import { Effort } from './preferences.shared';
+import { Effort, inheritedEffort } from './preferences.shared';
 import type { AssistantChat, AssistantState } from './chat';
 
 // a read-only view (the loading screen's): no composer, no approvals
@@ -182,7 +182,7 @@ function Pickers({ state, service, busy }: { state: AssistantState; service: Ass
   if (state.harness === 'codex' && defaults.model === 'default') defaults.model = models?.find((m) => m.current)?.value;
   const selected = preferences.model ?? defaults.model ?? state.model;
   const active = models?.find((m) => m.value === selected);
-  defaults.effort ??= Effort.safeParse(active?.recommended).data;
+  defaults.effort = inheritedEffort(active, defaults.effort);
   const levels = active?.efforts ?? [];
   const effort = preferences.effort ?? defaults.effort;
   const disabled = busy || !state.connected || state.saving || state.paused || !models?.length;

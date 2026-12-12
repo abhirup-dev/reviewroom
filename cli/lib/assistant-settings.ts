@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import type { Hono } from 'hono';
-import { Effort, Harness, ClaudeEffort, Preferences, ReviewerFamily } from '../../src/assistant/preferences.shared.ts';
+import { Effort, Harness, ClaudeEffort, Preferences, ReviewerFamily, type AssistantModel } from '../../src/assistant/preferences.shared.ts';
 import { errorText } from '../../src/kernel/errors.shared.ts';
 import { PKG, settingsFile } from './paths.ts';
 import { readConfig } from './config.ts';
@@ -48,9 +48,20 @@ export function conversationSettings(machine: () => Settings, conversation: () =
   };
 }
 
-export const effectiveSettings = (defaults: Settings, choice: Preferences) => ({
-  ...defaults, defaultReviewModel: choice.model ?? defaults.defaultReviewModel, defaultReviewEffort: choice.effort ?? defaults.defaultReviewEffort,
-});
+export function effectiveSettings(defaults: Settings, choice: Preferences) {
+  return {
+    ...defaults,
+    defaultReviewModel: choice.model ?? defaults.defaultReviewModel,
+    defaultReviewEffort: choice.effort ?? defaults.defaultReviewEffort,
+    inheritedEffort: !choice.effort,
+  };
+}
+
+export type TurnSettings = ReturnType<typeof effectiveSettings>;
+
+export function selectedModel(models: AssistantModel[], settings: Settings) {
+  return models.find((m) => settings.defaultAgentHarness === 'codex' && settings.defaultReviewModel === 'default' ? m.current : m.value === settings.defaultReviewModel);
+}
 
 /** The Claude binary: a configured one must exist; otherwise `claude` on PATH, or none (the adapter's bundled one). */
 export function claudeBinary(settings: Settings) {
@@ -78,10 +89,9 @@ export function registerPreferences(app: Hono, { repo, dir, readSettings, discov
     const parsed = Preferences.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.text('Invalid assistant selection.', 400);
     const models = await available();
-    const next = effectiveSettings(readSettings(), parsed.data);
-    const selected = models.find((m) => next.defaultAgentHarness === 'codex' && next.defaultReviewModel === 'default' ? m.current : m.value === next.defaultReviewModel);
+    const selected = selectedModel(models, effectiveSettings(readSettings(), parsed.data));
     if (parsed.data.model && !selected) return c.text('That model is unavailable.', 400);
-    if (next.defaultReviewEffort && !selected?.efforts.includes(next.defaultReviewEffort) && (parsed.data.model || parsed.data.effort))
+    if (parsed.data.effort && !selected?.efforts.includes(parsed.data.effort))
       return c.text('That effort is unavailable for this model.', 400);
     if (!idle()) return c.text('Finish the current turn before switching.', 409);
     reviewStore(dir).config.write({ ...readConfig(dir), assistantPreferences: parsed.data });

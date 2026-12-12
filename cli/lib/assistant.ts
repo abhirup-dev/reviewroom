@@ -12,7 +12,8 @@ import type { UIMessage } from 'ai';
 import { PKG } from './paths.ts';
 import { readConfig, type ReviewConfig } from './config.ts';
 import { AskMetadata, contextPrompt, TURN_HEADER } from '../../src/assistant/context.shared.ts';
-import { claudeBinary, conversationSettings, discoverModels, effectiveSettings, readAssistantSettings, registerPreferences, type Settings } from './assistant-settings.ts';
+import { inheritedEffort } from '../../src/assistant/preferences.shared.ts';
+import { claudeBinary, conversationSettings, discoverModels, effectiveSettings, selectedModel, readAssistantSettings, registerPreferences, type Settings, type TurnSettings } from './assistant-settings.ts';
 import { start, instructions, type Live } from './assistant-session.ts';
 import { codexSelection } from './assistant-codex.ts';
 import { assistantStore } from './assistant-store.ts';
@@ -152,9 +153,12 @@ export function assistantRoutes({ repo, dir, cfg, discover = discoverModels, rea
    * a page that looks finds both. Its stream goes to whoever follows it and is let go when it ends. A save that fails
    * starts nothing and throws.
    */
-  const startTurn = (valid: UIMessage[], origin: Origin, settings: Settings, onEnd?: (error: string) => void): Running => {
+  const startTurn = (valid: UIMessage[], origin: Origin, settings: TurnSettings, onEnd?: (error: string) => void): Running => {
     const model = phase.name === 'paused' ? phase.model : settings.defaultReviewModel;
-    if (phase.name === 'paused') settings.defaultReviewEffort = liveEffort;
+    if (phase.name === 'paused') {
+      settings.defaultReviewEffort = liveEffort;
+      settings.inheritedEffort = false;
+    }
     const s = load();
     const was = { messages: s.saved.messages, status: s.saved.status, harness: s.saved.harness };
     Object.assign(s.saved, { messages: valid, status: 'working', harness: settings.defaultAgentHarness });
@@ -228,7 +232,7 @@ export function assistantRoutes({ repo, dir, cfg, discover = discoverModels, rea
    * One turn of the native session: `valid` is the transcript to continue (a new user message last, or an answered
    * approval), saved by startTurn; its UI message stream comes back. `end` runs on every exit, after the answer is saved.
    */
-  async function runTurn(valid: UIMessage[], { model, abort: { signal } }: Running, settings: Settings, end: (o?: TurnEnd) => void) {
+  async function runTurn(valid: UIMessage[], { model, abort: { signal } }: Running, settings: TurnSettings, end: (o?: TurnEnd) => void) {
     let streaming = false;
     try {
       const s = load();
@@ -236,6 +240,9 @@ export function assistantRoutes({ repo, dir, cfg, discover = discoverModels, rea
       const messages = await convertToModelMessages(withContext(valid, revs));
       signal.throwIfAborted();
       const codex = settings.defaultAgentHarness === 'codex';
+      if (settings.inheritedEffort && settings.defaultReviewEffort) {
+        settings.defaultReviewEffort = inheritedEffort(selectedModel(await available(), settings), settings.defaultReviewEffort);
+      }
       const selection = codex ? codexSelection(await available(), { model, effort: settings.defaultReviewEffort }) : undefined;
       nativeModel = selection?.id ?? model;
       if (selection) settings.defaultReviewModel = selection.model;
@@ -341,7 +348,7 @@ export function assistantRoutes({ repo, dir, cfg, discover = discoverModels, rea
     const before = readProgress(dir);
     const wanted = ARTIFACTS.filter((a) => before[a].state !== 'validated');
     if (!wanted.length) return c.json({ started: false, ...progressNow() });
-    let text: string, settings: ReturnType<typeof readSettings>;
+    let text: string, settings: TurnSettings;
     try {
       text = fs.readFileSync(generatePrompt, 'utf8').trim();
       if (!text) throw new Error(`The generate prompt is empty: ${generatePrompt}`);

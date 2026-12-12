@@ -298,6 +298,16 @@ test('review preferences validate before writing, preserve config and rotate onl
   expect(await r.get()).toMatchObject({ model: 'sonnet', preferences: {}, messages: before });
 });
 
+test('Claude drops incompatible machine effort without saving a review effort', async () => {
+  await using r = review({ readSettings: () => ({ ...settings, defaultReviewModel: 'opus', defaultReviewEffort: 'max' }) });
+  expect((await r.pick({ model: 'sonnet' })).status).toBe(204);
+  await (await r.post([user('one')])).text();
+  const answer = r.saved().messages.at(-1)?.metadata;
+  expect(answer).toMatchObject({ model: 'sonnet', custom: { selection: {} } });
+  expect(answer).not.toHaveProperty('custom.selection.effort');
+  expect(await r.get()).toMatchObject({ preferences: { model: 'sonnet' } });
+});
+
 test('Codex uses one live harness across model and effort changes and stays pinned after a machine change', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rr-codex-routes-'));
   let codex = true;
@@ -305,8 +315,8 @@ test('Codex uses one live harness across model and effort changes and stays pinn
   const open = () => {
     const r = assistantRoutes({
       repo: dir, dir, cfg: { base: 'b', head: 'h' }, launch: agent.launch,
-      readSettings: () => codex ? { ...settings, defaultAgentHarness: 'codex', defaultReviewModel: 'default' } : settings,
-      discover: async () => ['a', 'b'].map((value) => ({ value, displayName: value, current: value === 'a', efforts: ['low', 'high'], recommended: 'low' })),
+      readSettings: () => codex ? { ...settings, defaultAgentHarness: 'codex', defaultReviewModel: 'default', defaultReviewEffort: 'medium' } : settings,
+      discover: async () => ['a', 'b'].map((value) => ({ value, displayName: value, current: value === 'a', efforts: value === 'a' ? ['medium'] : ['low', 'high'], recommended: 'low' })),
     });
     r.ready();
     return r;
@@ -317,9 +327,10 @@ test('Codex uses one live harness across model and effort changes and stays pinn
     const saved = () => assistantStore(dir, dir).saved.messages;
     const ask = async (id: string) => { await (await post('/', { trigger: 'submit-message', messages: [...saved(), user(id)] })).text(); };
     await ask('one');
-    expect(saved().at(-1)?.metadata).toMatchObject({ custom: { selection: { model: 'a', effort: 'low' } } });
+    expect(saved().at(-1)?.metadata).toMatchObject({ custom: { selection: { model: 'a', effort: 'medium' } } });
     expect((await post('/preferences', { model: 'b' })).status).toBe(204);
     await ask('two');
+    expect(saved().at(-1)?.metadata).toMatchObject({ custom: { selection: { model: 'b', effort: 'low' } } });
     expect((await post('/preferences', { model: 'b', effort: 'high' })).status).toBe(204);
     await ask('three');
     expect(saved().at(-1)?.metadata).toMatchObject({ custom: { selection: { model: 'b', effort: 'high' } } });
