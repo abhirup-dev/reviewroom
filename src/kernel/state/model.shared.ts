@@ -22,6 +22,7 @@ export interface ReviewMeta {
   headLabel?: string;
   /** The server runs the experimental assistant (on for this review: `assistant` in its config.json) and this page reached it directly, not through the hub. */
   assistant?: boolean;
+  assistantHarness?: 'claude' | 'codex';
   /** POST api/generate can run here (the assistant runs and this page reached the server directly). */
   generate?: boolean;
   /** This review accepts direct clarification requests from the current page. */

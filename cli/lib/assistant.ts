@@ -1,5 +1,5 @@
 // Experimental assistant, on per review (`assistant: true` in its config.json: the hub's Play, `pr --assistant`):
-// one native Claude Code conversation per review server,
+// one native Claude Code or Codex conversation per review server,
 // through AI SDK's ACP harness. The harness owns the ACP protocol and the native session; AI SDK owns message
 // conversion and the UI message stream (`toUIMessageStreamResponse`). This file owns only the session's lifetime and
 // the route. The packages are experimental: pinned runtime dependencies, kept out of the CLI bundle (scripts/build.ts)
@@ -8,16 +8,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { Hono } from 'hono';
-import { z } from 'zod';
 import type { UIMessage } from 'ai';
-import type { HarnessAgent } from '@ai-sdk/harness/agent';
-import { PKG, astGrepBinary, settingsFile, assistantHome } from './paths.ts';
+import { PKG } from './paths.ts';
 import { readConfig, type ReviewConfig } from './config.ts';
-import { readState } from './state.ts';
 import { AskMetadata, contextPrompt, TURN_HEADER } from '../../src/assistant/context.shared.ts';
-import { reapAssistantGroup, spawnAssistantBridge } from './assistant-process.ts';
-import { assistantSetupRun, createAssistantHarness } from './assistant-runtime.ts';
-import { assistantStore, type SavedAssistant } from './assistant-store.ts';
+import { claudeBinary, conversationSettings, discoverModels, effectiveSettings, readAssistantSettings, registerPreferences, type Settings } from './assistant-settings.ts';
+import { start, instructions, type Live } from './assistant-session.ts';
+import { codexSelection } from './assistant-codex.ts';
+import { assistantStore } from './assistant-store.ts';
 import { readProgress, requestGeneration, stopAssistantWork } from './progress.ts';
 import { ARTIFACTS } from '../../src/kernel/state/progress.shared.ts';
 import { errorText } from '../../src/kernel/errors.shared.ts';
@@ -76,134 +74,16 @@ export function assistantEnabled(dir: string) {
     return false;
   }
 }
-/** The hub's proxy sets it on everything it forwards (cli/hub/proxy.ts). The assistant runs Claude Code with the
+/** The hub's proxy sets it on everything it forwards (cli/hub/proxy.ts). The assistant runs with the
  *  reviewer's login, so it answers only this machine's direct review URL until the hub knows who is asking (ADR 0001). */
 export const VIA_HUB = 'x-reviewroom-via-hub';
-
-const AssistantSettings = z.object({
-  defaultAgentHarness: z.literal('claude', { error: 'Only the claude agent harness is supported.' }).default('claude'),
-  defaultReviewModel: z.string().trim().min(1).default('sonnet'),
-  defaultReviewEffort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).optional(), // unset: Claude Code's own default
-  claudeExecutable: z.string().trim().min(1).optional(),
-  reviewAgentPromptFile: z.string().trim().min(1).default(path.join(PKG, 'templates/assistant-prompt.md')),
-});
-
-/** Machine-wide defaults: the model is read for each new question, the rest when the native session starts. */
-function readAssistantSettings(file = settingsFile()) {
-  try {
-    const settings = AssistantSettings.parse(fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {});
-    return { ...settings,
-      ...(settings.claudeExecutable && /[/\\]/.test(settings.claudeExecutable) ? { claudeExecutable: path.resolve(path.dirname(file), settings.claudeExecutable) } : {}),
-      reviewAgentPromptFile: path.resolve(path.dirname(file), settings.reviewAgentPromptFile),
-    };
-  } catch (error) {
-    throw new Error(`Invalid assistant settings in ${file}: ${errorText(error)}`, { cause: error });
-  }
-}
 
 const generationSteps = {
   walkthrough: 'Once you have read the diff, record it with `reviewroom progress <review> read`, before writing anything. Then write the walkthrough (Step 4). Run a full `reviewroom slide-lint <review>` and fix what it reports, repeating until it passes. Scoped runs do not count.',
   report: 'Fill the report sections (Step 4b). Run `reviewroom check <review> --fix` and fix what it reports, repeating until it passes.',
 };
 
-function instructions(repo: string, dir: string, cfg: ReviewConfig, promptFile: string) {
-  const prompt = fs.readFileSync(promptFile, 'utf8').trim();
-  if (!prompt) throw new Error(`The agent prompt file is empty: ${promptFile}`);
-  return `${prompt}\n\nReview instance:\n${JSON.stringify({
-    repository: repo, directory: dir, base: cfg.base, head: cfg.head,
-    title: cfg.title, reviewId: cfg.id, round: readState(dir).round,
-  }, null, 2)}\n\nUse the native reviewroom:reviewroom skill before working on this review. Its files are loaded by the session's Review Room plugin at ${path.join(PKG, 'skills/reviewroom')}: read its reference files from there, never from a global install.`;
-}
-
-type Settings = ReturnType<typeof readAssistantSettings>;
 type Store = ReturnType<typeof assistantStore>;
-
-/** The Claude binary: a configured one must exist; otherwise `claude` on PATH, or none (the adapter's bundled one). */
-function claudeBinary(settings: Settings) {
-  const requested = settings.claudeExecutable ?? process.env.CLAUDE_CODE_EXECUTABLE;
-  const found = Bun.which(requested ?? 'claude');
-  if (requested && !found) throw new Error(`Claude executable not found or not executable: ${requested}. Fix claudeExecutable in ${settingsFile()} or CLAUDE_CODE_EXECUTABLE.`);
-  return found;
-}
-
-/** The review's native session: started on its first question, resumed from the review's saved state when there is one. */
-async function start({ repo, dir, cfg, settings, store, model }: { repo: string; dir: string; cfg: ReviewConfig; settings: Settings; store: Store; model: () => string }) {
-  const coldResumeData = z.object({ acpSessionId: z.string().min(1), coldSession: z.looseObject({}) });
-  const previous = coldResumeData.safeParse(store.saved.session?.resume?.data).success ? store.saved.session : undefined;
-  const claudeExecutable = claudeBinary(settings);
-  const prompt = instructions(repo, dir, cfg, settings.reviewAgentPromptFile);
-  const [{ HarnessAgent }, { createACP }, { createLocalSandbox }] = await Promise.all([import('@ai-sdk/harness/agent'), import('@ai-sdk/harness-acp'), import('ai-sdk-sandbox-local')]);
-  // Keep the session's CLI and plugin on the running build, without changing the host PATH.
-  const home = assistantHome();
-  fs.mkdirSync(home, { recursive: true, mode: 0o700 });
-  const bin = fs.mkdtempSync(path.join(home, 'bin-'));
-  let local: Awaited<ReturnType<ReturnType<typeof createLocalSandbox>['createSession']>> | undefined;
-  const cleanup = async () => {
-    try {
-      reapAssistantGroup(dir);
-    } finally {
-      await local?.stop(); // the local runner owns the setup commands
-      fs.rmSync(bin, { recursive: true, force: true });
-    }
-  };
-  try {
-    fs.symlinkSync(path.join(PKG, 'dist/cli/reviewroom.js'), path.join(bin, 'reviewroom'));
-    fs.symlinkSync(process.execPath, path.join(bin, 'bun'));
-    fs.symlinkSync(astGrepBinary(), path.join(bin, 'ast-grep'));
-    if (!Bun.which('node')) fs.symlinkSync(process.execPath, path.join(bin, 'node'));
-    const free = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response() });
-    const port = free.port!;
-    await free.stop();
-    const harness = createAssistantHarness(createACP, {
-      port,
-      portEndpoint: { url: `ws://127.0.0.1:${port}` }, // ai-sdk-sandbox-local lacks getPortEndpoint
-      session: { meta: { claudeCode: { options: {
-        plugins: [{ type: 'local', path: PKG, skipMcpDiscovery: true }],
-        // the reviewer's own hooks (settings files and plugins: command guards, output rewriters) are for their sessions,
-        // not this one; their MCP servers and login stay. The adapter's programmatic hooks are not settings and still run.
-        settings: { disableAllHooks: true },
-        ...(settings.defaultReviewEffort ? { effort: settings.defaultReviewEffort } : {}),
-      } } } },
-    });
-    // shortcut: allow-all approves every tool, generation and questions alike, so no turn waits on the reviewer;
-    // rr-wd3.17 replaces it with an allowlist aligned with Claude's permission rules.
-    const agent: HarnessAgent = new HarnessAgent({ harness, model: model(), prepareCall: (options) => ({ ...options, model: model() }), permissionMode: 'allow-all', instructions: prompt, sandboxConfig: { workDir: '.' } });
-    // the local "sandbox" is the harness's process runner on this machine, not isolation. The harness installs the agent
-    // through it (restricted() views) with pnpm; Bun installs the same lock instead (it migrates pnpm-lock.yaml).
-    const provider = createLocalSandbox({ cwd: repo });
-    // resuming creates a new runner with the saved id: it never adopts processes another server started
-    local = previous ? await provider.resumeSession!({ sessionId: previous.sandboxId }) : await provider.createSession();
-    const runner = local;
-    const launchEnv = (env?: Record<string, string>) => ({ ...env, REVIEWROOM_ASSISTANT_DIR: dir, PATH: `${bin}${path.delimiter}${process.env.PATH ?? ''}` });
-    const adapt = (view: ReturnType<typeof runner.restricted>) => Object.assign(Object.create(view) as typeof view, {
-      run: assistantSetupRun((o) => view.run({ ...o, env: launchEnv(o.env) }), home),
-      spawn: (o: Parameters<typeof view.spawn>[0]) => spawnAssistantBridge(dir, repo, { ...o, env: launchEnv(o.env) }, claudeExecutable ?? undefined),
-    });
-    const sandbox = Object.assign(adapt(runner), { restricted: () => adapt(runner.restricted()) });
-    let session: Awaited<ReturnType<HarnessAgent['createSession']>>;
-    try {
-      session = await agent.createSession({ sandboxSession: sandbox, ...(previous ? { sessionId: previous.id, resumeFrom: previous.resume } : {}) });
-    } catch (error) {
-      if (!previous) throw error;
-      throw new Error(`Could not resume this review's Claude Code session (${errorText(error)}). The conversation is preserved in ${store.file}. Move that file aside to keep it, or delete it to start a new conversation.`, { cause: error });
-    }
-    const remember = (resume: NonNullable<SavedAssistant['session']>['resume']) => {
-      if (!coldResumeData.safeParse(resume.data).success) return;
-      store.saved.session = { id: session.sessionId, sandboxId: runner.id, resume };
-      store.write();
-    };
-    let stopped: Promise<void> | undefined;
-    return {
-      agent,
-      session,
-      stop: () => (stopped ??= session.stop().then(remember).finally(cleanup)),
-    };
-  } catch (error) {
-    await cleanup();
-    throw error;
-  }
-}
-export type Live = Pick<Awaited<ReturnType<typeof start>>, 'agent' | 'session' | 'stop'>;
 
 /**
  * A new question carries what the reviewer attached (its quote, validated by AskMetadata) as text before it. Only a
@@ -220,7 +100,7 @@ function withContext(messages: UIMessage[], revs: { base: string; head: string }
  *  or pauses), `progress` when generation moves. */
 type Send = (event: 'assistant' | 'progress', data: unknown) => void;
 const STREAM_HEADERS = { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', 'x-vercel-ai-ui-message-stream': 'v1', 'x-accel-buffering': 'no' };
-type RouteOpts = { repo: string; dir: string; cfg: ReviewConfig; readSettings?: typeof readAssistantSettings; launch?: typeof start; send?: Send; onIdle?: () => void };
+type RouteOpts = { repo: string; dir: string; cfg: ReviewConfig; discover?: typeof discoverModels; readSettings?: typeof readAssistantSettings; launch?: typeof start; send?: Send; onIdle?: () => void };
 type TurnEnd = { paused?: boolean; aborted?: boolean };
 
 /**
@@ -229,7 +109,7 @@ type TurnEnd = { paused?: boolean; aborted?: boolean };
  * question, or api/generate); the server keeps the history. Failures (settings, a moved-aside or another checkout's
  * assistant.json) disable only the assistant.
  */
-export function assistantRoutes({ repo, dir, cfg, readSettings = readAssistantSettings, launch = start, send = () => {}, onIdle }: RouteOpts) {
+export function assistantRoutes({ repo, dir, cfg, discover = discoverModels, readSettings: machine = readAssistantSettings, launch = start, send = () => {}, onIdle }: RouteOpts) {
   const generatePrompt = path.join(PKG, 'templates/generate-prompt.md');
   let store: Store | undefined;
   let live: Promise<Live> | undefined;
@@ -247,8 +127,13 @@ export function assistantRoutes({ repo, dir, cfg, readSettings = readAssistantSe
   };
   // The caller supplies the diff provider's frozen revisions (including its merge base), not moving branch names.
   const revs = { base: cfg.base, head: cfg.head };
-  const modelNow = () => ('model' in phase ? phase.model : readSettings().defaultReviewModel);
+  const readSettings = conversationSettings(machine, () => load().saved);
+  const preferences = () => readConfig(dir).assistantPreferences ?? {};
+  let liveEffort: Settings['defaultReviewEffort'];
+  const nextSettings = () => effectiveSettings(readSettings(), preferences());
+  let nativeModel = '';
   const progressNow = () => ({ ...readProgress(dir), generation: generationOf(phase) });
+  const idle = () => phase.name === 'idle';
   /** The turn its pages follow (the AI SDK's active stream id), and what started it. */
   const active = () => (phase.name === 'running' ? { activeStreamId: phase.id, origin: phase.origin } : { activeStreamId: null, origin: null });
   /** Every move is told to the pages: they fetch the conversation again and follow its turn. */
@@ -267,10 +152,12 @@ export function assistantRoutes({ repo, dir, cfg, readSettings = readAssistantSe
    * a page that looks finds both. Its stream goes to whoever follows it and is let go when it ends. A save that fails
    * starts nothing and throws.
    */
-  const startTurn = (valid: UIMessage[], origin: Origin, model: string, onEnd?: (error: string) => void): Running => {
+  const startTurn = (valid: UIMessage[], origin: Origin, settings: Settings, onEnd?: (error: string) => void): Running => {
+    const model = phase.name === 'paused' ? phase.model : settings.defaultReviewModel;
+    if (phase.name === 'paused') settings.defaultReviewEffort = liveEffort;
     const s = load();
-    const was = { messages: s.saved.messages, status: s.saved.status };
-    Object.assign(s.saved, { messages: valid, status: 'working' });
+    const was = { messages: s.saved.messages, status: s.saved.status, harness: s.saved.harness };
+    Object.assign(s.saved, { messages: valid, status: 'working', harness: settings.defaultAgentHarness });
     try {
       s.write();
     } catch (e) {
@@ -293,7 +180,7 @@ export function assistantRoutes({ repo, dir, cfg, readSettings = readAssistantSe
     void (async () => {
       let outcome = 'The assistant ended without publishing the clarification.';
       try {
-        const res = await runTurn(valid, turn, end);
+        const res = await runTurn(valid, turn, settings, end);
         for await (const text of res.body!.pipeThrough(new TextDecoderStream())) turn.stream.say(text);
       } catch (e) {
         outcome = errorText(e);
@@ -310,7 +197,7 @@ export function assistantRoutes({ repo, dir, cfg, readSettings = readAssistantSe
   // errors as text: AI SDK's transport shows a failed request's body as the chat's error
   app.onError((e, c) => c.text(errorText(e), 503));
   app.use(async (c, next) => {
-    if (c.req.header(VIA_HUB)) return c.text('The assistant runs Claude Code with your login, so it answers only on this machine: open the review from its own URL.', 403);
+    if (c.req.header(VIA_HUB)) return c.text('The assistant runs with your login, so it answers only on this machine: open the review from its own URL.', 403);
     await next();
   });
   /** The AI SDK's resumable stream (its reconnect URL, `{api}/{chatId}/stream`), for the `turn` the page's history
@@ -323,9 +210,16 @@ export function assistantRoutes({ repo, dir, cfg, readSettings = readAssistantSe
     if (phase.name === 'running' && phase.id === streamId) phase.abort.abort();
     return c.body(null, 204);
   });
+  const available = registerPreferences(app, { repo, dir, readSettings, discover, idle, changed: () => send('assistant', { ...active(), generation: generationOf(phase) }) });
   app.get('/', async (c) => {
     // read together: the turn these messages end in
-    const now = { model: modelNow(), status: load().saved.status, messages: load().saved.messages, ...active() };
+    const defaults = readSettings();
+    const choice = preferences();
+    const now = {
+      harness: defaults.defaultAgentHarness, preferences: choice, families: defaults.claudeReviewerModels, defaults: { model: defaults.defaultReviewModel, effort: defaults.defaultReviewEffort },
+      paused: phase.name === 'paused', model: 'model' in phase ? phase.model : choice.model ?? defaults.defaultReviewModel,
+      status: load().saved.status, messages: load().saved.messages, ...active(),
+    };
     const { validateUIMessages } = await import('ai');
     if (now.messages.length) now.messages = await validateUIMessages<UIMessage>({ messages: now.messages, metadataSchema: AskMetadata });
     return c.json(now);
@@ -334,14 +228,27 @@ export function assistantRoutes({ repo, dir, cfg, readSettings = readAssistantSe
    * One turn of the native session: `valid` is the transcript to continue (a new user message last, or an answered
    * approval), saved by startTurn; its UI message stream comes back. `end` runs on every exit, after the answer is saved.
    */
-  async function runTurn(valid: UIMessage[], { model, abort: { signal } }: Running, end: (o?: TurnEnd) => void) {
+  async function runTurn(valid: UIMessage[], { model, abort: { signal } }: Running, settings: Settings, end: (o?: TurnEnd) => void) {
     let streaming = false;
     try {
       const s = load();
       const { convertToModelMessages } = await import('ai');
       const messages = await convertToModelMessages(withContext(valid, revs));
       signal.throwIfAborted();
-      live ??= launch({ repo, dir, cfg, settings: readSettings(), store: s, model: modelNow }).catch((e: unknown) => {
+      const codex = settings.defaultAgentHarness === 'codex';
+      const selection = codex ? codexSelection(await available(), { model, effort: settings.defaultReviewEffort }) : undefined;
+      nativeModel = selection?.id ?? model;
+      if (selection) settings.defaultReviewModel = selection.model;
+      signal.throwIfAborted();
+      // Claude reads its process effort at startup. Checkpoint before replacing the runner.
+      if (!codex && live && liveEffort !== settings.defaultReviewEffort) {
+        const old = await live;
+        live = undefined;
+        await old.stop();
+        signal.throwIfAborted();
+      }
+      liveEffort = settings.defaultReviewEffort;
+      live ??= launch({ repo, dir, cfg, settings, store: s, model: () => nativeModel }).catch((e: unknown) => {
         live = undefined; // let the next message retry
         throw e;
       });
@@ -357,7 +264,7 @@ export function assistantRoutes({ repo, dir, cfg, readSettings = readAssistantSe
           try {
             const answer = completed.at(-1);
             const resolved = await Promise.resolve(result.response).catch(() => undefined);
-            if (answer?.role === 'assistant') answer.metadata = { model, resolvedModel: resolved?.modelId };
+            if (answer?.role === 'assistant') answer.metadata = { model, resolvedModel: resolved?.modelId, custom: { selection: { model: selection?.model ?? resolved?.modelId ?? model, effort: selection?.effort ?? settings.defaultReviewEffort } } };
             s.saved.messages = completed;
             s.saved.status = isAborted || isCancelled ? 'interrupted' : outcome.status === 'failed' ? 'failed' : 'idle';
             p = !isAborted && !isCancelled && current.session.hasUnfinishedTurn();
@@ -412,8 +319,7 @@ export function assistantRoutes({ repo, dir, cfg, readSettings = readAssistantSe
     const blocked = refused();
     if (blocked) return blocked;
     // read before the question is saved: it may throw. An approval continues what is paused, on its model and origin
-    const model = !asking && phase.name === 'paused' ? phase.model : readSettings().defaultReviewModel;
-    return startTurn(asking ? [...saved, last] : [...saved.slice(0, -1), last], phase.name === 'paused' ? phase.origin : 'question', model).stream.follow();
+    return startTurn(asking ? [...saved, last] : [...saved.slice(0, -1), last], phase.name === 'paused' ? phase.origin : 'question', nextSettings()).stream.follow();
   });
 
   /**
@@ -423,7 +329,7 @@ export function assistantRoutes({ repo, dir, cfg, readSettings = readAssistantSe
    */
   const generate = new Hono();
   generate.use(async (c, next) => {
-    if (c.req.header(VIA_HUB)) return c.json({ error: 'Generation runs Claude Code with your login, so it starts only on this machine: open the review from its own URL.', code: 'via_hub' }, 403);
+    if (c.req.header(VIA_HUB)) return c.json({ error: 'Generation runs with your login, so it starts only on this machine: open the review from its own URL.', code: 'via_hub' }, 403);
     await next();
   });
   generate.post('/', (c) => {
@@ -440,8 +346,8 @@ export function assistantRoutes({ repo, dir, cfg, readSettings = readAssistantSe
       text = fs.readFileSync(generatePrompt, 'utf8').trim();
       if (!text) throw new Error(`The generate prompt is empty: ${generatePrompt}`);
       text = text.replace('{{artifacts}}', wanted.join(', ')).replace('{{steps}}', wanted.map((a) => generationSteps[a]).join('\n\n'));
-      settings = readSettings();
-      claudeBinary(settings);
+      settings = nextSettings();
+      if (settings.defaultAgentHarness === 'claude') claudeBinary(settings);
       instructions(repo, dir, cfg, settings.reviewAgentPromptFile); // the role prompt the turn starts with: there and not empty
       load();
     } catch (e) {
@@ -450,7 +356,7 @@ export function assistantRoutes({ repo, dir, cfg, readSettings = readAssistantSe
     requestGeneration(dir, 'assistant', cfg.head, wanted); // one write; if it throws, nothing runs and nothing is pending
     try {
       // marked: the window shows the long prompt folded
-      startTurn([...load().saved.messages, { id: randomUUID(), role: 'user', metadata: { custom: { generate: true } }, parts: [{ type: 'text', text }] }], 'generation', settings.defaultReviewModel);
+      startTurn([...load().saved.messages, { id: randomUUID(), role: 'user', metadata: { custom: { generate: true } }, parts: [{ type: 'text', text }] }], 'generation', settings);
     } catch (e) {
       stopAssistantWork(dir, 'failed'); // nothing will write them
       return c.json({ error: errorText(e), code: 'assistant_unavailable' }, 503);
@@ -485,8 +391,11 @@ export function assistantRoutes({ repo, dir, cfg, readSettings = readAssistantSe
   };
   const ask = (text: string, onEnd: (error: string) => void) => {
     if (phase.name !== 'idle') return false;
-    startTurn([...load().saved.messages, { id: randomUUID(), role: 'user', parts: [{ type: 'text', text }] }], 'question', modelNow(), onEnd);
+    startTurn([...load().saved.messages, { id: randomUUID(), role: 'user', parts: [{ type: 'text', text }] }], 'question', nextSettings(), onEnd);
     return true;
   };
-  return { app, generate, close, ask, idle: () => phase.name === 'idle', progress: progressNow, ready: () => void (phase.name === 'starting' && setPhase({ name: 'idle' })) };
+  const harness = () => {
+    try { return readSettings().defaultAgentHarness; } catch { return undefined; }
+  };
+  return { app, generate, close, ask, idle, harness, progress: progressNow, ready: () => void (phase.name === 'starting' && setPhase({ name: 'idle' })) };
 }

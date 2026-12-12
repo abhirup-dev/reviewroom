@@ -203,6 +203,10 @@
 }
 /* the panel's foot, beside Send: the model and what it is doing */
 .rr-assistant__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rr-space-4);
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -210,6 +214,21 @@
   font-size: var(--rr-assistant-small);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.rr-assistant__status select {
+  height: var(--rr-control-sm);
+  max-width: 100%;
+  min-width: 0;
+  field-sizing: content;
+  font-size: inherit;
+}
+.rr-assistant__status span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rr-assistant__msg small {
+  color: var(--rr-muted);
+  font-size: var(--rr-assistant-small);
 }
 /* the context attached to a question: Review Room's link chip, removable in the composer */
 .rr-assistant__quote {
@@ -228,4 +247,24 @@
 .rr-assistant__msg.is-prompt .rr-assistant__about {
   display: block;
   margin-bottom: var(--rr-space-4);
+}
+
+.rr-assistant__model {
+  height: var(--rr-control-sm);
+  cursor: pointer;
+}
+.rr-menu.rr-assistant__models {
+  max-height: 60%;
+  overflow-y: auto;
+}
+.rr-assistant__family {
+  display: flex;
+}
+.rr-assistant__family > button + button {
+  width: var(--rr-control);
+  justify-content: center;
+}
+.rr-assistant__versions {
+  padding-left: var(--rr-space-12);
+  color: var(--rr-ink-2);
 }

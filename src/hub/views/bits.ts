@@ -84,7 +84,7 @@ export function approvalsMark(p: TrackedPr) {
 
 const PHASE_TIP: Record<Phase['kind'], (n: number) => string> = {
   ready: () => 'The review is written: open it',
-  writing: (n) => `Claude is writing round ${n}`,
+  writing: (n) => `Assistant is writing round ${n}`,
   active: (n) => `Round ${n} is under way`,
   stopped: () => 'Stopped: Resume starts it again',
 };

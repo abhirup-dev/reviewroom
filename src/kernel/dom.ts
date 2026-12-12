@@ -1,7 +1,7 @@
 // Tiny DOM helpers. No framework on purpose: author content is plain HTML and
 // every shell part is a plain element you can restyle or replace.
 import { computePosition, flip, offset, shift, type Placement, type VirtualElement } from '@floating-ui/dom';
-import { AGENT } from './agent';
+import { AGENT, codexPath } from './agent';
 import { authorLabel, type MessageAuthor } from './state/threads.shared';
 import { tablerIcons } from './tabler-icons';
 
@@ -52,6 +52,7 @@ export const svg = (d: string, size = 16, viewBox = '0 0 16 16') => {
 
 export const icons = {
   ...tablerIcons,
+  codex: codexPath,
   // Embed preview: the arrows open space around the line where the link will be inserted.
   expand: '<path d="M8 2v4M6 4l2-2 2 2M8 14v-4M6 12l2 2 2-2M3 8h10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',
   // GitHub's mark (octicons, MIT): a thread on the PR
@@ -61,7 +62,7 @@ export const icons = {
 
 export function icon(name: keyof typeof icons, size = 16) {
   const tabler = Object.hasOwn(tablerIcons, name);
-  const el = svg(icons[name], size, tabler ? '0 0 24 24' : '0 0 16 16');
+  const el = svg(icons[name], size, tabler || name === 'codex' ? '0 0 24 24' : '0 0 16 16');
   if (tabler) {
     el.setAttribute('fill', 'none');
     el.setAttribute('stroke', 'currentColor');

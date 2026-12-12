@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { UIMessage } from 'ai';
 import { assistantEnabled, assistantRoutes } from './assistant.ts';
-import { fakeAgent } from '../../e2e/fake-assistant.ts';
+import { discover, fakeAgent } from '../../e2e/fake-assistant.ts';
 import { PKG } from './paths.ts';
 import { assistantStore } from './assistant-store.ts';
 import { REVIEW_FILES, reviewStore } from './review-store.ts';
@@ -44,7 +44,7 @@ function review({ script = answers, held, starting, ready = true, readSettings =
   const agent = fakeAgent(script, { starting, held });
   const sent: { event: string; data: Told }[] = [];
   const open = () => {
-    const r = assistantRoutes({ repo: dir, dir, cfg: { base: 'b', head: 'h' }, readSettings, launch: agent.launch, send: (event, data) => void sent.push({ event, data: data as Told }) });
+    const r = assistantRoutes({ repo: dir, dir, cfg: { base: 'b', head: 'h' }, readSettings, discover, launch: agent.launch, send: (event, data) => void sent.push({ event, data: data as Told }) });
     if (ready) r.ready(); // as serve.ts does once it holds the lock
     return r;
   };
@@ -59,6 +59,7 @@ function review({ script = answers, held, starting, ready = true, readSettings =
   const turn = async (): Promise<string | null> => (await get()).activeStreamId;
   return {
     dir, sent, post, generate, get, turn,
+    pick: (choice: unknown, headers = {}) => routes.app.request('/preferences', { method: 'POST', headers, body: JSON.stringify(choice) }),
     get routes() { return routes; },
     calls: agent.calls,
     /** Another window following a turn (the running one by default), as the AI SDK resumes it. */
@@ -94,6 +95,7 @@ test('one turn at a time, told to every page; a window that leaves only detaches
   expect((await r.routes.app.request('/', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{broken' })).status).toBe(400);
   const asked = await r.post([user('q1')]);
   const id = await r.turn();
+  expect((await r.pick({ model: 'opus' })).status).toBe(409);
   expect(r.sent.slice(1).map((s) => [s.event, s.data.activeStreamId, s.data.origin])).toEqual([['assistant', id, 'question']]); // after ready's
   await (await readUntil(asked, partial)).reader.cancel(); // the asker's page reloads
   expect((await readUntil(await r.follow(), partial)).ended).toBe(false); // the turn runs on, for the next window
@@ -231,12 +233,15 @@ test('a generation turn ends: failed what it did not validate, told to the pages
   await r.generate();
   await r.awaiting();
   const [, paused] = await r.generate();
+  expect((await r.get()).paused).toBe(true);
+  expect((await r.pick({ effort: 'high' })).status).toBe(409);
   expect([paused.started, paused.generation, paused.report.state, r.events().length]).toEqual([false, { running: true, awaitingApproval: true }, 'requested', 2]); // neither failed nor stopped
   waiting = false;
   const [ask, answer] = r.saved().messages;
   await (await r.post([ask, { ...answer, parts: [...answer.parts, { type: 'text' as const, text: 'approved' }] }])).text();
   await until(() => r.events().length === 4);
   expect([r.events().slice(2), r.sent.slice(-2).map((s) => s.event)]).toEqual([['walkthrough stopped failed', 'report stopped failed'], ['assistant', 'progress']]);
+  expect((await r.pick({ effort: 'high' })).status).toBe(204);
   expect((await r.generate())[1].started).toBe(true); // a new generation may start
 });
 
@@ -266,4 +271,66 @@ test.each([
   expect([got, body.code, body.started]).toEqual([status, code, status === 200 ? false : undefined]);
   if (why) expect(body.error).toContain(why);
   expect(r.events().filter((e) => e.includes('requested'))).toEqual([]);
+});
+
+test('review preferences validate before writing, preserve config and rotate only for effort', async () => {
+  await using r = review();
+  reviewStore(r.dir).config.write({ assistant: true, title: 'Keep' });
+  expect((await r.pick({ model: 'opus' }, HUB)).status).toBe(403);
+  expect((await r.routes.app.request('/models', { headers: HUB })).status).toBe(403);
+  expect(await (await r.routes.app.request('/models')).json()).toEqual(await discover());
+  const ask = async (question: string) => { await (await r.post([...r.saved().messages, user(question)])).text(); };
+  await ask('one');
+  expect((await r.pick({ model: 'opus' })).status).toBe(204);
+  await ask('two');
+  expect(r.calls).toEqual({ launched: 1, stopped: 0 });
+  expect((await r.pick({ model: 'opus', effort: 'max' })).status).toBe(204);
+  await ask('three');
+  expect(r.calls).toEqual({ launched: 2, stopped: 1 });
+  expect(r.saved().messages.at(-1)?.metadata).toMatchObject({ model: 'opus', custom: { selection: { effort: 'max' } } });
+  const before = r.saved().messages;
+  for (const bad of [{ model: 'unknown' }, { model: 'sonnet', effort: 'max' }, { harness: 'other' }])
+    expect((await r.pick(bad)).status).toBe(400);
+  expect(reviewStore(r.dir).config.read()).toMatchObject({ assistant: true, title: 'Keep', assistantPreferences: { model: 'opus', effort: 'max' } });
+  await r.restart();
+  expect(await r.get()).toMatchObject({ model: 'opus', messages: before });
+  expect((await r.pick({})).status).toBe(204);
+  expect(await r.get()).toMatchObject({ model: 'sonnet', preferences: {}, messages: before });
+});
+
+test('Codex uses one live harness across model and effort changes and stays pinned after a machine change', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rr-codex-routes-'));
+  let codex = true;
+  const agent = fakeAgent(answers);
+  const open = () => {
+    const r = assistantRoutes({
+      repo: dir, dir, cfg: { base: 'b', head: 'h' }, launch: agent.launch,
+      readSettings: () => codex ? { ...settings, defaultAgentHarness: 'codex', defaultReviewModel: 'default' } : settings,
+      discover: async () => ['a', 'b'].map((value) => ({ value, displayName: value, current: value === 'a', efforts: ['low', 'high'], recommended: 'low' })),
+    });
+    r.ready();
+    return r;
+  };
+  let routes = open();
+  try {
+    const post = (url: string, data: unknown) => routes.app.request(url, { method: 'POST', body: JSON.stringify(data) });
+    const saved = () => assistantStore(dir, dir).saved.messages;
+    const ask = async (id: string) => { await (await post('/', { trigger: 'submit-message', messages: [...saved(), user(id)] })).text(); };
+    await ask('one');
+    expect(saved().at(-1)?.metadata).toMatchObject({ custom: { selection: { model: 'a', effort: 'low' } } });
+    expect((await post('/preferences', { model: 'b' })).status).toBe(204);
+    await ask('two');
+    expect((await post('/preferences', { model: 'b', effort: 'high' })).status).toBe(204);
+    await ask('three');
+    expect(saved().at(-1)?.metadata).toMatchObject({ custom: { selection: { model: 'b', effort: 'high' } } });
+    expect(agent.calls).toEqual({ launched: 1, stopped: 0 });
+    await routes.close();
+    codex = false;
+    routes = open();
+    expect(routes.harness()).toBe('codex');
+    expect((await (await routes.app.request('/')).json()).model).toBe('b');
+  } finally {
+    await routes.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
