@@ -134,8 +134,11 @@ test('Clarify stays on the slide and follows the saved answer with Return', asyn
     return { prerequisites: clarificationControls(app) };
   });
   ctx.querySelector<HTMLButtonElement>('.rr-tour__prereq-ask')!.click();
-  const items = [...document.querySelectorAll<HTMLButtonElement>('.rr-menu[popover=auto] [role=menuitem]')];
-  items.find((b) => b.textContent === 'Add to the walkthrough')!.click();
+  await import('@ui-sdk/web/menu');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const items = [...document.querySelectorAll<HTMLElement>('.rr-menu ui-menu-item')];
+  items.find((item) => item.textContent === 'Add to the walkthrough')!.click();
+  await new Promise((resolve) => setTimeout(resolve, 0));
   const thread = f.app.state.threads[0];
   expect([mode(), thread.clarification?.status]).toEqual(['playing', 'queued']);
   expect(ctx.querySelector('.rr-tour__prereq.is-active')?.textContent).toContain('Queued for the walkthrough');

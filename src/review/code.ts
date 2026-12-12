@@ -929,7 +929,7 @@ class CodePanel implements PanelInstance {
     if (sel && !sel.isCollapsed) return;
     const path = e.composedPath();
     // ignore clicks on headers, buttons, annotations, or gutter line numbers
-    if (path.some((n) => n instanceof Element && (n.matches('header, button, a, input, [data-column-number], [data-gutter-utility-slot], .rr-inline-thread-wrap')))) return;
+    if (path.some((n) => n instanceof Element && (n.matches('header, button, a, input, textarea, select, [contenteditable], [data-column-number], [data-gutter-utility-slot], .rr-inline-thread-wrap')))) return;
     const lineEl = path.find((n): n is Element => n instanceof Element && n.hasAttribute('data-line'));
     if (!lineEl) return;
     const line = Number(lineEl.getAttribute('data-line'));
@@ -948,13 +948,9 @@ class CodePanel implements PanelInstance {
     const slot = h('div', null, menuLabel('Looking up symbol\u2026'));
     const canComment = !this.readOnly && !this.fileView?.rev;
     const ref = formatRef({ type: this.app.files.some((f) => f.path === filePath) ? 'code' : 'file', path: filePath, rev: 'head', start: line, end: line });
-    const close = popMenu(this.scroller, (done) => [
-      slot,
-      canComment ? menuItem(`Comment on line ${line}`, () => { done(); this.app.compose({ kind: 'code', path: filePath, rev: 'head', start: line, end: line }); }, { icon: 'thread' }) : null,
-      menuItem(`Copy link to line ${line}`, () => { done(); void copyText(ref); this.app.toast(`Link to ${filePath.split('/').pop()}:${line} copied`); }, { icon: 'link' }),
-    ], { point: { x: e.clientX, y: e.clientY }, onClose: () => ctl.abort() });
-
-    void (async () => {
+    let close: () => void;
+    let keepLookup = false;
+    const lookup = (async () => {
       const [symRes, encRes] = await Promise.all([
         word ? this.app.services.code.symbols(word, { limit: 20, signal: ctl.signal }).catch(() => null) : Promise.resolve(null),
         this.app.services.code.calls({ path: filePath, line, up: 0, down: 0 }, { signal: ctl.signal }).catch(() => null),
@@ -986,6 +982,29 @@ class CodePanel implements PanelInstance {
       }
       slot.replaceChildren(...(items.length ? items : [menuLabel(`${filePath.split('/').pop()}:${line}`)]));
     })();
+    // File actions stay available when the symbol index takes time to respond.
+    let deadline: ReturnType<typeof setTimeout>;
+    const ready = Promise.race([
+      lookup,
+      new Promise<void>((resolve) => { deadline = setTimeout(() => {
+        if (ctl.signal.aborted) { resolve(); return; }
+        slot.replaceChildren(menuItem('Look up call stack…', () => {
+          keepLookup = true;
+          close();
+          close = popMenu(this.scroller, () => [slot], {
+            point: { x: e.clientX, y: e.clientY },
+            ready: lookup,
+            onClose: () => ctl.abort(),
+          });
+        }));
+        resolve();
+      }, 200); }),
+    ]).finally(() => clearTimeout(deadline));
+    close = popMenu(this.scroller, (done) => [
+      slot,
+      canComment ? menuItem(`Comment on line ${line}`, () => { done(); this.app.compose({ kind: 'code', path: filePath, rev: 'head', start: line, end: line }); }, { icon: 'thread' }) : null,
+      menuItem(`Copy link to line ${line}`, () => { done(); void copyText(ref); this.app.toast(`Link to ${filePath.split('/').pop()}:${line} copied`); }, { icon: 'link' }),
+    ], { point: { x: e.clientX, y: e.clientY }, onClose: () => { if (!keepLookup) ctl.abort(); }, ready });
   }
 
   // ------------------------------------------------------------ the file rail
@@ -1106,37 +1125,27 @@ export function openInNewPanel(app: ReviewApp, path: string, view: PopoutView = 
 
 function popoutButton(app: ReviewApp, f: ChangedFile, panelId: string, position: () => ((view: PopoutView) => CodeTarget) | undefined) {
   const b = h('button', { class: 'rr-icon-btn', title: 'Open in panel', 'aria-label': 'Open this file in a new panel', 'aria-haspopup': 'menu' }, icon('popout', 14));
-  b.onclick = () =>
+  const openMenu = () =>
     popMenu(b, (close) => {
       const at = position();
-      const place = app.prefs.popoutPlacement;
-      const placeRow = h(
-        'div',
-        { class: 'rr-menu__row' },
-        h('span', { class: 'rr-muted' }, 'Place'),
-        h(
-          'div',
-          { class: 'rr-seg rr-seg--small' },
-          ...(['right', 'below', 'float'] as const).map((p) =>
-            h('button', { class: place === p ? 'is-on' : '', 'aria-pressed': String(place === p), onclick: (e: Event) => {
-              app.setPref('popoutPlacement', p);
-              (e.currentTarget as HTMLElement).parentElement!.querySelectorAll('button').forEach((x) => x.classList.toggle('is-on', x === e.currentTarget));
-            } }, p === 'right' ? 'Right' : p === 'below' ? 'Below' : 'Floating'),
-          ),
-        ),
-      );
-      const open = (v: PopoutView) => () => {
+      const open = (view: PopoutView) => () => {
         close();
-        openInNewPanel(app, f.path, v, app.prefs.popoutPlacement, panelId, at?.(v));
+        openInNewPanel(app, f.path, view, app.prefs.popoutPlacement, panelId, at?.(view));
       };
       return [
         menuLabel(`Open ${f.path.split('/').pop()} in a new panel`),
-        menuItem('Diff', open('diff'), { icon: 'split', hint: 'changes only' }),
+        menuItem('Diff', open('diff'), { icon: 'changes' }),
         f.status !== 'added' ? menuItem('Before', open('base'), { icon: 'doc', hint: 'whole file @base' }) : null,
         f.status !== 'deleted' ? menuItem('After', open('head'), { icon: 'doc', hint: 'whole file @head' }) : null,
-        placeRow,
+        menuLabel('Place'),
+        ...(['right', 'below', 'float'] as const).map((placement) => menuItem(
+          placement === 'right' ? 'Right' : placement === 'below' ? 'Below' : 'Floating',
+          () => { close(); app.setPref('popoutPlacement', placement); openMenu(); },
+          { checked: app.prefs.popoutPlacement === placement },
+        )),
       ];
     });
+  b.onclick = openMenu;
   return b;
 }
 

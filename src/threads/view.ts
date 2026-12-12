@@ -16,7 +16,7 @@ import type { ReviewApp } from '../app';
 import { renderPreview } from '../review/previews';
 import { codeThreadsOn } from '../review/files.shared';
 import { messageList } from './messages';
-import { popMenu } from '../kernel/menus';
+import { popControls } from '../kernel/menus';
 import { trackKeyboard } from '../kernel/keyboard';
 import { openSheet, sheetDialog } from '../kernel/sheet';
 import { createActor, fromPromise } from 'xstate';
@@ -200,7 +200,7 @@ export function composer(app: ComposerContext, opts: { placeholder: string; aria
     const { Picker } = await import('emoji-picker-element');
     const picker = new Picker({ dataSource: EMOJI_DATA });
     picker.classList.add(app.resolvedTheme(), 'rr-emoji-picker');
-    const close = popMenu(btn, () => [picker]);
+    const close = popControls(btn, () => [picker]);
     picker.addEventListener('emoji-click', (e) => {
       close();
       if (e.detail.unicode) insert(e.detail.unicode);

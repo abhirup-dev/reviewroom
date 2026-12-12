@@ -1,17 +1,118 @@
-// Popover menus shared by shell and feature views.
+// Action menus and interactive popovers shared by shell and feature views.
 import { h, icon, placeNear } from './dom';
 
-// ---------------------------------------------------------------- tiny menu
-export function popMenu(anchor: HTMLElement, build: (close: () => void) => (HTMLElement | null)[], options: {
+type MenuOptions = {
   point?: { x: number; y: number };
   onClose?: () => void;
   returnFocus?: HTMLElement;
   placement?: Parameters<typeof placeNear>[2];
   focus?: boolean;
-} = {}) {
-  document.querySelectorAll<HTMLElement>('.rr-menu').forEach((m) => m.hidePopover());
+  ready?: Promise<void>;
+};
+
+type Build = (close: () => void) => (HTMLElement | null)[];
+
+let activeMenu: (() => void) | undefined;
+
+export function popMenu(anchor: HTMLElement, build: Build, options: MenuOptions = {}) {
+  activeMenu?.();
+  const context = options.point;
+  const rect = anchor.getBoundingClientRect();
+  const dialog = anchor.closest('dialog');
+  let closed = false;
+  let selected: (() => void) | undefined;
+  const abort = new AbortController();
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    if (activeMenu === close) activeMenu = undefined;
+    abort.abort();
+    if (!context) anchor.setAttribute('aria-expanded', 'false');
+    options.onClose?.();
+  };
+  activeMenu = close;
+  const nodes = build(close).filter((node): node is HTMLElement => node !== null);
+  void open().catch(close);
+  return close;
+
+  async function open() {
+    if (options.ready) await options.ready;
+    if (closed || (dialog && !dialog.open)) { close(); return; }
+    const rows = menuRows(nodes);
+    if (!rows.some((row) => actions.has(row))) { close(); return; }
+    const invoke = (window as { __TAURI_INTERNALS__?: { invoke: (cmd: string, args: object) => Promise<number | null> } }).__TAURI_INTERNALS__?.invoke;
+    if (invoke) {
+      const point = context ?? { x: rect.left, y: options.placement?.startsWith('top') ? rect.top : rect.bottom };
+      if (!context) anchor.setAttribute('aria-expanded', 'true');
+      try {
+        const index = await invoke('popup_page_menu', {
+          rows: rows.map((row) => {
+            const action = actions.get(row);
+            return action ? { label: action.label, checked: action.checked ?? false, enabled: true }
+              : { label: row.textContent, checked: false, enabled: false };
+          }),
+          ...point,
+        });
+        if (closed) return;
+        selected = index === null ? undefined : actions.get(rows[index])?.run;
+        finish();
+        return;
+      } catch {
+        // Older app builds and pages outside the native capability use the web menu.
+      }
+    }
+    await openWeb(rows);
+  }
+
+  async function openWeb(rows: HTMLElement[]) {
+    await import('@ui-sdk/web/menu');
+    if (closed || (dialog && !dialog.open)) { close(); return; }
+
+    const [side, align] = (options.placement ?? (context ? 'bottom-start' : 'bottom-end')).split('-');
+    const content = h('ui-menu-content', { class: 'rr-menu', side, align, 'side-offset': 6, 'collision-padding': 8 });
+    const menu = h('ui-menu', { onaction: (e: CustomEvent<{ value: string }>) => {
+      selected = actions.get(rows[Number(e.detail.value)])?.run;
+    } }, content);
+    let group: HTMLElement = content;
+    rows.forEach((row, index) => {
+      const action = actions.get(row);
+      if (!action) {
+        group = h('ui-menu-group', null, h('ui-menu-group-label', { class: row.className }, row.textContent));
+        content.append(group);
+        return;
+      }
+      const attributes = { class: row.className, value: index, label: action.label, title: row.title || undefined };
+      const item = action.checked === undefined
+        ? h('ui-menu-item', attributes, ...row.childNodes)
+        : h('ui-menu-checkbox-item', { ...attributes, checked: action.checked, 'close-on-select': true }, ...row.childNodes);
+      if (action.checked !== undefined) item.addEventListener('checkedchange', () => { selected = action.run; });
+      group.append(item);
+    });
+    (dialog ?? document.body).append(menu);
+    if (!context) anchor.setAttribute('aria-expanded', 'true');
+    // A virtualized row can be replaced while the menu chunk loads.
+    const reference = context ?? (anchor.isConnected ? anchor : { getBoundingClientRect: () => rect });
+    await menu.api.open({ anchor: reference, signal: abort.signal, focus: options.focus === false ? 'none' : 'first' });
+    const restore = content.contains(document.activeElement) || document.activeElement === document.body;
+    menu.remove();
+    finish(restore);
+  }
+
+  function finish(restore = false) {
+    if (closed) return;
+    // Action callbacks may open another menu or dismiss their owning panel.
+    const run = selected;
+    if (restore && options.focus !== false) (options.returnFocus ?? anchor).focus({ preventScroll: true });
+    try { run?.(); } finally { close(); }
+  }
+}
+
+/** Interactive controls which need to keep their own DOM and focus. */
+export function popControls(anchor: HTMLElement, build: Build, options: MenuOptions = {}) {
+  activeMenu?.();
+  document.querySelectorAll<HTMLElement>('.rr-menu[popover]').forEach((m) => m.hidePopover());
   // a popover: click-away and Esc close it; it's removed once closed
-  const menu = h('div', { class: 'rr-menu', role: 'menu', popover: 'auto', onkeydown: (e: KeyboardEvent) => {
+  const menu = h('div', { class: 'rr-menu', role: 'group', popover: 'auto', onkeydown: (e: KeyboardEvent) => {
     arrows(e);
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -46,9 +147,30 @@ function arrows(e: KeyboardEvent) {
 }
 /** A menu row: its icon or check, the label, a hint after it. With `field`, a value shown under its name instead: the
  *  name on the left, the value (cut short, mono for refs and paths), the icon on the right, as the row's action. */
-export const menuItem = (label: string | Node, fn: () => void, opts: { hint?: string; checked?: boolean; icon?: Parameters<typeof icon>[0]; field?: string; mono?: boolean; title?: string } = {}) =>
-  opts.field
+const actions = new WeakMap<HTMLElement, { label: string; checked?: boolean; run: () => void }>();
+const headings = new WeakSet<HTMLElement>();
+
+function menuRows(nodes: Iterable<Element>): HTMLElement[] {
+  const rows: HTMLElement[] = [];
+  for (const node of nodes) {
+    if (!(node instanceof HTMLElement)) continue;
+    if (actions.has(node) || headings.has(node)) rows.push(node);
+    else rows.push(...menuRows(node.children));
+  }
+  return rows;
+}
+
+export const menuItem = (label: string | Node, fn: () => void, opts: { hint?: string; checked?: boolean; icon?: Parameters<typeof icon>[0]; field?: string; mono?: boolean; title?: string } = {}) => {
+  const text = typeof label === 'string' ? label : label.textContent ?? '';
+  const row = opts.field
     ? h('button', { class: 'rr-menu__item rr-menu__item--field', role: 'menuitem', title: opts.title, onclick: fn }, h('span', { class: 'rr-menu__field' }, opts.field), h('span', { class: 'rr-menu__value' + (opts.mono ? ' rr-menu__value--mono' : '') }, label), opts.icon ? icon(opts.icon, 14) : null)
     : h('button', { class: 'rr-menu__item', role: 'menuitem', title: opts.title, onclick: fn }, h('span', { class: 'rr-menu__check' }, opts.checked ? icon('check', 12) : opts.icon ? icon(opts.icon, 14) : ''), h('span', { class: 'rr-menu__label' }, label), opts.hint ? h('span', { class: 'rr-menu__hint' }, opts.hint) : null);
-export const menuLabel = (t: string) => h('div', { class: 'rr-menu__label-row' }, t);
+  actions.set(row, { label: opts.field ? `${opts.field}: ${text}` : text, checked: opts.checked, run: fn });
+  return row;
+};
+export const menuLabel = (t: string) => {
+  const row = h('div', { class: 'rr-menu__label-row' }, t);
+  headings.add(row);
+  return row;
+};
 

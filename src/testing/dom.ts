@@ -10,6 +10,7 @@ const w = typeof window === 'undefined'
 
 // Minimal Popover API shim for JSDOM so popMenu(), tooltips, and hover cards work identically in unit tests.
 const openPopovers = new WeakSet<Element>();
+if (!('scrollIntoView' in w.HTMLElement.prototype)) Object.defineProperty(w.HTMLElement.prototype, 'scrollIntoView', { value: () => {} });
 const proto = w.HTMLElement.prototype as HTMLElement & { showPopover?: () => void; hidePopover?: () => void };
 if (typeof proto.showPopover !== 'function') {
   const fireToggle = (el: HTMLElement, oldState: 'open' | 'closed', newState: 'open' | 'closed') => {
@@ -40,7 +41,7 @@ export function installDOM() {
     localStorage: w.localStorage, sessionStorage: w.sessionStorage,
     customElements: w.customElements, HTMLElement: w.HTMLElement, Element: w.Element,
     HTMLDetailsElement: w.HTMLDetailsElement, Node: w.Node, NodeFilter: w.NodeFilter,
-    MutationObserver: w.MutationObserver, DOMParser: w.DOMParser,
+    AbortController: w.AbortController, CustomEvent: w.CustomEvent, MutationObserver: w.MutationObserver, DOMParser: w.DOMParser,
     getComputedStyle: w.getComputedStyle,
     // Layout is exercised by the browser suite; JSDOM only mounts DOM behavior.
     requestAnimationFrame: () => 0, cancelAnimationFrame: () => {},

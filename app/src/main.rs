@@ -4,6 +4,7 @@
 // which lists every running review. Each tab loads the server's own page, so the client in src/ runs unchanged.
 // The menu bar is in menu.rs.
 mod menu;
+mod page_menu;
 
 use std::{
     collections::{HashMap, HashSet},
@@ -60,6 +61,7 @@ struct State {
     idle: Mutex<HashMap<String, Instant>>,
     /// tabs whose page was unloaded to free memory; focusing one loads it again
     asleep: Mutex<HashSet<String>>,
+    page_menu_open: AtomicBool,
     reviews_menu: Mutex<Option<Submenu<Wry>>>,
     /// the hub's port, once `reviewroom hub` has said where it runs
     hub_port: Mutex<Option<u16>>,
@@ -483,7 +485,7 @@ fn main() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![walkthrough_state])
+        .invoke_handler(tauri::generate_handler![walkthrough_state, page_menu::popup_page_menu])
         .on_menu_event(menu::handle)
         .on_window_event(|w, e| {
             let app = w.app_handle();
