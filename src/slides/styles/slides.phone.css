@@ -562,14 +562,30 @@
     box-shadow: 0 0 0 8px color-mix(in srgb, var(--rr-comment) var(--rr-mix-md), transparent), 0 0 32px color-mix(in srgb, var(--rr-comment) var(--rr-mix-lg), transparent);
   }
 }
-/* the last step asks: its two buttons take taps */
+/* the last step asks: its two buttons take taps, each a full touch target in the row a 32px one took */
 [data-form='phone'] .rr-tour__note.is-ask {
   gap: var(--rr-space-12);
   pointer-events: auto;
 }
 [data-form='phone'] .rr-tour__note .rr-link-btn {
-  min-height: 32px;
+  justify-content: center;
+  min-height: var(--rr-touch);
+  margin-block: calc(var(--rr-space-8) * -1);
   font-weight: 600;
+}
+/* upright, the three don't fit one row: the question above, both buttons whole under it. By what the note holds, not
+   .is-ask, so it keeps this shape while it fades */
+[data-form='phone'][data-orient='portrait'] .rr-tour__note:has(> .rr-link-btn) {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: var(--rr-space-8) var(--rr-space-12);
+  width: max-content; /* its left: 50% would leave it half the screen to fit in */
+  border-radius: var(--rr-shape-xl); /* two rows: a pill's ends would crowd them */
+}
+[data-form='phone'][data-orient='portrait'] .rr-tour__note:has(> .rr-link-btn) > span {
+  grid-column: 1 / -1;
+  white-space: normal; /* narrower than the question: it breaks, the buttons don't */
+  text-align: center;
 }
 /* the toolbar's buttons: plain icons on the pill, no fills of their own; Back and Next bright ink (disabled at either
    end, muted), Contents quieter, Comment marked by its orange stroke. Pressed or hovered, a round state layer */
