@@ -49,8 +49,15 @@ Larger than the desktop's corners (4/6/10px) on purpose: thumbs need soft, large
 
 ## Components
 
-- **Top app bar** (small, 64px): menu icon button · title (Inter 16/600, one line) with `repo · Round N` (12px,
-  muted) · search · play (only with a walkthrough) · Send. Flat; gains a hairline only when content scrolls under it.
+- **Top app bar** (small, 64px; taller only when its text needs it): menu icon button · title (Inter 16/600, one line,
+  cut with an ellipsis) over `Round N ⌄ · repo` (12px, muted) · search · one action · Send. Flat; gains a hairline only
+  when content scrolls under it.
+  - The title and its line are one 48px button to the rounds. An earlier round on show reads `Round 1 of 2` in
+    `--rr-focus` on `--rr-focus-soft`. A team review reads `Team review` and is not a button.
+  - The one action is the first there is of: generation under way, Generate, Play. The drawer keeps the others.
+  - One status at most, after the repo: Disconnected, else Not saved yet, else Approved. Short of room the repo goes
+    (whole, never cut short), then the status takes a line of its own.
+  - Picking an element: `Pick an element` over `Tap what to comment on`, with Cancel in place of search and the action.
 - **Send**: the one filled control in the bar: a 48px round icon button, ink fill, `send` icon, `title` "Send
   round"; unsent count as an orange badge on its corner (a label doesn't fit beside the title at 360px). The other Send buttons (Agent and PR, in the composer) are M3E
   filled full pills with their label: Agent `--rr-comment` fill with `--rr-comment-ink`, PR neutral tonal. All flat: no
@@ -73,8 +80,14 @@ Larger than the desktop's corners (4/6/10px) on purpose: thumbs need soft, large
   style. Before typing it leads with Recent, else the report's sections and the files, then a few actions. When nothing
   matches it says what was looked for, then the ways on as rows (every result, the code search); Go takes the first.
   Opens with a container transform from the search icon (standard spatial spring).
-- **Drawer** (modal navigation drawer): 300px max, large trailing corners, header with title and facts, 56px items,
-  items are full pills, pressed in `--rr-comment-soft`, theme as a segmented button (full pill outer, 3 segments).
+- **Drawer** (modal navigation drawer): 320px max (86% of the screen), large trailing corners. Its header is the title
+  as a heading, on as many lines as it takes, the facts, and every status that holds. All reviews and Search, then
+  labelled sections: This review (Play, generation, Review rounds, the element picker), GitHub, App (theme, install,
+  version). An entry that would do nothing is left out.
+  - Items: 56px or taller, extra-large corners (a full pill at one line), a 24px icon, the label over its supporting
+    line. Pressed, or a mode that is on (Stop picking), in `--rr-comment-soft`.
+  - A segmented button (theme, review mode) takes a line of its own under its label: full pill outer, equal segments.
+  - Closing it returns focus to the menu button.
 - **Hub** (not built: the hub page, `src/hub/`, has no phone layout yet; this is the spec for when it gets one): an M3 list, not cards or a table. The page scrolls as one:
   app bar, a 56px full-pill search bar, the Add PR field at touch height, the snapshot counts as 48px tabs in one
   sideways row (the chosen one underlined in accent), filters folded to a 48px row that opens to chips. The "N

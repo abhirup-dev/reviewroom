@@ -31,13 +31,18 @@ function openThreadCount(app: ReviewApp) {
   return app.services.threads.threads().filter((t) => !t.gh?.conversation && t.status === 'open' && shows(listed, t)).length;
 }
 
-/** The phone's status bar and menu drawer: the review's rounds, walkthrough, send, GitHub and the picker. */
+/** The phone's status bar and menu drawer: the review's rounds, generation, walkthrough, send and GitHub. */
 function phoneBar(app: ReviewApp): PhoneBarContributions {
   const team = () => app.services.threads.teamMode;
   return {
-    sub: () => (team() ? 'Team review' : `Round ${app.viewRound && app.viewRound !== app.state.round ? app.viewRound + ' of ' + app.state.round : app.state.round}`),
+    sub: () => {
+      if (team()) return { label: 'Team review' };
+      const past = !!app.viewRound && app.viewRound !== app.state.round;
+      return { label: `Round ${past ? app.viewRound + ' of ' + app.state.round : app.state.round}`, past };
+    },
     titleMenu: () => (team() ? null : (anchor) => roundMenu(app, anchor)),
     status: roundStatusControls,
+    // the bar has room for one: generation under way, else Generate, else Play; the drawer keeps each that is offered
     actions: () => [generationIndicator(app, true), generateButton(app, true), app.walkthrough ? h('button', { class: 'rr-hbtn rr-hbtn--icon rr-tour-btn', 'aria-label': 'Play the walkthrough', title: 'Play walkthrough', onclick: () => app.commands.run('walkthrough.play') }, icon('play', 24)) : null],
     // a round ink icon button, its count a badge on the corner (kernel/styles/phone.css)
     send: () => feedbackButton(app, 24),
@@ -45,21 +50,24 @@ function phoneBar(app: ReviewApp): PhoneBarContributions {
       const open = openThreadCount(app);
       return [`Round ${app.state.round}`, `${open} open thread${open === 1 ? '' : 's'}`];
     },
-    drawer: (item) => {
+    drawer: (item, row) => {
       const g = app.github;
       const chapters = app.walkthrough?.chapters.length ?? 0;
+      // where generation is at, in the indicator's own words (review/generation.ts)
+      const generating = generationIndicator(app, true)?.getAttribute('aria-label');
       return {
-        top: [app.walkthrough ? item('Play the walkthrough', 'play', 'walkthrough.play', { hint: `${chapters} chapter${chapters === 1 ? '' : 's'}` }) : null],
         review: [
-          ...(onGitHub(app)
-            ? [
-                g?.url ? item('Open PR on GitHub', 'github', () => window.open(g.url, '_blank', 'noopener')) : null,
-                item('Refresh comments', 'round', 'github.refresh'),
-                g?.ok ? h('div', { class: 'rr-drawer__row' }, icon('thread', 24), h('span', null, 'Review'), reviewModeSwitch(app)) : null,
-              ]
-            : []),
-          item('Comment on an element', 'target', 'pick', { title: 'Pick element' }),
+          app.walkthrough ? item('Play the walkthrough', 'play', 'walkthrough.play', { hint: `${chapters} chapter${chapters === 1 ? '' : 's'}` }) : null,
+          generating ? item(generating, 'sparkle', 'generation.show', { hint: 'Show progress' }) : null,
+          item('Generate review', 'bolt', 'generation.generate', { hint: 'The assistant writes what is unfinished' }),
         ],
+        github: onGitHub(app)
+          ? [
+              g?.url ? item('Open PR on GitHub', 'github', () => window.open(g.url, '_blank', 'noopener')) : null,
+              item('Refresh comments', 'round', 'github.refresh'),
+              g?.ok ? row('Review mode', 'thread', reviewModeSwitch(app)) : null,
+            ]
+          : [],
       };
     },
     subscribe: (paint) => {
