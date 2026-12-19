@@ -116,8 +116,8 @@ export function phonePalette(app: ReviewApp, { input, close, refresh }: PaletteH
     h('button', { class: 'rr-palette__act' + (first ? ' is-sel' : ''), type: 'button', onclick: run }, h('span', { class: 'rr-palette__kind' }, icon(mark, 16)), h('span', { class: 'rr-palette__label' }, label));
   let previous: SearchEmpty | null = null;
   const showEmpty = (e: SearchEmpty | null) => {
-    // A late symbol response can leave the same recovery actions on screen.
-    if (previous?.title === e?.title && previous?.all === e?.all && previous?.code === e?.code) return;
+    // The count belongs to the chip. Only gaining or losing "Switch to All" changes the actions.
+    if (previous?.title === e?.title && Boolean(previous?.all) === Boolean(e?.all) && previous?.code === e?.code) return;
     previous = e;
     if (none.contains(document.activeElement)) input.focus();
     none.hidden = !e;

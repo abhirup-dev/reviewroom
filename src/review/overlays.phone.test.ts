@@ -226,6 +226,22 @@ describe('in the palette', () => {
     expect(none().hidden).toBe(false);
   });
 
+  test('a late symbol hit updates All without moving focus off Search code', async () => {
+    const symbols = Promise.withResolvers<typeof hits>();
+    pending = symbols.promise;
+    threads = [{ id: 't1', anchor: { kind: 'general' }, messages: [{ body: 'Why retry here?' }] }];
+    app.openPalette('');
+    chip('Threads').click();
+    type('handler');
+    const search = $$('.rr-palette__act')[1];
+    expect(search.textContent).toBe('Search code for “handler”');
+    expect(chip('All').getAttribute('aria-label')).toBe('All, 1 result');
+    search.focus();
+    symbols.resolve([{ path: 'handler.go', line: 1, text: 'handler' }]);
+    await until(() => chip('All').getAttribute('aria-label') === 'All, 2 results');
+    expect(document.activeElement).toBe(search);
+  });
+
   test('nothing matched: Go searches the code for the query, and the palette stays open', async () => {
     app.openPalette('');
     type('qqqq');
