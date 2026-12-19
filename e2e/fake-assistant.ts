@@ -73,3 +73,14 @@ export const { launch } = fakeAgent(async ({ say, asked, dir }) => {
   write(dir, 'report', REPORT_FILE);
   say('Both pass.');
 });
+
+export const discover = async (harness = 'claude') => harness === 'codex' ? [
+  { value: 'gpt-a', displayName: 'GPT-A', current: true, recommended: 'low', efforts: ['low', 'medium'] },
+  { value: 'gpt-b', displayName: 'GPT-B', recommended: 'high', efforts: ['high', 'ultra'] },
+] : [
+  { value: 'sonnet', displayName: 'Sonnet 5.5', efforts: ['low', 'medium', 'high'] },
+  { value: 'claude-opus-4-8', displayName: 'Opus 4.8', efforts: ['low', 'high'] },
+  { value: 'haiku', displayName: 'Haiku 5.5', efforts: [] },
+  { value: 'fable', displayName: 'Fable 5.2', efforts: ['low'] },
+  { value: 'opus', displayName: 'Opus 5.5', efforts: ['low', 'high', 'max'] },
+];

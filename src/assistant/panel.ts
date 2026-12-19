@@ -10,7 +10,7 @@ import type { ReviewApp } from '../app';
 import { AskMetadata, askRef, excerptLines, type AskContext } from './context.shared';
 import type { AssistantChat } from './chat';
 
-const PANEL = { id: 'assistant', component: 'assistant', title: AGENT.name, params: {} };
+const PANEL = { id: 'assistant', component: 'assistant', get title() { return AGENT.name; }, params: {} };
 const open = (app: ReviewApp) => showPanel(app, PANEL.id) || addPanelAt(app, PANEL, 'right');
 
 const snapshotOf = (c: AssistantChat) => {
@@ -50,7 +50,7 @@ export function registerAssistant(app: ReviewApp, opts: { promptSummary?: (text:
   app.onDispose(definePanel({
     id: PANEL.id,
     title: PANEL.title,
-    icon: 'bot',
+    icon: AGENT.name === 'Codex' ? 'codex' : 'bot',
     create: () => {
       const island = h('div', { class: 'rr-assistant__island' });
       // nothing requested yet: the assistant can write the walkthrough and report (generation.generate, review/generation.ts)
@@ -91,7 +91,7 @@ export function registerAssistant(app: ReviewApp, opts: { promptSummary?: (text:
     void service().then((c) => c.ask(read)).catch(() => app.toast('Could not attach that selection. Try again.', 'error'));
   }));
   app.onDispose(app.commands.register(
-    { id: 'assistant.open', title: 'Ask the assistant', group: 'Panels', hint: 'Claude Code on this machine, about this review', run: () => open(app) },
+    { id: 'assistant.open', title: 'Ask the assistant', group: 'Panels', hint: `${AGENT.name} on this machine, about this review`, run: () => open(app) },
     { id: 'assistant.ask', title: 'Ask the assistant about the selection', group: 'Panels', when: () => !!app.selection, run: () => {
       const s = app.selection!;
       app.bus.emit('ask-assistant', s.kind === 'code' ? { anchor: { kind: 'code', path: s.path, rev: s.side, start: s.start, end: s.end } } : { anchor: s.anchor, quote: s.label });

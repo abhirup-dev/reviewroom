@@ -6,7 +6,12 @@ import { randomUUID } from 'node:crypto';
 import { reviewStore } from './review-store.ts';
 
 // API-key, gateway and nested-session overrides would replace the reviewer's native subscription login.
-const OVERRIDES = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY', 'AI_GATEWAY_API_KEY', 'CLAUDECODE'];
+const OVERRIDES = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY', 'AI_GATEWAY_API_KEY', 'CLAUDECODE', 'OPENAI_API_KEY', 'CODEX_API_KEY', 'CODEX_THREAD_ID'];
+export function nativeEnvironment() {
+  const env = { ...process.env };
+  for (const name of OVERRIDES) delete env[name];
+  return env;
+}
 export const bunCommand = `'${process.execPath.replaceAll("'", "'\\''")}'`;
 
 type Group = { pid: number; marker: string };

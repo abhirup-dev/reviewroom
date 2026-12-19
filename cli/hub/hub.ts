@@ -1,3 +1,5 @@
+import { reviewerFamilies } from '../../src/assistant/preferences.shared.ts';
+import { readAssistantSettings } from '../lib/assistant-settings.ts';
 // The hub's poll: read the three registries, drop dead sessions, then fill in git, agent, counts and health; then the
 // review folders on disk, so stopped reviews show too (cli/hub/reviews.ts).
 // reviewroom sessions are first-party: a record counts only while its server answers with its own pid
@@ -341,6 +343,11 @@ export class Hub {
 
   snapshot(): HubSnapshot {
     const sessions = [...this.sessions.values()].sort((a, b) => b.firstSeenAt.localeCompare(a.firstSeenAt) || a.id.localeCompare(b.id));
-    return { generatedAt: new Date().toISOString(), pollIntervalMs: this.pollIntervalMs, count: sessions.length, sessions, lastError: this.lastError };
+    let assistantDefaults: HubSnapshot['assistantDefaults'];
+    try {
+      const settings = readAssistantSettings();
+      assistantDefaults = { harness: settings.defaultAgentHarness, families: settings.defaultAgentHarness === 'claude' ? settings.claudeReviewerModels ?? reviewerFamilies : undefined, model: settings.defaultReviewModel, effort: settings.defaultReviewEffort };
+    } catch { /* malformed machine settings must not block the hub */ }
+    return { assistantDefaults, generatedAt: new Date().toISOString(), pollIntervalMs: this.pollIntervalMs, count: sessions.length, sessions, lastError: this.lastError };
   }
 }
