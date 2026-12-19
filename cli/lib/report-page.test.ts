@@ -21,3 +21,17 @@ test.each([
 });
 
 test('no report yet: the shell with an empty report', () => expect(reportPage('')).toContain('<rr-app>\n<rr-review>\n\n</rr-review>\n</rr-app>'));
+
+test('legacy pages without viewport metadata use the device width', () => {
+  const page = reportPage('<html><head><title>Review</title></head><body></body></html>');
+  expect(inHead(page, '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">')).toBe(true);
+});
+
+test.each([
+  '<meta name="viewport" content="width=device-width">',
+  "<META content='width=device-width' NAME='viewport'>",
+  '<meta name=viewport content="width=device-width">',
+])('legacy pages keep a single existing viewport declaration: %s', tag => {
+  const page = reportPage(`<html><head>${tag}</head><body></body></html>`);
+  expect(page.match(/name=['"]?viewport/gi)).toHaveLength(1);
+});

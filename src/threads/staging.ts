@@ -1,6 +1,7 @@
 import type { ReviewApp } from '../app';
 import { AGENT } from '../kernel/agent';
 import { agentMark, copyText, h, icon, plural, seg } from '../kernel/dom';
+import { trackKeyboard } from '../kernel/keyboard';
 import { modalFrame } from '../kernel/dialog';
 import type { Thread } from '../kernel/state/model.shared';
 import { currentRound } from '../kernel/state/ops.shared';
@@ -203,9 +204,16 @@ export function openQueueSheet(app: ReviewApp, initial: SendQueue) {
     }
   }
   const off = app.bus.on('state', paint);
+  // A shorter viewport can leave the actions below the editor. Scroll the preview, never cover the note.
+  const stopKeyboard = trackKeyboard(() => {
+    if (box.open && box.querySelector('.rr-composer__input:focus-within')) {
+      summaries.get(to)?.el.querySelector('.rr-composer__foot')?.scrollIntoView({ block: 'nearest' });
+    }
+  });
   let close: (() => void) | undefined = () => { if (box.open) box.close(); };
   app.onDispose(() => close?.());
   box.addEventListener('close', () => {
+    stopKeyboard();
     off();
     close = undefined;
     for (const summary of summaries.values()) summary.dispose();

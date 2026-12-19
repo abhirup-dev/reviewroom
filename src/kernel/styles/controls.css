@@ -202,6 +202,12 @@
   outline: 2px solid var(--rr-focus);
   outline-offset: 1px;
 }
+/* Keep the ring inside clipped panel and dialog edges. */
+.rr-root .rr-scroll:focus-visible,
+.rr-mermaid-max:focus-visible {
+  outline: 2px solid var(--rr-focus);
+  outline-offset: -2px;
+}
 .rr-empty {
   padding: var(--rr-space-16);
   color: var(--rr-muted);

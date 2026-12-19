@@ -219,7 +219,7 @@ rr-mermaid:has(> .rr-mermaid__tools) { position: relative; }
   min-width: min(calc(100% - 2 * var(--rr-space-16)), calc(4 * var(--rr-control-sm) + 2 * var(--rr-space-16)));
 }
 .rr-mermaid-max__body { min-height: 0; overflow: hidden; padding: 0; }
-.rr-mermaid-max:focus { outline: none; }
+.rr-mermaid-max:focus:not(:focus-visible) { outline: none; }
 .rr-mermaid-max rr-mermaid { margin: 0; }
 .rr-mermaid-max .rr-mermaid__diagram svg {
   width: auto;

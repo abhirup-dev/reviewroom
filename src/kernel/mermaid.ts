@@ -100,5 +100,5 @@ function maximizeDiagram(from: HTMLElement, source: string) {
   const box = modalFrame({ title: 'Diagram', wide: true, class: 'rr-mermaid-max', bodyClass: 'rr-mermaid-max__body', body: [copy] });
   box.addEventListener('click', (e) => e.target instanceof Element && readLink(e.target.closest('a'))?.startsWith('rr:') && box.close(), true);
   box.showModal();
-  box.focus(); // the dialog, not its Close button: no ring on open
+  box.focus(); // focus the diagram dialog itself instead of its Close button
 }

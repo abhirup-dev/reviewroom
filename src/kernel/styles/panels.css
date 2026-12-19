@@ -13,7 +13,7 @@
   overflow: auto;
   min-height: 0;
 }
-.rr-scroll:focus {
+.rr-scroll:focus:not(:focus-visible) {
   outline: none;
 }
 

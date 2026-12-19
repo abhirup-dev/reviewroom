@@ -55,7 +55,27 @@
 .rr-toolbar__group:has(> .rr-delta) {
   overflow: hidden;
 }
+/* Give the controls their full width before the file counts. Keep navigation reachable
+   even when the other tools need horizontal scrolling. */
+.rr-code-panel--review > .rr-toolbar > .rr-toolbar__group:last-child {
+  flex: none;
+}
+.rr-change-nav {
+  position: sticky;
+  right: 0;
+  background: var(--rr-panel);
+}
 @container (max-width: 640px) {
+  .rr-file__path {
+    display: flex;
+  }
+  .rr-file__path > .rr-muted {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .rr-file__path > strong {
+    flex: none;
+  }
   .rr-file__head .rr-icon-btn:not(.rr-file__chev),
   .rr-file__head .rr-delta,
   .rr-toolbar .rr-diffstat {

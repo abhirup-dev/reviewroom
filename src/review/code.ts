@@ -352,7 +352,7 @@ class CodePanel implements PanelInstance {
 
   /** Previous / next change, across files. */
   private changeNav() {
-    return set(
+    return h('div', { class: 'rr-toolbar__set rr-change-nav' },
       h('button', { class: 'rr-tool', title: 'Previous change', 'aria-label': 'Previous change', onclick: () => this.jumpChange(-1) }, icon('arrowUp', 14)),
       h('button', { class: 'rr-tool', title: 'Next change', 'aria-label': 'Next change', onclick: () => this.jumpChange(1) }, icon('arrowDown', 14)),
     );

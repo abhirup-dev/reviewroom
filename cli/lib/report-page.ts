@@ -3,8 +3,9 @@
 // Older reports carry some or all of the shell themselves and still work.
 import { PWA_HEAD } from './pwa.ts';
 
+const VIEWPORT = '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">';
 const HEAD = `<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+${VIEWPORT}
 ${PWA_HEAD}<script type="module" src="_rr/reviewroom.js"></script>
 `;
 
@@ -20,6 +21,7 @@ export function reportPage(report: string): string {
 function withHead(html: string) {
   const end = html.indexOf('</head>');
   let head = html.slice(0, end).replace(/(<meta name="viewport" content="(?![^"]*viewport-fit)[^"]*)"/, '$1, viewport-fit=cover"');
+  if (!/<meta\b[^>]*\sname\s*=\s*(?:"viewport"|'viewport'|viewport(?=[\s/>]))/i.test(head)) head += VIEWPORT;
   if (!head.includes('rel="manifest"')) head += PWA_HEAD;
   // the client build loads relatively, so under the hub's /r/<id>/ the page gets this server's build, not the hub's
   head = head.replace(/(src=["'])\/_rr\/reviewroom\.js/, '$1_rr/reviewroom.js');

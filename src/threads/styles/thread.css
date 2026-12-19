@@ -49,6 +49,26 @@
 .rr-modal > .rr-thread > .rr-thread__head {
   cursor: grab;
 }
+/* On short windows let the context and editor scroll before the actions leave the dialog. */
+.rr-modal:not(.rr-sheet) .rr-thread {
+  overflow: auto;
+}
+.rr-modal:not(.rr-sheet) > .rr-thread > .rr-thread__ctx:not(:empty) {
+  flex-shrink: 1000;
+  min-height: var(--rr-space-48);
+}
+.rr-tw .rr-thread__scroll {
+  min-height: 0;
+}
+.rr-tw .rr-thread > .rr-composer {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 1;
+  min-height: 0;
+}
+.rr-tw .rr-thread > .rr-composer > .rr-composer__input {
+  min-height: var(--rr-control-lg);
+}
 .rr-thread__scroll {
   flex: 1;
   min-height: 60px;

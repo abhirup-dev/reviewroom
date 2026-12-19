@@ -22,6 +22,15 @@
 :root:has(.is-phone) .rr-modal .rr-btn {
   border-radius: var(--rr-shape-full);
 }
+/* Center the queue in the visible area, including when the browser pans to the editor. */
+.rr-modal.rr-queue-sheet {
+  box-sizing: border-box;
+  inset-block: var(--rr-kb-top, 0px) var(--rr-kb, 0px);
+  max-height: min(88dvh, calc(100dvh - var(--rr-kb-top, 0px) - var(--rr-kb, 0px)));
+}
+.rr-queue-sheet .rr-queue-summary {
+  flex: none;
+}
 .rr-queue-sheet .rr-seg > button,
 .rr-queue-sheet .rr-composer__foot > .rr-btn {
   min-height: var(--rr-touch);
