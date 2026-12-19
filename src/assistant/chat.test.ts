@@ -131,3 +131,18 @@ test('sendPrompt dispatches when idle and stages quote + draft when a turn is al
   busyChat.clearStaged();
   expect(busyChat.getState().staged).toBeUndefined();
 });
+
+test('a pending selection keeps the confirmed model and a refusal leaves the chat intact', async () => {
+  const pending = Promise.withResolvers<Response>();
+  const asked = serve({ 'api/assistant': [() => history([q, a])], 'POST api/assistant/preferences': [() => pending.promise] });
+  const service = createAssistantChat();
+  await service.sync();
+  const saving = service.choose({ model: 'opus' });
+  expect(service.getState()).toMatchObject({ model: 'm', saving: true });
+  await service.choose({ model: 'sonnet' });
+  pending.resolve(new Response('Busy', { status: 409 }));
+  await saving;
+  expect(asked).toEqual(['api/assistant', 'POST api/assistant/preferences']);
+  expect(service.getState()).toMatchObject({ model: 'm', saving: false, pickerError: 'Busy' });
+  expect(service.chat.messages).toEqual([q, a]);
+});

@@ -242,7 +242,7 @@ export function startServer({ repo, dir, cfg, onClient, readOnly, socket }: Serv
   const fake = process.env.REVIEWROOM_TEST_ASSISTANT;
   type Launch = NonNullable<Parameters<typeof assistantRoutes>[0]['launch']>;
   const launch: Launch | undefined = fake ? (o) => import(fake).then((m: { launch: Launch }) => m.launch(o)) : undefined;
-  const assistant = assistantEnabled(dir) && !readOnly ? assistantRoutes({ repo, dir, cfg: { ...cfg, base: prov.base, head: prov.head }, send, onIdle: runClarification, ...(launch && { launch }) }) : undefined;
+  const assistant = assistantEnabled(dir) && !readOnly ? assistantRoutes({ repo, dir, cfg: { ...cfg, base: prov.base, head: prov.head }, send, onIdle: runClarification, ...(launch && { launch, discover: async (_repo: string, settings: { defaultAgentHarness: string }) => (await import(fake!)).discover(settings.defaultAgentHarness) }) }) : undefined;
   function runClarification() { deliverClarification(dir, read, commit, assistant); }
   // with the assistant's generation, when one runs here
   const progress = () => (assistant ? assistant.progress() : readProgress(dir));
@@ -276,7 +276,7 @@ export function startServer({ repo, dir, cfg, onClient, readOnly, socket }: Serv
       ...meta, routeId: routeId(dir), reviewId: cfg.id,
       repo: pr ? formatReviewRepository(pr) : meta.repo, number: pr?.number,
       url: pr ? pullUrl(pr, host) : undefined,
-      ...(assistant && !c.req.header(VIA_HUB) && { assistant: true, generate: true }),
+      ...(assistant && !c.req.header(VIA_HUB) && { assistant: true, assistantHarness: assistant.harness(), generate: true }),
       clarification: !readOnly && (!assistant || !c.req.header(VIA_HUB)),
     });
   });

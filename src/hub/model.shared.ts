@@ -125,6 +125,7 @@ export interface SessionInfo {
 }
 
 export interface HubSnapshot {
+  assistantDefaults?: { harness: 'claude' | 'codex'; families?: string[]; model: string; effort?: string };
   generatedAt: string;
   pollIntervalMs: number;
   count: number;
