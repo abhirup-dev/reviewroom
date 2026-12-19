@@ -57,6 +57,7 @@ export interface PaletteVariant {
 export function listKeys(input: HTMLInputElement, list: { sel(): number; count(): number; select(i: number): void; enter(): void }) {
   const move = (by: 1 | -1) => list.select(Math.max(0, Math.min(list.count() - 1, list.sel() + by)));
   input.addEventListener('keydown', (e) => {
+    if (e.isComposing) return;
     const by = e.key === 'ArrowDown' || (e.ctrlKey && e.key === 'n') ? 1 : e.key === 'ArrowUp' || (e.ctrlKey && e.key === 'p') ? -1 : 0;
     if (by) move(by);
     else if (e.key === 'Enter') list.enter();
@@ -84,12 +85,18 @@ export function mountPalette(app: ReviewApp, variantFor: (app: ReviewApp, host: 
   let pick: ((ref: string | null) => void) | null = null;
   let remote: Item[] = [];
   let reqId = 0;
+  // Invalidate both queued and in-flight searches before repainting or accepting Enter.
+  const resetRemote = () => {
+    reqId++;
+    remote = [];
+  };
   const variant = variantFor(app, { input, close: () => close(), refresh: () => { sel = 0; paint(); input.focus(); } });
   // Esc and the backdrop close it too, without a pick (a variant may add its own way out: the phone's Back)
   const box = h('dialog', { class: 'rr-palette', 'aria-label': 'Command palette', onmousedown: backdropCloses, onclose: () => close() }, ...variant.top, list, hint);
   document.body.append(box);
 
   const close = (result: string | null = null) => {
+    resetRemote();
     const p = pick;
     pick = null;
     variant.closed();
@@ -131,8 +138,8 @@ export function mountPalette(app: ReviewApp, variantFor: (app: ReviewApp, host: 
     return out;
   };
 
-  const searchRemote = debounce(async (q: string) => {
-    const id = ++reqId;
+  const searchRemote = debounce(async (q: string, id: number) => {
+    if (id !== reqId) return;
     const symbol = q.startsWith('#');
     const term = q.slice(1).trim();
     if (term.length < 2) {
@@ -202,21 +209,22 @@ export function mountPalette(app: ReviewApp, variantFor: (app: ReviewApp, host: 
 
   input.addEventListener('input', () => {
     sel = 0;
-    if (/^[#/]/.test(input.value)) searchRemote(input.value);
-    else if (browsing()) searchRemote('#' + input.value); // browsing finds symbols as you type
+    resetRemote();
+    if (/^[#/]/.test(input.value)) searchRemote(input.value, reqId);
+    else if (browsing()) searchRemote('#' + input.value, reqId); // browsing finds symbols as you type
     paint();
   });
   const move = listKeys(input, { sel: () => sel, count: () => items.length, select: (i) => { sel = i; paint(); }, enter: () => choose(sel) });
 
   const open = (initial = '') => {
     if (box.open && !initial) return move(-1); // the palette's chord again: keep the query
-    remote = [];
+    resetRemote();
     input.value = initial;
     input.placeholder = pick ? 'Link to a section, file, thread… (# symbols, / text)' : variant.placeholder;
     if (!box.open) box.showModal();
     variant.opened();
     paint();
-    if (/^[#/]/.test(initial)) searchRemote(initial);
+    if (/^[#/]/.test(initial)) searchRemote(initial, reqId);
     requestAnimationFrame(() => {
       input.focus();
       input.setSelectionRange(input.value.length, input.value.length);
@@ -229,7 +237,7 @@ export function mountPalette(app: ReviewApp, variantFor: (app: ReviewApp, host: 
       pick = resolve;
       open();
     });
-  app.onDispose(() => { pick?.(null); variant.closed(); box.remove(); });
+  app.onDispose(() => { resetRemote(); pick?.(null); variant.closed(); box.remove(); });
   return { open };
 }
 

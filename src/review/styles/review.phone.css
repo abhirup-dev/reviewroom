@@ -4,8 +4,9 @@
 .is-phone .rr-progress {
   display: block;
 }
-.is-phone .rr-file-row {
-  min-height: var(--rr-control); /* a finger's row */
+.is-phone .rr-file-row,
+.is-phone .rr-dir-row {
+  min-height: var(--rr-touch); /* a finger's row: files and folders, list and tree */
 }
 .is-phone .rr-file-row.is-active {
   border-radius: var(--rr-shape-full);

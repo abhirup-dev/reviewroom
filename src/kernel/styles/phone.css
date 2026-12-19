@@ -36,10 +36,13 @@
 }
 
 /* ---------------------------------------------------------------- top app bar (small, 64px) */
+/* menu, the titles, search, one more action, Send: at 360px the titles keep about 150px. Taller with larger text or
+   a status on a line of its own, never cut */
 .rr-phonebar {
-  height: var(--rr-phone-bar);
+  height: auto;
+  min-height: var(--rr-phone-bar);
   gap: 0;
-  padding: 0 var(--rr-space-8) 0 var(--rr-space-4);
+  padding: 0 calc(var(--rr-space-8) + env(safe-area-inset-right)) 0 calc(var(--rr-space-4) + env(safe-area-inset-left));
   background: var(--rr-surface-paper);
 }
 .rr-phonebar .rr-hbtn--icon {
@@ -53,37 +56,127 @@
   width: 24px;
   height: 24px;
 }
+/* the title over its line: a button (the rounds menu) at touch height, or only text (a team review, picking) */
 .rr-phonebar__titles {
   flex: 1;
   min-width: 0;
+  min-height: var(--rr-touch);
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: var(--rr-space-2);
-  padding: 0 var(--rr-space-4);
+  padding: var(--rr-space-2) var(--rr-space-4);
   border: 0;
+  border-radius: var(--rr-shape-s);
   background: none;
   color: inherit;
   font: inherit;
   text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+button.rr-phonebar__titles:active {
+  background: color-mix(in srgb, var(--rr-ink) var(--rr-mix-xs), transparent);
+}
+.rr-phonebar__titles:focus-visible {
+  outline-offset: -2px; /* inside: the bar's edge would cut it */
 }
 .rr-phonebar__title {
+  display: block;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font: 600 var(--rr-text-lg) / 1.25 var(--rr-font);
 }
+/* the round, the repo, a status. Short of room, the repo goes first; then the status takes a line of its own */
 .rr-phonebar__sub {
   display: flex;
-  gap: var(--rr-space-6);
-  overflow: hidden;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: var(--rr-space-2);
   white-space: nowrap;
   color: var(--rr-muted);
-  font-size: var(--rr-text-sm);
+  font: 400 var(--rr-text-sm) / 1.35 var(--rr-font);
+}
+.rr-phonebar__round {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rr-space-2);
+  margin-right: var(--rr-space-6);
+}
+.rr-phonebar__round .rr-icon {
+  width: 1.15em;
+  height: 1.15em;
+}
+/* an earlier round on show: the position colour, as everywhere the reader is not at the latest */
+.rr-phonebar__round.is-past {
+  padding: 0 var(--rr-space-6);
+  border-radius: var(--rr-shape-full);
+  background: var(--rr-focus-soft);
+  color: var(--rr-focus);
+  font-weight: 600;
+}
+/* whole or not at all: it takes what the line has left (never a line break), and its text wraps out of its one
+   clipped line when that is too little. The empty ::before, a line tall, is what lets it wrap: a line keeps its
+   first item */
+.rr-phonebar__repo {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: max-content;
+  height: 1.35em;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  overflow: hidden;
+}
+.rr-phonebar__repo::before {
+  content: '';
+  width: 0;
+  height: 1.35em;
+}
+.rr-phonebar__repo > span {
+  flex: none;
+  padding-right: var(--rr-space-6);
+}
+.rr-phonebar__repo > span::before {
+  content: '· ';
+}
+.rr-phonebar__status {
+  flex: none;
+  display: flex;
+}
+/* picking: what a tap does, on as many lines as it takes beside Cancel */
+.rr-phonebar__titles--pick .rr-phonebar__title,
+.rr-phonebar__hint {
+  white-space: normal;
+}
+.rr-phonebar__hint {
+  min-width: 0;
+  margin-right: var(--rr-space-6);
 }
 .rr-phonebar .rr-round-status,
 .rr-phonebar .rr-unsaved {
   height: auto;
   font-size: inherit;
+}
+/* one status: disconnected, else not saved yet, else approved (the drawer shows each) */
+.is-offline .rr-phonebar .rr-unsaved,
+.is-offline .rr-phonebar .rr-round-status--approved,
+.is-unsaved .rr-phonebar .rr-round-status--approved {
+  display: none;
+}
+/* picking: Cancel, a pill at touch height */
+.rr-phonebar .rr-phonebar__cancel {
+  height: var(--rr-touch);
+  padding: 0 var(--rr-space-16) 0 var(--rr-space-12);
+  border-radius: var(--rr-shape-full);
+  font-size: var(--rr-text-md);
+  font-weight: 500;
+}
+.rr-phonebar .rr-phonebar__cancel .rr-icon {
+  width: 16px;
+  height: 16px;
 }
 /* Send: the one filled control, a round ink icon button; the unsent count an orange badge on its corner */
 .rr-phonebar .rr-send-btn {
@@ -401,6 +494,7 @@
   background: var(--rr-surface-paper-2);
 }
 .rr-palette__bar .rr-icon-btn {
+  flex: none;
   width: var(--rr-touch);
   height: var(--rr-touch);
 }
@@ -415,21 +509,42 @@
 :root:has(.is-phone) .rr-palette__input:focus {
   outline: none;
 }
+/* the chips: one sideways row; each a 48px target around its 32px pill (the row's top sits in the bar's margin) */
 .rr-palette__chips {
   flex: none;
   display: flex;
   gap: var(--rr-space-8);
-  padding: 0 var(--rr-space-12) var(--rr-space-8);
-  overflow-x: auto;
+  margin-top: calc(-1 * var(--rr-space-8));
+  padding: 0 var(--rr-space-12);
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
   scrollbar-width: none;
+}
+/* more chips past the trailing edge: the row fades there */
+.rr-palette__chips.is-more {
+  mask-image: linear-gradient(90deg, var(--rr-ink) calc(100% - var(--rr-space-32)), transparent); /* a mask: only its alpha counts */
 }
 .rr-palette__chips[hidden],
 .rr-palette__chips:not([hidden]) ~ .rr-palette__hint,
-.rr-palette__clear[hidden] {
+.rr-palette__clear[hidden],
+.rr-palette__none[hidden],
+.rr-palette__none:not([hidden]) ~ .rr-palette__list,
+.rr-palette__chip[aria-pressed='false'] svg,
+.rr-palette__count:empty {
   display: none;
 }
 .rr-palette__chip {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: var(--rr-touch);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--rr-ink-2);
+  font: 500 var(--rr-text-md) / 1 var(--rr-font);
+}
+.rr-palette__pill {
   display: inline-flex;
   align-items: center;
   gap: var(--rr-space-6);
@@ -437,51 +552,103 @@
   padding: 0 var(--rr-space-12);
   border: 1px solid var(--rr-line-strong);
   border-radius: var(--rr-shape-s);
-  background: none;
-  color: var(--rr-ink-2);
-  font: 500 var(--rr-text-md) / 1 var(--rr-font);
 }
-.rr-palette__chip > span {
+.rr-palette__count {
   color: var(--rr-muted);
   font: 600 var(--rr-text-2xs) / 1 var(--rr-font);
 }
-.rr-palette__chip.is-on {
+.rr-palette__chip[aria-pressed='true'] > .rr-palette__pill {
   padding-left: var(--rr-space-8);
   border-color: transparent;
   background: var(--rr-comment-soft);
   color: var(--rr-comment);
+}
+/* a kind with nothing in it */
+.rr-palette__chip:disabled > .rr-palette__pill {
+  border-color: var(--rr-line);
+  color: var(--rr-faint);
+}
+.rr-palette__chip:disabled .rr-palette__count {
+  color: inherit;
+}
+/* the ring on the pill: the row clips anything drawn past the target */
+.rr-palette__chip:focus-visible {
+  outline: none;
+}
+.rr-palette__chip:focus-visible > .rr-palette__pill {
+  outline: 2px solid var(--rr-focus);
+  outline-offset: 1px;
 }
 .rr-palette__group {
   font-size: var(--rr-text-xs);
 }
 :root:has(.is-phone) .rr-palette__list {
   flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding-bottom: calc(var(--rr-space-6) + env(safe-area-inset-bottom));
 }
-:root:has(.is-phone) .rr-palette__item {
-  /* the kind's tile, then the label over its detail */
+/* the typed modes' key (the chips hide it otherwise) is the last thing on screen then */
+:root:has(.is-phone) .rr-palette__hint {
+  padding-bottom: calc(var(--rr-space-8) + env(safe-area-inset-bottom));
+}
+/* a row, and a way on when nothing matched: the kind's tile, then the label over its detail */
+:root:has(.is-phone) .rr-palette__item,
+.rr-palette__act {
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr);
   grid-template-rows: auto auto;
   align-content: center;
-  column-gap: var(--rr-space-12);
-  height: 56px;
-  padding: 0 var(--rr-space-16);
+  align-items: center;
+  gap: var(--rr-space-2) var(--rr-space-12);
+  height: auto;
+  min-height: 56px;
+  padding: var(--rr-space-6) var(--rr-space-16);
   border-radius: 0;
 }
+/* the label fills its column (core's hugs its text and pushes the detail away, which in a grid lets a long one
+   run off the screen) */
 :root:has(.is-phone) .rr-palette__label,
 :root:has(.is-phone) .rr-palette__detail {
   grid-column: 2;
+  justify-self: stretch;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  padding-left: 0;
   text-align: left;
 }
 :root:has(.is-phone) .rr-palette__detail {
-  min-width: 0;
-  max-width: none;
   font-size: var(--rr-text-sm);
 }
-:root:has(.is-phone) .rr-palette__item.is-sel {
+/* alone on its row: centred against the tile */
+:root:has(.is-phone) .rr-palette__label:last-child,
+:root:has(.is-phone) .rr-palette__kind--command + .rr-palette__label {
+  grid-row: 1 / span 2;
+}
+/* an action is one line at touch height: its group says nothing its name doesn't */
+:root:has(.is-phone) .rr-palette__item:has(> .rr-palette__kind--command),
+.rr-palette__act {
+  min-height: var(--rr-touch);
+}
+:root:has(.is-phone) .rr-palette__kind--command ~ .rr-palette__detail {
+  display: none;
+}
+/* a thread is named by what was said: two lines of it */
+:root:has(.is-phone) .rr-palette__kind--thread + .rr-palette__label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:root:has(.is-phone) .rr-palette__item.is-sel,
+.rr-palette__act.is-sel {
   background: var(--rr-comment-soft);
 }
-:root:has(.is-phone) .rr-palette__item .rr-palette__kind {
+:root:has(.is-phone) .rr-palette__item .rr-palette__kind,
+.rr-palette__act .rr-palette__kind {
   grid-row: 1 / span 2;
   width: 32px;
   height: 32px;
@@ -489,9 +656,36 @@
   background: var(--rr-surface-paper-2);
   color: var(--rr-ink-2);
 }
-:root:has(.is-phone) .rr-palette__item.is-sel .rr-palette__kind {
+:root:has(.is-phone) .rr-palette__item.is-sel .rr-palette__kind,
+.rr-palette__act.is-sel .rr-palette__kind {
   background: var(--rr-surface-overlay);
   color: var(--rr-comment);
+}
+/* nothing matched: what was looked for, then the ways on as rows (the first is what Go takes) */
+.rr-palette__none {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden auto;
+  padding: var(--rr-space-6) var(--rr-space-6) calc(var(--rr-space-6) + env(safe-area-inset-bottom));
+}
+.rr-palette__none-title {
+  margin: 0;
+  padding: var(--rr-space-16);
+  color: var(--rr-muted);
+  font-size: var(--rr-text-sm);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.rr-palette__act {
+  flex: none;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--rr-ink);
+  font: inherit;
+  text-align: left;
 }
 
 /* ---------------------------------------------------------------- bottom sheet (the thread popup, Contents) */
@@ -546,25 +740,26 @@
 }
 
 /* ---------------------------------------------------------------- menu drawer (modal navigation drawer) */
-/* kernel/header.ts openDrawer: a modal dialog from the left edge, large trailing corners */
+/* kernel/header.phone.ts openDrawer: a modal dialog from the left edge, large trailing corners */
 .rr-drawer {
   inset: 0 auto 0 0;
   margin: 0;
-  width: min(300px, 86vw);
+  width: min(320px, 86vw);
   max-width: none;
   height: 100dvh;
   max-height: none;
-  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);
   border: 0;
   border-radius: 0 var(--rr-shape-l) var(--rr-shape-l) 0;
   background: var(--rr-surface-overlay);
   color: var(--rr-ink);
   font: var(--rr-text) / 1.45 var(--rr-font);
   box-shadow: var(--rr-shadow-lg);
-  flex-direction: column;
+  /* The heading can fill a short viewport. Scroll it with the actions. */
+  overflow-y: auto;
 }
 .rr-drawer[open] {
-  display: flex;
+  display: block;
   animation: rr-drawer-in var(--rr-m-default-ms) var(--rr-m-default);
 }
 .rr-drawer::backdrop {
@@ -581,18 +776,34 @@
 .rr-drawer__head {
   padding: var(--rr-space-24) var(--rr-space-24) var(--rr-space-16);
 }
+/* the whole title, on as many lines as it takes */
 .rr-drawer__title {
+  margin: 0;
+  overflow-wrap: anywhere;
   font: 600 var(--rr-text-lg) / 1.3 var(--rr-font);
 }
 .rr-drawer__facts {
   margin-top: var(--rr-space-6);
+  overflow-wrap: anywhere;
   color: var(--rr-muted);
   font-size: var(--rr-text-sm);
 }
+/* every status that holds (the bar shows one): the root's classes, from outside the root */
+.rr-drawer__status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--rr-space-6);
+}
+.rr-drawer__status > * {
+  display: none;
+  margin-top: var(--rr-space-8);
+}
+:root:has(.is-offline) .rr-drawer .rr-round-status--offline,
+:root:has(.is-unsaved) .rr-drawer .rr-unsaved,
+:root:has(.is-approved) .rr-drawer .rr-round-status--approved {
+  display: inline-flex;
+}
 .rr-drawer__list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
   padding: 0 var(--rr-space-12) var(--rr-space-12);
 }
 .rr-drawer__sep {
@@ -600,6 +811,13 @@
   margin: var(--rr-space-8) var(--rr-space-16);
   background: var(--rr-line);
 }
+.rr-drawer__label {
+  margin: 0;
+  padding: var(--rr-space-8) var(--rr-space-16) var(--rr-space-4);
+  color: var(--rr-muted);
+  font: 500 var(--rr-text-sm) / 1.3 var(--rr-font);
+}
+/* 56px at least, taller with a hint, a control or larger text: a 24px icon, the label over what goes with it */
 .rr-drawer__item,
 .rr-drawer__row {
   display: flex;
@@ -607,37 +825,52 @@
   gap: var(--rr-space-12);
   width: 100%;
   min-height: 56px;
-  padding: 0 var(--rr-space-16);
+  padding: var(--rr-space-8) var(--rr-space-16);
   border: 0;
-  border-radius: var(--rr-shape-full);
+  border-radius: var(--rr-shape-xl);
   background: none;
   color: inherit;
   font: 500 var(--rr-text-md) / 1.3 var(--rr-font);
   text-align: left;
+  -webkit-tap-highlight-color: transparent;
 }
-.rr-drawer__item > span,
-.rr-drawer__row > span {
+.rr-drawer__text {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--rr-space-2);
+  overflow-wrap: anywhere;
 }
-.rr-drawer__item small,
-.rr-drawer__row small {
+.rr-drawer__text small {
   color: var(--rr-muted);
   font: 400 var(--rr-text-sm) / 1.3 var(--rr-font);
 }
 .rr-drawer__item > .rr-icon,
 .rr-drawer__row > .rr-icon {
+  flex: none;
   width: 24px;
   height: 24px;
   color: var(--rr-muted);
 }
-.rr-drawer__item:active {
+/* pressed, and a mode that is on (Stop picking) */
+.rr-drawer__item:active,
+.rr-drawer__item[aria-pressed='true'] {
   background: var(--rr-comment-soft);
   color: var(--rr-comment);
 }
-/* a segmented button: full pill outside, three segments */
+.rr-drawer__item[aria-pressed='true'] > .rr-icon {
+  color: inherit;
+}
+.rr-drawer :focus-visible {
+  outline: 2px solid var(--rr-focus);
+  outline-offset: -2px; /* inside: the list's edge would cut it */
+}
+/* a segmented button on a line of its own, as wide as the row's text: full pill outside, its segments sharing it */
 .rr-drawer__row .rr-seg {
+  display: flex;
   height: 40px;
+  margin-top: var(--rr-space-4);
   gap: 0;
   border: 1px solid var(--rr-line);
   border-radius: var(--rr-shape-full);
@@ -648,10 +881,12 @@
   border-left: 1px solid var(--rr-line);
 }
 .rr-drawer__row .rr-seg > button {
+  flex: 1;
   border-radius: 0;
-  min-width: var(--rr-touch);
+  min-width: 0;
   height: 100%;
   padding: 0 var(--rr-space-10);
+  font-size: var(--rr-text-sm);
   font-weight: 600;
 }
 .rr-drawer__row .rr-seg > button.is-on {
