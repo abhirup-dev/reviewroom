@@ -67,8 +67,12 @@ Larger than the desktop's corners (4/6/10px) on purpose: thumbs need soft, large
 - **Code area**: files as medium-radius cards on `--rr-surface-well`, 8px apart; sticky file header (surface-container,
   mono 12, `n / N`, chevron); file rail on the trailing edge, 4px wide segments with small radius, 12px when dragged.
 - **Search view** (M3E contained): search bar is a 56px full pill on `--rr-surface-paper-2` with leading back arrow and
-  trailing clear; filter chips (small radius, 32px) below; results 56px rows with a 24px kind icon, group labels in the
-  DESIGN.md label style. Opens with a container transform from the search icon (standard spatial spring).
+  trailing clear; filter chips (small radius, 32px in a 48px target) below, in one sideways row that fades at its
+  trailing edge, a chip with nothing in it muted and off; results are rows of at least 56px with a 32px kind tile (a
+  thread's name takes two lines, anything else one), actions one line at 48px, group labels in the DESIGN.md label
+  style. Before typing it leads with Recent, else the report's sections and the files, then a few actions. When nothing
+  matches it says what was looked for, then the ways on as rows (every result, the code search); Go takes the first.
+  Opens with a container transform from the search icon (standard spatial spring).
 - **Drawer** (modal navigation drawer): 300px max, large trailing corners, header with title and facts, 56px items,
   items are full pills, pressed in `--rr-comment-soft`, theme as a segmented button (full pill outer, 3 segments).
 - **Hub** (not built: the hub page, `src/hub/`, has no phone layout yet; this is the spec for when it gets one): an M3 list, not cards or a table. The page scrolls as one:

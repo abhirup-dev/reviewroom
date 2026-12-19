@@ -401,6 +401,7 @@
   background: var(--rr-surface-paper-2);
 }
 .rr-palette__bar .rr-icon-btn {
+  flex: none;
   width: var(--rr-touch);
   height: var(--rr-touch);
 }
@@ -415,21 +416,42 @@
 :root:has(.is-phone) .rr-palette__input:focus {
   outline: none;
 }
+/* the chips: one sideways row; each a 48px target around its 32px pill (the row's top sits in the bar's margin) */
 .rr-palette__chips {
   flex: none;
   display: flex;
   gap: var(--rr-space-8);
-  padding: 0 var(--rr-space-12) var(--rr-space-8);
-  overflow-x: auto;
+  margin-top: calc(-1 * var(--rr-space-8));
+  padding: 0 var(--rr-space-12);
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
   scrollbar-width: none;
+}
+/* more chips past the trailing edge: the row fades there */
+.rr-palette__chips.is-more {
+  mask-image: linear-gradient(90deg, var(--rr-ink) calc(100% - var(--rr-space-32)), transparent); /* a mask: only its alpha counts */
 }
 .rr-palette__chips[hidden],
 .rr-palette__chips:not([hidden]) ~ .rr-palette__hint,
-.rr-palette__clear[hidden] {
+.rr-palette__clear[hidden],
+.rr-palette__none[hidden],
+.rr-palette__none:not([hidden]) ~ .rr-palette__list,
+.rr-palette__chip[aria-pressed='false'] svg,
+.rr-palette__count:empty {
   display: none;
 }
 .rr-palette__chip {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: var(--rr-touch);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--rr-ink-2);
+  font: 500 var(--rr-text-md) / 1 var(--rr-font);
+}
+.rr-palette__pill {
   display: inline-flex;
   align-items: center;
   gap: var(--rr-space-6);
@@ -437,51 +459,103 @@
   padding: 0 var(--rr-space-12);
   border: 1px solid var(--rr-line-strong);
   border-radius: var(--rr-shape-s);
-  background: none;
-  color: var(--rr-ink-2);
-  font: 500 var(--rr-text-md) / 1 var(--rr-font);
 }
-.rr-palette__chip > span {
+.rr-palette__count {
   color: var(--rr-muted);
   font: 600 var(--rr-text-2xs) / 1 var(--rr-font);
 }
-.rr-palette__chip.is-on {
+.rr-palette__chip[aria-pressed='true'] > .rr-palette__pill {
   padding-left: var(--rr-space-8);
   border-color: transparent;
   background: var(--rr-comment-soft);
   color: var(--rr-comment);
+}
+/* a kind with nothing in it */
+.rr-palette__chip:disabled > .rr-palette__pill {
+  border-color: var(--rr-line);
+  color: var(--rr-faint);
+}
+.rr-palette__chip:disabled .rr-palette__count {
+  color: inherit;
+}
+/* the ring on the pill: the row clips anything drawn past the target */
+.rr-palette__chip:focus-visible {
+  outline: none;
+}
+.rr-palette__chip:focus-visible > .rr-palette__pill {
+  outline: 2px solid var(--rr-focus);
+  outline-offset: 1px;
 }
 .rr-palette__group {
   font-size: var(--rr-text-xs);
 }
 :root:has(.is-phone) .rr-palette__list {
   flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding-bottom: calc(var(--rr-space-6) + env(safe-area-inset-bottom));
 }
-:root:has(.is-phone) .rr-palette__item {
-  /* the kind's tile, then the label over its detail */
+/* the typed modes' key (the chips hide it otherwise) is the last thing on screen then */
+:root:has(.is-phone) .rr-palette__hint {
+  padding-bottom: calc(var(--rr-space-8) + env(safe-area-inset-bottom));
+}
+/* a row, and a way on when nothing matched: the kind's tile, then the label over its detail */
+:root:has(.is-phone) .rr-palette__item,
+.rr-palette__act {
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr);
   grid-template-rows: auto auto;
   align-content: center;
-  column-gap: var(--rr-space-12);
-  height: 56px;
-  padding: 0 var(--rr-space-16);
+  align-items: center;
+  gap: var(--rr-space-2) var(--rr-space-12);
+  height: auto;
+  min-height: 56px;
+  padding: var(--rr-space-6) var(--rr-space-16);
   border-radius: 0;
 }
+/* the label fills its column (core's hugs its text and pushes the detail away, which in a grid lets a long one
+   run off the screen) */
 :root:has(.is-phone) .rr-palette__label,
 :root:has(.is-phone) .rr-palette__detail {
   grid-column: 2;
+  justify-self: stretch;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  padding-left: 0;
   text-align: left;
 }
 :root:has(.is-phone) .rr-palette__detail {
-  min-width: 0;
-  max-width: none;
   font-size: var(--rr-text-sm);
 }
-:root:has(.is-phone) .rr-palette__item.is-sel {
+/* alone on its row: centred against the tile */
+:root:has(.is-phone) .rr-palette__label:last-child,
+:root:has(.is-phone) .rr-palette__kind--command + .rr-palette__label {
+  grid-row: 1 / span 2;
+}
+/* an action is one line at touch height: its group says nothing its name doesn't */
+:root:has(.is-phone) .rr-palette__item:has(> .rr-palette__kind--command),
+.rr-palette__act {
+  min-height: var(--rr-touch);
+}
+:root:has(.is-phone) .rr-palette__kind--command ~ .rr-palette__detail {
+  display: none;
+}
+/* a thread is named by what was said: two lines of it */
+:root:has(.is-phone) .rr-palette__kind--thread + .rr-palette__label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:root:has(.is-phone) .rr-palette__item.is-sel,
+.rr-palette__act.is-sel {
   background: var(--rr-comment-soft);
 }
-:root:has(.is-phone) .rr-palette__item .rr-palette__kind {
+:root:has(.is-phone) .rr-palette__item .rr-palette__kind,
+.rr-palette__act .rr-palette__kind {
   grid-row: 1 / span 2;
   width: 32px;
   height: 32px;
@@ -489,9 +563,36 @@
   background: var(--rr-surface-paper-2);
   color: var(--rr-ink-2);
 }
-:root:has(.is-phone) .rr-palette__item.is-sel .rr-palette__kind {
+:root:has(.is-phone) .rr-palette__item.is-sel .rr-palette__kind,
+.rr-palette__act.is-sel .rr-palette__kind {
   background: var(--rr-surface-overlay);
   color: var(--rr-comment);
+}
+/* nothing matched: what was looked for, then the ways on as rows (the first is what Go takes) */
+.rr-palette__none {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden auto;
+  padding: var(--rr-space-6) var(--rr-space-6) calc(var(--rr-space-6) + env(safe-area-inset-bottom));
+}
+.rr-palette__none-title {
+  margin: 0;
+  padding: var(--rr-space-16);
+  color: var(--rr-muted);
+  font-size: var(--rr-text-sm);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.rr-palette__act {
+  flex: none;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--rr-ink);
+  font: inherit;
+  text-align: left;
 }
 
 /* ---------------------------------------------------------------- bottom sheet (the thread popup, Contents) */
