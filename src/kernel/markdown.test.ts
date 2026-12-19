@@ -54,3 +54,12 @@ test('walkthrough prose is display-only: no styles, forms, media, svg or script 
   expect(sanitizeProse(html)).toBe('<p>a <a target="_blank" rel="noopener">j</a> <a href="rr:code/a.go#L1">r</a></p><rr-code>n</rr-code>');
   expect(proseRemoved(html)).toEqual(['style on <p>', 'href on <a>', '<form>', '<input>', '<img>', '<svg>', 'ref on <rr-code>']);
 });
+
+test('comment breaks preserve Markdown structure and leave ordinary prose unchanged', () => {
+  const comment = (src: string) => renderMarkdown(src, { breaks: true });
+  expect(comment('a\nb\n\nc')).toBe('<p>a<br>b</p>\n<p>c</p>\n');
+  expect(comment('- one\ncontinued\n- two')).toContain('<li>one<br>continued</li>\n<li>two</li>');
+  expect(comment('```\na\nb\n```')).toContain('<code>a\nb\n</code>');
+  expect(comment('a  \nb\\\nc')).toBe('<p>a<br>b<br>c</p>\n');
+  expect(renderMarkdown('a\nb')).toBe('<p>a\nb</p>\n');
+});

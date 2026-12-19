@@ -14,7 +14,7 @@ const queued = (app: ReviewApp, m: Thread['messages'][number]) => yoursIn(m, app
 export function messageList(app: ReviewApp, msgs: Thread['messages'], actions?: (m: Thread['messages'][number], body: HTMLElement) => HTMLElement | null) {
   const list = h('div', { class: 'rr-thread__msgs' });
   for (const m of msgs) {
-    const body = h('div', { class: 'rr-msg__body rr-prose', html: renderMarkdown(m.body) });
+    const body = h('div', { class: 'rr-msg__body rr-prose', html: renderMarkdown(m.body, { breaks: true }) });
     // a link to another comment on this PR opens its thread here instead of on github.com
     body.addEventListener('click', (e) => {
       const a = (e.target as Element).closest('a[href]') as HTMLAnchorElement | null;

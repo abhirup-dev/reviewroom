@@ -34,10 +34,13 @@ const clip = (_k: string, v: unknown) => typeof v === 'string' && v.length > LIM
 export function cmdThreads(_repo: string | null, dir: string, o: Global & { all?: boolean; json?: boolean; full?: boolean }) {
   const s = readState(dir);
   const list = s.threads.filter((t) => o.all || t.status === 'open');
-  const github = cachedThreads(dir).filter((t) => o.all || t.status === 'open');
+  const cached = cachedThreads(dir);
+  const github = cached.filter((t) => o.all || t.status === 'open');
   if (o.json) return console.log(JSON.stringify({ id: readConfig(dir).id, round: s.round, threads: list, github: JSON.parse(JSON.stringify(github, o.full ? undefined : clip)) }));
   const walkthrough = validWalkthrough(dir);
-  console.log(`round ${s.round} | ${list.length} ${o.all ? '' : 'open '}thread(s)`);
+  const hidden = s.threads.length - list.length;
+  const hiddenGithub = cached.length - github.length;
+  console.log(`round ${s.round} | ${list.length} ${o.all ? '' : 'open '}thread(s)${hidden ? `, ${hidden} resolved not shown` : ''}`);
   for (const t of list) {
     const last = t.messages[t.messages.length - 1];
     console.log(`\n${t.id}  [${t.status}]  ${anchorText(t.anchor, walkthrough)}${anchorRef(t.anchor) ? `  (${anchorRef(t.anchor)})` : ''}`);
@@ -45,6 +48,11 @@ export function cmdThreads(_repo: string | null, dir: string, o: Global & { all?
     if (last?.author === 'you') console.log('  -> awaiting agent reply');
   }
   if (github.length) console.log('\n' + githubContext(github).join('\n'));
+  if (hiddenGithub) console.log(`GitHub: ${hiddenGithub} resolved not shown`);
+  hint(
+    hidden && 'Use --all to include resolved review threads.',
+    hiddenGithub && 'Use --all --json to include resolved GitHub threads.',
+  );
 }
 
 // Agent replies as ops: `reply <thread> "<md>"`, or `reply --json <file|->` with [{thread, body, resolve?}].

@@ -80,8 +80,8 @@ DOMPurify.addHook('afterSanitizeAttributes', (n) => {
   }
 });
 
-export function renderMarkdown(src: string): string {
-  return DOMPurify.sanitize(md.parse(src, { async: false }), {
+export function renderMarkdown(src: string, { breaks = false } = {}): string {
+  return DOMPurify.sanitize(md.parse(src, { async: false, breaks }), {
     ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|rr):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i,
     // only the elements markdown emits: a body from GitHub must not plant working <rr-check>s and the like
     CUSTOM_ELEMENT_HANDLING: { tagNameCheck: /^rr-(ref|embed|mermaid)$/, attributeNameCheck: /^(ref|caption)$/, allowCustomizedBuiltInElements: false },
