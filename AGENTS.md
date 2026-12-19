@@ -95,7 +95,8 @@ By default in `~/.reviewroom/reviews/`, never inside the reviewed repo. What the
 
 ## Working on it
 
-Bun (>= 1.3.12) installs, builds, tests and runs the built CLI. Libraries are bundled into `dist/` (not
+Bun 1.5.0 or later installs, builds, tests and runs the built CLI. Use the exact `packageManager` version from
+`package.json` for release builds. Libraries are bundled into `dist/` (not
 committed). The AST-grep CLI is a runtime dependency for platform-specific binary selection; so are the
 assistant's server packages (`ai`, `@ai-sdk/harness*`, `ai-sdk-sandbox-local`), which the CLI bundle leaves external
 (the harness reads its bridge files beside its module); other libraries are `devDependencies`.
@@ -103,6 +104,7 @@ assistant's server packages (`ai`, `@ai-sdk/harness*`, `ai-sdk-sandbox-local`), 
 ```bash
 bun run setup       # install, build, put `reviewroom` and the pinned `ast-grep` on PATH
 bun run dev         # rebuild on change; `reviewroom` runs dist/, not cli/ source
+bun run typecheck   # run the project's five TypeScript checks without linting or tests
 bun run check       # typecheck, lint, unit tests, no build: run before committing
 bun run smoke       # build + e2e: the built CLI against the demo repo
 bun run test:slides # build + the slide browser suite (slide-lint, shot, audit)
@@ -111,6 +113,8 @@ bun run demo        # demo repo + a resumable review seeded from examples/upload
 ```
 
 During small iterations, run only relevant targeted checks/tests (e.g. `bun test <file>`, `bun run build`, `bunx stylelint <file>`). Save the full test suite (`bun run check` / `bun run check:full`) for the end of the implementation, before committing.
+
+`bun run typecheck` uses the repository's `tsc` for the browser, CLI, scripts and tests, shared contracts, and service worker.
 
 Commit both lockfiles: root `bun.lock` makes development and CI reproducible; the shipped
 `cli/lib/assistant-agent/pnpm-lock.yaml` pins the assistant's runtime bootstrap. When upgrading the ACP harness,

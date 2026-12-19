@@ -41,9 +41,9 @@ test('walkthrough transport preserves 200 and 422 JSON, returns null on 404, and
   t.global('fetch', async () => new Response('not JSON', { status: 404 }));
   expect(await backend.walkthrough()).toBeNull();
   t.global('fetch', async () => new Response('', { status: 503, statusText: 'Unavailable' }));
-  expect(backend.walkthrough()).rejects.toThrow(`${WALKTHROUGH_FILE}: 503 Unavailable`);
+  await expect(backend.walkthrough()).rejects.toThrow(`${WALKTHROUGH_FILE}: 503 Unavailable`);
   t.global('fetch', async () => new Response('not JSON', { status: 200 }));
-  expect(backend.walkthrough()).rejects.toThrow();
+  await expect(backend.walkthrough()).rejects.toThrow();
 });
 
 test('dispose closes the stream, aborts actor requests, removes unload prevention, and is idempotent', async () => {
@@ -76,7 +76,7 @@ test('dispose closes the stream, aborts actor requests, removes unload preventio
   expect(after.defaultPrevented).toBe(false);
   stream.dispatchEvent(new MessageEvent('state', { data: JSON.stringify(emptyState()) }));
   expect(states).toBe(0);
-  expect(backend.load()).rejects.toThrow('ServerState is disposed');
+  await expect(backend.load()).rejects.toThrow('ServerState is disposed');
 });
 
 test('dispose aborts a live state refetch', async () => {
@@ -110,7 +110,7 @@ test('dispose during initial load cannot start an actor after a late response', 
   backend.dispose();
   expect(signal?.aborted).toBe(true);
   reply(Response.json(emptyState())); // simulate a transport that ignores cancellation
-  expect(loading).rejects.toThrow();
+  await expect(loading).rejects.toThrow();
   expect(Stream.opened).toHaveLength(0);
 });
 
