@@ -114,12 +114,17 @@ export function phonePalette(app: ReviewApp, { input, close, refresh }: PaletteH
   const none = h('div', { class: 'rr-palette__none', hidden: true });
   const act = (label: string, mark: Parameters<typeof icon>[0], run: () => void, first: boolean) =>
     h('button', { class: 'rr-palette__act' + (first ? ' is-sel' : ''), type: 'button', onclick: run }, h('span', { class: 'rr-palette__kind' }, icon(mark, 16)), h('span', { class: 'rr-palette__label' }, label));
+  let previous: SearchEmpty | null = null;
   const showEmpty = (e: SearchEmpty | null) => {
+    // A late symbol response can leave the same recovery actions on screen.
+    if (previous?.title === e?.title && previous?.all === e?.all && previous?.code === e?.code) return;
+    previous = e;
+    if (none.contains(document.activeElement)) input.focus();
     none.hidden = !e;
     go = undefined;
     if (!e) return none.replaceChildren();
     const ways: [string, Parameters<typeof icon>[0], () => void][] = [];
-    if (e.all) ways.push([e.all === 1 ? 'Show 1 result' : `Show all ${e.all} results`, 'toc', () => choose('all')]);
+    if (e.all) ways.push(['Switch to All', 'toc', () => choose('all')]);
     if (e.code) ways.push([`Search code for ${quoted(e.code)}`, 'code', () => type('/' + e.code)]);
     go = ways[0]?.[2];
     none.replaceChildren(h('p', { class: 'rr-palette__none-title' }, e.title), ...ways.map(([label, mark, run], i) => act(label, mark, run, !i)));

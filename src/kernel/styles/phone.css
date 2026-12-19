@@ -81,6 +81,8 @@ button.rr-phonebar__titles:active {
   outline-offset: -2px; /* inside: the bar's edge would cut it */
 }
 .rr-phonebar__title {
+  display: block;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -753,10 +755,11 @@ button.rr-phonebar__titles:active {
   color: var(--rr-ink);
   font: var(--rr-text) / 1.45 var(--rr-font);
   box-shadow: var(--rr-shadow-lg);
-  flex-direction: column;
+  /* The heading can fill a short viewport. Scroll it with the actions. */
+  overflow-y: auto;
 }
 .rr-drawer[open] {
-  display: flex;
+  display: block;
   animation: rr-drawer-in var(--rr-m-default-ms) var(--rr-m-default);
 }
 .rr-drawer::backdrop {
@@ -801,9 +804,6 @@ button.rr-phonebar__titles:active {
   display: inline-flex;
 }
 .rr-drawer__list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
   padding: 0 var(--rr-space-12) var(--rr-space-12);
 }
 .rr-drawer__sep {

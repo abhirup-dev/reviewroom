@@ -74,6 +74,7 @@ describe('in the palette', () => {
   let ran: string[];
   let dispose: (() => void)[];
   let threads: { id: string; anchor: object; messages: { body: string }[] }[];
+  let pending: Promise<typeof hits> | undefined;
   let hits: { path: string; line: number; text: string; kind?: string }[];
   const globals = ['Event', 'KeyboardEvent'] as const;
   const kept = globals.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)] as const);
@@ -102,6 +103,7 @@ describe('in the palette', () => {
     ran = [];
     dispose = [];
     threads = [];
+    pending = undefined;
     hits = [];
     const doc = document.createElement('div');
     doc.innerHTML = '<section id="why"></section><section id="risk"></section>';
@@ -115,7 +117,7 @@ describe('in the palette', () => {
         all: () => [{ id: 'palette', title: 'Search', run() {} }, ...['Generate walkthrough', 'Toggle theme'].map((title) => ({ id: title, title, group: 'View', run: () => ran.push(title) }))],
         run: (id: string) => ran.push('again:' + id),
       },
-      services: { threads: { threads: () => threads }, code: { search: async () => hits } },
+      services: { threads: { threads: () => threads }, code: { search: async () => pending ?? hits } },
       label: (ref: string) => ref,
       anchorLabel: () => 'General',
       bus: { emit: (name: string, payload: unknown) => events.push([name, payload]) },
@@ -182,6 +184,48 @@ describe('in the palette', () => {
     expect(groups()).toContain('Symbols');
   });
 
+  test('confirming keyboard composition does not choose a result', () => {
+    app.openPalette('');
+    input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true }));
+    expect(events).toEqual([]);
+    expect($('.rr-palette').hasAttribute('open')).toBe(true);
+  });
+
+  test('Go cannot open the previous query’s symbol during debounce', async () => {
+    hits = [{ path: 'handler.go', line: 12, text: 'func handleUpload()' }];
+    app.openPalette('');
+    type('handle');
+    await until(() => groups().includes('Symbols'));
+    type('zzzzz');
+    key('Enter');
+    expect(input().value).toBe('/zzzzz');
+    expect(events).toEqual([]);
+  });
+
+  test('a deferred response preserves focus on an unchanged action and ignores obsolete hits', async () => {
+    const first = Promise.withResolvers<typeof hits>();
+    pending = first.promise;
+    app.openPalette('');
+    type('zzzzz');
+    await tick(200);
+    const action = $('.rr-palette__act');
+    action.focus();
+    first.resolve([]);
+    await tick();
+    expect(document.activeElement).toBe(action);
+
+    const second = Promise.withResolvers<typeof hits>();
+    pending = second.promise;
+    type('yyyyy');
+    await tick(200);
+    type('xxxxx');
+    pending = undefined;
+    second.resolve([{ path: 'stale.go', line: 1, text: 'stale' }]);
+    await tick();
+    expect(rows()).toEqual([]);
+    expect(none().hidden).toBe(false);
+  });
+
   test('nothing matched: Go searches the code for the query, and the palette stays open', async () => {
     app.openPalette('');
     type('qqqq');
@@ -205,7 +249,7 @@ describe('in the palette', () => {
     expect(rows()).toEqual(['Why retry here?']);
     type('handler');
     expect(none().querySelector('p')!.textContent).toBe('No threads match “handler”');
-    expect($$('.rr-palette__act').map((b) => b.textContent)).toEqual(['Show 1 result', 'Search code for “handler”']);
+    expect($$('.rr-palette__act').map((b) => b.textContent)).toEqual(['Switch to All', 'Search code for “handler”']);
     key('Enter');
     expect([chip('All').getAttribute('aria-pressed'), none().hidden]).toEqual(['true', true]);
     expect(rows()).toEqual(['handler.go']);

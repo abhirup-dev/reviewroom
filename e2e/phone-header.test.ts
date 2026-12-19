@@ -133,6 +133,15 @@ describe('the phone header', () => {
       // both queues: Send is one pill on a row of its own under 430px, the rest as it was
       await run(page, `rr.app.bus.emit('round-view', 0); rr.app.services.github.set({ ok: true, threads: [], pending: { id: 'draft', drafts: 3 } }); await rr.app.services.threads.createThread({ kind: 'general' }, 'A comment'); ${settle} return true;`);
       expect(await bar(page)).toMatchObject({ rows: 2, cut: false, small: [], controls: ['Menu', 'title', 'Search', 'Play the walkthrough', 'send'] });
+      // In landscape a long heading must scroll away so every drawer action remains reachable.
+      await page.resize(740, 360);
+      await run(page, `rr.app.meta.title = 'Review notification preferences for existing workspaces '.repeat(5); ${menu}.click(); ${settle} return true;`);
+      expect(await run(page, `
+        const drawer = document.querySelector('.rr-drawer'), last = drawer.querySelector('.rr-drawer__list').lastElementChild;
+        drawer.scrollTop = drawer.scrollHeight;
+        const r = last.getBoundingClientRect();
+        return drawer.scrollTop > 0 && r.top >= 0 && r.bottom <= innerHeight && last.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      `)).toBe(true);
       expect(page.errors()).toEqual([]);
     } finally {
       await page.close();
